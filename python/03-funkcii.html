@@ -5,19 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Функции в Python</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/course.css">
 <style>
   /* только для этого урока */
   .two { display: grid; grid-template-columns: minmax(260px, 1.2fr) minmax(220px, 1fr); gap: 20px; width: 100%; max-width: 780px; align-items: start; }
-  .two h4, .legb h4 { margin: 0 0 8px; font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .two h4, .legb h4 { margin: 0 0 8px; font-size: .8rem; color: var(--muted); }
   .code { background: var(--code-bg); color: var(--code-text); border-radius: 10px; padding: 10px 0; font: 13px/1.6 var(--mono); overflow-x: auto; }
   .code div { padding: 0 12px; white-space: pre; border-left: 3px solid transparent; }
   .code div b { color: var(--code-com); font-weight: 400; display: inline-block; width: 22px; }
   .code div.cur { background: rgba(130, 170, 255, .22); border-left-color: var(--code-fn); }
   .code div.done { opacity: .55; }
   .frame { border: 2px solid var(--border); border-radius: 10px; padding: 6px 10px; margin-bottom: 6px; background: var(--surface); font: 13px var(--mono); }
-  .frame .fn { font-weight: 700; display: block; margin-bottom: 2px; }
+  .frame .fn { font-weight: 600; display: block; margin-bottom: 2px; }
   .frame.top { border-color: var(--accent); background: var(--accent-soft); }
   .frame.new { border-color: var(--ok); background: var(--ok-soft); }
   .frame.ret { border-color: var(--warn); background: var(--warn-soft); }
@@ -30,7 +30,7 @@
   .legb-ctrl label { display: flex; gap: 6px; align-items: center; }
   .legb { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(260px, 1.2fr); gap: 20px; width: 100%; max-width: 820px; align-items: start; }
   .scope { border: 2px solid var(--border); border-radius: 12px; padding: 8px 10px 10px; background: var(--surface); font: 13px var(--mono); transition: background .2s, border-color .2s; }
-  .scope > .sn { font-weight: 700; font-family: var(--font); font-size: .85rem; display: flex; justify-content: space-between; gap: 8px; }
+  .scope > .sn { font-weight: 600; font-family: var(--font); font-size: .85rem; display: flex; justify-content: space-between; gap: 8px; }
   .scope > .sv { color: var(--muted); margin: 2px 0 6px; }
   .scope.seen { border-color: var(--warn); background: var(--warn-soft); }
   .scope.hit { border-color: var(--ok); background: var(--ok-soft); }

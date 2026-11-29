@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Типы, pytest и проект</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/course.css">
 <style>
   /* только для этого урока */
@@ -16,7 +16,7 @@
   .tdd { display: grid; gap: 10px; width: 100%; }
   .tdd-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   @media (max-width: 760px) { .tdd-cols { grid-template-columns: 1fr; } }
-  .tdd h4, .disc h4, .cov h4 { margin: 0 0 6px; font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .tdd h4, .disc h4, .cov h4 { margin: 0 0 6px; font-size: .78rem; color: var(--muted); }
   .phases { display: flex; gap: 8px; justify-content: center; align-items: center; flex-wrap: wrap; }
   .ph { padding: 6px 16px; border-radius: 99px; border: 2px solid var(--border); font: 700 13px var(--mono); opacity: .45; }
   .ph.red.on { border-color: var(--bad); background: var(--bad-soft); color: var(--bad); opacity: 1; }
@@ -28,8 +28,8 @@
   .disc { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 14px; width: 100%; }
   @media (max-width: 760px) { .disc { grid-template-columns: 1fr; } }
   .tree { font: 12.5px/1.65 var(--mono); background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; white-space: pre; overflow-x: auto; }
-  .tree .on { color: var(--accent); font-weight: 700; }
-  .tree .ok { color: var(--ok); font-weight: 700; }
+  .tree .on { color: var(--accent); font-weight: 600; }
+  .tree .ok { color: var(--ok); font-weight: 600; }
   .tree .no { opacity: .4; text-decoration: line-through; }
   .items { font: 12px/1.6 var(--mono); }
   .items div { padding: 1px 6px; border-radius: 5px; }

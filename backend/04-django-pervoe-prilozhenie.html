@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Django: первое приложение</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/course.css">
 <style>
   /* только для этого урока */
@@ -26,12 +26,12 @@
   .pat.ok { border-color: var(--ok); background: var(--ok-soft); }
   .pat.no { opacity: .55; }
   .pat.no::before { content: "✗ "; color: var(--bad); }
-  .pat.ok::before { content: "✓ "; color: var(--ok); font-weight: 700; }
+  .pat.ok::before { content: "✓ "; color: var(--ok); font-weight: 600; }
   .pat.skip { opacity: .3; }
   .pat.inc { border-style: dashed; }
   .res-out { background: var(--surface-2); border-radius: 8px; padding: 10px 14px; margin-top: 8px; }
   .tpl { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; width: 100%; }
-  .tpl h4 { margin: 0 0 6px; font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .tpl h4 { margin: 0 0 6px; font-size: .78rem; color: var(--muted); }
   .tpl pre { margin: 0; white-space: pre-wrap; font-size: 12.5px; }
   .tpl mark { background: color-mix(in srgb, var(--warn) 45%, transparent); color: inherit; border-radius: 3px; }
   .tpl mark.b2 { background: color-mix(in srgb, var(--ok) 45%, transparent); }

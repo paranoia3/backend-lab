@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DRF: API каталога</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/course.css">
 <style>
   /* только для этого урока */
@@ -25,7 +25,7 @@
   .mode-btns .btn.on { background: var(--accent-soft); border-color: var(--accent); }
   .ser { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   @media (max-width: 720px) { .ser { grid-template-columns: 1fr; } }
-  .ser h4 { margin: 0 0 6px; font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .ser h4 { margin: 0 0 6px; font-size: .8rem; color: var(--muted); }
   .ser textarea.code-edit { min-height: 230px; }
   .ser-rules { font-size: .88rem; color: var(--muted); }
   .ser-rules code { font-size: .8rem; }
@@ -1388,7 +1388,7 @@ med.pharmacy    # &lt;Pharmacy: Аптека №3&gt;  (pharmacy_id = UUID('1e6f
   ];
   const c1 = b => b.g === 'poetry';
   const c2 = b => b.p > 300;
-  const mark = v => v === undefined ? '' : v ? ' style="color:var(--ok);font-weight:700"' : ' style="color:var(--bad)"';
+  const mark = v => v === undefined ? '' : v ? ' style="color:var(--ok);font-weight: 600"' : ' style="color:var(--bad)"';
   function table(rows, head) {
     return `<div class="table-wrap" style="width:100%"><table style="width:100%;margin:6px 0">
       <tr>${head.map(h => `<th>${h}</th>`).join('')}</tr>

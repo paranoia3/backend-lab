@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Производительность и CI</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/course.css">
 <style>
   /* только для этого урока */
@@ -19,7 +19,7 @@
   .cache-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; width: 100%; max-width: 700px; }
   @media (max-width: 640px) { .cache-grid { grid-template-columns: 1fr; } }
   .cbox { border: 2px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--surface); min-height: 110px; }
-  .cbox h4 { margin: 0 0 6px; font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .cbox h4 { margin: 0 0 6px; font-size: .78rem; color: var(--muted); }
   .cbox.on { border-color: var(--accent); background: var(--accent-soft); }
   .cbox.hit { border-color: var(--ok); background: var(--ok-soft); }
   .cbox.miss { border-color: var(--warn); background: var(--warn-soft); }
@@ -31,8 +31,8 @@
   .pc-ctrl label { font-size: .85rem; color: var(--muted); display: grid; gap: 4px; }
   .pc-ctrl label.chk { display: flex; gap: 8px; align-items: center; color: var(--text); }
   .pct td, .pct th { font-family: var(--mono); font-size: .88rem; padding: 6px 8px; }
-  .pct td.good { color: var(--ok); font-weight: 700; }
-  .pct td.badv { color: var(--bad); font-weight: 700; }
+  .pct td.good { color: var(--ok); font-weight: 600; }
+  .pct td.badv { color: var(--bad); font-weight: 600; }
   /* ссылки «Теория: раздел N» в заданиях */
   .theory-link { display: inline-block; margin: 6px 6px 0 0; padding: 1px 8px; font-size: .82rem; font-weight: 600; border: 1px solid var(--border); border-radius: 6px; text-decoration: none; background: var(--surface); }
   .theory-link:hover { border-color: var(--accent); }
@@ -1209,7 +1209,7 @@ Lab.init({ id: 'back-15' });
       });
       s += '</svg>';
       const tt = total(st);
-      stage.innerHTML = `<div style="width:100%;text-align:center;font-weight:700">${st.title}</div>` + s +
+      stage.innerHTML = `<div style="width:100%;text-align:center;font-weight: 600">${st.title}</div>` + s +
         `<div class="wf-legend"><span><i style="background:${C.sql}"></i>SQL</span><span><i style="background:${C.n1}"></i>N+1</span><span><i style="background:${C.py}"></i>Python</span><span><i style="background:${C.ser}"></i>сериализация</span></div>` +
         `<div class="badges"><span class="badge">SQL-запросов: ${st.queries}</span><span class="badge ${tt > 500 ? 'bad' : 'ok'}">итого: ${tt} мс</span></div>`;
     },
