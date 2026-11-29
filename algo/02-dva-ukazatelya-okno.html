@@ -1,0 +1,1007 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Два указателя и окно</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  /* только для этого урока */
+  .viz-stage .cells { margin-bottom: 20px; }
+  .ctrl-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 6px 0 10px; font-size: .92rem; color: var(--muted); }
+  .ctrl-row input[type="text"] { font-family: var(--mono); width: 200px; }
+  .ctrl-row input[type="number"] { width: 90px; }
+  .stage-col { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+  .stat-line { font: 13px var(--mono); color: var(--muted); text-align: center; }
+  .stat-line b { color: var(--text); }
+  .row-lbl { font: 600 12px var(--mono); color: var(--faint); align-self: flex-start; }
+  .px-wrap { display: grid; gap: 4px; width: 100%; }
+  .formula { font: 600 15px var(--mono); padding: 8px 12px; border-radius: 8px; background: var(--accent-soft); border: 1px solid var(--accent); text-align: center; }
+  .bars-days { width: 100%; padding-bottom: 22px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: .85rem; color: var(--muted); justify-content: center; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 5px; }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ============================ ЗАЧЕМ ============================ -->
+<section data-tab="why" data-title="Зачем">
+  <h2>Что ты получишь после этого урока</h2>
+  <p>Почти все «наивные» решения задач на массивы перебирают пары или отрезки: два вложенных цикла, O(n²). Три приёма из этого урока убирают внутренний цикл: <b>два указателя</b>, <b>скользящее окно</b> и <b>префиксные суммы</b>. Идея у них общая: не пересчитывать заново то, что уже известно с прошлого шага.</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="mt0">Сможешь</h3>
+      <ul>
+        <li>узнать по условию задачи, какой из трёх приёмов нужен (таблица в конце теории);</li>
+        <li>объяснить, почему два указателя на отсортированном массиве не пропускают ответ;</li>
+        <li>написать окно переменной длины по шаблону «расширяй справа, сжимай слева»;</li>
+        <li>отвечать на запрос «сумма на отрезке» за O(1) после O(n) подготовки.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="mt0">Сдашь</h3>
+      <ul>
+        <li>12 задач LeetCode (минимум 9, чтобы перейти дальше; две со звёздочкой — по желанию);</li>
+        <li>проект «Свободные окна врача»: функции <code>free_windows</code>, <code>common_free</code> и класс <code>LoadIndex</code> с тестами pytest.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout diploma">
+    <span class="ct">Где это в дипломе</span>
+    <p><b>Алгоритм 4.1, шаг 2</b> в ТЗ: «сгенерировать слоты… исключить занятые слоты, перерывы, отпуска». Занятые интервалы врача (записи <code>Appointment</code>, перерыв из <code>ScheduleTemplate</code>) лежат отсортированными по времени. Свободные окна между ними — это один проход по отсортированному списку, а общие свободные окна двух расписаний (врач и кабинет, или шаги маршрута пациента из 4.4) — классические <b>два указателя</b>.</p>
+    <p><b>F19 «Дашборд: загрузка врачей»</b> и эндпоинт <code>GET /api/v1/analytics/summary</code>: «сколько приёмов было у врача с 3 по 17 число» на массиве «записей по дням» — это <b>префиксные суммы</b>, а «самая загруженная неделя» — <b>скользящее окно</b>.</p>
+  </div>
+
+  <h3>Как проходить урок</h3>
+  <ol>
+    <li><b>Визуально</b>: 15 минут. Прогони каждую анимацию вручную кнопкой «Вперёд» и до нажатия угадывай, какой указатель сдвинется.</li>
+    <li><b>Теория</b>: перепиши каждый пример руками. Особенно шаблон окна: его нужно уметь писать не задумываясь.</li>
+    <li><b>Практика</b>: задачи идут по нарастающей. Перед кодом запиши в комментарии, какой приём и какая сложность.</li>
+    <li><b>Проект</b>: сначала запусти тесты (все красные), потом пиши код, пока не позеленеют. Затем ревью.</li>
+  </ol>
+</section>
+
+<!-- ============================ ВИЗУАЛЬНО ============================ -->
+<section data-tab="viz" data-title="Визуально">
+  <h2>1. Встречные указатели: Two Sum II</h2>
+  <p>Массив отсортирован. Нужна пара с заданной суммой. Перебор проверяет все 28 пар из 8 чисел. Два указателя идут навстречу и на каждом шаге <b>отбрасывают целый элемент</b> со всеми его парами. Поменяй сумму и посмотри, сколько шагов понадобится.</p>
+  <div class="ctrl-row">Целевая сумма: <input type="number" id="ts-target" value="19" min="2" max="40"> <button class="btn" id="ts-go">Пересчитать</button></div>
+  <div id="viz-ts"></div>
+
+  <h2>2. Попутные указатели: убрать дубли на месте</h2>
+  <p>Оба указателя идут в одну сторону. <code>r</code> (read) читает каждый элемент, <code>w</code> (write) показывает, куда писать следующий уникальный. Всё левее <code>w</code> — готовый результат. Дополнительная память O(1).</p>
+  <div id="viz-dedup"></div>
+
+  <h2>3. Окно переменной длины: самая длинная подстрока без повторов</h2>
+  <p>Правая граница <code>r</code> каждый шаг расширяет окно. Если новый символ уже есть в окне, левая граница <code>l</code> сдвигается, пока повтор не исчезнет. Синим отмечено окно, жёлтым — символ-нарушитель, зелёным подписано лучшее окно.</p>
+  <div class="ctrl-row">Строка: <input type="text" id="lw-str" value="abcabcbb" maxlength="16"> <button class="btn" id="lw-go">Пересчитать</button></div>
+  <div id="viz-lw"></div>
+
+  <h2>4. Окно фиксированной длины: самые загруженные k дней</h2>
+  <p>Записи к врачу по дням за две недели (0 — выходной). Окно длины <code>k</code> едет вправо: на каждом шаге <b>прибавляем</b> вошедший день и <b>вычитаем</b> вышедший. Сумму окна не пересчитываем заново.</p>
+  <div class="ctrl-row">k = <b id="fw-k-v">3</b> <input type="range" id="fw-k" min="2" max="7" value="3"></div>
+  <div id="viz-fw"></div>
+
+  <h2>5. Префиксные суммы: загрузка за любой период за O(1)</h2>
+  <div class="viz">
+    <div class="viz-title">sum(a[l..r]) = P[r + 1] − P[l]</div>
+    <div class="viz-sub">Сверху записи по дням <code>a</code>, снизу префиксные суммы <code>P</code>: <code>P[i]</code> — сколько записей было за первые <code>i</code> дней. Двигай ползунки: ответ всегда получается одной разностью, какой бы длинный период ни был.</div>
+    <div class="range-ctrl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px">
+      <label class="small muted">l (первый день, с 0) = <b id="ps-l-v"></b><input type="range" id="ps-l" min="0" max="13" value="3"></label>
+      <label class="small muted">r (последний день) = <b id="ps-r-v"></b><input type="range" id="ps-r" min="0" max="13" value="9"></label>
+    </div>
+    <div class="viz-stage"><div class="stage-col" id="ps-stage"></div></div>
+  </div>
+</section>
+
+<!-- ============================ ТЕОРИЯ ============================ -->
+<section data-tab="theory" data-title="Теория">
+  <h2 id="t1">1. Откуда берётся O(n²) и как от него уйти</h2>
+  <p>Задачи «найди пару», «найди отрезок», «посчитай сумму на отрезке» в лоб решаются двумя вложенными циклами: для каждого <code>i</code> перебираем все <code>j</code>. Это n·(n−1)/2 пар, при n = 10⁵ примерно 5·10⁹ операций. Python выполняет порядка 10⁷ простых операций в секунду, так что такое решение будет работать минуты.</p>
+  <p>Все три приёма урока опираются на одно наблюдение: <b>ответ на шаге j+1 почти совпадает с ответом на шаге j</b>. Если не выбрасывать уже посчитанное, а аккуратно его обновлять, внутренний цикл исчезает.</p>
+  <table>
+    <tr><th>Приём</th><th>Что «переиспользуем»</th><th>Требование к данным</th><th>Сложность</th></tr>
+    <tr><td>Встречные указатели</td><td>Знание, что элемент уже не подойдёт ни в одну пару</td><td>Отсортированность (монотонность)</td><td>O(n)</td></tr>
+    <tr><td>Попутные указатели</td><td>Уже обработанную левую часть</td><td>Обычно нет</td><td>O(n), память O(1)</td></tr>
+    <tr><td>Скользящее окно</td><td>Сумму / счётчики текущего окна</td><td>Монотонность условия по длине окна</td><td>O(n)</td></tr>
+    <tr><td>Префиксные суммы</td><td>Суммы всех префиксов</td><td>Массив не меняется между запросами</td><td>O(n) подготовка, O(1) запрос</td></tr>
+  </table>
+  <div class="callout lecture"><span class="ct">Лекции</span>
+    <p>В ADS 3 «Physical Data Structures» массив разбирался как непрерывный блок памяти с доступом по индексу за O(1). Все приёмы этого урока работают именно потому, что <code>a[i]</code> дешёвый. На связном списке (ALG 4) встречные указатели уже не получатся: с конца списка не начнёшь.</p>
+  </div>
+
+  <h2 id="t2">2. Встречные указатели</h2>
+  <p>Шаблон: <code>l</code> на начале, <code>r</code> на конце, цикл <code>while l &lt; r</code>. На каждом шаге смотрим на пару <code>a[l], a[r]</code> и двигаем <b>один</b> из указателей. Ключевой вопрос, который нужно задать себе: <b>почему, сдвигая указатель, я не теряю ответ?</b></p>
+  <p>Пример не из практики, но на тот же приём: сколько пар разных приёмов поместится в свободное окно длиной <code>window</code> минут?</p>
+<pre data-run>
+def count_pairs_fit(durations, window):
+    """Сколько пар приёмов i &lt; j помещаются в окно: d[i] + d[j] &lt;= window."""
+    a = sorted(durations)
+    l, r = 0, len(a) - 1
+    count = 0
+    while l &lt; r:
+        if a[l] + a[r] &lt;= window:
+            count += r - l   # a[l] влезает в пару с КАЖДЫМ из a[l+1..r]
+            l += 1
+        else:
+            r -= 1           # a[r] не влезает даже с самым коротким: выбросить
+    return count
+
+d = [30, 15, 20, 45, 10]
+print(count_pairs_fit(d, 40))
+
+# проверка перебором O(n²) — так тестируют «умные» решения
+brute = sum(1 for i in range(len(d)) for j in range(i + 1, len(d)) if d[i] + d[j] &lt;= 40)
+print(brute)
+</pre>
+  <p>Почему это верно. Массив отсортирован. Если <code>a[l] + a[r] &lt;= window</code>, то и <code>a[l] + a[k]</code> для любого <code>k</code> между ними тоже не больше window: это <code>r − l</code> пар сразу, и <code>a[l]</code> больше не нужен. Если сумма больше window, то <code>a[r]</code> с любым элементом не меньше <code>a[l]</code> тоже не влезет: выбрасываем <code>a[r]</code>. На каждом шаге выбрасывается один элемент, значит шагов не больше n. Итого O(n log n) на сортировку и O(n) на проход.</p>
+  <div class="callout tip"><span class="ct">Как придумывать такие решения</span>
+    <p>Нарисуй таблицу n×n всех пар (i, j). Каждый шаг двух указателей вычёркивает целую строку или столбец этой таблицы. Если ты можешь доказать, что в вычеркнутой строке нет ответа, алгоритм корректен. Это и есть «инвариант»: ответ, если он есть, всегда лежит внутри <code>[l, r]</code>.</p>
+  </div>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+<pre data-lang="text">int l = 0, r = a.length - 1;
+while (l &lt; r) {
+    if (a[l] + a[r] &lt;= window) { count += r - l; l++; }
+    else r--;
+}</pre>
+    <p>Логика та же. Разница в мелочах: в Python нет <code>l++</code>, а сумма двух <code>int</code> не переполняется. В Java <code>a[l] + a[r]</code> для чисел около 2·10⁹ уходит в минус, и сравнение ломается — на LeetCode это частая причина Wrong Answer у Java-решений.</p>
+  </div>
+
+  <h2 id="t3">3. Попутные указатели (fast / slow)</h2>
+  <p>Оба указателя идут слева направо, но с разной скоростью. Быстрый (<code>r</code>) читает каждый элемент, медленный (<code>w</code>) показывает, куда писать. Так фильтруют массив <b>на месте</b>, без второго списка.</p>
+<pre data-run>
+def dedup_sorted(a):
+    """Убирает повторы из отсортированного списка на месте. Возвращает новую длину."""
+    if not a:
+        return 0
+    w = 1                        # a[0] уже в ответе
+    for r in range(1, len(a)):
+        if a[r] != a[w - 1]:     # новое значение — пишем его на место w
+            a[w] = a[r]
+            w += 1
+    return w
+
+a = [1, 1, 2, 3, 3, 3, 4, 5, 5]
+k = dedup_sorted(a)
+print(k, a[:k])
+print(a)                         # хвост после k — «мусор», его просто не читают
+</pre>
+  <p>Тот же приём нужен, когда из списка слотов на день надо выкинуть занятые, не создавая новый список: <code>r</code> идёт по всем слотам, <code>w</code> собирает свободные в начало.</p>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p>Удалять элементы из списка <b>во время</b> прохода по нему: <code>for x in a: if ...: a.remove(x)</code>. Индексы съезжают, часть элементов пропускается, а каждый <code>remove</code> ещё и стоит O(n). Либо попутные указатели, либо новый список через генератор: <code>a = [x for x in a if ...]</code>.</p>
+  </div>
+
+  <h2 id="t4">4. Два указателя по двум спискам: слияние и пересечение</h2>
+  <p>Указатели могут идти по <b>разным</b> отсортированным спискам. Так работает слияние в merge sort (ALG 6), и так же ищутся общие свободные окна двух расписаний. На каждом шаге сдвигаем тот указатель, чей интервал заканчивается раньше: он уже ни с чем дальше не пересечётся.</p>
+<pre data-run>
+def intersect(a, b):
+    """Пересечение двух отсортированных списков непересекающихся интервалов [start, end)."""
+    i = j = 0
+    res = []
+    while i &lt; len(a) and j &lt; len(b):
+        start = max(a[i][0], b[j][0])
+        end = min(a[i][1], b[j][1])
+        if start &lt; end:
+            res.append((start, end))
+        if a[i][1] &lt; b[j][1]:    # чей интервал кончился раньше — того и двигаем
+            i += 1
+        else:
+            j += 1
+    return res
+
+def hm(m):
+    return f"{m // 60:02d}:{m % 60:02d}"
+
+therapist = [(540, 600), (660, 780), (840, 1020)]   # свободен у терапевта
+lab_room = [(570, 690), (720, 900)]                  # свободна процедурная
+for s, e in intersect(therapist, lab_room):
+    print(hm(s), "-", hm(e))
+</pre>
+  <p>Сложность O(n + m): каждый шаг продвигает хотя бы один указатель. Помнишь условие пересечения интервалов из PY 1: <code>a &lt; d and c &lt; b</code>? Здесь оно записано как <code>max(starts) &lt; min(ends)</code> — это то же самое.</p>
+  <div class="callout diploma"><span class="ct">Где это в дипломе</span>
+    <p>Маршрут пациента (4.4): «анализ крови утром, результат через 1 день, потом эндокринолог». Чтобы «по возможности объединять шаги в одной клинике в один день», нужно пересекать свободные окна двух врачей одной клиники — ровно эта функция. В проекте урока ты напишешь её сам как <code>common_free</code>.</p>
+  </div>
+
+  <h2 id="t5">5. Скользящее окно фиксированной длины</h2>
+  <p>Нужно что-то посчитать для каждого отрезка длины <code>k</code>: максимум суммы, количество гласных, число разных врачей. Наивно — для каждого начала заново считать <code>sum(a[i:i+k])</code>, это O(n·k). Окно делает O(n): при сдвиге на один шаг в окно входит <code>a[r]</code> и выходит <code>a[r − k]</code>.</p>
+<pre data-run>
+loads = [12, 15, 9, 18, 20, 7, 0, 14, 16, 19, 21, 11, 8, 0]   # записи по дням
+
+def busiest(loads, k):
+    window = sum(loads[:k])          # первое окно считаем честно
+    best, best_start = window, 0
+    for r in range(k, len(loads)):
+        window += loads[r] - loads[r - k]   # +вошедший, −вышедший
+        if window &gt; best:
+            best, best_start = window, r - k + 1
+    return best_start, best
+
+start, total = busiest(loads, 3)
+print(f"дни {start}..{start + 2}: {total} записей")
+print(f"неделя: {busiest(loads, 7)}")
+</pre>
+  <div class="callout bug"><span class="ct">Срез — это копия</span>
+    <p><code>sum(loads[i:i + k])</code> в цикле выглядит коротко, но каждый срез создаёт новый список из k элементов. Получается O(n·k), а не O(n). В Java такого соблазна не было: <code>Arrays.copyOfRange</code> писать долго, поэтому окно считали вручную. В Python следи за срезами внутри циклов.</p>
+  </div>
+
+  <h2 id="t6">6. Окно переменной длины: шаблон</h2>
+  <p>Ищем самый длинный (или самый короткий) отрезок, удовлетворяющий условию. Шаблон один на все задачи:</p>
+<pre data-lang="text">l = 0
+for r in range(n):
+    добавить a[r] в состояние окна
+    while окно «сломано»:
+        убрать a[l] из состояния
+        l += 1
+    обновить ответ по окну [l, r]</pre>
+  <p>«Состояние окна» — это сумма, <code>set</code> символов или словарь счётчиков (ALG 3). Пример: самый длинный период дней подряд, за который у врача было не больше <code>limit</code> записей (например, чтобы предложить ему отпуск с минимальным числом переносов).</p>
+<pre data-run>
+def longest_light_period(loads, limit):
+    l = total = 0
+    best = (0, 0, -1)                 # (длина, первый день, последний день)
+    for r, x in enumerate(loads):
+        total += x                    # расширяем окно вправо
+        while total &gt; limit:          # окно сломано — сжимаем слева
+            total -= loads[l]
+            l += 1
+        if r - l + 1 &gt; best[0]:
+            best = (r - l + 1, l, r)
+    return best
+
+loads = [12, 15, 9, 18, 20, 7, 0, 14, 16, 19, 21, 11, 8, 0]
+print(longest_light_period(loads, 40))
+print(longest_light_period(loads, 5))
+</pre>
+  <div class="callout warn"><span class="ct">Когда окно не работает</span>
+    <p>Шаблон опирается на <b>монотонность</b>: если окно сломано, то любое окно, которое его содержит, тоже сломано. С неотрицательными числами и условием «сумма ≤ limit» это так. Если в массиве есть отрицательные числа, сумма при расширении может уменьшиться, и окно даёт неверный ответ. Тогда нужны префиксные суммы со словарём (задача 560 в ALG 3).</p>
+  </div>
+
+  <h2 id="t7">7. Почему окно работает за O(n), хотя внутри есть while</h2>
+  <p>Внутренний <code>while</code> пугает: кажется, что это O(n²). Но посмотри, что он делает: каждый раз сдвигает <code>l</code> вправо. <code>l</code> никогда не уменьшается и не может обогнать <code>r</code>, значит за <b>всё</b> время работы <code>while</code> выполнится не больше n раз суммарно. <code>r</code> делает n шагов, <code>l</code> делает не больше n шагов, итого O(2n) = O(n).</p>
+  <p>Такой подсчёт называется <b>амортизированным анализом</b>: оцениваем не худший случай одной итерации, а общую работу за весь алгоритм. Тот же аргумент встретится в ALG 4 у монотонного стека: каждый элемент один раз кладётся и один раз снимается.</p>
+  <div class="callout lecture"><span class="ct">Лекции</span>
+    <p>В DAA 3 «Asymptotic Analysis and Algorithmic Correctness» доказательство корректности шло через <b>инвариант цикла</b>: условие, которое верно до цикла, сохраняется каждой итерацией и в конце даёт ответ. Для окна инвариант такой: «после while окно <code>[l, r]</code> корректно и это самое длинное корректное окно, заканчивающееся в <code>r</code>».</p>
+  </div>
+
+  <h2 id="t8">8. Префиксные суммы</h2>
+  <p>Если массив не меняется, а запросов «сумма с l по r» много, посчитай один раз массив <code>P</code> длины n + 1: <code>P[0] = 0</code>, <code>P[i + 1] = P[i] + a[i]</code>. Тогда сумма <code>a[l..r]</code> включительно равна <code>P[r + 1] − P[l]</code>.</p>
+<pre data-run>
+from itertools import accumulate
+
+loads = [12, 15, 9, 18, 20, 7, 0, 14, 16, 19, 21, 11, 8, 0]
+P = [0] + list(accumulate(loads))     # то же, что цикл P[i+1] = P[i] + a[i]
+print(P)
+
+def range_sum(l, r):                  # включительно, O(1)
+    return P[r + 1] - P[l]
+
+print(range_sum(3, 9), sum(loads[3:10]))   # одно и то же
+print(range_sum(0, 13) == sum(loads))
+</pre>
+  <p>Лишний ноль в начале <code>P</code> — не украшение. Без него формула для <code>l = 0</code> требовала бы отдельного <code>if</code>. Это частый приём: добавить «пустой» элемент, чтобы убрать особый случай.</p>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+<pre data-lang="text">long[] p = new long[n + 1];
+for (int i = 0; i &lt; n; i++) p[i + 1] = p[i] + a[i];
+// sum(l..r) = p[r + 1] - p[l]</pre>
+    <p>В Java префиксы держат в <code>long</code>, потому что сумма 10⁵ чисел по 10⁹ не влезает в <code>int</code>. В Python об этом думать не нужно, а вместо цикла есть <code>itertools.accumulate</code>.</p>
+  </div>
+
+  <h2 id="t9">9. Обратная операция: разностный массив</h2>
+  <p>Префиксная сумма превращает «значения» в «накопленные суммы». Обратный ход тоже полезен: если нужно много раз прибавить +1 на отрезке, записываем <code>+1</code> в начало и <code>−1</code> после конца, а в конце один раз берём префиксные суммы. Так считают, сколько приёмов идёт одновременно в каждый час, то есть сколько нужно кабинетов.</p>
+<pre data-run>
+from itertools import accumulate
+
+visits = [(9, 12), (10, 11), (10, 13), (14, 16), (15, 17)]   # [начало, конец) в часах
+diff = [0] * 25
+for start, end in visits:
+    diff[start] += 1      # с этого часа на одного пациента больше
+    diff[end] -= 1        # с этого часа — на одного меньше
+busy = list(accumulate(diff))
+
+print({h: busy[h] for h in range(8, 18)})
+peak = max(busy)
+print("пик:", peak, "в", busy.index(peak), "ч")
+</pre>
+  <p>Каждый интервал обрабатывается за O(1) вместо O(длины), итого O(n + T), где T — число часов. Тот же приём (под названием sweep line, «заметающая прямая») пригодится в ALG 6 для сортировки событий начала и конца.</p>
+
+  <h2 id="t10">10. Префиксные суммы + словарь: анонс</h2>
+  <p>Вопрос «сколько отрезков с суммой ровно k» окно не решает, если числа бывают отрицательными. Но <code>sum(l..r) = P[r+1] − P[l] = k</code> означает <code>P[l] = P[r+1] − k</code>: для каждого правого конца нужно знать, сколько раз раньше встречался префикс <code>P[r+1] − k</code>. «Сколько раз встречалось значение» — это словарь-счётчик. Эту связку разберём в ALG 3 (задача LeetCode 560).</p>
+
+  <h2 id="t11">11. Как выбрать приём по условию</h2>
+  <div class="table-wrap"><table>
+    <tr><th>В условии</th><th>Скорее всего</th></tr>
+    <tr><td>Массив отсортирован, найти пару / тройку с суммой</td><td>Встречные указатели (для тройки — цикл по первому + два указателя, O(n²))</td></tr>
+    <tr><td>«На месте», «O(1) дополнительной памяти», удалить / сдвинуть элементы</td><td>Попутные указатели</td></tr>
+    <tr><td>Два отсортированных списка / расписания</td><td>Два указателя по двум спискам</td></tr>
+    <tr><td>«Подмассив / подстрока длины k»</td><td>Окно фиксированной длины</td></tr>
+    <tr><td>«Самая длинная / короткая подстрока, такая что…», числа неотрицательные</td><td>Окно переменной длины</td></tr>
+    <tr><td>Много запросов суммы на отрезке, массив не меняется</td><td>Префиксные суммы</td></tr>
+    <tr><td>Много прибавлений на отрезках, потом один проход</td><td>Разностный массив</td></tr>
+    <tr><td>Подмассивы с суммой ровно k, есть отрицательные</td><td>Префиксные суммы + словарь (ALG 3)</td></tr>
+    <tr><td>Для каждого элемента нужно «лучшее слева» или «лучшее справа»</td><td>Префиксный / суффиксный минимум или максимум (раздел 15)</td></tr>
+    <tr><td>Нужны <b>уникальные</b> пары или тройки из массива с повторами</td><td>Сортировка + пропуск одинаковых (раздел 14)</td></tr>
+  </table></div>
+
+  <h2 id="t12">12. Задачи «на месте»: <code>-&gt; None</code> и <code>nums[:]</code></h2>
+  <p>Как устроена заготовка LeetCode, разобрано в <a href="01-big-o.html#theory:t14">ALG 1, раздел 14</a>. Здесь новое: в задачах «на месте» сигнатура заканчивается на <code>-&gt; None</code>, а в условии написано «Do not return anything, modify nums in-place instead». LeetCode после вызова сам смотрит на <b>тот же</b> список, который передал тебе. Если ты построил новый список, проверка его не увидит.</p>
+<pre data-run>
+def drop_cancelled_wrong(slots):
+    slots = [s for s in slots if s != "X"]     # имя slots теперь смотрит на НОВЫЙ список,
+                                               # а список снаружи остался прежним
+
+def drop_cancelled_slice(slots):
+    slots[:] = [s for s in slots if s != "X"]  # заменили СОДЕРЖИМОЕ того же самого списка
+
+day = ["09:00", "X", "09:40", "X", "10:20"]
+drop_cancelled_wrong(day)
+print(day)        # ['09:00', 'X', '09:40', 'X', '10:20'] — не изменился
+drop_cancelled_slice(day)
+print(day)        # ['09:00', '09:40', '10:20']
+</pre>
+  <p>Это те же «ярлыки и объекты» из PY 1: присваивание <code>slots = …</code> перевешивает ярлык, а <code>slots[:] = …</code>, <code>slots[i] = …</code>, <code>slots.append(…)</code> меняют сам объект.</p>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p>Так же: <code>arr = new int[5]</code> внутри метода не меняет массив вызывающего, а <code>arr[i] = 0</code> меняет. Python здесь ведёт себя как Java со ссылками на объекты.</p>
+  </div>
+  <div class="callout bug"><span class="ct">nums[:] — это не O(1) памяти</span>
+    <p><code>nums[:] = [x for x in nums if …]</code> сначала строит временный список на n элементов. Для первой версии решения сойдёт, но follow-up «O(1) extra memory» требует попутных указателей из раздела 3: читать и писать в одном и том же списке.</p>
+  </div>
+  <p>Ещё один вариант: функция меняет список на месте <b>и</b> возвращает число k, а LeetCode проверяет первые k элементов (как в примере <code>dedup_sorted</code> из раздела 3). Что вернуть в задачах этого урока:</p>
+  <table>
+    <tr><th>Задача</th><th>Что вернуть</th></tr>
+    <tr><td>125</td><td><code>bool</code></td></tr>
+    <tr><td>283</td><td>ничего (<code>None</code>); изменить <code>nums</code> на месте</td></tr>
+    <tr><td>167</td><td>список из двух индексов, <b>считая с 1</b></td></tr>
+    <tr><td>15</td><td>список списков <code>[[a, b, c], …]</code>, порядок троек не важен, повторяющихся троек быть не должно</td></tr>
+    <tr><td>724</td><td>индекс или <code>-1</code>, если такого нет</td></tr>
+    <tr><td>11, 121, 1456, 3, 42</td><td>одно число</td></tr>
+    <tr><td>209</td><td>длину или <code>0</code>, если подходящего подмассива нет (раздел 16)</td></tr>
+    <tr><td>76</td><td>подстроку или <code>""</code></td></tr>
+  </table>
+
+  <h2 id="t13">13. Указатели с пропуском: внутренние while</h2>
+  <p>Иногда указатель должен перешагнуть элементы, которые в сравнении не участвуют: пробелы, знаки, нули. Каркас такой: внешний цикл двигает указатели, а перед сравнением каждый указатель внутренним <code>while</code> пропускает «лишнее», <b>не выходя за границу</b>.</p>
+  <p>Пример на другой задаче: равны ли два номера телефона, если не считать пробелов и дефисов. Указатели идут по <b>двум</b> строкам в одну сторону, новых строк не создаём.</p>
+<pre data-run>
+def same_ignoring(a, b, skip=" -"):
+    i = j = 0
+    while True:
+        while i &lt; len(a) and a[i] in skip:   # пропустить лишнее в a
+            i += 1
+        while j &lt; len(b) and b[j] in skip:   # и в b
+            j += 1
+        if i == len(a) or j == len(b):       # хотя бы одна строка кончилась
+            return i == len(a) and j == len(b)
+        if a[i].lower() != b[j].lower():
+            return False
+        i += 1
+        j += 1
+
+print(same_ignoring("8 701-555 12 34", "87015551234"))   # True
+print(same_ignoring("AB-12", "ab 12"))                  # True
+print(same_ignoring("AB-12", "ab 13"))                  # False
+print(same_ignoring("AB-12 ", "AB-12-3"))               # False
+</pre>
+  <p>Чтобы решить, что «лишнее», пригодятся методы строки. Они работают и для одного символа, и для кириллицы:</p>
+<pre data-run>
+for ch in ["a", "Я", "7", " ", ",", "_"]:
+    print(repr(ch), ch.isalnum(), ch.isalpha(), ch.isdigit())
+# isalnum — буква или цифра, isalpha — буква, isdigit — цифра
+</pre>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p>Внутренний <code>while a[i] in skip:</code> без проверки <code>i &lt; len(a)</code>. На строке из одних пробелов указатель уйдёт за конец, и будет <code>IndexError</code>. Во встречных указателях то же самое: внутренний цикл пишут как <code>while l &lt; r and …</code>.</p>
+  </div>
+  <div class="callout tip"><span class="ct">Где ещё встречается</span>
+    <p>Сравнение ИИН и телефонов из формы записи, где пользователь ставит пробелы как хочет; разбор строк с разделителями; сравнение версий «1.02» и «1.2».</p>
+  </div>
+
+  <h2 id="t14">14. Пропуск одинаковых в отсортированном массиве</h2>
+  <p>После сортировки одинаковые значения стоят рядом. Это позволяет обработать каждое значение <b>один раз</b>, а не столько раз, сколько оно повторяется. Две идиомы:</p>
+<pre data-run>
+durations = sorted([20, 15, 20, 30, 15, 20, 45])
+print(durations)                       # [15, 15, 20, 20, 20, 30, 45]
+
+# (а) пройти серию одинаковых целиком и прыгнуть за неё
+i = 0
+while i &lt; len(durations):
+    j = i
+    while j &lt; len(durations) and durations[j] == durations[i]:
+        j += 1
+    print(durations[i], "мин ×", j - i)   # серия — это durations[i:j]
+    i = j
+
+# (б) в обычном for пропустить значение, которое уже было
+for i in range(len(durations)):
+    if i &gt; 0 and durations[i] == durations[i - 1]:
+        continue
+    print("уникальная:", durations[i])
+</pre>
+<pre class="out" data-label="трассировка идиомы (а)">
+i    j после while    серия              печать
+0    2                [15, 15]           15 мин × 2
+2    5                [20, 20, 20]       20 мин × 3
+5    6                [30]               30 мин × 1
+6    7                [45]               45 мин × 1
+7    —                цикл закончился
+</pre>
+  <div class="callout bug"><span class="ct">Тихая ошибка</span>
+    <p>Без <code>i &gt; 0</code> в идиоме (б) при <code>i = 0</code> сравнится <code>durations[0]</code> с <code>durations[-1]</code>, то есть с <b>последним</b> элементом. Python не упадёт: отрицательный индекс законный. Если первый и последний элементы равны (все значения одинаковые), первое значение молча пропустится.</p>
+  </div>
+  <p>Каркас для «уникальных троек» словами: отсортировать; внешний цикл по первому элементу пропускает повторы идиомой (б); внутри — встречные указатели из раздела 2 по остатку массива; после найденного ответа указатель сдвигается за все свои повторы идиомой (а).</p>
+  <div class="callout tip"><span class="ct">Где ещё встречается</span>
+    <p>Сжатие строк «aaabb» → «a3b2», группировка отсортированных записей по дню без словаря, удаление дублей из выдачи слотов.</p>
+  </div>
+
+  <h2 id="t15">15. Префиксный максимум и минимум, суффиксы</h2>
+  <p>В префиксной сумме (раздел 8) каждый следующий элемент — «предыдущий + текущий». Вместо <code>+</code> можно взять <code>max</code> или <code>min</code>, и получится «лучшее значение до текущего дня включительно». Тот же проход справа налево даёт <b>суффикс</b>: лучшее значение от текущего дня до конца.</p>
+<pre data-run>
+from itertools import accumulate
+
+temps = [3, 7, 5, 9, 2, 9, 4]
+
+best_before = []                 # максимум среди дней 0..i
+cur = float("-inf")
+for t in temps:
+    cur = max(cur, t)
+    best_before.append(cur)
+print(best_before)               # [3, 7, 7, 9, 9, 9, 9]
+print(list(accumulate(temps, max)) == best_before)   # True: то же одной строкой
+
+best_after = [0] * len(temps)    # максимум среди дней i..n-1
+cur = float("-inf")
+for i in range(len(temps) - 1, -1, -1):              # справа налево
+    cur = max(cur, temps[i])
+    best_after[i] = cur
+print(best_after)                # [9, 9, 9, 9, 9, 9, 4]
+
+# день-рекорд: теплее всех дней ДО него
+records = [i for i, t in enumerate(temps) if i == 0 or t &gt; best_before[i - 1]]
+print("дни-рекорды:", records)   # [0, 1, 3]
+</pre>
+  <div id="viz-prefmax"></div>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p><code>max(temps[:i])</code> внутри цикла. Это O(n²): каждый срез копирует и проходит до n элементов. А при <code>i = 0</code> срез пустой, и <code>max</code> бросит <code>ValueError</code>. Держи «лучшее на сейчас» в одной переменной и обновляй на ходу.</p>
+  </div>
+  <div class="callout tip"><span class="ct">Где ещё встречается</span>
+    <p>«Самая низкая цена до сегодняшнего дня», «самый высокий столбик слева и справа», произведения всех элементов слева и справа (LeetCode 238). В дипломе: самый ранний свободный слот среди врачей, просмотренных до текущего.</p>
+  </div>
+
+  <h2 id="t16">16. Окно: самое короткое и «ответа нет»</h2>
+  <p>У окна переменной длины (раздел 6) два зеркальных варианта. Разница только в том, <b>где обновлять ответ</b>:</p>
+  <div class="compare">
+    <div><div class="lbl">Самое длинное «хорошее» окно</div>
+<pre data-lang="text">for r in range(n):
+    добавить a[r]
+    while окно плохое:
+        убрать a[l]; l += 1
+    ответ = max(ответ, r - l + 1)   # после while: окно снова хорошее</pre></div>
+    <div><div class="lbl">Самое короткое «хорошее» окно</div>
+<pre data-lang="text">for r in range(n):
+    добавить a[r]
+    while окно хорошее:
+        ответ = min(ответ, r - l + 1)   # внутри while: пока хорошее, пробуем короче
+        убрать a[l]; l += 1</pre></div>
+  </div>
+  <p>Для «самого короткого» ответ начинают с бесконечности: любое найденное окно будет короче. Если окно так и не нашлось, бесконечность нужно превратить в то, что просит условие:</p>
+<pre data-run>
+best = float("inf")
+for length in []:                 # ни одного подходящего окна не нашлось
+    best = min(best, length)
+print(best, 0 if best == float("inf") else best)     # inf 0
+print(min(7, float("inf")), float("inf") &gt; 10**18)    # 7 True
+</pre>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p>Вернуть <code>inf</code>. Сигнатура обещает <code>int</code>, а <code>float("inf")</code> — это float, будет Wrong Answer. Вторая ошибка — обновлять ответ после <code>while</code> в варианте «самое короткое»: в этот момент окно уже стало плохим.</p>
+  </div>
+
+  <h2 id="t-sandbox">Песочница</h2>
+  <p>Допиши функцию: сколько дней подряд максимум врач работал без выходных (выходной — 0 записей). Это окно переменной длины, где «сломано» — значит, в окне есть ноль. Подумай, нужно ли здесь вообще хранить <code>l</code>.</p>
+  <div class="sandbox">
+    <textarea class="code-edit">
+def longest_work_streak(loads):
+    best = 0
+    # твой код: один проход, O(n)
+    return best
+
+print(longest_work_streak([12, 15, 9, 18, 20, 7, 0, 14, 16, 19, 21, 11, 8, 0]))  # ждём 6
+print(longest_work_streak([0, 0]))                                                # ждём 0
+    </textarea>
+  </div>
+</section>
+
+<!-- ============================ ПРАКТИКА ============================ -->
+<section data-tab="practice" data-title="Практика">
+  <h2>Перед задачами</h2>
+  <p>Как устроена заготовка <code>class Solution</code> и как проверять решение у себя, разобрано в <a href="01-big-o.html#theory:t14">ALG 1, раздел 14</a>. Что именно вернуть в каждой задаче этого урока, — таблица в <a href="#theory:t12">разделе 12</a>.</p>
+  <table>
+    <tr><th>Задачи</th><th>Что перечитать</th><th>Главный приём</th></tr>
+    <tr><td>125</td><td><a href="#theory:t2">2</a>, <a href="#theory:t13">13</a></td><td>встречные указатели, внутренний while с пропуском и проверкой границы</td></tr>
+    <tr><td>283</td><td><a href="#theory:t3">3</a>, <a href="#theory:t12">12</a></td><td>попутные указатели, изменение списка на месте</td></tr>
+    <tr><td>167, 11</td><td><a href="#theory:t2">2</a></td><td>встречные указатели: какой указатель точно можно сдвинуть, не потеряв ответ</td></tr>
+    <tr><td>15</td><td><a href="#theory:t2">2</a>, <a href="#theory:t14">14</a></td><td>цикл по первому элементу + встречные указатели, пропуск одинаковых</td></tr>
+    <tr><td>724</td><td><a href="#theory:t8">8</a></td><td>префиксная сумма в одной переменной</td></tr>
+    <tr><td>121</td><td><a href="#theory:t15">15</a></td><td>префиксный минимум</td></tr>
+    <tr><td>1456</td><td><a href="#theory:t5">5</a></td><td>окно фиксированной длины: +вошедший, −вышедший</td></tr>
+    <tr><td>3</td><td><a href="#theory:t6">6</a>, <a href="#theory:t7">7</a></td><td>окно переменной длины, состояние — <code>set</code></td></tr>
+    <tr><td>209</td><td><a href="#theory:t6">6</a>, <a href="#theory:t16">16</a></td><td>самое короткое окно, ответ внутри while, старт с бесконечности</td></tr>
+    <tr><td>42 ★</td><td><a href="#theory:t15">15</a>, <a href="#theory:t2">2</a></td><td>префиксный и суффиксный максимум; потом — два указателя</td></tr>
+    <tr><td>76 ★</td><td><a href="#theory:t16">16</a>, <a href="03-hesh-tablicy.html#theory:t9">ALG 3, раздел 9</a></td><td>самое короткое окно, состояние — словарь счётчиков</td></tr>
+    <tr><td>Проект</td><td><a href="#theory:t4">4</a>, <a href="#theory:t5">5</a>, <a href="#theory:t8">8</a></td><td>два указателя по двум спискам, окно, префиксные суммы</td></tr>
+  </table>
+
+  <h2>Задачи LeetCode</h2>
+  <p>Сдавай на <b>leetcode.com</b> на <b>Python3</b>. Галочка — только после Accepted. Код храни в <code>practice/algo-02/lc_0167.py</code> и т.д. Перед кодом напиши комментарием приём и ожидаемую сложность, после Accepted сверь с разбором.</p>
+  <div class="callout warn"><span class="ct">Правило</span>
+    <p>15 минут сам, потом первая подсказка, ещё 10 минут, потом вторая. «Разбор сложности» открывай после Accepted, чтобы проверить себя. Если задача решена с чужим кодом, галочку не ставь и вернись к ней через 2 дня.</p>
+  </div>
+
+  <h3>Встречные и попутные указатели</h3>
+  <div class="tasks">
+    <div class="task" data-id="lc-125">
+      <a class="task-title" href="https://leetcode.com/problems/valid-palindrome/" target="_blank" rel="noopener">LeetCode 125 · Valid Palindrome</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Является ли строка палиндромом, если учитывать только буквы и цифры и не различать регистр. <a class="theory-link" href="#theory:t2">Теория: раздел 2</a> · <a class="theory-link" href="#theory:t13">Теория: раздел 13</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Можно сначала собрать «чистую» строку и сравнить с разворотом. Это O(n) памяти. Получится ли без новой строки?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Встречные указатели. Пока <code>s[l]</code> не буква и не цифра (<code>str.isalnum()</code>), двигай <code>l</code>; так же с <code>r</code>. Сравнивай <code>.lower()</code>. Не забудь условие <code>l &lt; r</code> во внутренних циклах.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Время O(n), память O(1) в версии с указателями.</div></details>
+    </div>
+    <div class="task" data-id="lc-283">
+      <a class="task-title" href="https://leetcode.com/problems/move-zeroes/" target="_blank" rel="noopener">LeetCode 283 · Move Zeroes</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Сдвинуть все нули в конец, сохранив порядок остальных элементов. На месте. <a class="theory-link" href="#theory:t3">Теория: раздел 3</a> · <a class="theory-link" href="#theory:t12">Теория: раздел 12</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Посмотри ещё раз визуализацию 2 (дубли). Чем «не ноль» похож на «новое значение»?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Попутные указатели: <code>w</code> — куда писать следующий ненулевой. После прохода заполни хвост нулями. Или вместо записи делай обмен <code>a[w], a[r] = a[r], a[w]</code> — тогда хвост заполнится сам.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Время O(n), память O(1).</div></details>
+    </div>
+    <div class="task" data-id="lc-167">
+      <a class="task-title" href="https://leetcode.com/problems/two-sum-ii-input-array-is-sorted/" target="_blank" rel="noopener">LeetCode 167 · Two Sum II - Input Array Is Sorted</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>В отсортированном массиве найти два числа с заданной суммой, вернуть их индексы, начиная с 1. <a class="theory-link" href="#theory:t2">Теория: раздел 2</a> · <a class="theory-link" href="#theory:t12">Теория: раздел 12</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Ты видел этот алгоритм в визуализации 1. Закрой её и напиши по памяти.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Сумма мала — двигаем левый, велика — правый. Индексы в ответе на 1 больше питоновских.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Время O(n), память O(1). Решение со словарём (как в Two Sum) тоже O(n), но тратит O(n) памяти и не использует отсортированность.</div></details>
+    </div>
+    <div class="task" data-id="lc-11">
+      <a class="task-title" href="https://leetcode.com/problems/container-with-most-water/" target="_blank" rel="noopener">LeetCode 11 · Container With Most Water</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Из вертикальных отрезков выбрать два, которые вместе с осью образуют сосуд с наибольшим объёмом воды. <a class="theory-link" href="#theory:t2">Теория: раздел 2</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Объём = ширина × меньшая из двух высот. Начни с самой широкой пары (крайние отрезки). Какой из двух указателей бессмысленно оставлять на месте?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Двигай указатель с <b>меньшей</b> высотой. Если сдвинуть больший, ширина уменьшится, а минимум высот не вырастет, то есть объём точно не увеличится. Это и есть доказательство, что ответ не теряется.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Время O(n), память O(1). Перебор O(n²) на LeetCode не проходит по времени.</div></details>
+    </div>
+    <div class="task" data-id="lc-15">
+      <a class="task-title" href="https://leetcode.com/problems/3sum/" target="_blank" rel="noopener">LeetCode 15 · 3Sum</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Найти все уникальные тройки чисел с суммой 0. <a class="theory-link" href="#theory:t2">Теория: раздел 2</a> · <a class="theory-link" href="#theory:t14">Теория: раздел 14</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Зафиксируй первое число тройки. Что тогда остаётся решить для двух остальных?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Отсортируй массив. Для каждого <code>i</code> запусти встречные указатели на <code>i+1..n-1</code> с целью <code>-a[i]</code>. Самое сложное — дубли: пропускай одинаковые <code>a[i]</code> и после найденной тройки сдвигай <code>l</code>, пока значение повторяется.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Время O(n²): n запусков по O(n). Сортировка O(n log n) на этом фоне не важна. Память O(1) не считая ответа (sort на месте).</div></details>
+    </div>
+  </div>
+
+  <h3>Префиксные суммы</h3>
+  <div class="tasks">
+    <div class="task" data-id="lc-724">
+      <a class="task-title" href="https://leetcode.com/problems/find-pivot-index/" target="_blank" rel="noopener">LeetCode 724 · Find Pivot Index</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Найти самый левый индекс, у которого сумма слева равна сумме справа. <a class="theory-link" href="#theory:t8">Теория: раздел 8</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Если знаешь общую сумму и сумму слева от <code>i</code>, чему равна сумма справа?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div><code>right = total - left - a[i]</code>. Достаточно одной переменной <code>left</code>, которую обновляешь на ходу: целый массив P не нужен.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Время O(n), память O(1).</div></details>
+    </div>
+    <div class="task" data-id="lc-121">
+      <a class="task-title" href="https://leetcode.com/problems/best-time-to-buy-and-sell-stock/" target="_blank" rel="noopener">LeetCode 121 · Best Time to Buy and Sell Stock</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Купить в один день, продать в более поздний, максимизировать прибыль. <a class="theory-link" href="#theory:t15">Теория: раздел 15</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Если продаём в день <code>r</code>, в какой день выгоднее всего было купить?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Храни «префиксный минимум» — минимум цены на <code>[0..r-1]</code>. Это та же идея, что префиксная сумма, только с <code>min</code> вместо <code>+</code>.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Время O(n), память O(1).</div></details>
+    </div>
+  </div>
+
+  <h3>Скользящее окно</h3>
+  <div class="tasks">
+    <div class="task" data-id="lc-1456">
+      <a class="task-title" href="https://leetcode.com/problems/maximum-number-of-vowels-in-a-substring-of-given-length/" target="_blank" rel="noopener">LeetCode 1456 · Maximum Number of Vowels in a Substring of Given Length</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Максимальное число гласных среди всех подстрок длины k. <a class="theory-link" href="#theory:t5">Теория: раздел 5</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Длина окна фиксирована. Что меняется в счётчике гласных, когда окно сдвигается на один символ?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Посчитай гласные в первом окне, дальше <code>+1</code>, если вошла гласная, и <code>-1</code>, если вышла. Гласные удобно держать в <code>set("aeiou")</code>: проверка <code>in</code> за O(1).</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Время O(n), память O(1). Вариант с подсчётом в каждом срезе — O(n·k) и на больших k получает Time Limit.</div></details>
+    </div>
+    <div class="task" data-id="lc-3">
+      <a class="task-title" href="https://leetcode.com/problems/longest-substring-without-repeating-characters/" target="_blank" rel="noopener">LeetCode 3 · Longest Substring Without Repeating Characters</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Длина самой длинной подстроки без повторяющихся символов. <a class="theory-link" href="#theory:t6">Теория: раздел 6</a> · <a class="theory-link" href="#theory:t7">Теория: раздел 7</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Это визуализация 3. Напиши решение по шаблону окна: что является «состоянием окна» и когда оно «сломано»?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Состояние — <code>set</code> символов окна. Улучшение: вместо <code>set</code> храни словарь «символ → последний индекс» и прыгай <code>l</code> сразу за предыдущее вхождение, но только если оно внутри окна (<code>l = max(l, last[ch] + 1)</code>).</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Время O(n) (амортизированно), память O(min(n, размер алфавита)).</div></details>
+    </div>
+    <div class="task" data-id="lc-209">
+      <a class="task-title" href="https://leetcode.com/problems/minimum-size-subarray-sum/" target="_blank" rel="noopener">LeetCode 209 · Minimum Size Subarray Sum</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Длина самого короткого подмассива положительных чисел с суммой не меньше target. <a class="theory-link" href="#theory:t6">Теория: раздел 6</a> · <a class="theory-link" href="#theory:t16">Теория: раздел 16</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Чем эта задача «зеркальна» примеру <code>longest_light_period</code> из теории? Там ищем самое длинное окно, где сумма мала, здесь — самое короткое, где сумма велика.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Расширяй окно, пока сумма меньше target. Как только сумма ≥ target — обнови ответ и сжимай слева, <b>пока</b> условие держится. Ответ обновляется внутри while, а не после.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Время O(n), память O(1). Есть и решение O(n log n) через префиксные суммы и бинарный поиск — вернись к нему после ALG 5.</div></details>
+    </div>
+  </div>
+
+  <h3>Со звёздочкой</h3>
+  <div class="tasks">
+    <div class="task" data-id="lc-42">
+      <a class="task-title" href="https://leetcode.com/problems/trapping-rain-water/" target="_blank" rel="noopener">LeetCode 42 · Trapping Rain Water</a>
+      <span class="task-meta"><span class="lvl hard">Hard</span><span class="lvl hard">*</span></span>
+      <p>Сколько воды задержится между столбиками после дождя. <a class="theory-link" href="#theory:t15">Теория: раздел 15</a> · <a class="theory-link" href="#theory:t2">Теория: раздел 2</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Над столбиком <code>i</code> стоит <code>min(max слева, max справа) − h[i]</code> воды. Как посчитать «max слева» и «max справа» для всех i за O(n)?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Вариант 1: два массива префиксных и суффиксных максимумов, O(n) памяти. Вариант 2: встречные указатели с <code>left_max</code> и <code>right_max</code>; двигай ту сторону, где максимум меньше: для неё вода уже точно определена.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Время O(n). Память O(n) с массивами максимумов, O(1) с двумя указателями.</div></details>
+    </div>
+    <div class="task" data-id="lc-76">
+      <a class="task-title" href="https://leetcode.com/problems/minimum-window-substring/" target="_blank" rel="noopener">LeetCode 76 · Minimum Window Substring</a>
+      <span class="task-meta"><span class="lvl hard">Hard</span><span class="lvl hard">*</span></span>
+      <p>Самая короткая подстрока s, содержащая все символы t (с учётом повторов). <a class="theory-link" href="#theory:t16">Теория: раздел 16</a> · <a class="theory-link" href="03-hesh-tablicy.html#theory:t9">ALG 3: раздел 9</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Лучше решать после ALG 3: состояние окна — словарь счётчиков. Когда окно «хорошее» и как это проверять за O(1), а не сравнением двух словарей?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Держи <code>need</code> (сколько каждого символа нужно) и число <code>missing</code> — сколько символов t ещё не покрыто. Расширяй, пока <code>missing &gt; 0</code>; когда стало 0 — сжимай слева, обновляя ответ.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Время O(|s| + |t|), память O(размер алфавита).</div></details>
+    </div>
+  </div>
+
+  <div class="callout tip"><span class="ct">Если хочется ещё</span>
+    <p>LeetCode 26 · Remove Duplicates from Sorted Array (визуализация 2 как задача), LeetCode 643 · Maximum Average Subarray I (окно фиксированной длины), LeetCode 424 · Longest Repeating Character Replacement (окно + счётчики, после ALG 3), LeetCode 238 · Product of Array Except Self (префиксы и суффиксы произведений).</p>
+  </div>
+</section>
+
+<!-- ============================ ПРОЕКТ ============================ -->
+<section data-tab="project" data-title="Проект">
+  <h2>Алгоритм в дипломе: свободные окна врача и загрузка за период</h2>
+  <div class="mission">
+    <div class="mission-head">Задание ALG-02 <span class="pill">≈ 2 ч</span> <span class="pill">practice/algo-02/schedule_windows.py</span></div>
+    <div class="mission-body">
+      <p>Напиши модуль на чистом Python (без Django), который потом переедет в сервис подбора слотов. Время — в <b>минутах от полуночи</b>, интервалы полуоткрытые <code>[start, end)</code>, как в PY 1.</p>
+      <p>Что понадобится: <a class="theory-link" href="#theory:t4">Теория: раздел 4</a> (два указателя по двум спискам) · <a class="theory-link" href="#theory:t5">раздел 5</a> (окно фиксированной длины) · <a class="theory-link" href="#theory:t8">раздел 8</a> (префиксные суммы) · <a class="theory-link" href="01-big-o.html#theory:t21">ALG 1, раздел 21</a> (кортежи сортируются по первому полю, запуск pytest). В тесте <code>free_windows(busy, *DAY)</code> звёздочка раскладывает кортеж <code>DAY</code> на два аргумента (PY 3).</p>
+      <ol>
+        <li><code>free_windows(busy, day_start, day_end, min_len=1)</code> — свободные окна рабочего дня. <code>busy</code> — занятые интервалы (записи и перерыв) в <b>любом</b> порядке, они могут пересекаться, касаться и выходить за границы дня. Окна короче <code>min_len</code> не возвращаются.</li>
+        <li><code>common_free(a, b)</code> — общие свободные окна двух врачей. На входе два <b>отсортированных</b> списка непересекающихся окон. Решение — два указателя за O(n + m), без вложенных циклов.</li>
+        <li>Класс <code>LoadIndex</code>: создаётся из списка «записей по дням», метод <code>total(first, last)</code> возвращает сумму за дни <code>first..last</code> включительно за O(1), метод <code>busiest(k)</code> — <code>(первый_день, сумма)</code> самых загруженных k дней подряд скользящим окном (при равенстве — самый ранний).</li>
+      </ol>
+<pre data-label="practice/algo-02/schedule_windows.py">
+Interval = tuple[int, int]
+
+
+def free_windows(busy: list[Interval], day_start: int, day_end: int,
+                 min_len: int = 1) -&gt; list[Interval]:
+    """Свободные окна внутри [day_start, day_end) за вычетом busy."""
+    raise NotImplementedError
+
+
+def common_free(a: list[Interval], b: list[Interval]) -&gt; list[Interval]:
+    """Пересечение двух отсортированных списков окон. O(len(a) + len(b))."""
+    raise NotImplementedError
+
+
+class LoadIndex:
+    def __init__(self, per_day: list[int]) -&gt; None:
+        raise NotImplementedError
+
+    def total(self, first: int, last: int) -&gt; int:
+        """Сумма per_day[first..last] включительно за O(1)."""
+        raise NotImplementedError
+
+    def busiest(self, k: int) -&gt; tuple[int, int]:
+        """(первый день, сумма) самых загруженных k дней подряд."""
+        raise NotImplementedError
+</pre>
+<pre data-label="practice/algo-02/test_schedule_windows.py">
+import pytest
+from schedule_windows import free_windows, common_free, LoadIndex
+
+DAY = (540, 1080)  # 09:00-18:00
+
+
+def test_empty_day_is_one_window():
+    assert free_windows([], *DAY) == [(540, 1080)]
+
+
+def test_unsorted_overlapping_and_touching_busy():
+    busy = [(780, 840), (600, 660), (630, 700), (700, 720)]  # перерыв + записи
+    assert free_windows(busy, *DAY) == [(540, 600), (720, 780), (840, 1080)]
+
+
+def test_busy_outside_day_is_clipped():
+    assert free_windows([(480, 560), (1000, 1200)], *DAY) == [(560, 1000)]
+
+
+def test_min_len_filters_short_windows():
+    busy = [(560, 600), (610, 700)]
+    assert free_windows(busy, *DAY, min_len=20) == [(540, 560), (700, 1080)]
+
+
+def test_fully_busy_day():
+    assert free_windows([(500, 1100)], *DAY) == []
+
+
+def test_common_free():
+    therapist = [(540, 600), (660, 780), (840, 1020)]
+    lab_room = [(570, 690), (720, 900)]
+    assert common_free(therapist, lab_room) == [(570, 600), (660, 690), (720, 780), (840, 900)]
+
+
+def test_common_free_touching_is_not_overlap():
+    assert common_free([(540, 600)], [(600, 660)]) == []
+    assert common_free([], [(600, 660)]) == []
+
+
+LOADS = [12, 15, 9, 18, 20, 7, 0, 14, 16, 19, 21, 11, 8, 0]
+
+
+@pytest.mark.parametrize("first,last", [(0, 0), (3, 9), (0, 13), (13, 13), (5, 6)])
+def test_total_matches_naive_sum(first, last):
+    assert LoadIndex(LOADS).total(first, last) == sum(LOADS[first:last + 1])
+
+
+def test_busiest():
+    idx = LoadIndex(LOADS)
+    assert idx.busiest(3) == (8, 56)
+    assert idx.busiest(1) == (10, 21)
+    assert idx.busiest(14) == (0, sum(LOADS))
+
+
+def test_busiest_tie_returns_earliest():
+    assert LoadIndex([5, 5, 5, 5]).busiest(2) == (0, 10)
+</pre>
+      <h3>Критерии приёмки</h3>
+      <ul class="accept">
+        <li>Все тесты зелёные: <code>python -m pytest practice/algo-02 -q</code>.</li>
+        <li><code>free_windows</code> работает за O(n log n) (сортировка + один проход), без перебора минут дня.</li>
+        <li><code>common_free</code> — два указателя, в коде нет вложенного цикла по второму списку.</li>
+        <li><code>LoadIndex.total</code> не вызывает <code>sum</code> и не делает срезов: только обращение к заранее посчитанному массиву.</li>
+        <li><code>busiest</code> — окно фиксированной длины, без <code>sum(срез)</code> внутри цикла.</li>
+        <li>В докстринге каждой функции записана её сложность по времени и памяти.</li>
+      </ul>
+      <h3>Усложнение (по желанию)</h3>
+      <ul>
+        <li><code>max_concurrent(visits)</code> — максимум одновременно идущих приёмов (сколько кабинетов нужно) через разностный массив или сортировку событий начала и конца. Тест придумай сам: минимум три случая, включая касающиеся интервалы <code>(9, 10)</code> и <code>(10, 11)</code> — они не одновременные.</li>
+      </ul>
+      <details class="hint"><summary>С чего начать</summary><div>Для <code>free_windows</code>: отсортируй <code>busy</code> по началу и иди по нему, держа переменную <code>cursor</code> — «до какой минуты день уже обработан». Если очередной занятый интервал начинается после <code>cursor</code>, между ними окно. Потом сдвигай <code>cursor</code> на <code>max(cursor, end)</code>. Не забудь хвост дня после последнего интервала и обрезку по границам.</div></details>
+      <div class="task" data-id="project" style="margin-top:14px">
+        <span class="task-title">Проект сделан, ревью пройдено, замечания исправлены</span>
+        <p>Отмечай, только когда ИИ или одногруппник посмотрел код и ты исправил всё, что он нашёл.</p>
+      </div>
+      <p data-review="Свободные окна врача и загрузка за период (practice/algo-02/schedule_windows.py)"></p>
+    </div>
+  </div>
+
+  <div class="callout diploma"><span class="ct">Что дальше</span>
+    <p>В ALG 3 сгруппируешь записи по врачу и дню словарём, чтобы <code>free_windows</code> получала busy-интервалы одного врача за O(1). В ALG 6 разберём, почему сортировка интервалов стоит O(n log n), и напишем слияние пересекающихся интервалов. В BE 9 эти функции станут частью генерации слотов для <code>GET /api/v1/doctors/{id}/slots</code>, а <code>LoadIndex</code> — частью <code>GET /api/v1/analytics/summary</code>.</p>
+  </div>
+</section>
+
+</main>
+
+<script src="../assets/registry.js"></script>
+<script src="../assets/lab.js"></script>
+<script>
+Lab.init({ id: 'algo-02' });
+
+const LOADS = [12, 15, 9, 18, 20, 7, 0, 14, 16, 19, 21, 11, 8, 0];
+
+/* ---- 1. Two Sum II ---- */
+(function () {
+  const arr = [1, 3, 4, 6, 8, 11, 14, 17];
+  const total = arr.length * (arr.length - 1) / 2;
+  function build() {
+    const t = Math.round(+Lab.$('#ts-target').value || 0);
+    const steps = [];
+    let l = 0, r = arr.length - 1, found = false;
+    steps.push({ l, r, st: 'start', note: `Массив отсортирован. <code>L</code> на самом маленьком, <code>R</code> на самом большом. Ищем пару с суммой <b>${t}</b>.` });
+    while (l < r) {
+      const s = arr[l] + arr[r];
+      if (s === t) { steps.push({ l, r, st: 'ok', note: `${arr[l]} + ${arr[r]} = ${s}. Нашли. Ответ в формате LeetCode (с 1): <b>[${l + 1}, ${r + 1}]</b>.` }); found = true; break; }
+      if (s < t) {
+        steps.push({ l, r, st: 'lt', note: `${arr[l]} + ${arr[r]} = ${s} &lt; ${t}: мало. Даже с самым большим из оставшихся (${arr[r]}) число ${arr[l]} не добирает до ${t}, значит с остальными тем более. Выбрасываем ${arr[l]}: <b>L += 1</b>.` });
+        l++;
+      } else {
+        steps.push({ l, r, st: 'gt', note: `${arr[l]} + ${arr[r]} = ${s} &gt; ${t}: много. Даже с самым маленьким из оставшихся (${arr[l]}) число ${arr[r]} перебирает. Выбрасываем ${arr[r]}: <b>R -= 1</b>.` });
+        r--;
+      }
+    }
+    if (!found) steps.push({ l, r, st: 'none', note: `<code>L</code> и <code>R</code> встретились: пары с суммой ${t} нет. Мы это доказали, проверив всего ${steps.length - 1} пар из ${total}.` });
+    Lab.stepper('#viz-ts', steps.map((s, i) => ({
+      note: s.note,
+      render(stage) {
+        const marks = {}, labels = {};
+        arr.forEach((_, k) => { labels[k] = k; if (k < s.l || k > s.r) marks[k] = 'dim'; });
+        marks[s.l] = s.st === 'ok' ? 'ok' : s.st === 'lt' ? 'warn' : 'hl';
+        marks[s.r] = s.st === 'ok' ? 'ok' : s.st === 'gt' ? 'warn' : 'hl';
+        labels[s.l] = s.l === s.r ? 'L R' : 'L·' + s.l;
+        if (s.l !== s.r) labels[s.r] = 'R·' + s.r;
+        stage.innerHTML = `<div class="stage-col">${Lab.cells(arr, marks, { labels })}
+          <div class="stat-line">проверено пар: <b>${s.st === 'start' ? 0 : i}</b> · перебор проверил бы до <b>${total}</b></div></div>`;
+      },
+    })), { title: 'Two Sum II: L и R идут навстречу', sub: 'Серые элементы уже выброшены вместе со всеми своими парами.' });
+  }
+  Lab.$('#ts-go').addEventListener('click', build);
+  Lab.$('#ts-target').addEventListener('change', build);
+  build();
+})();
+
+/* ---- 2. Удаление дублей: w и r ---- */
+(function () {
+  const start = [1, 1, 2, 3, 3, 3, 4, 5, 5];
+  const a = start.slice();
+  const steps = [];
+  let w = 1;
+  steps.push({ a: a.slice(), w, r: -1, kind: 'start', note: '<code>a[0]</code> всегда остаётся. <code>w = 1</code>: следующий уникальный элемент запишем в ячейку 1.' });
+  for (let r = 1; r < a.length; r++) {
+    if (a[r] !== a[w - 1]) {
+      const old = a[w];
+      a[w] = a[r];
+      steps.push({ a: a.slice(), w, r, kind: 'write', note: `<code>a[r] = ${a[r]}</code> не равно последнему записанному <code>a[w-1] = ${a[w - 1]}</code>. Новое значение: пишем в <code>a[${w}]</code>${old !== a[w] ? ` (было ${old})` : ''} и <b>w += 1</b>.` });
+      w++;
+    } else {
+      steps.push({ a: a.slice(), w, r, kind: 'skip', note: `<code>a[r] = ${a[r]}</code> равно последнему записанному. Дубль: только <b>r += 1</b>, <code>w</code> стоит.` });
+    }
+  }
+  steps.push({ a: a.slice(), w, r: -1, kind: 'end', note: `Готово: первые <b>${w}</b> элементов — ответ <code>[${a.slice(0, w).join(', ')}]</code>. Хвост не важен. Один проход, O(n), без второго списка.` });
+  Lab.stepper('#viz-dedup', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      const marks = {}, labels = {};
+      s.a.forEach((_, k) => { labels[k] = k; if (k < (s.kind === 'write' ? s.w + 1 : s.w)) marks[k] = 'ok'; else if (s.kind === 'end') marks[k] = 'dim'; });
+      if (s.r >= 0) { marks[s.r] = s.kind === 'skip' ? 'warn' : (marks[s.r] || 'hl'); labels[s.r] = 'r·' + s.r; }
+      if (s.kind !== 'end') labels[s.w] = (s.w === s.r ? 'w r' : 'w·' + s.w);
+      if (s.kind === 'write') marks[s.w] = 'hl';
+      stage.innerHTML = `<div class="stage-col">${Lab.cells(s.a, marks, { labels })}
+        <div class="legend"><span><i style="background:var(--ok)"></i>готовая часть</span><span><i style="background:var(--accent)"></i>запись</span><span><i style="background:var(--warn)"></i>дубль</span></div></div>`;
+    },
+  })), { title: 'Попутные указатели: w пишет, r читает', sub: 'Массив <code>[1, 1, 2, 3, 3, 3, 4, 5, 5]</code>' });
+})();
+
+/* ---- 3. Окно переменной длины ---- */
+(function () {
+  function build() {
+    const s = (Lab.$('#lw-str').value || 'abcabcbb').slice(0, 16);
+    const chars = s.split('');
+    const steps = [];
+    const seen = new Set();
+    let l = 0, best = 0, bl = 0, br = -1;
+    const fmtSet = () => '{' + [...seen].join(', ') + '}';
+    steps.push({ l: 0, r: -1, bad: -1, bl, br, best, set: '{}', note: 'Пустое окно. <code>l = 0</code>, правый край будет расти на каждом шаге.' });
+    for (let r = 0; r < chars.length; r++) {
+      const ch = chars[r];
+      while (seen.has(ch)) {
+        steps.push({ l, r, bad: r, bl, br, best, set: fmtSet(), note: `Символ <code>'${Lab.esc(ch)}'</code> уже в окне. Окно сломано: убираем <code>s[l] = '${Lab.esc(chars[l])}'</code> и <b>l += 1</b>.` });
+        seen.delete(chars[l]); l++;
+      }
+      seen.add(ch);
+      let msg = `Добавили <code>'${Lab.esc(ch)}'</code>. Окно <code>s[${l}..${r}] = '${Lab.esc(s.slice(l, r + 1))}'</code>, длина ${r - l + 1}.`;
+      if (r - l + 1 > best) { best = r - l + 1; bl = l; br = r; msg += ' <b>Новый рекорд.</b>'; }
+      steps.push({ l, r, bad: -1, bl, br, best, set: fmtSet(), note: msg });
+    }
+    steps.push({ l, r: chars.length - 1, bad: -1, bl, br, best, set: fmtSet(), end: true, note: `Готово. Ответ <b>${best}</b>${best ? ` — подстрока <code>'${Lab.esc(s.slice(bl, br + 1))}'</code>` : ''}. <code>r</code> прошёл ${chars.length} шагов, <code>l</code> — ${l}: всего не больше 2n.` });
+    Lab.stepper('#viz-lw', steps.map(st => ({
+      note: st.note,
+      render(stage) {
+        const marks = {}, labels = {};
+        chars.forEach((_, k) => {
+          labels[k] = k;
+          if (k >= st.l && k <= st.r) marks[k] = 'hl';
+          else if (st.end && k >= st.bl && k <= st.br) marks[k] = 'ok';
+        });
+        if (st.bad >= 0) marks[st.bad] = 'warn';
+        if (st.r >= 0 && !st.end) { labels[st.l] = st.l === st.r ? 'l r' : 'l'; if (st.l !== st.r) labels[st.r] = 'r'; }
+        stage.innerHTML = `<div class="stage-col">${Lab.cells(chars, marks, { labels })}
+          <div class="stat-line">set окна = <b>${Lab.esc(st.set)}</b> · лучшее = <b>${st.best}</b>${st.best ? ` ('${Lab.esc(s.slice(st.bl, st.br + 1))}')` : ''}</div></div>`;
+      },
+    })), { title: 'Окно без повторов', sub: `Строка <code>${Lab.esc(s)}</code>` });
+  }
+  Lab.$('#lw-go').addEventListener('click', build);
+  Lab.$('#lw-str').addEventListener('change', build);
+  build();
+})();
+
+/* ---- 4. Окно фиксированной длины ---- */
+(function () {
+  function build() {
+    const k = +Lab.$('#fw-k').value;
+    Lab.$('#fw-k-v').textContent = k;
+    const a = LOADS;
+    let win = 0;
+    for (let i = 0; i < k; i++) win += a[i];
+    let best = win, bs = 0;
+    const steps = [{ s: 0, win, best, bs, note: `Первое окно (дни 0..${k - 1}) считаем честно: сумма <b>${win}</b>. Это единственное место, где складываем k чисел.` }];
+    for (let r = k; r < a.length; r++) {
+      const prev = win;
+      win += a[r] - a[r - k];
+      let msg = `Вошёл день ${r} (+${a[r]}), вышел день ${r - k} (−${a[r - k]}): ${prev} + ${a[r]} − ${a[r - k]} = <b>${win}</b>.`;
+      if (win > best) { best = win; bs = r - k + 1; msg += ' Новый максимум.'; }
+      steps.push({ s: r - k + 1, win, best, bs, out: r - k, note: msg });
+    }
+    steps.push({ s: bs, win: best, best, bs, end: true, note: `Самые загруженные ${k} дня подряд: дни <b>${bs}..${bs + k - 1}</b>, ${best} записей. Всего ${a.length - k} обновлений по O(1) вместо ${(a.length - k + 1) * k} сложений.` });
+    Lab.stepper('#viz-fw', steps.map(st => ({
+      note: st.note,
+      render(stage) {
+        const marks = {};
+        for (let i = 0; i < a.length; i++) {
+          if (st.end) { if (i >= st.bs && i < st.bs + k) marks[i] = 'ok'; }
+          else if (i >= st.s && i < st.s + k) marks[i] = 'hl';
+          else if (i === st.out) marks[i] = 'bad';
+        }
+        stage.innerHTML = `<div class="stage-col"><div class="bars-days">${Lab.bars(a, marks)}</div>
+          <div class="stat-line">окно = <b>${st.win}</b> · максимум = <b>${st.best}</b> (с дня ${st.bs})</div></div>`;
+      },
+    })), { title: `Окно длины k = ${k} по записям за 14 дней`, sub: 'Синие — окно, красный — день, который только что вышел.', interval: 900 });
+  }
+  Lab.$('#fw-k').addEventListener('input', build);
+  build();
+})();
+
+/* ---- 5. Префиксные суммы ---- */
+(function () {
+  const a = LOADS;
+  const P = [0];
+  a.forEach(x => P.push(P[P.length - 1] + x));
+  function upd() {
+    let l = +Lab.$('#ps-l').value, r = +Lab.$('#ps-r').value;
+    if (l > r) { const t = l; l = r; r = t; }
+    Lab.$('#ps-l-v').textContent = l; Lab.$('#ps-r-v').textContent = r;
+    const am = {}, pm = {};
+    for (let i = l; i <= r; i++) am[i] = 'hl';
+    pm[l] = 'warn'; pm[r + 1] = 'ok';
+    const naive = r - l + 1;
+    Lab.$('#ps-stage').innerHTML = `
+      <div class="px-wrap"><span class="row-lbl">a — записи по дням</span>${Lab.cells(a, am)}</div>
+      <div class="px-wrap"><span class="row-lbl">P — префиксные суммы (длина n + 1)</span>${Lab.cells(P, pm)}</div>
+      <div class="formula">sum(a[${l}..${r}]) = P[${r + 1}] − P[${l}] = ${P[r + 1]} − ${P[l]} = ${P[r + 1] - P[l]}</div>
+      <div class="stat-line">наивно: <b>${naive}</b> сложений на каждый запрос · с префиксами: <b>1</b> вычитание</div>`;
+  }
+  ['#ps-l', '#ps-r'].forEach(s => Lab.$(s).addEventListener('input', upd));
+  upd();
+})();
+
+/* ---- Теория 15: префиксный и суффиксный максимум ---- */
+(function () {
+  const t = [3, 7, 5, 9, 2, 9, 4];
+  const n = t.length;
+  const before = Array(n).fill('·'), after = Array(n).fill('·');
+  const steps = [{ phase: 'pre', i: -1, before: before.slice(), after: after.slice(), note: 'Сверху температуры. Сначала идём <b>слева направо</b> и держим <code>cur</code> — самый тёплый день из уже просмотренных.' }];
+  let cur = -Infinity;
+  for (let i = 0; i < n; i++) {
+    const was = cur;
+    cur = Math.max(cur, t[i]);
+    before[i] = cur;
+    steps.push({ phase: 'pre', i, before: before.slice(), after: after.slice(),
+      note: `<code>cur = max(${was === -Infinity ? '-inf' : was}, ${t[i]}) = ${cur}</code>. ${cur === t[i] && t[i] > was ? 'День ' + i + ' — новый рекорд.' : 'Рекорд не побит, <code>cur</code> тот же.'} Записываем <code>best_before[${i}] = ${cur}</code>.` });
+  }
+  cur = -Infinity;
+  steps.push({ phase: 'suf', i: n, before: before.slice(), after: after.slice(), note: 'Теперь тот же проход <b>справа налево</b>: <code>cur</code> снова с <code>-inf</code>, и в нём — самый тёплый день из тех, что правее или сам день.' });
+  for (let i = n - 1; i >= 0; i--) {
+    const was = cur;
+    cur = Math.max(cur, t[i]);
+    after[i] = cur;
+    steps.push({ phase: 'suf', i, before: before.slice(), after: after.slice(),
+      note: `<code>cur = max(${was === -Infinity ? '-inf' : was}, ${t[i]}) = ${cur}</code>, <code>best_after[${i}] = ${cur}</code>.` });
+  }
+  steps.push({ phase: 'done', i: -1, before: before.slice(), after: after.slice(), note: 'Два прохода по O(n). Теперь для любого дня i за O(1) известно лучшее слева и лучшее справа: <code>best_before[i]</code> и <code>best_after[i]</code>.' });
+  Lab.stepper('#viz-prefmax', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      const tm = {}, bm = {}, am = {};
+      if (s.i >= 0 && s.i < n) {
+        tm[s.i] = 'hl up';
+        if (s.phase === 'pre') bm[s.i] = 'ok'; else am[s.i] = 'ok';
+      }
+      stage.innerHTML = '<div class="stage-col">' +
+        `<div class="px-wrap"><span class="row-lbl">temps</span>${Lab.cells(t, tm)}</div>` +
+        `<div class="px-wrap"><span class="row-lbl">best_before — максимум слева, включая день</span>${Lab.cells(s.before, bm)}</div>` +
+        `<div class="px-wrap"><span class="row-lbl">best_after — максимум справа, включая день</span>${Lab.cells(s.after, am)}</div></div>`;
+    },
+  })), { title: 'Префиксный и суффиксный максимум', sub: 'Синий — текущий день, зелёный — только что записанное значение.', interval: 1100 });
+})();
+</script>
+</body>
+</html>

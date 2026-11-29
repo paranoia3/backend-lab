@@ -1,0 +1,1570 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JWT, роли и права</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  /* только для этого урока */
+  .codebox { background: var(--code-bg); color: var(--code-text); border-radius: 10px; padding: 12px 14px; font: 13px/1.55 var(--mono); white-space: pre-wrap; word-break: break-all; margin: 6px 0; }
+  .jwt-tok { font: 13px/1.6 var(--mono); word-break: break-all; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); }
+  .jwt-tok .h { color: #d14b8f; } .jwt-tok .p { color: var(--algo); } .jwt-tok .s { color: #1a9bb5; }
+  .jwt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+  @media (max-width: 720px) { .jwt-grid { grid-template-columns: 1fr; } }
+  .jwt-grid h4 { margin: 0 0 4px; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .jwt-grid textarea.code-edit { min-height: 150px; font-size: 12.5px; }
+  .jwt-status { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .badge { font: 600 13px var(--font); padding: 5px 10px; border-radius: 8px; border: 2px solid var(--border); }
+  .badge.ok { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
+  .badge.bad { border-color: var(--bad); background: var(--bad-soft); color: var(--bad); }
+  .badge.warn { border-color: var(--warn); background: var(--warn-soft); color: var(--warn); }
+  .row-ctrl { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+  .row-ctrl input[type=text] { flex: 1 1 240px; font-family: var(--mono); }
+  .seq { display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: 8px; width: 100%; align-items: stretch; }
+  .seq .node { display: flex; flex-direction: column; justify-content: center; }
+  .seq .msg { display: flex; flex-direction: column; justify-content: center; text-align: center; font: 12.5px/1.45 var(--mono); padding: 8px; border-radius: 8px; background: var(--surface-2); border: 1px dashed var(--border); }
+  .seq .msg .dir { font: 700 20px var(--font); color: var(--accent); }
+  .seq .msg.bad { border-color: var(--bad); background: var(--bad-soft); }
+  .seq .msg.ok { border-color: var(--ok); background: var(--ok-soft); }
+  .clock { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; width: 100%; font-size: .9rem; margin-bottom: 6px; }
+  .clock b { font-family: var(--mono); }
+  .tl { position: relative; height: 26px; width: 100%; background: var(--surface-2); border-radius: 6px; border: 1px solid var(--border); margin-top: 8px; overflow: hidden; }
+  .tl i { position: absolute; top: 0; bottom: 0; border-radius: 4px; opacity: .85; }
+  .tl .now { position: absolute; top: -2px; bottom: -2px; width: 3px; background: var(--text); }
+  .tl span { position: absolute; font: 11px var(--mono); top: 5px; color: var(--text); white-space: nowrap; }
+  .mx td, .mx th { text-align: center; }
+  .mx td:first-child, .mx th:first-child { text-align: left; font-family: var(--mono); font-size: .85rem; }
+  .mx td.c { cursor: pointer; font-weight: 700; border-radius: 6px; }
+  .mx td.c:hover { outline: 2px solid var(--accent); }
+  .mx td.ok { color: var(--ok); } .mx td.own { color: var(--warn); } .mx td.no { color: var(--bad); } .mx td.anon { color: var(--faint); }
+  .mx td.sel { background: var(--accent-soft); }
+  .iin-wrap .cells { justify-content: flex-start; }
+  .iin-wrap .cell { min-width: 34px; height: 36px; }
+  .iin-row { display: flex; align-items: center; gap: 10px; margin: 10px 0 18px; flex-wrap: wrap; }
+  .iin-row > b { width: 90px; font-size: .85rem; color: var(--muted); font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ============================ ЗАЧЕМ ============================ -->
+<section data-tab="why" data-title="Зачем">
+  <h2>Медицинские данные: кто ты и что тебе можно</h2>
+  <p>Пока API каталога открыт всем, и это правильно: список клиник не секрет. Но запись к врачу, направления и история визитов — медицинские данные под Законом РК «О персональных данных и их защите». Нужно знать, <b>кто</b> сделал запрос (аутентификация) и <b>что ему можно</b> (авторизация). На защите об этом спросят обязательно, и спросят подробно.</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="mt0">Сможешь</h3>
+      <ul>
+        <li>объяснить, почему пароль хранят как медленный хеш с солью, а MD5 и SHA-256 для паролей не годятся;</li>
+        <li>сравнить сессии и JWT, разобрать токен на header, payload и signature и показать, почему подделка не проходит;</li>
+        <li>настроить simplejwt: access на 15 минут, refresh на 7 дней, ротация и чёрный список;</li>
+        <li>довести свой User до входа по ИИН или телефону и проверить ИИН по контрольной цифре;</li>
+        <li>писать permissions DRF на уровне эндпоинта и объекта: «пациент видит только своё», «врач — только своих пациентов»;</li>
+        <li>маскировать ИИН в ответах и писать журнал доступа к медданным.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="mt0">Сдашь</h3>
+      <ul>
+        <li>12 упражнений с проверкой через <code>curl</code>, shell и Swagger;</li>
+        <li>задачу <b>DIP-N «F1: регистрация, вход, JWT, роли»</b>: <code>/auth/register</code>, <code>/auth/login</code>, <code>/auth/refresh</code>, права по ролям и тесты на доступ.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout diploma">
+    <span class="ct">Где это в дипломе</span>
+    <p><b>F1 (MVP)</b>: «Регистрация и вход по ИИН или телефону, JWT-токены, восстановление пароля». Критерии из <code>docs/06-requirements.md</code>:</p>
+    <ul>
+      <li><b>AC1.1</b> — регистрация с валидным 12-значным ИИН или телефоном в формате <code>+7XXXXXXXXXX</code>; повторная регистрация с тем же ИИН или телефоном отклоняется с понятным сообщением;</li>
+      <li><b>AC1.2</b> — ИИН не из 12 цифр или с неверной контрольной цифрой отклоняется;</li>
+      <li><b>AC1.3</b> — вход даёт access на 15 минут и refresh на 7 дней; с истёкшим access ответ 401; refresh выдаёт новый access;</li>
+      <li><b>AC1.4</b> — восстановление пароля одноразовой ссылкой на 30 минут; <b>AC1.5</b> — пароли только хешами, ни один ответ API не содержит пароль или хеш.</li>
+    </ul>
+    <p>ТЗ, раздел 5: «JWT: access-токен 15 мин, refresh-токен 7 дней», «пациент видит только свои данные, врач — только своих пациентов», «журнал доступа к медицинским данным: кто, когда, что открыл», «ИИН маскируется в интерфейсе». В требованиях пример маски: <code>9901******34</code> (NFR-S4).</p>
+  </div>
+
+  <h3>Как проходить урок</h3>
+  <ol>
+    <li><b>Визуально</b>: подделай токен в декодере (не получится — и это главное), пройди сценарий «access истёк → refresh», покликай матрицу прав и проверь пару ИИН.</li>
+    <li><b>Теория</b>: запусти примеры с хешированием и JWT на чистом Python. Это ровно то, что делают Django и simplejwt под капотом.</li>
+    <li><b>Практика</b>: упражнения в ветке DIP-N, по порядку.</li>
+    <li><b>Проект</b>: F1 целиком плюс тесты на доступ. PR, ревью Айгерим: ей важны формат ответа логина и коды 401/403.</li>
+  </ol>
+</section>
+
+<!-- ============================ ВИЗУАЛЬНО ============================ -->
+<section data-tab="viz" data-title="Визуально">
+  <h2>Декодер JWT: прочитать может любой, подделать — нет</h2>
+  <p>Ниже настоящий JWT, подписанный HMAC-SHA256 прямо в браузере. Поменяй в payload роль на <code>superadmin</code>: токен пересоберётся со <b>старой</b> подписью, и проверка её не пропустит. Чтобы подделка прошла, нужен секрет сервера (<code>SECRET_KEY</code>), а его у злоумышленника нет.</p>
+  <div class="viz">
+    <div class="viz-title">header.payload.signature</div>
+    <div class="row-ctrl">
+      <button class="btn primary" id="jwt-new">Войти: выдать новый access</button>
+      <button class="btn" id="jwt-evil">Подменить роль на superadmin</button>
+      <button class="btn" id="jwt-old">Токен 20 минут назад</button>
+    </div>
+    <div class="jwt-tok" id="jwt-tok"></div>
+    <div class="jwt-grid">
+      <div><h4>Header (только чтение)</h4><div class="codebox" id="jwt-h"></div>
+        <h4 style="margin-top:10px">Секрет сервера (SIGNING_KEY)</h4>
+        <input type="text" id="jwt-secret" value="dev-secret-change-me" style="width:100%;font-family:var(--mono)"></div>
+      <div><h4>Payload (можно править)</h4><textarea class="code-edit" id="jwt-p" spellcheck="false"></textarea></div>
+    </div>
+    <div class="jwt-status" id="jwt-status"></div>
+    <div class="viz-note" id="jwt-note"></div>
+  </div>
+
+  <h2>Вход, истечение access и refresh</h2>
+  <p>Access живёт 15 минут, refresh — 7 дней (ТЗ, раздел 5). Пройди по шагам один «день» пациента и следи за шкалой времени: когда access истекает, фронт сам молча обновляет его по refresh, и пользователь этого не замечает.</p>
+  <div id="viz-flow"></div>
+
+  <h2>Матрица прав: роль × эндпоинт</h2>
+  <p>Строки — эндпоинты из раздела 8 ТЗ, столбцы — четыре роли из раздела 2 плюс аноним. Кликни ячейку, чтобы увидеть, какой permission это решает и какой будет код ответа. <span style="color:var(--ok)">✓</span> — можно, <span style="color:var(--warn)">◐</span> — только свои объекты, <span style="color:var(--bad)">403</span> — нельзя, <span style="color:var(--faint)">401</span> — нужен токен.</p>
+  <div class="viz">
+    <div class="table-wrap"><table class="mx" id="mx"></table></div>
+    <div class="viz-note" id="mx-note">Кликни любую ячейку.</div>
+  </div>
+
+  <h2>Проверка ИИН по контрольной цифре</h2>
+  <p>ИИН — 12 цифр: 6 цифр даты рождения (ГГММДД), 7-я — век и пол, дальше 4 цифры порядкового номера и 12-я — <b>контрольная</b>. Она вычисляется из первых 11 по весам. Опечатка в одной цифре почти всегда ломает контрольную сумму, поэтому AC1.2 ловит такие ИИН ещё до запроса в базу. Все ИИН ниже вымышленные.</p>
+  <div class="viz iin-wrap">
+    <div class="row-ctrl">
+      <input type="text" id="iin-in" maxlength="12" value="990514300128">
+      <button class="btn" data-iin="990514300128">пример 1</button>
+      <button class="btn" data-iin="050312600450">пример 2</button>
+      <button class="btn" data-iin="990514301802">второй проход</button>
+      <button class="btn" data-iin="990514300127">опечатка</button>
+    </div>
+    <div id="iin-out"></div>
+  </div>
+</section>
+
+<!-- ============================ ТЕОРИЯ ============================ -->
+<section data-tab="theory" data-title="Теория">
+  <h2 id="t1">1. Аутентификация и авторизация</h2>
+  <div class="table-wrap"><table>
+    <tr><th></th><th>Аутентификация</th><th>Авторизация</th></tr>
+    <tr><td>Вопрос</td><td>Кто ты?</td><td>Что тебе можно?</td></tr>
+    <tr><td>Как проверяем</td><td>пароль при входе, затем JWT в каждом запросе</td><td>роль, владелец объекта, связь врач–пациент</td></tr>
+    <tr><td>Где в DRF</td><td><code>DEFAULT_AUTHENTICATION_CLASSES</code> → <code>request.user</code></td><td><code>permission_classes</code>, <code>get_queryset()</code></td></tr>
+    <tr><td>Ошибка</td><td><b>401 Unauthorized</b>: «не знаю, кто ты»</td><td><b>403 Forbidden</b>: «знаю, кто ты, но нельзя»</td></tr>
+  </table></div>
+  <div class="callout lecture"><span class="ct">Лекция Web2 W9 «Authentication»</span>
+    <p>В W9 были те же понятия: authentication и authorization, факторы аутентификации, хеширование и соль, сессии и cookies, флаги <code>HttpOnly</code> и <code>Secure</code>, local-стратегия Passport.js. Отдельный слайд был про то, что при ошибке входа нельзя говорить, что именно неверно, логин или пароль: иначе злоумышленник узнает, какие логины существуют. Всё это остаётся в силе. Новое здесь — JWT вместо сессий и права на уровне объектов.</p>
+  </div>
+
+  <h2 id="t2">2. Как хранят пароли</h2>
+  <p>Пароль <b>никогда</b> не хранят открытым текстом и не шифруют (зашифрованное можно расшифровать). Его <b>хешируют</b> — превращают в отпечаток, по которому нельзя восстановить исходник. При входе пароль хешируют заново и сравнивают отпечатки.</p>
+  <ul>
+    <li><b>Почему не MD5 и не SHA-256.</b> Они созданы быть быстрыми: видеокарта считает миллиарды хешей в секунду, и словарь паролей перебирается за минуты. Для паролей нужен <b>медленный</b> хеш с настраиваемой стоимостью.</li>
+    <li><b>Соль</b> — случайная строка, уникальная для каждого пользователя. Без неё у всех с паролем <code>qwerty123</code> одинаковый хеш, а готовые таблицы «хеш → пароль» (rainbow tables) работают сразу на всю базу.</li>
+    <li><b>PBKDF2</b> (хеширование по умолчанию в Django): HMAC-SHA256, повторённый N раз. В Django 5.2 N = 1 000 000. <b>Argon2</b> — победитель конкурса Password Hashing Competition, его рекомендуют в документации Django. Он тратит не только время, но и память, поэтому перебор на видеокартах дорожает. <b>bcrypt</b> ты использовал в Web2.</li>
+  </ul>
+  <p>Ниже то же самое на чистом Python: соль, PBKDF2 и проверка. Вывод каждый раз разный, потому что соль случайная.</p>
+<pre data-run>
+import base64
+import hashlib
+import hmac
+import secrets
+import time
+
+password = "qwerty123"
+
+# 1. Быстрый хеш: одинаковый пароль -&gt; одинаковый хеш у всех пользователей
+print("sha256:", hashlib.sha256(password.encode()).hexdigest()[:32], "...")
+
+# 2. Соль: у каждого пользователя своя случайная строка
+for user in ["алия", "ерлан"]:
+    salt = secrets.token_hex(8)
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), 100_000)
+    print(f"{user}: pbkdf2_sha256$100000${salt}${base64.b64encode(dk).decode()[:20]}...")
+
+# 3. Медленно специально: сколько стоит одна попытка подбора
+for n in (1_000, 100_000):
+    t = time.perf_counter()
+    hashlib.pbkdf2_hmac("sha256", password.encode(), b"salt", n)
+    print(f"{n:&gt;7} итераций: {(time.perf_counter() - t) * 1000:.1f} мс")
+
+# 4. Проверка пароля: пересчитать с той же солью и сравнить за постоянное время
+def check(raw, encoded):
+    algo, iters, salt, hash_b64 = encoded.split("$")
+    dk = hashlib.pbkdf2_hmac("sha256", raw.encode(), salt.encode(), int(iters))
+    return hmac.compare_digest(base64.b64encode(dk).decode(), hash_b64)
+
+salt = "Xy7pQ2"
+stored = "pbkdf2_sha256$100000$" + salt + "$" + base64.b64encode(
+    hashlib.pbkdf2_hmac("sha256", b"qwerty123", salt.encode(), 100_000)).decode()
+print(check("qwerty123", stored), check("qwerty124", stored))
+</pre>
+<pre class="out" data-label="примерный вывод (на ноутбуке)">
+sha256: daaad6e5604e8e17bd9f108d91e26afe ...
+алия: pbkdf2_sha256$100000$0fd0f79633a33001$+HChnpZZt4hY0PYwudFf...
+ерлан: pbkdf2_sha256$100000$7b6de90cd2566acb$7Lb1y9DBDeMiPPCGAsOh...
+   1000 итераций: 0.5 мс
+ 100000 итераций: 47.7 мс
+True False
+</pre>
+  <p>Если 100 000 итераций занимают около 50 мс, то 1 000 000 займут около 0,5 с на одну попытку. Для пользователя полсекунды при входе незаметны. Для перебора словаря в миллион паролей это уже недели вместо секунд.</p>
+  <p>В Django всё это уже есть:</p>
+<pre data-lang="text" data-label="python manage.py shell">
+&gt;&gt;&gt; from django.contrib.auth.hashers import make_password, check_password
+&gt;&gt;&gt; h = make_password("qwerty123")
+&gt;&gt;&gt; h
+'pbkdf2_sha256$1000000$Jr0Q9…$Kq3…='          # алгоритм $ итерации $ соль $ хеш
+&gt;&gt;&gt; check_password("qwerty123", h), check_password("qwerty", h)
+(True, False)
+&gt;&gt;&gt; u = User.objects.first(); u.set_password("new-pass-123"); u.save()
+&gt;&gt;&gt; u.check_password("new-pass-123")
+True
+</pre>
+<pre data-label="config/settings.py — Argon2 первым (pip install &quot;django[argon2]&quot;)">
+PASSWORD_HASHERS = [
+    "django.contrib.auth.hashers.Argon2PasswordHasher",   # новые пароли
+    "django.contrib.auth.hashers.PBKDF2PasswordHasher",   # старые хеши всё ещё проверяются
+]
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 8}},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+</pre>
+  <p>Первый хешер в списке используется для новых паролей, остальные — только для проверки старых. При следующем успешном входе Django сам перехеширует пароль новым алгоритмом.</p>
+  <div class="callout js"><span class="ct">Как было в Web2 (bcrypt)</span>
+    <p><code>await bcrypt.hash(password, 10)</code> и <code>await bcrypt.compare(password, user.passwordHash)</code>. Здесь это <code>user.set_password()</code> и <code>user.check_password()</code>. Число 10 у bcrypt — это «стоимость» (2<sup>10</sup> раундов), то же, что число итераций у PBKDF2. Соль bcrypt тоже хранит внутри строки хеша, как Django.</p>
+  </div>
+
+  <h2 id="t3">3. Сессии и cookies против JWT</h2>
+  <div class="table-wrap"><table>
+    <tr><th></th><th>Сессия (Web2, express-session; Django admin)</th><th>JWT (API диплома)</th></tr>
+    <tr><td>Что у клиента</td><td>cookie со случайным <code>sessionid</code></td><td>подписанный токен с данными (user_id, срок)</td></tr>
+    <tr><td>Что на сервере</td><td>таблица или Redis «sessionid → пользователь»</td><td>ничего: сервер проверяет подпись своим ключом</td></tr>
+    <tr><td>Отозвать</td><td>удалить сессию — мгновенно</td><td>сложно: токен валиден до <code>exp</code>, поэтому access делают коротким, а refresh кладут в blacklist</td></tr>
+    <tr><td>Клиенты</td><td>браузер с cookie одного домена</td><td>любой: React, Telegram-бот (v2), мобильное приложение — заголовок <code>Authorization: Bearer …</code></td></tr>
+    <tr><td>CSRF</td><td>нужна защита (cookie уходит сама)</td><td>не нужна, если токен в заголовке, а не в cookie</td></tr>
+  </table></div>
+  <svg viewBox="0 0 760 200" role="img" aria-label="Сессия и JWT: где хранится состояние" style="width:100%;max-width:760px;display:block;margin:10px auto">
+    <g font-family="Inter, sans-serif" font-size="13" fill="var(--text)">
+      <text x="10" y="22" font-weight="700">Сессия</text>
+      <rect x="10" y="34" width="150" height="46" rx="9" fill="var(--surface)" stroke="var(--border)" stroke-width="2"/>
+      <text x="85" y="55" text-anchor="middle">Браузер</text><text x="85" y="72" text-anchor="middle" font-size="11" fill="var(--muted)">cookie: sessionid=a9f3…</text>
+      <line x1="160" y1="57" x2="300" y2="57" stroke="var(--faint)" stroke-width="2"/><text x="230" y="50" text-anchor="middle" font-size="11" fill="var(--muted)">каждый запрос</text>
+      <rect x="300" y="34" width="150" height="46" rx="9" fill="var(--surface)" stroke="var(--border)" stroke-width="2"/>
+      <text x="375" y="62" text-anchor="middle">Django</text>
+      <line x1="450" y1="57" x2="560" y2="57" stroke="var(--bad)" stroke-width="2"/><text x="505" y="50" text-anchor="middle" font-size="11" fill="var(--bad)">поиск сессии</text>
+      <rect x="560" y="34" width="190" height="46" rx="9" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="2"/>
+      <text x="655" y="55" text-anchor="middle">хранилище сессий</text><text x="655" y="72" text-anchor="middle" font-size="11" fill="var(--muted)">a9f3… → user 17</text>
+      <text x="10" y="122" font-weight="700">JWT</text>
+      <rect x="10" y="134" width="150" height="46" rx="9" fill="var(--surface)" stroke="var(--border)" stroke-width="2"/>
+      <text x="85" y="155" text-anchor="middle">React / бот</text><text x="85" y="172" text-anchor="middle" font-size="11" fill="var(--muted)">Bearer eyJ…</text>
+      <line x1="160" y1="157" x2="300" y2="157" stroke="var(--faint)" stroke-width="2"/><text x="230" y="150" text-anchor="middle" font-size="11" fill="var(--muted)">каждый запрос</text>
+      <rect x="300" y="134" width="150" height="46" rx="9" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="2"/>
+      <text x="375" y="155" text-anchor="middle">Django</text><text x="375" y="172" text-anchor="middle" font-size="11" fill="var(--muted)">HMAC(секрет) + exp</text>
+      <text x="470" y="155" font-size="12" fill="var(--muted)">состояние не хранится: токен</text><text x="470" y="172" font-size="12" fill="var(--muted)">сам несёт user_id и срок жизни</text>
+    </g>
+  </svg>
+  <p>В дипломе у API два клиента (веб и бот), поэтому JWT. Админка Django продолжает работать на сессиях, и это нормально: у неё свой вход.</p>
+  <div class="callout warn"><span class="ct">Где фронт хранит токены (обсуди с Айгерим)</span>
+    <p>В <code>localStorage</code> токен прочитает любой скрипт на странице, если найдётся XSS-уязвимость. В памяти (Zustand) токен безопаснее, но теряется при перезагрузке. Частый компромисс: access хранить в памяти, refresh — в <code>HttpOnly</code>-cookie (тогда нужен CSRF-контроль на <code>/auth/refresh</code>). Для MVP допустим и refresh в <code>localStorage</code>, но тогда это должно быть записано в рисках (<code>docs/10-management.md</code>).</p>
+  </div>
+
+  <h2 id="t4">4. Как устроен JWT</h2>
+  <p>JWT — это три части в base64url через точку: <b>header</b> (алгоритм), <b>payload</b> (claims — утверждения: кто и до какого времени) и <b>signature</b> = HMAC-SHA256(<code>header.payload</code>, секрет). Payload <b>не зашифрован</b>, его прочитает кто угодно. Подпись нужна не для секретности, а для целостности: изменить payload и не сломать подпись без секрета нельзя.</p>
+<pre data-run>
+import base64
+import hashlib
+import hmac
+import json
+
+SECRET = b"dev-secret-change-me"   # в Django это SECRET_KEY (SIGNING_KEY в simplejwt)
+
+
+def b64url(data: bytes) -&gt; str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+
+def b64url_decode(s: str) -&gt; bytes:
+    return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
+
+
+def sign(header: dict, payload: dict) -&gt; str:
+    h = b64url(json.dumps(header, separators=(",", ":")).encode())
+    p = b64url(json.dumps(payload, separators=(",", ":")).encode())
+    sig = hmac.new(SECRET, f"{h}.{p}".encode(), hashlib.sha256).digest()
+    return f"{h}.{p}.{b64url(sig)}"
+
+
+def verify(token: str) -&gt; dict:
+    h, p, s = token.split(".")
+    expected = hmac.new(SECRET, f"{h}.{p}".encode(), hashlib.sha256).digest()
+    if not hmac.compare_digest(expected, b64url_decode(s)):
+        raise ValueError("подпись не совпадает")
+    return json.loads(b64url_decode(p))
+
+
+token = sign({"alg": "HS256", "typ": "JWT"},
+             {"token_type": "access", "exp": 1796108400, "iat": 1796107500, "user_id": "5d0c1c3e", "role": "patient"})
+print(token)
+print("проверка:", verify(token))
+
+# payload НЕ зашифрован: прочитать его может кто угодно
+print("без секрета:", json.loads(b64url_decode(token.split(".")[1])))
+
+# подмена роли: меняем payload, подпись оставляем старую
+h, p, s = token.split(".")
+evil = json.loads(b64url_decode(p))
+evil["role"] = "superadmin"
+forged = f"{h}.{b64url(json.dumps(evil, separators=(',', ':')).encode())}.{s}"
+try:
+    verify(forged)
+except ValueError as e:
+    print("подделка:", e)
+</pre>
+<pre class="out" data-label="вывод">
+eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoiYWNjZXNzIiwiZXhwIjoxNzk2MTA4NDAwLCJpYXQiOjE3OTYxMDc1MDAsInVzZXJfaWQiOiI1ZDBjMWMzZSIsInJvbGUiOiJwYXRpZW50In0.sQvM-gPY7RfwiVRkfMYQ1L1Q5clUIYaRYVQWRsB_4zo
+проверка: {'token_type': 'access', 'exp': 1796108400, 'iat': 1796107500, 'user_id': '5d0c1c3e', 'role': 'patient'}
+без секрета: {'token_type': 'access', 'exp': 1796108400, 'iat': 1796107500, 'user_id': '5d0c1c3e', 'role': 'patient'}
+подделка: подпись не совпадает
+</pre>
+  <div class="table-wrap"><table>
+    <tr><th>Claim</th><th>Что значит</th><th>Кто ставит в simplejwt</th></tr>
+    <tr><td><code>token_type</code></td><td><code>access</code> или <code>refresh</code>: refresh нельзя подсунуть вместо access</td><td>сам</td></tr>
+    <tr><td><code>exp</code>, <code>iat</code></td><td>истекает / выдан (Unix-время в секундах)</td><td>сам, по <code>ACCESS_TOKEN_LIFETIME</code></td></tr>
+    <tr><td><code>jti</code></td><td>уникальный id токена: по нему работает blacklist</td><td>сам</td></tr>
+    <tr><td><code>user_id</code></td><td>id пользователя (у нас UUID строкой)</td><td>сам, <code>USER_ID_CLAIM</code></td></tr>
+    <tr><td><code>role</code></td><td>роль, чтобы фронт сразу знал, какой кабинет открыть</td><td>ты (раздел 5)</td></tr>
+  </table></div>
+  <div class="callout bug"><span class="ct">Что нельзя класть в payload</span>
+    <p>ИИН, телефон, ФИО, диагнозы — ничего персонального. Токен лежит в браузере, в логах прокси, в истории запросов Swagger. Достаточно <code>user_id</code> и роли. И ещё: <code>SECRET_KEY</code> из <code>.env.example</code> (<code>change-me</code>) на демо-стенде обязательно замени: с известным ключом токен подделывается за секунду. Попробуй это в декодере выше.</p>
+  </div>
+
+  <h2 id="t5">5. simplejwt: настройки и эндпоинты</h2>
+<pre data-lang="sh">
+pip install djangorestframework-simplejwt
+</pre>
+<pre data-label="config/settings.py">
+from datetime import timedelta
+
+INSTALLED_APPS += ["rest_framework_simplejwt.token_blacklist"]   # таблицы для чёрного списка
+
+REST_FRAMEWORK["DEFAULT_AUTHENTICATION_CLASSES"] = [
+    "rest_framework_simplejwt.authentication.JWTAuthentication",
+]
+REST_FRAMEWORK["DEFAULT_PERMISSION_CLASSES"] = [
+    "rest_framework.permissions.IsAuthenticated",                 # NFR-S1: всё закрыто по умолчанию
+]
+
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=int(os.environ.get("JWT_ACCESS_MINUTES", "15"))),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=int(os.environ.get("JWT_REFRESH_DAYS", "7"))),
+    "ROTATE_REFRESH_TOKENS": True,         # /refresh отдаёт и новый refresh
+    "BLACKLIST_AFTER_ROTATION": True,      # а старый refresh попадает в чёрный список
+    "AUTH_HEADER_TYPES": ("Bearer",),
+}
+</pre>
+<pre data-lang="sh">
+python manage.py migrate        # создаст таблицы token_blacklist_outstandingtoken и ..._blacklistedtoken
+</pre>
+  <p>Переменные <code>JWT_ACCESS_MINUTES</code> и <code>JWT_REFRESH_DAYS</code> уже есть в <code>.env.example</code> репозитория. Готовые вьюхи simplejwt:</p>
+<pre data-label="пример подключения (не из диплома)">
+from rest_framework_simplejwt.views import TokenBlacklistView, TokenObtainPairView, TokenRefreshView
+
+urlpatterns = [
+    path("token", TokenObtainPairView.as_view()),          # POST {username, password} -&gt; {access, refresh}
+    path("token/refresh", TokenRefreshView.as_view()),     # POST {refresh} -&gt; {access, refresh}
+    path("token/blacklist", TokenBlacklistView.as_view()), # POST {refresh} -&gt; выход
+]
+</pre>
+<pre data-lang="sh">
+curl -s -X POST http://localhost:8000/api/v1/auth/login -H "Content-Type: application/json" \
+     -d '{"login": "+77011234567", "password": "demo12345"}'
+# {"access": "eyJhbGciOi…", "refresh": "eyJhbGciOi…"}
+
+curl -s http://localhost:8000/api/v1/me/profiles -H "Authorization: Bearer eyJhbGciOi…"
+</pre>
+  <p><b>Свои claims.</b> Если используешь стандартную <code>TokenObtainPairView</code>, наследуй сериализатор и дополни токен в <code>get_token</code>. В своей вьюхе входа (раздел 7) роль кладут в refresh, и access унаследует её автоматически:</p>
+<pre>
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+from rest_framework_simplejwt.tokens import RefreshToken
+
+
+class RoleTokenSerializer(TokenObtainPairSerializer):
+    @classmethod
+    def get_token(cls, user):
+        token = super().get_token(user)
+        token["role"] = user.role
+        return token
+
+
+# или вручную, в своей вьюхе:
+refresh = RefreshToken.for_user(user)
+refresh["role"] = user.role
+data = {"access": str(refresh.access_token), "refresh": str(refresh)}   # access копирует claims из refresh
+</pre>
+  <div class="callout warn"><span class="ct">Роль в токене может устареть</span>
+    <p>Если суперадмин поменял пользователю роль, в его уже выданных токенах останется старая. Поэтому роль в токене — <b>только подсказка для фронта</b>. Права на бэкенде проверяй по <code>request.user.role</code>: <code>JWTAuthentication</code> на каждый запрос загружает пользователя из БД по <code>user_id</code>, поэтому роль там всегда актуальная.</p>
+  </div>
+  <div class="callout js"><span class="ct">Как это было бы в Express</span>
+    <p><code>jwt.sign({ sub: user.id }, process.env.JWT_SECRET, { expiresIn: '15m' })</code> из пакета jsonwebtoken, а проверка — middleware <code>passport-jwt</code> или свой <code>jwt.verify(token, secret)</code> в <code>app.use()</code>. simplejwt — это оба пакета сразу, плюс refresh, ротация и blacklist, которые в Express пришлось бы писать самому.</p>
+  </div>
+
+  <h2 id="t6">6. Свой User окончательно</h2>
+  <div class="table-wrap"><table>
+    <tr><th>База</th><th>Что даёт</th><th>Когда брать</th></tr>
+    <tr><td><code>AbstractUser</code></td><td>всё от встроенного User: username, first/last_name, email, is_staff, группы, права, пароль</td><td>нужно «как обычно, плюс поля»</td></tr>
+    <tr><td><code>AbstractBaseUser</code> + <code>PermissionsMixin</code></td><td>только пароль, last_login и права; остальное пишешь сам</td><td>полностью своя модель (нет username, first_name)</td></tr>
+  </table></div>
+  <p>В BE 5 мы взяли <code>AbstractUser</code>, и оставляем его: ФИО (<code>first_name</code>, <code>last_name</code>) нужны врачам в каталоге, а админка работает с ним из коробки. Меняем три вещи: убираем <code>username</code>, назначаем <code>USERNAME_FIELD</code> и пишем свой менеджер, потому что встроенный <code>UserManager.create_user(username, …)</code> требует username.</p>
+<pre data-label="src/backend/accounts/models.py — скелет изменений">
+from django.contrib.auth.base_user import BaseUserManager
+from django.contrib.auth.models import AbstractUser
+from django.db import models
+from django.db.models import Q
+
+
+class UserManager(BaseUserManager):
+    use_in_migrations = True
+
+    def create_user(self, password=None, **extra_fields):
+        ...  # TODO: нужен iin или phone; email через normalize_email; set_password; save
+
+    def create_superuser(self, password=None, **extra_fields):
+        extra_fields.setdefault("is_staff", True)
+        extra_fields.setdefault("is_superuser", True)
+        extra_fields.setdefault("role", User.Role.SUPERADMIN)
+        return self.create_user(password, **extra_fields)
+
+
+class User(AbstractUser):
+    username = None                                   # убрали поле из AbstractUser
+    # id, iin, phone, role, language — как в BE 5 (+ validators=[validate_iin] у iin)
+    consent_at = models.DateTimeField(null=True, blank=True)   # NFR-S4: согласие на обработку ПДн
+
+    USERNAME_FIELD = "phone"      # Django нужно одно уникальное «имя»; вход по ИИН — через свой backend
+    REQUIRED_FIELDS = []          # createsuperuser спросит только телефон и пароль
+
+    objects = UserManager()
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(iin__isnull=False) | Q(phone__isnull=False), name="user_iin_or_phone"),
+        ]
+
+    def __str__(self):            # get_username() вернёт None, если зарегистрировались по ИИН
+        return self.phone or self.iin or str(self.id)
+</pre>
+<pre data-lang="sh">
+python manage.py makemigrations accounts    # RemoveField username, AlterModelManagers, AddConstraint …
+python manage.py migrate
+python manage.py seed --reset               # seed из BE 5 может понадобиться поправить
+python manage.py createsuperuser            # Phone: +77000000001
+</pre>
+  <div class="callout bug"><span class="ct">UserAdmin после удаления username</span>
+    <p>Стандартный <code>UserAdmin</code> ссылается на <code>username</code> в <code>ordering</code>, <code>list_display</code>, <code>search_fields</code>, <code>fieldsets</code> и <code>add_fieldsets</code>. Без username <code>python manage.py check</code> упадёт с ошибками вида <code>admin.E033</code> («ordering refers to 'username'»). Переопредели все пять атрибутов в своём <code>accounts/admin.py</code>.</p>
+  </div>
+  <div class="callout diploma"><span class="ct">Админ клиники: «только своя клиника»</span>
+    <p>В ТЗ у User нет связи с клиникой, но AC17.1 требует, чтобы администратор управлял только своей клиникой. Минимальное решение — <code>User.clinic = ForeignKey("clinics.Clinic", null=True, blank=True, on_delete=PROTECT, related_name="admins")</code>, заполняется только у роли <code>clinic_admin</code>. Это расхождение с разделом 7: отрази его в <code>er.mmd</code> и в описании PR. Миграции accounts и clinics будут ссылаться друг на друга, и <code>makemigrations</code> сам разобьёт их на две части.</p>
+  </div>
+
+  <h2 id="t7">7. Вход по ИИН или телефону</h2>
+  <p>Пользователь вводит одно поле «ИИН или телефон». Встроенный <code>ModelBackend</code> ищет только по <code>USERNAME_FIELD</code>, поэтому нужен свой backend аутентификации. Его подхватят и вьюха входа, и админка.</p>
+<pre data-label="src/backend/accounts/backends.py — скелет">
+from django.contrib.auth import get_user_model
+from django.contrib.auth.backends import ModelBackend
+
+
+class IinOrPhoneBackend(ModelBackend):
+    def authenticate(self, request, username=None, password=None, **kwargs):
+        User = get_user_model()
+        ...  # TODO:
+        # 1. нормализовать логин (пробелы, телефон 8701… -&gt; +7701…)
+        # 2. найти пользователя по iin ИЛИ phone (Q)
+        # 3. не нашли -&gt; User().set_password(password) «вхолостую» и вернуть None
+        #    (время ответа не должно выдавать, существует ли логин)
+        # 4. нашли -&gt; check_password и self.user_can_authenticate(user)
+</pre>
+<pre data-label="config/settings.py">
+AUTHENTICATION_BACKENDS = ["accounts.backends.IinOrPhoneBackend"]
+</pre>
+<pre data-label="src/backend/accounts/views.py — скелет входа">
+from django.contrib.auth import authenticate
+from rest_framework.exceptions import AuthenticationFailed
+from rest_framework.permissions import AllowAny
+from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.views import APIView
+
+
+class LoginView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []                 # на входе токена ещё нет
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "login"                    # REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {"login": "5/min"}
+
+    @extend_schema(request=LoginSerializer, responses=TokenPairSerializer)
+    def post(self, request):
+        ...  # TODO: LoginSerializer -&gt; authenticate(request, username=..., password=...)
+             # None -&gt; raise AuthenticationFailed("Неверный логин или пароль.")   # 401, без уточнений
+             # иначе RefreshToken.for_user + role -&gt; {"access", "refresh"}
+</pre>
+  <ul>
+    <li><b>Одинаковая ошибка</b> для «нет такого логина» и «неверный пароль» (лекция W9): иначе через форму входа можно проверить, зарегистрирован ли конкретный ИИН.</li>
+    <li><b>Троттлинг</b> 5 попыток в минуту с одного IP: защита от подбора пароля. После лимита DRF ответит <b>429 Too Many Requests</b>. Кэш по умолчанию (LocMem) живёт в процессе; в BE 13 переведём его на Redis.</li>
+    <li>simplejwt-вьюха <code>TokenObtainPairView</code> сама обновляет <code>last_login</code> при <code>UPDATE_LAST_LOGIN = True</code>. В своей вьюхе вызывай <code>django.contrib.auth.models.update_last_login(None, user)</code>: признак «давно не заходил» пригодится в аналитике.</li>
+  </ul>
+
+  <h2 id="t8">8. Валидация ИИН и телефона</h2>
+  <p>Алгоритм контрольной цифры (его можно покрутить во вкладке «Визуально»):</p>
+  <ol>
+    <li>Проверить, что ровно 12 символов и все — цифры.</li>
+    <li>Первый проход: сумма первых 11 цифр с весами 1, 2, 3, …, 11, остаток от деления на 11.</li>
+    <li>Если остаток равен 10, второй проход: веса 3, 4, 5, 6, 7, 8, 9, 10, 11, 1, 2, снова остаток от деления на 11.</li>
+    <li>Если и теперь 10 — такой ИИН не выдаётся (невалиден). Иначе остаток должен совпасть с 12-й цифрой.</li>
+    <li>Дополнительно (по желанию): первые 6 цифр — корректная дата, 7-я цифра от 1 до 6.</li>
+  </ol>
+  <p>Где жить коду: <code>accounts/validators.py</code>, функция <code>validate_iin(value)</code>, которая бросает <code>django.core.exceptions.ValidationError</code>. Её указывают в поле модели (<code>validators=[validate_iin]</code>), тогда проверка сработает в админке и в <code>ModelSerializer</code> автоматически. Там же <code>normalize_phone(value)</code> → <code>+7XXXXXXXXXX</code> (принимает <code>8 701 123 45 67</code>, <code>+7 (701) 123-45-67</code>).</p>
+<pre data-label="src/backend/accounts/tests/test_validators.py — тесты-критерии (pytest, BE 8)">
+import pytest
+from django.core.exceptions import ValidationError
+
+from accounts.validators import normalize_phone, validate_iin
+
+
+@pytest.mark.parametrize("iin", ["990514300128", "050312600450", "871202400334", "990514301802"])
+def test_valid_iin(iin):
+    validate_iin(iin)          # не должно бросить исключение
+
+
+@pytest.mark.parametrize("iin", ["990514300127", "99051430012", "9905143001289", "99051430012a", ""])
+def test_invalid_iin(iin):
+    with pytest.raises(ValidationError):
+        validate_iin(iin)
+
+
+@pytest.mark.parametrize("raw", ["+77011234567", "87011234567", "8 701 123 45 67", "+7 (701) 123-45-67"])
+def test_normalize_phone(raw):
+    assert normalize_phone(raw) == "+77011234567"
+</pre>
+  <div class="callout tip"><span class="ct">Тестовые ИИН</span>
+    <p>Все четыре валидных ИИН выше вымышленные, они просто проходят контрольную сумму. Для seed из BE 5 теперь можно генерировать только валидные: перебирай последнюю цифру 0–9 и бери ту, что совпала с контрольной, пропуская случаи «остаток 10 дважды».</p>
+  </div>
+
+  <h2 id="t9">9. Регистрация</h2>
+<pre data-label="src/backend/accounts/serializers.py — скелет">
+from django.contrib.auth.password_validation import validate_password
+from rest_framework import serializers
+
+
+class RegisterSerializer(serializers.ModelSerializer):
+    password = serializers.CharField(write_only=True, trim_whitespace=False)
+    full_name = serializers.CharField(write_only=True)        # уйдёт в PatientProfile «я сам»
+    birth_date = serializers.DateField(write_only=True)
+    consent = serializers.BooleanField(write_only=True)        # NFR-S4
+
+    class Meta:
+        model = User
+        fields = ["id", "iin", "phone", "email", "language", "password", "full_name", "birth_date", "consent"]
+        read_only_fields = ["id"]
+
+    def validate_phone(self, value): ...       # TODO: normalize_phone
+    def validate_consent(self, value): ...     # TODO: только True
+    def validate(self, attrs): ...             # TODO: iin или phone; validate_password(attrs["password"])
+
+    def create(self, validated_data):
+        ...  # TODO: в transaction.atomic: User.objects.create_user(...) + PatientProfile(owner=user, is_family_member=False)
+</pre>
+  <ul>
+    <li><b>Уникальность</b> ИИН и телефона DRF проверит сам: <code>unique=True</code> модели превращается в <code>UniqueValidator</code> («user with this ИИН already exists.», в русском переводе — по-русски). Это AC1.1. Сообщение можно заменить своим через <code>extra_kwargs</code>.</li>
+    <li><b>write_only=True</b> у пароля — это AC1.5: пароль принимается, но никогда не возвращается. Хеш тоже не возвращается, потому что поля <code>password</code> модели в <code>fields</code> на чтение нет.</li>
+    <li><b>Роль</b> при регистрации не принимается от клиента: всегда <code>patient</code>. Врачей и админов клиник создаёт суперадмин в админке. Иначе любой зарегистрирует себя суперадмином одним полем в JSON.</li>
+  </ul>
+
+  <h2 id="t10">10. Права: permissions DRF</h2>
+  <p>Permission — класс с двумя методами. <code>has_permission(request, view)</code> вызывается для <b>каждого</b> запроса до действия. <code>has_object_permission(request, view, obj)</code> вызывается только из <code>self.get_object()</code>, то есть в retrieve, update и destroy.</p>
+<pre data-label="пример не из диплома: pharmacy/permissions.py">
+from rest_framework.permissions import SAFE_METHODS, BasePermission
+
+
+class IsPharmacist(BasePermission):
+    message = "Доступно только фармацевтам."
+
+    def has_permission(self, request, view):
+        return request.user.is_authenticated and request.user.role == "pharmacist"
+
+
+class IsOrderOwnerOrReadOnly(BasePermission):
+    def has_object_permission(self, request, view, obj):
+        if request.method in SAFE_METHODS:          # GET, HEAD, OPTIONS
+            return True
+        return obj.customer_id == request.user.id
+
+
+class OrderViewSet(viewsets.ModelViewSet):
+    permission_classes = [IsAuthenticated, IsOrderOwnerOrReadOnly]      # все должны вернуть True
+    # можно комбинировать: [IsAuthenticated &amp; (IsPharmacist | IsAdminUser)]
+
+    def get_queryset(self):
+        return Order.objects.filter(customer=self.request.user)         # фильтр по владельцу
+</pre>
+  <div class="callout bug"><span class="ct">has_object_permission не защищает список</span>
+    <p>Для <code>list()</code> DRF <b>не вызывает</b> <code>has_object_permission</code>: проверять каждый объект списка было бы слишком дорого. Если в <code>get_queryset</code> стоит <code>Order.objects.all()</code>, то <code>GET /orders</code> отдаст чужие заказы, хотя <code>GET /orders/{id}</code> на чужой заказ честно вернёт 403. Правило: «только своё» всегда начинается с <code>get_queryset()</code>, а object-permission — второй рубеж.</p>
+  </div>
+  <h3>404 или 403</h3>
+  <ul>
+    <li>Если чужой объект отфильтрован в <code>get_queryset</code>, на <code>/me/profiles/{чужой id}</code> будет <b>404</b>: мы даже не подтверждаем, что такой профиль существует. Так поступаем с профилями, записями и направлениями пациента.</li>
+    <li>Если объект в queryset есть, но <code>has_object_permission</code> вернул False, будет <b>403</b>. Так требует <b>AC12.2</b> для карточки пациента: врач, у которого с пациентом нет записи или направления, получает 403. Каждое открытие карточки пишется в AuditLog (AC12.3).</li>
+  </ul>
+<pre data-label="src/backend/accounts/permissions.py — скелет">
+class HasRole(BasePermission):
+    role = None                                   # переопределяется в наследниках
+
+    def has_permission(self, request, view):
+        ...  # TODO: аутентифицирован и request.user.role == self.role
+
+
+class IsPatient(HasRole):
+    role = User.Role.PATIENT
+
+class IsDoctor(HasRole):
+    role = User.Role.DOCTOR
+
+class IsClinicAdmin(HasRole):
+    role = User.Role.CLINIC_ADMIN
+
+
+class IsDoctorOfPatient(BasePermission):
+    """AC12.2: у врача есть запись или направление с этим PatientProfile."""
+    def has_object_permission(self, request, view, obj):
+        ...  # TODO: два .exists(): Appointment(doctor=..., patient=obj) или Referral(issued_by=..., patient=obj)
+</pre>
+
+  <h2 id="t11">11. Маскирование ИИН</h2>
+  <p>NFR-S4: «ИИН маскируется в интерфейсе (например, <code>9901******34</code>)». Маска — первые 4 цифры, 6 звёздочек, последние 2. Делать её на фронте недостаточно: полный ИИН всё равно уйдёт по сети и окажется в DevTools, логах и кэше. Маскируем <b>в ответе API</b>.</p>
+<pre data-label="пример не из диплома: маска номера карты">
+class PaymentSerializer(serializers.ModelSerializer):
+    card_number = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Payment
+        fields = ["id", "amount", "card_number"]
+
+    def get_card_number(self, obj) -&gt; str:
+        return "**** **** **** " + obj.card_number[-4:]
+</pre>
+  <p>В дипломе: функция <code>mask_iin(value)</code> в <code>accounts/utils.py</code> (пустое значение → <code>None</code>) и поле <code>iin_masked</code> во всех сериализаторах с ИИН (PatientProfile, User в <code>/me</code>). Полный ИИН клиенту не отдаётся вообще. Тест-критерий: в JSON любого ответа нет 12 цифр подряд (<code>re.search(r"\d{12}", response.content.decode())</code> → None).</p>
+
+  <h2 id="t12">12. Журнал доступа к медданным</h2>
+  <p>NFR-S3: «Every view of a patient card or referral is logged: who, when, what». Запись делается в момент чтения, в той же вьюхе.</p>
+<pre data-label="src/backend/audit/services.py — сигнатура">
+def log_access(user, action: str, obj) -&gt; None:
+    """Записать в AuditLog: кто (user), что сделал (action), над чем (тип и id obj). Время — auto_now_add."""
+    ...
+</pre>
+<pre data-label="пример использования во вьюхе">
+class PatientCardViewSet(viewsets.ReadOnlyModelViewSet):
+    def retrieve(self, request, *args, **kwargs):
+        response = super().retrieve(request, *args, **kwargs)     # 403/404 — до записи в журнал
+        log_access(request.user, "view_patient_card", self.get_object())
+        return response
+</pre>
+  <ul>
+    <li>Журнал только дополняется: в админке <code>has_change_permission</code> и <code>has_delete_permission</code> возвращают False, а сам AuditLog не отдаётся ни одним эндпоинтом, кроме суперадминского.</li>
+    <li>В журнал не пишут сами данные (ИИН, диагноз), только ссылку на объект: иначе журнал станет второй копией медданных.</li>
+    <li>В примере выше <code>get_object()</code> вызывается дважды, то есть два запроса к БД. Как обойтись одним, подумай сам: переопределить <code>retrieve</code> целиком несложно.</li>
+  </ul>
+
+  <h2 id="t13">13. Восстановление пароля (идея)</h2>
+  <p>AC1.4: одноразовая ссылка на почту, живёт 30 минут. В Django для этого всё есть:</p>
+  <ol>
+    <li><code>POST /api/v1/auth/password/reset</code> с <code>{"email": …}</code> → <b>всегда 200</b>, даже если такого email нет (иначе это проверка «зарегистрирован ли человек»). Если пользователь найден — письмо со ссылкой <code>…/reset?uid=…&amp;token=…</code>.</li>
+    <li><code>uid = urlsafe_base64_encode(force_bytes(user.pk))</code>, <code>token = default_token_generator.make_token(user)</code> (из <code>django.contrib.auth.tokens</code>).</li>
+    <li><code>POST /api/v1/auth/password/reset/confirm</code> с <code>{uid, token, new_password}</code> → <code>default_token_generator.check_token(user, token)</code> → <code>set_password</code>.</li>
+    <li><b>Срок</b>: <code>PASSWORD_RESET_TIMEOUT = 1800</code> (в секундах). <b>Одноразовость</b> получается сама: токен считается из хеша пароля и <code>last_login</code>, поэтому после смены пароля старая ссылка перестаёт проходить проверку.</li>
+  </ol>
+  <p>Этих двух путей нет в разделе 8 ТЗ: согласуй их с Айгерим и добавь в Swagger. Письмо пока отправляй через <code>EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"</code> (оно печатается в консоль runserver), настоящую отправку через Celery сделаем в BE 13.</p>
+
+  <style>
+    .mode-btns { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+    .mode-btns .btn.on { background: var(--accent-soft); border-color: var(--accent); }
+  </style>
+
+  <h2 id="t14">14. Токен руками: curl, переменная в Git Bash, Swagger</h2>
+  <p>Зачем: почти каждая проверка в упражнениях — «войти, взять access, сходить с ним». Токен длинный, копировать его руками неудобно, поэтому кладём его в переменную оболочки.</p>
+<pre data-lang="sh">
+# 1. войти и сохранить ответ целиком
+RESP=$(curl -s -X POST http://localhost:8000/api/v1/auth/login \
+     -H "Content-Type: application/json" \
+     -d '{"login": "+77011234567", "password": "demo12345"}')
+echo "$RESP"
+
+# 2. достать токены в переменные (python есть в .venv)
+ACCESS=$(echo "$RESP" | python -c "import sys, json; print(json.load(sys.stdin)['access'])")
+REFRESH=$(echo "$RESP" | python -c "import sys, json; print(json.load(sys.stdin)['refresh'])")
+echo "${ACCESS:0:20}..."            # проверить, что переменная не пустая
+
+# 3. запрос с токеном: ровно «Bearer», пробел, токен
+curl -s http://localhost:8000/api/v1/me/profiles -H "Authorization: Bearer $ACCESS"
+
+# 4. обновить пару; внутри -d двойные кавычки, поэтому $REFRESH подставится
+curl -s -X POST http://localhost:8000/api/v1/auth/refresh \
+     -H "Content-Type: application/json" -d "{\"refresh\": \"$REFRESH\"}"
+</pre>
+  <div class="callout bug"><span class="ct">Одинарные кавычки не подставляют переменные</span>
+    <p>В Git Bash <code>-d '{"refresh": "$REFRESH"}'</code> отправит буквально строку <code>$REFRESH</code>: внутри одинарных кавычек переменные не раскрываются. Для тела с переменной бери двойные кавычки и экранируй внутренние: <code>"{\"refresh\": \"$REFRESH\"}"</code>. Переменные живут, пока открыт этот терминал: в новом окне их нужно получить заново.</p>
+  </div>
+  <h3>Что ответит сервер на разные заголовки</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Что отправил</th><th>Ответ</th></tr>
+    <tr><td>без заголовка <code>Authorization</code></td><td>401 <code>{"detail": "Authentication credentials were not provided."}</code></td></tr>
+    <tr><td><code>Authorization: Bearer</code> (переменная оказалась пустой)</td><td>401 <code>"Authorization header must contain two space-delimited values"</code></td></tr>
+    <tr><td><code>Authorization: Token eyJ…</code> (не тот префикс)</td><td>заголовок игнорируется → как без токена, 401</td></tr>
+    <tr><td>истёкший или подделанный access</td><td>401 <code>{"detail": "Given token not valid for any token type", "code": "token_not_valid", "messages": [{… "message": "Token is expired"}]}</code></td></tr>
+    <tr><td>refresh вместо access</td><td>401 то же <code>token_not_valid</code>: у токена <code>token_type = "refresh"</code></td></tr>
+    <tr><td>верный access, но роли не хватает</td><td>403 <code>{"detail": "You do not have permission to perform this action."}</code> или текст из <code>message</code> твоего permission</td></tr>
+  </table></div>
+  <h3>Swagger: кнопка Authorize</h3>
+  <ol>
+    <li>В Swagger выполни <code>POST /api/v1/auth/login</code> через <b>Try it out</b> и скопируй значение <code>access</code> из ответа (без кавычек).</li>
+    <li>Нажми <b>Authorize</b> вверху страницы. В поле схемы <code>jwtAuth (http, Bearer)</code> вставь <b>только токен</b>, без слова <code>Bearer</code>: Swagger допишет его сам.</li>
+    <li><b>Authorize</b> → <b>Close</b>. Замочки у эндпоинтов закрылись: теперь каждый запрос из Swagger уходит с заголовком. Через 15 минут access истечёт, и придётся повторить.</li>
+  </ol>
+
+  <h2 id="t15">15. Где проверяются права: путь запроса</h2>
+  <p>Зачем: чтобы понимать, почему на чужой объект приходит то 403, то 404, а список вообще «утекает». Проверки идут в строгом порядке, и у каждой своё место.</p>
+  <div class="mode-btns" id="perm-modes">
+    <button class="btn on" data-m="own">свой билет</button>
+    <button class="btn" data-m="anon">без токена</button>
+    <button class="btn" data-m="all">чужой билет, get_queryset = все</button>
+    <button class="btn" data-m="filtered">чужой билет, get_queryset = свои</button>
+    <button class="btn" data-m="list">список /tickets</button>
+  </div>
+  <div id="viz-perm"></div>
+  <p>То же самое можно потрогать кодом. Ниже упрощённая модель DRF на чистом Python (пример — билеты в кинотеатр): проверка прав до действия, <code>get_object()</code> с фильтром и проверкой объекта, и список, где проверки объекта нет.</p>
+<pre data-run>
+class HttpError(Exception):
+    pass
+
+
+class IsAuthenticated:
+    def has_permission(self, request, view):
+        return request["user"] is not None
+
+    def has_object_permission(self, request, view, obj):
+        return True
+
+
+class IsTicketOwner:
+    def has_permission(self, request, view):
+        return True                                  # решим на уровне объекта
+
+    def has_object_permission(self, request, view, obj):
+        return obj["owner"] == request["user"]
+
+
+TICKETS = {1: {"id": 1, "owner": "алия", "seat": "A5"}, 2: {"id": 2, "owner": "ерлан", "seat": "B7"}}
+
+
+class TicketView:
+    """Упрощённая модель того, что делает DRF внутри ViewSet."""
+    permission_classes = [IsAuthenticated, IsTicketOwner]
+
+    def __init__(self, only_own):
+        self.only_own = only_own
+
+    def get_queryset(self, request):
+        if self.only_own:
+            return {k: t for k, t in TICKETS.items() if t["owner"] == request["user"]}
+        return TICKETS
+
+    def check_permissions(self, request):            # до действия, для КАЖДОГО запроса
+        for perm in self.permission_classes:
+            if not perm().has_permission(request, self):
+                raise HttpError(401 if request["user"] is None else 403)
+
+    def get_object(self, request, pk):               # только retrieve / update / destroy
+        qs = self.get_queryset(request)
+        if pk not in qs:
+            raise HttpError(404)
+        obj = qs[pk]
+        for perm in self.permission_classes:
+            if not perm().has_object_permission(request, self, obj):
+                raise HttpError(403)
+        return obj
+
+    def handle(self, request, pk=None):
+        try:
+            self.check_permissions(request)
+            if pk is None:                           # list: has_object_permission НЕ вызывается
+                return 200, [t["seat"] for t in self.get_queryset(request).values()]
+            return 200, self.get_object(request, pk)["seat"]
+        except HttpError as e:
+            return e.args[0], None
+
+
+for only_own in (False, True):
+    view = TicketView(only_own)
+    print("get_queryset:", "только свои" if only_own else "все билеты")
+    print("  аноним, билет 1:", view.handle({"user": None}, 1))
+    print("  алия, свой билет 1:", view.handle({"user": "алия"}, 1))
+    print("  алия, чужой билет 2:", view.handle({"user": "алия"}, 2))
+    print("  алия, список:", view.handle({"user": "алия"}))
+</pre>
+<pre class="out" data-label="вывод">
+get_queryset: все билеты
+  аноним, билет 1: (401, None)
+  алия, свой билет 1: (200, 'A5')
+  алия, чужой билет 2: (403, None)
+  алия, список: (200, ['A5', 'B7'])
+get_queryset: только свои
+  аноним, билет 1: (401, None)
+  алия, свой билет 1: (200, 'A5')
+  алия, чужой билет 2: (404, None)
+  алия, список: (200, ['A5'])
+</pre>
+  <p>Посмотри на строку «алия, список» в первом блоке: object-permission написан правильно, а чужой билет B7 всё равно утёк. Это ровно ловушка из раздела 10.</p>
+  <h3>Свой BasePermission: шаблон</h3>
+<pre data-label="пример не из диплома: cinema/permissions.py">
+from rest_framework.permissions import BasePermission
+
+
+class IsCashier(BasePermission):
+    message = "Только для кассиров."                  # текст ответа 403
+
+    def has_permission(self, request, view):
+        user = request.user
+        # сначала is_authenticated: у анонима (AnonymousUser) нет поля role
+        return bool(user and user.is_authenticated and user.role == "cashier")
+
+
+class IsTicketOwner(BasePermission):
+    def has_object_permission(self, request, view, obj):
+        return obj.owner_id == request.user.id         # *_id — без лишнего запроса к БД
+</pre>
+  <ul>
+    <li>Если метод не переопределён, <code>BasePermission</code> возвращает <code>True</code>. Поэтому класс «только для объекта» пропускает всех на уровне <code>has_permission</code>.</li>
+    <li>Все классы из <code>permission_classes</code> должны вернуть <code>True</code> (это И). Для ИЛИ используют <code>|</code>: <code>[IsCashier | IsAdminUser]</code>.</li>
+    <li>Если вьюха — <code>APIView</code> и объект ты достаёшь сам, проверку объекта нужно вызвать явно: <code>self.check_object_permissions(request, obj)</code>. Сама она не произойдёт.</li>
+    <li><code>permission_classes</code> у вьюхи <b>заменяет</b> список по умолчанию из настроек, а не дополняет его. Написал <code>[IsCashier]</code> — <code>IsAuthenticated</code> из <code>DEFAULT_PERMISSION_CLASSES</code> для этой вьюхи уже не действует (поэтому <code>is_authenticated</code> проверяем внутри).</li>
+  </ul>
+
+  <h2 id="t16">16. AUTH_USER_MODEL, get_user_model и свой менеджер</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Где</th><th>Как сослаться на пользователя</th><th>Почему</th></tr>
+    <tr><td>поля моделей (<code>ForeignKey</code>, <code>OneToOneField</code>)</td><td><code>settings.AUTH_USER_MODEL</code></td><td>это строка <code>"accounts.User"</code>; при загрузке models.py классы ещё могут быть не готовы</td></tr>
+    <tr><td>вьюхи, сервисы, backend, команды, тесты</td><td><code>User = get_user_model()</code></td><td>возвращает настоящий класс из настройки</td></tr>
+    <tr><td>внутри своего приложения accounts</td><td><code>from .models import User</code></td><td>можно: это твой же модуль</td></tr>
+    <tr><td>нигде</td><td><code>from django.contrib.auth.models import User</code></td><td>это встроенный User, он отключён: «Manager isn't available; 'auth.User' has been swapped for 'accounts.User'»</td></tr>
+  </table></div>
+  <h3>Менеджер create_user на примере библиотеки</h3>
+  <p>Зачем: <code>createsuperuser</code>, фабрики в тестах (BE 8) и регистрация вызывают <code>User.objects.create_user(...)</code>. Встроенный менеджер требует <code>username</code>, а если его убрать, менеджер нужно написать свой. Пример — читатель, который входит по email.</p>
+<pre data-label="пример не из диплома: members/models.py">
+from django.contrib.auth.base_user import BaseUserManager
+from django.contrib.auth.models import AbstractUser
+from django.db import models
+
+
+class ReaderManager(BaseUserManager):
+    use_in_migrations = True                       # менеджер доступен и в миграциях данных
+
+    def create_user(self, email, password=None, **extra_fields):
+        if not email:
+            raise ValueError("Нужен email.")
+        email = self.normalize_email(email)         # домен в нижний регистр
+        extra_fields.setdefault("is_staff", False)
+        extra_fields.setdefault("is_superuser", False)
+        user = self.model(email=email, **extra_fields)   # self.model — класс Reader
+        user.set_password(password)                 # None -&gt; «непригодный» пароль, войти нельзя
+        user.save(using=self._db)
+        return user
+
+    def create_superuser(self, email, password=None, **extra_fields):
+        extra_fields.setdefault("is_staff", True)
+        extra_fields.setdefault("is_superuser", True)
+        if extra_fields["is_staff"] is not True:
+            raise ValueError("У суперпользователя должно быть is_staff=True.")
+        return self.create_user(email, password, **extra_fields)
+
+
+class Reader(AbstractUser):
+    username = None                                 # убрали поле
+    email = models.EmailField("email", unique=True)
+
+    USERNAME_FIELD = "email"                        # по нему createsuperuser и админка
+    REQUIRED_FIELDS = []                            # что ещё спросит createsuperuser
+
+    objects = ReaderManager()
+</pre>
+<pre data-lang="text" data-label="в shell">
+&gt;&gt;&gt; u = Reader.objects.create_user("Aliya@Library.KZ", "Secret-123")
+&gt;&gt;&gt; u.email                                    # normalize_email понизил только домен
+'Aliya@library.kz'
+&gt;&gt;&gt; u.password.split("$")[0]                   # пароль лежит хешем
+'pbkdf2_sha256'
+&gt;&gt;&gt; u.check_password("Secret-123"), u.is_staff
+(True, False)
+&gt;&gt;&gt; Reader.objects.create_user("", "x")
+ValueError: Нужен email.
+&gt;&gt;&gt; Reader.objects.create_superuser("admin@library.kz", "Admin-123").is_superuser
+True
+</pre>
+  <ul>
+    <li><b>Где проверять «обязательные» поля</b>: в <code>create_user</code> — то, без чего пользователя вообще не может быть (у читателя — email). В диплом это правило переносится на «ИИН или телефон»: проверь, что пришло хотя бы одно, и брось <code>ValueError</code> с понятным текстом. Ограничение в БД (раздел 6) — второй рубеж.</li>
+    <li><b>Пароль — только через <code>set_password</code></b>. <code>self.model(password="…")</code> сохранит пароль открытым текстом, и вход сломается: <code>check_password</code> ожидает хеш.</li>
+    <li><b><code>**extra_fields</code></b> — всё остальное (<code>first_name</code>, <code>role</code>, <code>phone</code>) проходит в конструктор модели как есть.</li>
+  </ul>
+
+  <h3>Свой backend: как его вызывает Django</h3>
+  <p><code>django.contrib.auth.authenticate(request, username=…, password=…)</code> по очереди вызывает каждый класс из <code>AUTHENTICATION_BACKENDS</code>. Первый, кто вернул пользователя, побеждает; если все вернули <code>None</code> — вход не удался. Форма входа в админку вызывает ту же функцию, поэтому твой backend работает и там.</p>
+<pre data-label="пример не из диплома: members/backends.py — вход по email без учёта регистра">
+from django.contrib.auth import get_user_model
+from django.contrib.auth.backends import ModelBackend
+
+
+class EmailBackend(ModelBackend):
+    def authenticate(self, request, username=None, password=None, **kwargs):
+        if username is None or password is None:
+            return None
+        User = get_user_model()
+        try:
+            user = User.objects.get(email__iexact=username.strip())
+        except User.DoesNotExist:
+            return None
+        if user.check_password(password) and self.user_can_authenticate(user):
+            return user                                # is_active=False сюда не пройдёт
+        return None
+</pre>
+  <div class="callout tip"><span class="ct">Чего в этом примере нет</span>
+    <p>У встроенного <code>ModelBackend</code> в ветке «пользователь не найден» есть ещё одна строка — защита от подбора логинов по времени ответа. Открой <code>.venv/Lib/site-packages/django/contrib/auth/backends.py</code>, найди <code>class ModelBackend</code> и метод <code>authenticate</code>: что он делает перед <code>return None</code>? В диплом это перенеси (шаг 3 скелета в разделе 7). Поиск «ИИН или телефон» — это <code>Q(...) | Q(...)</code> из BE 5, раздел 8.</p>
+  </div>
+  <p>Входные данные вьюхи входа удобно проверять обычным (не Model) сериализатором из BE 6, раздел 3:</p>
+<pre data-label="пример не из диплома">
+class LoginSerializer(serializers.Serializer):
+    email = serializers.CharField()
+    password = serializers.CharField(write_only=True, trim_whitespace=False)   # пробелы в пароле — часть пароля
+</pre>
+
+  <h2 id="t17">17. Читаем токен в коде и тестах</h2>
+<pre data-label="пример не из диплома">
+from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
+
+refresh = RefreshToken.for_user(user)        # пара для пользователя без входа по паролю (тесты, seed)
+access = refresh.access_token
+print(str(access)[:16], access["user_id"], access["exp"] - access["iat"])
+
+token = AccessToken(raw_string)              # проверит подпись, тип и срок
+token["role"], token.payload                 # один claim и весь словарь
+
+try:
+    AccessToken(str(refresh))                # refresh под видом access
+except TokenError as e:
+    print("TokenError:", e)
+</pre>
+<pre class="out" data-label="примерный вывод">
+eyJhbGciOiJIUzI1 5d0c1c3e-7d2a-4c0e-9a51-0b6f3e2d8c41 900
+TokenError: Token has wrong type
+</pre>
+  <ul>
+    <li><code>user_id</code> в payload — строка: simplejwt сам переводит UUID в строку.</li>
+    <li>Прочитать claims <b>без проверки</b> подписи и срока (например, истёкший токен в тесте) можно через PyJWT, он ставится вместе с simplejwt: <code>jwt.decode(raw, options={"verify_signature": False})</code>. Для проверки «по-настоящему» — только <code>AccessToken(raw)</code>.</li>
+  </ul>
+
+  <h2 id="t18">18. Троттлинг входа</h2>
+<pre data-label="config/settings.py">
+REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {
+    "login": "5/min",                 # имя = throttle_scope у вьюхи; формат «число/second|min|hour|day»
+}
+</pre>
+<pre data-lang="sh">
+for i in 1 2 3 4 5 6; do
+  curl -s -o /dev/null -w "%{http_code} " -X POST http://localhost:8000/api/v1/auth/login \
+       -H "Content-Type: application/json" -d '{"login": "x", "password": "y"}'
+done; echo
+</pre>
+<pre class="out" data-label="вывод">
+401 401 401 401 401 429
+</pre>
+<pre data-lang="text" data-label="тело ответа 429">
+{"detail": "Request was throttled. Expected available in 42 seconds."}
+</pre>
+  <ul>
+    <li><code>ScopedRateThrottle</code> считает попытки по IP (для анонима) в кэше Django. Перезапуск <code>runserver</code> сбрасывает счётчик: кэш по умолчанию живёт в памяти процесса.</li>
+    <li>Если у вьюхи есть <code>throttle_scope</code>, а в <code>DEFAULT_THROTTLE_RATES</code> такого ключа нет, будет ошибка <code>ImproperlyConfigured: No default throttle rate set for 'login' scope</code>.</li>
+    <li>В тестах счётчик переходит из теста в тест: сбрасывай кэш в фикстуре (BE 8, раздел 4).</li>
+  </ul>
+
+  <h2 id="t19">19. Аудит и «только для чтения»: мелочи, на которых спотыкаются</h2>
+<pre data-label="пример не из диплома: тип и id объекта для журнала">
+&gt;&gt;&gt; ticket = Ticket.objects.first()
+&gt;&gt;&gt; type(ticket).__name__, ticket._meta.label, str(ticket.pk)
+('Ticket', 'cinema.Ticket', '7c9e6679-7425-40de-944b-e07fc1f90ae7')
+</pre>
+  <ul>
+    <li>В журнал пиши <b>имя модели и id строкой</b> — этого хватает, чтобы потом найти объект, и в журнал не попадают сами данные.</li>
+    <li>Запись в журнал — <b>после</b> успешной проверки прав: если <code>get_object()</code> бросил 404 или 403, до строки с <code>log_access</code> выполнение не дойдёт.</li>
+    <li>Админка «только смотреть»: переопредели в ModelAdmin <code>has_add_permission</code>, <code>has_change_permission</code> и <code>has_delete_permission</code>, чтобы они возвращали <code>False</code>. Пример — <a href="05-orm-migracii-admin.html#theory:t15">BE 5, раздел 15</a>.</li>
+    <li>Маска из последних символов: срезы строк <code>s[:4]</code>, <code>s[-2:]</code> — <a href="../python/02-stroki-i-kollekcii.html#theory">PY 2</a>. Пустое значение (<code>None</code>, <code>""</code>) обработай первой строкой функции.</li>
+  </ul>
+
+  <h2 id="t20">20. Частые ошибки авторизации</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Текст ошибки или симптом</th><th>Что значит</th><th>Как исправить</th></tr>
+    <tr><td>401 <code>Authentication credentials were not provided.</code></td><td>заголовка нет, опечатка в <code>Authorization</code> или префикс не <code>Bearer</code></td><td>раздел 14; <code>curl -v</code> покажет, какие заголовки ушли</td></tr>
+    <tr><td>401 <code>Authorization header must contain two space-delimited values</code></td><td>после <code>Bearer</code> пусто: переменная <code>$ACCESS</code> не задана</td><td><code>echo "$ACCESS"</code>; получить токен заново в этом терминале</td></tr>
+    <tr><td>401 <code>Given token not valid for any token type</code> + <code>Token is expired</code></td><td>access истёк (15 минут)</td><td><code>/auth/refresh</code> или войти снова</td></tr>
+    <tr><td>401 <code>Token is blacklisted</code></td><td>refresh уже использовали (ротация) или сделали logout</td><td>брать новый refresh из последнего ответа <code>/auth/refresh</code></td></tr>
+    <tr><td>403 вместо 401 у запроса без токена</td><td>первым в <code>DEFAULT_AUTHENTICATION_CLASSES</code> стоит <code>SessionAuthentication</code>: код для анонима DRF берёт у первого класса, а у сессий нет заголовка <code>WWW-Authenticate</code></td><td>первым поставить <code>JWTAuthentication</code></td></tr>
+    <tr><td><code>AttributeError: 'AnonymousUser' object has no attribute 'role'</code></td><td>permission читает роль, не проверив вход</td><td>сначала <code>request.user.is_authenticated</code> (раздел 15)</td></tr>
+    <tr><td><code>AttributeError: Manager isn't available; 'auth.User' has been swapped for 'accounts.User'</code></td><td>импортирован встроенный User</td><td><code>get_user_model()</code> (раздел 16)</td></tr>
+    <tr><td><code>fields.E301: Field defines a relation with the model 'auth.User', which has been swapped out.</code></td><td>в FK стоит <code>User</code> из <code>django.contrib.auth</code></td><td><code>settings.AUTH_USER_MODEL</code></td></tr>
+    <tr><td><code>TypeError: UserManager.create_user() missing 1 required positional argument: 'username'</code></td><td>у модели остался встроенный менеджер</td><td><code>objects = ТвойManager()</code> в модели User</td></tr>
+    <tr><td><code>admin.E033: The value of 'ordering[0]' refers to 'username', which is not a field of 'accounts.User'.</code></td><td>UserAdmin всё ещё ждёт username</td><td>переопредели ordering, list_display, search_fields, fieldsets, add_fieldsets (раздел 6)</td></tr>
+    <tr><td><code>relation "token_blacklist_outstandingtoken" does not exist</code></td><td>приложение blacklist добавлено, а <code>migrate</code> не запускали</td><td><code>python manage.py migrate</code></td></tr>
+    <tr><td><code>No active account found with the given credentials</code></td><td>ответ стандартной <code>TokenObtainPairView</code>: неверный логин, пароль или <code>is_active=False</code></td><td>в своей вьюхе отвечай так же одинаково для всех трёх случаев</td></tr>
+    <tr><td>вход в админку не работает, хотя <code>authenticate()</code> в shell возвращает пользователя</td><td>у пользователя <code>is_staff=False</code></td><td>для админки нужен <code>is_staff=True</code> (у суперпользователя он есть)</td></tr>
+    <tr><td>429 <code>Request was throttled.</code></td><td>сработал лимит входов</td><td>подождать, перезапустить runserver; в тестах — очистка кэша</td></tr>
+  </table></div>
+</section>
+
+<!-- ============================ ПРАКТИКА ============================ -->
+<section data-tab="practice" data-title="Практика">
+  <h2>Упражнения</h2>
+  <p>Ветка DIP-N «F1». Перед стартом — свежая база: <code>python manage.py migrate</code> и <code>seed --reset</code>. В командах ниже <code>$ACCESS</code> — access-токен из ответа логина (<code>ACCESS=eyJ…</code> в Git Bash).</p>
+
+  <h3>Перед заданиями</h3>
+  <p>Каждое упражнение опирается на разделы теории. Ссылка на нужный раздел стоит в конце условия.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Упражнения</th><th>Разделы теории</th><th>Главное</th></tr>
+    <tr><td>1–4. Пароли и User</td><td><a href="#theory:t2">2</a>, <a href="#theory:t6">6</a>, <a href="#theory:t7">7</a>, <a href="#theory:t8">8</a>, <a href="#theory:t16">16</a>; свой User — <a href="05-orm-migracii-admin.html#theory:t5">BE 5, раздел 5</a></td><td><code>set_password</code>; свой менеджер <code>create_user</code>; <code>get_user_model()</code>; как Django вызывает backend</td></tr>
+    <tr><td>5–7. JWT</td><td><a href="#theory:t3">3</a>, <a href="#theory:t4">4</a>, <a href="#theory:t5">5</a>, <a href="#theory:t14">14</a>, <a href="#theory:t17">17</a>, <a href="#theory:t18">18</a></td><td>токен в переменной Git Bash и заголовок <code>Bearer</code>; claims; ротация и blacklist; троттлинг</td></tr>
+    <tr><td>8–12. Регистрация и права</td><td><a href="#theory:t9">9</a>, <a href="#theory:t10">10</a>, <a href="#theory:t11">11</a>, <a href="#theory:t12">12</a>, <a href="#theory:t15">15</a>, <a href="#theory:t19">19</a></td><td>где вызывается <code>has_object_permission</code>; 404 через <code>get_queryset</code>; маска; журнал</td></tr>
+    <tr><td>Проект DIP-N</td><td>всё выше + <a href="#theory:t20">20</a>; тесты — <a href="08-testirovanie.html#theory">BE 8</a></td><td>частые ошибки: текст → причина → исправление</td></tr>
+  </table></div>
+
+  <h3>Пароли и User</h3>
+  <div class="tasks">
+    <div class="task" data-id="be7-hash">
+      <span class="task-title">1. Посмотри на хеш своими глазами</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>В shell создай пользователя через <code>set_password</code>, выведи <code>user.password</code> и разбери его на 4 части. Подключи Argon2 первым в <code>PASSWORD_HASHERS</code>, войди в админку тем же пользователем и снова выведи <code>user.password</code>. Проверка: хеш начинается с <code>argon2$</code>, хотя пароль ты не менял. <a class="theory-link" href="#theory:t2">Теория: раздел 2</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Перехеширование при входе делает <code>check_password</code>, когда видит, что алгоритм не первый в списке или итераций меньше, чем сейчас.</div></details>
+    </div>
+    <div class="task" data-id="be7-user">
+      <span class="task-title">2. User без username, менеджер, createsuperuser</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Доведи модель из раздела 6: <code>username = None</code>, <code>USERNAME_FIELD</code>, свой <code>UserManager</code>, CheckConstraint «ИИН или телефон», <code>consent_at</code>, обновлённый <code>UserAdmin</code>. Проверка: <code>python manage.py check</code> без ошибок; <code>createsuperuser</code> спрашивает телефон, а не username; <code>User.objects.create_user(password="x")</code> без ИИН и телефона падает с понятной ошибкой. <a class="theory-link" href="#theory:t6">Теория: раздел 6</a> <a class="theory-link" href="#theory:t16">Теория: раздел 16</a> <a class="theory-link" href="#theory:t20">Теория: раздел 20</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Посмотри исходник <code>django/contrib/auth/models.py</code> в своём <code>.venv</code>: как написан <code>UserManager._create_user</code>. Свой менеджер — та же идея без username.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Возьми менеджер читателя из раздела 16 и поменяй одно правило: вместо «нужен email» — «нужен ИИН или телефон». Телефон перед сохранением прогони через <code>normalize_phone</code> из упражнения 3. Если <code>check</code> ругается на <code>admin.E033</code> — это UserAdmin, см. таблицу ошибок в разделе 20.</div></details>
+    </div>
+    <div class="task" data-id="be7-iin">
+      <span class="task-title">3. validate_iin и normalize_phone</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Напиши <code>accounts/validators.py</code> по алгоритму из раздела 8 и подключи <code>validate_iin</code> к полям <code>iin</code> в User и PatientProfile. Проверка: тесты-критерии из теории проходят (<code>pip install pytest pytest-django</code>, <code>pytest accounts</code>; настройка pytest — в BE 8, пока хватит <code>pytest.ini</code> из вкладки «Проект»), а в админке ИИН с опечаткой не сохраняется. <a class="theory-link" href="#theory:t8">Теория: раздел 8</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Сначала напиши функцию <code>iin_control_digit(first11: str) -&gt; int | None</code>, а <code>validate_iin</code> пусть её использует. Так проще тестировать, и seed сможет генерировать валидные ИИН той же функцией.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Сумма с весами — это цикл по паре «цифра, вес»: <code>zip(digits, weights)</code> и <code>sum(...)</code> из PY 2–3. Веса второго прохода удобно собрать срезом <code>list(range(3, 12)) + [1, 2]</code>. Прогони вручную ИИН <code>990514300128</code> из тестов: остаток первого прохода должен совпасть с последней цифрой.</div></details>
+    </div>
+    <div class="task" data-id="be7-backend">
+      <span class="task-title">4. Backend «ИИН или телефон»</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Напиши <code>IinOrPhoneBackend</code> и подключи его в <code>AUTHENTICATION_BACKENDS</code>. Проверка в shell: <code>authenticate(username="990514300128", password=...)</code> и <code>authenticate(username="8 701 123 45 67", password=...)</code> возвращают одного и того же пользователя; неверный пароль → <code>None</code>; в админку можно войти по ИИН. <a class="theory-link" href="#theory:t7">Теория: раздел 7</a> <a class="theory-link" href="#theory:t16">Теория: раздел 16</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Начни с примера EmailBackend из раздела 16: замени поиск по email на <code>Q(iin=…) | Q(phone=…)</code> (BE 5, раздел 8), а логин перед поиском нормализуй. Затем загляни в исходник <code>ModelBackend.authenticate</code> и перенеси строку «вхолостую» для ветки «не найден».</div></details>
+    </div>
+  </div>
+
+  <h3>JWT</h3>
+  <div class="tasks">
+    <div class="task" data-id="be7-login">
+      <span class="task-title">5. /auth/login и /auth/refresh</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Подключи simplejwt с настройками из раздела 5, напиши <code>LoginView</code> и подключи <code>TokenRefreshView</code> на <code>/api/v1/auth/refresh</code>. Проверка: логин отдаёт <code>{"access", "refresh"}</code>; в декодере из «Визуально» (или через base64 в Python) у access <code>exp - iat == 900</code>, а у refresh — <code>604800</code>; неверный пароль → 401 без уточнения, что именно неверно; шестая попытка за минуту → 429. <a class="theory-link" href="#theory:t5">Теория: раздел 5</a> <a class="theory-link" href="#theory:t14">Теория: раздел 14</a> <a class="theory-link" href="#theory:t18">Теория: раздел 18</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Вьюха входа — <code>APIView</code> с <code>post</code>: <code>LoginSerializer</code> (раздел 16) → <code>authenticate</code> → <code>RefreshToken.for_user</code> (раздел 17). Время жизни проверь без декодера: <code>AccessToken(access)["exp"] - AccessToken(access)["iat"]</code> в shell. Для 429 — цикл curl из раздела 18.</div></details>
+    </div>
+    <div class="task" data-id="be7-claims">
+      <span class="task-title">6. Роль в токене</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Добавь claim <code>role</code>. Проверка: декодируй access — в payload есть <code>"role": "patient"</code>, а ИИН, телефона и имени там нет. Сделай refresh и убедись, что у нового access роль тоже есть. <a class="theory-link" href="#theory:t4">Теория: раздел 4</a> <a class="theory-link" href="#theory:t5">Теория: раздел 5</a> <a class="theory-link" href="#theory:t17">Теория: раздел 17</a></p>
+    </div>
+    <div class="task" data-id="be7-logout">
+      <span class="task-title">7. Ротация, чёрный список и выход</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Включи <code>ROTATE_REFRESH_TOKENS</code> и <code>BLACKLIST_AFTER_ROTATION</code>, подключи <code>TokenBlacklistView</code> на <code>/auth/logout</code>. Проверка: после <code>/auth/refresh</code> старый refresh при повторном использовании даёт 401 «Token is blacklisted»; после <code>/auth/logout</code> так же отклоняется текущий refresh. В админке видны записи в Outstanding и Blacklisted tokens. <a class="theory-link" href="#theory:t3">Теория: раздел 3</a> <a class="theory-link" href="#theory:t5">Теория: раздел 5</a> <a class="theory-link" href="#theory:t14">Теория: раздел 14</a> <a class="theory-link" href="#theory:t20">Теория: раздел 20</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Обрати внимание: <b>access</b> после logout продолжает работать до своих 15 минут. Почему так, и почему это приемлемо? Ответ — в таблице раздела 3.</div></details>
+    </div>
+  </div>
+
+  <h3>Регистрация и права</h3>
+  <div class="tasks">
+    <div class="task" data-id="be7-register">
+      <span class="task-title">8. /auth/register (AC1.1, AC1.2, AC1.5)</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Напиши <code>RegisterSerializer</code> и вьюху. Проверка через curl: регистрация только с телефоном → 201, в ответе нет <code>password</code>; повтор того же телефона → 400 с ключом <code>phone</code>; ИИН с опечаткой → 400 с ключом <code>iin</code>; <code>"role": "superadmin"</code> в теле игнорируется; без <code>consent: true</code> → 400. В админке у нового пользователя есть PatientProfile с <code>is_family_member=False</code>. <a class="theory-link" href="#theory:t9">Теория: раздел 9</a> <a class="theory-link" href="#theory:t16">Теория: раздел 16</a></p>
+      <details class="hint"><summary>Подсказка</summary><div><code>create()</code> сериализатора получает <code>validated_data</code> со всеми полями сразу: поля для User и поля для профиля нужно разделить (<code>validated_data.pop("full_name")</code>). Пользователя создавай через свой <code>create_user</code>, а не <code>User(...)</code>: иначе пароль не захешируется. Регистрацию и профиль — внутри <code>transaction.atomic()</code>.</div></details>
+    </div>
+    <div class="task" data-id="be7-default">
+      <span class="task-title">9. Закрыть всё по умолчанию (NFR-S1)</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Поставь <code>IsAuthenticated</code> в <code>DEFAULT_PERMISSION_CLASSES</code>, а <code>AllowAny</code> оставь только на каталоге, входе, регистрации и refresh. Проверка: <code>curl -i …/api/v1/me/profiles</code> без токена → 401, с токеном → 200; <code>/api/v1/doctors</code> без токена по-прежнему 200. В Swagger появилась кнопка Authorize (drf-spectacular сам понимает simplejwt). <a class="theory-link" href="#theory:t5">Теория: раздел 5</a> <a class="theory-link" href="#theory:t10">Теория: раздел 10</a> <a class="theory-link" href="#theory:t14">Теория: раздел 14</a></p>
+      <details class="hint"><summary>Подсказка</summary><div><code>permission_classes = [AllowAny]</code> на вьюхе заменяет значение по умолчанию. Для готовой <code>TokenRefreshView</code> ничего делать не нужно: у неё уже стоят пустые классы аутентификации и <code>AllowAny</code>. Кнопку Authorize проверь по шагам раздела 14.</div></details>
+    </div>
+    <div class="task" data-id="be7-object">
+      <span class="task-title">10. /me/profiles: только свои</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Сделай <code>GET /api/v1/me/profiles</code> и <code>/me/profiles/{id}</code> для роли patient: queryset — профили владельца. Проверка: пациент A видит свои профили; <code>/me/profiles/{id профиля B}</code> под токеном A → 404; врач на <code>/me/profiles</code> → 403. <a class="theory-link" href="#theory:t10">Теория: раздел 10</a> <a class="theory-link" href="#theory:t15">Теория: раздел 15</a></p>
+      <details class="hint"><summary>Подсказка</summary><div><code>permission_classes = [IsPatient]</code> плюс <code>get_queryset</code> с фильтром по <code>owner=self.request.user</code>. Почему здесь 404, а у карточки пациента для врача по AC12.2 — 403? Ответ — в разделе 10.</div></details>
+    </div>
+    <div class="task" data-id="be7-mask">
+      <span class="task-title">11. Маска ИИН в ответах</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Напиши <code>mask_iin</code> и замени ИИН на <code>iin_masked</code> во всех сериализаторах. Проверка: <code>/me/profiles</code> отдаёт <code>"iin_masked": "9905******28"</code>, а команда <code>curl -s … -H "Authorization: Bearer $ACCESS" | grep -E "[0-9]{12}"</code> ничего не находит. <a class="theory-link" href="#theory:t11">Теория: раздел 11</a> <a class="theory-link" href="#theory:t19">Теория: раздел 19</a></p>
+      <details class="hint"><summary>Подсказка</summary><div><code>SerializerMethodField</code> с методом <code>get_iin_masked</code> (пример с картой в разделе 11), а поле <code>iin</code> из <code>fields</code> убери совсем. Первая строка <code>mask_iin</code> — что вернуть, если ИИН пустой.</div></details>
+    </div>
+    <div class="task" data-id="be7-audit">
+      <span class="task-title">12. Журнал доступа</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Напиши <code>audit.services.log_access</code> и вызывай его при <code>GET /me/profiles/{id}</code> (тренировка; настоящая карточка пациента для врача появится с F12). Проверка: после двух запросов в админке AuditLog две записи — кто, когда, <code>object_type = "PatientProfile"</code> и id; изменить или удалить запись в админке нельзя; запрос с 404 записи не создаёт. <a class="theory-link" href="#theory:t12">Теория: раздел 12</a> <a class="theory-link" href="#theory:t19">Теория: раздел 19</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Тип объекта — <code>type(obj).__name__</code>, id — <code>str(obj.pk)</code> (раздел 19). Чтобы 404 не писал журнал, вызов <code>log_access</code> должен стоять после <code>get_object()</code>: тогда при ошибке выполнение до него не дойдёт.</div></details>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ ПРОЕКТ ============================ -->
+<section data-tab="project" data-title="Проект">
+  <h2>DIP-N: F1 — регистрация, вход, JWT, роли и права</h2>
+  <div class="mission">
+    <div class="mission-head">Задача DIP-N <span class="pill">≈ 10 ч</span> <span class="pill">ветка DIP-N-auth-jwt</span> <span class="pill">F1, NFR-S1–S4</span></div>
+    <div class="mission-body">
+      <div class="table-wrap"><table>
+        <tr><th>Метод и путь</th><th>Доступ</th><th>Ответ</th></tr>
+        <tr><td><code>POST /api/v1/auth/register</code></td><td>все</td><td>201 + профиль без пароля; 400 с ошибками по полям</td></tr>
+        <tr><td><code>POST /api/v1/auth/login</code></td><td>все, 5 попыток в минуту</td><td>200 <code>{access, refresh}</code>; 401; 429</td></tr>
+        <tr><td><code>POST /api/v1/auth/refresh</code></td><td>все (с refresh)</td><td>200 <code>{access, refresh}</code>; 401</td></tr>
+        <tr><td><code>POST /api/v1/auth/logout</code></td><td>все (с refresh)</td><td>200; refresh попадает в blacklist</td></tr>
+        <tr><td><code>GET /api/v1/me/profiles</code>, <code>/me/profiles/{id}</code></td><td>patient, только свои</td><td>200; чужой → 404; другая роль → 403; без токена → 401</td></tr>
+      </table></div>
+
+      <h3>Файлы</h3>
+      <ul>
+        <li><code>accounts/models.py</code> (User, UserManager), <code>validators.py</code>, <code>utils.py</code> (mask_iin), <code>backends.py</code>, <code>serializers.py</code>, <code>views.py</code>, <code>permissions.py</code>, <code>urls.py</code>, <code>admin.py</code>; <a class="theory-link" href="#theory:t6">Теория: раздел 6</a> <a class="theory-link" href="#theory:t7">Теория: раздел 7</a> <a class="theory-link" href="#theory:t15">Теория: раздел 15</a> <a class="theory-link" href="#theory:t16">Теория: раздел 16</a></li>
+        <li><code>audit/services.py</code>, <code>audit/admin.py</code> (только чтение); <a class="theory-link" href="#theory:t12">Теория: раздел 12</a> <a class="theory-link" href="#theory:t19">Теория: раздел 19</a></li>
+        <li><code>config/settings.py</code>: simplejwt, хешеры, валидаторы паролей, троттлинг, бэкенд; <code>.env.example</code> без новых секретов; <a class="theory-link" href="#theory:t5">Теория: раздел 5</a> <a class="theory-link" href="#theory:t18">Теория: раздел 18</a></li>
+        <li><code>accounts/tests/</code>: тесты на валидаторы и на доступ (ниже); <code>pytest.ini</code> в <code>src/backend</code>. <a class="theory-link" href="#theory:t17">Теория: раздел 17</a></li>
+      </ul>
+
+      <h3>Тесты на доступ (критерии; как устроены фикстуры — в BE 8)</h3>
+<pre data-label="src/backend/pytest.ini">
+[pytest]
+DJANGO_SETTINGS_MODULE = config.settings
+python_files = test_*.py
+</pre>
+<pre data-label="src/backend/accounts/tests/test_auth_api.py — скелет">
+import pytest
+from rest_framework.test import APIClient
+
+pytestmark = pytest.mark.django_db
+
+
+def make_user(phone, password="Demo-pass-123", role="patient", **extra):
+    ...  # TODO: User.objects.create_user(...)
+
+
+def test_register_by_phone_returns_201_without_password():
+    r = APIClient().post("/api/v1/auth/register", {...}, format="json")
+    assert r.status_code == 201
+    assert "password" not in r.json()
+
+
+def test_register_duplicate_phone_400(): ...
+def test_register_bad_iin_checksum_400(): ...
+def test_register_ignores_role_field(): ...
+
+def test_login_by_iin_and_by_phone_returns_tokens(): ...
+def test_login_wrong_password_401_generic_message(): ...
+def test_access_token_lives_15_minutes():                       # AC1.3
+    ...  # декодировать access без проверки подписи, assert exp - iat == 15 * 60
+
+def test_refresh_returns_new_access_and_blacklists_old(): ...
+
+def test_me_profiles_requires_token():                          # NFR-S1
+    assert APIClient().get("/api/v1/me/profiles").status_code == 401
+
+def test_patient_sees_only_own_profiles(): ...                  # NFR-S2
+def test_foreign_profile_is_404(): ...
+def test_doctor_gets_403_on_me_profiles(): ...
+def test_no_iin_in_any_response(): ...                          # NFR-S4
+def test_profile_view_writes_audit_log(): ...                   # NFR-S3
+</pre>
+
+      <h3>Критерии приёмки</h3>
+      <ul class="accept">
+        <li><b>AC1.1</b>: регистрация по ИИН или по телефону <code>+7XXXXXXXXXX</code>; повтор ИИН или телефона → 400 с понятным сообщением у нужного поля.</li>
+        <li><b>AC1.2</b>: ИИН не из 12 цифр или с неверной контрольной цифрой → 400.</li>
+        <li><b>AC1.3</b>: access живёт 15 минут, refresh — 7 дней (значения из переменных окружения); истёкший или подделанный access → 401; refresh выдаёт новый access, старый refresh после ротации отклоняется.</li>
+        <li><b>AC1.5</b>: пароли хранятся хешем (Argon2 или PBKDF2); ни один ответ не содержит пароль или хеш.</li>
+        <li><b>NFR-S1</b>: все эндпоинты, кроме каталога, входа, регистрации и refresh, без токена возвращают 401.</li>
+        <li><b>NFR-S2</b>: пациент видит только свои профили (чужой → 404), другие роли на <code>/me/profiles</code> → 403; роль при регистрации всегда patient.</li>
+        <li><b>NFR-S3</b>: просмотр профиля пишет AuditLog (кто, когда, что); журнал в админке только для чтения.</li>
+        <li><b>NFR-S4</b>: ИИН в ответах только маской <code>XXXX******XX</code>; при регистрации обязательно согласие (<code>consent_at</code> сохраняется).</li>
+        <li>Неверный логин и неверный пароль дают одинаковый ответ 401; на шестую попытку входа за минуту — 429.</li>
+        <li><code>pytest accounts</code> зелёный; в payload токена нет персональных данных; Swagger показывает Authorize и все пять путей.</li>
+      </ul>
+
+      <h3>Как проверить</h3>
+<pre data-lang="sh">
+pytest accounts -q
+curl -s -X POST http://localhost:8000/api/v1/auth/register -H "Content-Type: application/json" \
+     -d '{"phone": "8 701 555 00 11", "password": "Demo-pass-123", "full_name": "Тест Тестов", "birth_date": "1999-05-14", "consent": true}'
+curl -s -X POST http://localhost:8000/api/v1/auth/login -H "Content-Type: application/json" \
+     -d '{"login": "+77015550011", "password": "Demo-pass-123"}'
+curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8000/api/v1/me/profiles                    # 401
+curl -s http://localhost:8000/api/v1/me/profiles -H "Authorization: Bearer $ACCESS"                    # 200, iin_masked
+</pre>
+<pre data-lang="sh">
+git commit -m "DIP-N: Add custom user login by IIN or phone with IIN validation"
+git commit -m "DIP-N: Add JWT auth endpoints with rotation and blacklist"
+git commit -m "DIP-N: Add role permissions, IIN masking and access audit log"
+git push -u origin DIP-N-auth-jwt
+</pre>
+      <details class="hint"><summary>С чего начать</summary><div>Порядок по зависимостям: валидаторы с тестами (чистый Python, их можно написать первыми) → изменения User и миграция → backend → login/refresh → register → permissions и <code>/me/profiles</code> → маска → аудит. После каждого шага — один коммит. Шесть небольших коммитов Айгерим проверит гораздо охотнее, чем один огромный.</div></details>
+      <details class="hint"><summary>Что согласовать с Айгерим</summary><div>Формат ответа логина (<code>access</code>, <code>refresh</code>, нужен ли ей сразу <code>role</code> и <code>language</code> в теле); где фронт хранит токены (раздел 3); как фронт реагирует на 401 (один раз пробует refresh, потом отправляет на вход); пути восстановления пароля, которых нет в ТЗ.</div></details>
+
+      <div class="task" data-id="project" style="margin-top:14px">
+        <span class="task-title">DIP-N смержена: F1 работает, тесты на доступ зелёные, ревью пройдено</span>
+        <p>Отмечай, когда PR в <code>main</code>, а Айгерим залогинилась со своего фронта (или через Swagger Authorize) и получила 401 после истечения access.</p>
+      </div>
+      <p data-review="F1: вход по ИИН/телефону, JWT и права (src/backend/accounts/*.py, audit/services.py)"></p>
+    </div>
+  </div>
+
+  <div class="callout diploma"><span class="ct">Что дальше</span>
+    <p>В BE 8 тесты на доступ станут параметризованной матрицей «роль × эндпоинт» на фабриках, а AC1.3 проверим «машиной времени» freezegun: выдать токен, сдвинуть часы на 16 минут, получить 401. Классы <code>IsPatient</code>, <code>IsDoctor</code> и <code>IsDoctorOfPatient</code> понадобятся в BE 10 (<code>/appointments</code>) и BE 11 (<code>/referrals</code>: выписать направление может только врач и только своему пациенту, AC8.1).</p>
+  </div>
+</section>
+
+</main>
+
+<script src="../assets/registry.js"></script>
+<script src="../assets/lab.js"></script>
+<script>
+Lab.init({ id: 'back-07' });
+
+/* ---------- SHA-256 и HMAC на чистом JS (синхронно, работает и через file://) ---------- */
+const Sha = (function () {
+  const K = new Uint32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
+  function sha256(msg) {
+    const len = msg.length, bitLen = len * 8;
+    const total = ((len + 9 + 63) >> 6) << 6;
+    const buf = new Uint8Array(total); buf.set(msg); buf[len] = 0x80;
+    const dv = new DataView(buf.buffer);
+    dv.setUint32(total - 4, bitLen >>> 0); dv.setUint32(total - 8, Math.floor(bitLen / 0x100000000));
+    const H = new Uint32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]);
+    const W = new Uint32Array(64);
+    const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+    for (let off = 0; off < total; off += 64) {
+      for (let i = 0; i < 16; i++) W[i] = dv.getUint32(off + i * 4);
+      for (let i = 16; i < 64; i++) {
+        const s0 = rotr(W[i - 15], 7) ^ rotr(W[i - 15], 18) ^ (W[i - 15] >>> 3);
+        const s1 = rotr(W[i - 2], 17) ^ rotr(W[i - 2], 19) ^ (W[i - 2] >>> 10);
+        W[i] = (W[i - 16] + s0 + W[i - 7] + s1) | 0;
+      }
+      let [a, b, c, d, e, f, g, h] = H;
+      for (let i = 0; i < 64; i++) {
+        const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+        const t1 = (h + S1 + ((e & f) ^ (~e & g)) + K[i] + W[i]) | 0;
+        const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+        const t2 = (S0 + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+        h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+      }
+      H[0] += a; H[1] += b; H[2] += c; H[3] += d; H[4] += e; H[5] += f; H[6] += g; H[7] += h;
+    }
+    const out = new Uint8Array(32); const odv = new DataView(out.buffer);
+    H.forEach((v, i) => odv.setUint32(i * 4, v)); return out;
+  }
+  function hmac(key, msg) {
+    if (key.length > 64) key = sha256(key);
+    const k = new Uint8Array(64); k.set(key);
+    const ik = new Uint8Array(64 + msg.length), ok = new Uint8Array(64 + 32);
+    for (let i = 0; i < 64; i++) { ik[i] = k[i] ^ 0x36; ok[i] = k[i] ^ 0x5c; }
+    ik.set(msg, 64); ok.set(sha256(ik), 64); return sha256(ok);
+  }
+  return { sha256, hmac };
+})();
+
+/* ---------- 1. Декодер JWT ---------- */
+(function () {
+  const $ = Lab.$;
+  const te = new TextEncoder(), td = new TextDecoder();
+  const b64u = bytes => { let s = ''; bytes.forEach(b => s += String.fromCharCode(b)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  const unb64u = str => { const s = atob(str.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - str.length % 4) % 4)); return Uint8Array.from(s, c => c.charCodeAt(0)); };
+  const HEADER = { alg: 'HS256', typ: 'JWT' };
+  let token = '';
+  const sig = (hp, secret) => b64u(Sha.hmac(te.encode(secret), te.encode(hp)));
+  function make(payload) {
+    const hp = b64u(te.encode(JSON.stringify(HEADER))) + '.' + b64u(te.encode(JSON.stringify(payload)));
+    return hp + '.' + sig(hp, $('#jwt-secret').value);
+  }
+  function fresh(shiftSec) {
+    const now = Math.floor(Date.now() / 1000) - (shiftSec || 0);
+    return { token_type: 'access', exp: now + 900, iat: now, jti: Array.from(crypto.getRandomValues ? crypto.getRandomValues(new Uint8Array(8)) : [1, 2, 3, 4]).map(b => b.toString(16).padStart(2, '0')).join(''), user_id: '5d0c1c3e-7a41-4f0e-9c1a-2b7e0d4f6a11', role: 'patient' };
+  }
+  function show(note) {
+    const parts = token.split('.');
+    $('#jwt-tok').innerHTML = parts.length === 3 ? `<span class="h">${Lab.esc(parts[0])}</span>.<span class="p">${Lab.esc(parts[1])}</span>.<span class="s">${Lab.esc(parts[2])}</span>` : Lab.esc(token);
+    let header = null, payload = null;
+    try { header = JSON.parse(td.decode(unb64u(parts[0]))); payload = JSON.parse(td.decode(unb64u(parts[1]))); } catch (e) { /* */ }
+    $('#jwt-h').textContent = header ? JSON.stringify(header, null, 2) : '(не разобрать)';
+    if (document.activeElement !== $('#jwt-p')) $('#jwt-p').value = payload ? JSON.stringify(payload, null, 2) : '';
+    const okSig = parts.length === 3 && sig(parts[0] + '.' + parts[1], $('#jwt-secret').value) === parts[2];
+    const now = Math.floor(Date.now() / 1000);
+    const badges = [];
+    badges.push(okSig ? '<span class="badge ok">Подпись верна</span>' : '<span class="badge bad">Подпись НЕ совпадает → 401</span>');
+    if (payload && typeof payload.exp === 'number') {
+      const left = payload.exp - now;
+      badges.push(left > 0 ? `<span class="badge ok">exp: ещё ${Math.floor(left / 60)} мин ${left % 60} с</span>` : `<span class="badge bad">exp: истёк ${Math.floor(-left / 60)} мин назад → 401</span>`);
+    }
+    if (payload && payload.role) badges.push(`<span class="badge ${payload.role === 'patient' ? 'ok' : 'warn'}">role: ${Lab.esc(String(payload.role))}</span>`);
+    $('#jwt-status').innerHTML = badges.join('');
+    $('#jwt-note').innerHTML = note || '';
+  }
+  function onPayloadEdit() {
+    let p;
+    try { p = JSON.parse($('#jwt-p').value); } catch (e) { $('#jwt-note').innerHTML = 'Payload сейчас не JSON. Допиши скобки или кавычки.'; return; }
+    const parts = token.split('.');
+    token = b64u(te.encode(JSON.stringify(HEADER))) + '.' + b64u(te.encode(JSON.stringify(p))) + '.' + (parts[2] || '');
+    show('Ты изменил payload, а подпись осталась от старого. Сервер пересчитает HMAC от нового <code>header.payload</code> и получит другую подпись. Без секрета новую верную подпись не посчитать.');
+  }
+  $('#jwt-p').addEventListener('input', onPayloadEdit);
+  $('#jwt-secret').addEventListener('input', () => show('Подпись проверяется секретом, который сейчас в поле. Сервер с другим <code>SECRET_KEY</code> не примет токены, подписанные чужим ключом.'));
+  $('#jwt-new').addEventListener('click', () => { token = make(fresh(0)); show('Сервер подписал токен своим секретом. <code>exp − iat = 900</code> секунд, то есть 15 минут. Payload читается без всякого секрета: это просто base64url.'); });
+  $('#jwt-old').addEventListener('click', () => { token = make(fresh(20 * 60)); show('Подпись верна, но <code>exp</code> в прошлом. simplejwt ответит <b>401</b> с <code>"code": "token_not_valid"</code>, и фронт должен сходить в <code>/auth/refresh</code>.'); });
+  $('#jwt-evil').addEventListener('click', () => {
+    if (!token) token = make(fresh(0));
+    const parts = token.split('.');
+    let p; try { p = JSON.parse(td.decode(unb64u(parts[1]))); } catch (e) { p = fresh(0); }
+    p.role = 'superadmin';
+    token = parts[0] + '.' + b64u(te.encode(JSON.stringify(p))) + '.' + parts[2];
+    $('#jwt-p').value = JSON.stringify(p, null, 2);
+    show('Злоумышленник поменял <code>"role"</code> и оставил старую подпись. Проверка не проходит, ответ <b>401</b>. А если бы он знал секрет (попробуй: исправь секрет и нажми «Войти»), то подписал бы что угодно. Поэтому <code>SECRET_KEY</code> хранится только в <code>.env</code>, а не в Git.');
+  });
+  token = make(fresh(0));
+  show('Нажимай кнопки сверху или правь payload справа.');
+})();
+
+/* ---------- 2. Поток логина и refresh ---------- */
+(function () {
+  // t — минуты от 09:00; acc/ref — интервалы жизни [from, to] в минутах
+  const D = 7 * 24 * 60;
+  const S = [
+    { t: 0, from: 'Клиент', dir: '→', msg: 'POST /auth/login\n{"login": "990514300128", "password": "…"}', st: '', note: 'Пациент вводит ИИН и пароль. Это единственный момент, когда пароль идёт по сети (только по HTTPS!).', acc: null, ref: null },
+    { t: 0, from: 'API', dir: '↔', msg: 'IinOrPhoneBackend: SELECT user\ncheck_password (Argon2, ~0,3 с)', st: '', note: 'Бэкенд находит пользователя по ИИН или телефону и проверяет хеш пароля. Это медленно, и так и задумано.', acc: null, ref: null },
+    { t: 0, from: 'API', dir: '←', msg: '200 {"access": "eyJ…(15 мин)",\n     "refresh": "eyJ…(7 дней)"}', st: 'ok', note: 'Выданы два токена. Refresh записан в таблицу <code>OutstandingToken</code> (по <code>jti</code>), чтобы потом его можно было занести в чёрный список.', acc: [0, 15], ref: [0, D] },
+    { t: 5, from: 'Клиент', dir: '→', msg: 'GET /me/profiles\nAuthorization: Bearer eyJ…access', st: '', note: '09:05. Фронт кладёт access в заголовок каждого запроса. <code>JWTAuthentication</code> проверяет подпись и <code>exp</code>, достаёт <code>user_id</code> и загружает пользователя из БД.', acc: [0, 15], ref: [0, D] },
+    { t: 5, from: 'API', dir: '←', msg: '200 [{"full_name": "…", "iin_masked": "9905******28"}]', st: 'ok', note: 'Права пройдены (IsPatient + queryset по владельцу), ответ 200.', acc: [0, 15], ref: [0, D] },
+    { t: 16, from: 'Клиент', dir: '→', msg: 'GET /me/profiles\nAuthorization: Bearer eyJ…access', st: '', note: '09:16. Пользователь вернулся к вкладке. Access выдан в 09:00 и истёк в 09:15.', acc: [0, 15], ref: [0, D] },
+    { t: 16, from: 'API', dir: '←', msg: '401 {"detail": "Given token not valid for any token type",\n     "code": "token_not_valid"}', st: 'bad', note: '<b>401</b>: подпись верна, но <code>exp</code> в прошлом. Это нормальная ситуация, а не ошибка: фронт её ожидает.', acc: [0, 15], ref: [0, D] },
+    { t: 16, from: 'Клиент', dir: '→', msg: 'POST /auth/refresh\n{"refresh": "eyJ…refresh#1"}', st: '', note: 'Перехватчик запросов на фронте (axios interceptor или обёртка над fetch) сам идёт за новым access. Пользователь ничего не замечает.', acc: [0, 15], ref: [0, D] },
+    { t: 16, from: 'API', dir: '←', msg: '200 {"access": "eyJ…(до 09:31)",\n     "refresh": "eyJ…refresh#2"}', st: 'ok', note: 'С <code>ROTATE_REFRESH_TOKENS</code> приходит и <b>новый</b> refresh на 7 дней, а refresh#1 с <code>BLACKLIST_AFTER_ROTATION</code> попадает в <code>BlacklistedToken</code>. Фронт повторяет исходный запрос и получает 200.', acc: [16, 31], ref: [16, 16 + D] },
+    { t: 40, from: 'Злоумышленник', dir: '→', msg: 'POST /auth/refresh\n{"refresh": "eyJ…refresh#1"}  (украденный)', st: '', note: 'Кто-то украл старый refresh#1 (например, из логов) и пытается получить access.', acc: [16, 31], ref: [16, 16 + D] },
+    { t: 40, from: 'API', dir: '←', msg: '401 {"detail": "Token is blacklisted",\n     "code": "token_not_valid"}', st: 'bad', note: 'Отказ: <code>jti</code> refresh#1 в чёрном списке. Без ротации украденный refresh работал бы все 7 дней.', acc: [16, 31], ref: [16, 16 + D] },
+    { t: 16 + D + 60, from: 'Клиент', dir: '→', msg: 'POST /auth/refresh\n{"refresh": "eyJ…refresh#2"}', st: '', note: 'Пациент не заходил больше недели. Refresh#2 истёк.', acc: null, ref: [16, 16 + D] },
+    { t: 16 + D + 60, from: 'API', dir: '←', msg: '401 token_not_valid', st: 'bad', note: 'Обновлять больше нечем: фронт очищает токены и показывает экран входа. Так работает требование «refresh 7 дней» из ТЗ.', acc: null, ref: [16, 16 + D] },
+  ];
+  const fmt = m => {
+    if (m < 24 * 60) { const h = 9 + Math.floor(m / 60), mm = m % 60; return `день 1, ${String(h).padStart(2, '0')}:${String(mm).padStart(2, '0')}`; }
+    return `день ${1 + Math.floor(m / 1440)}`;
+  };
+  Lab.stepper('#viz-flow', S.map(s => ({
+    note: s.note,
+    render(stage) {
+      const span = s.t > 600 ? 16 + D + 120 : 60;            // масштаб шкалы: час или 8 дней
+      const pct = x => Math.max(0, Math.min(100, 100 * x / span));
+      const bar = (iv, color, label) => iv ? `<i style="left:${pct(iv[0])}%;width:${Math.max(.6, pct(iv[1]) - pct(iv[0]))}%;background:${color}"></i><span style="left:${pct(iv[0]) + .5}%">${label}</span>` : '';
+      const left = s.dir === '→' ? 'on' : '', right = s.dir === '←' ? 'on' : '';
+      stage.innerHTML = `<div style="width:100%">
+        <div class="clock"><span>Время: <b>${fmt(s.t)}</b></span>${s.acc ? `<span>access до <b>${fmt(s.acc[1])}</b></span>` : ''}${s.ref ? `<span>refresh до <b>${fmt(s.ref[1])}</b></span>` : ''}</div>
+        <div class="seq">
+          <div class="node ${left} ${s.from === 'Злоумышленник' ? 'bad' : ''}">${s.from === 'Злоумышленник' ? 'Злоумышленник' : 'Клиент'}<small>${s.from === 'Злоумышленник' ? 'украденный токен' : 'React / бот'}</small></div>
+          <div class="msg ${s.st}"><span class="dir">${s.dir}</span>${Lab.esc(s.msg).replace(/\n/g, '<br>')}</div>
+          <div class="node ${right || (s.dir === '↔' ? 'on' : '')}">API<small>Django + simplejwt + БД</small></div>
+        </div>
+        <div class="tl">${bar(s.ref, 'var(--algo-soft)', 'refresh')}${bar(s.acc, 'var(--ok-soft)', 'access')}<div class="now" style="left:${pct(s.t)}%"></div></div>
+        <div class="muted small" style="text-align:center;margin-top:4px">шкала: ${span === 60 ? 'первый час (09:00–10:00)' : '8 дней'}; чёрная черта — «сейчас»</div>
+      </div>`;
+    },
+  })), { title: 'Один «день» пациента', sub: 'access 15 мин · refresh 7 дней · ротация + blacklist', interval: 2300 });
+})();
+
+/* ---------- 3. Матрица прав ---------- */
+(function () {
+  const ROLES = ['Аноним', 'Пациент', 'Врач', 'Админ клиники', 'Суперадмин'];
+  const SYM = { ok: '✓', own: '◐', no: '403', anon: '401', nf: '404' };
+  // [путь, [клетки], [пояснения по ролям]]
+  const R = [
+    ['POST /auth/register', ['ok', 'ok', 'ok', 'ok', 'ok'], Array(5).fill('<code>permission_classes = [AllowAny]</code>, <code>authentication_classes = []</code>. Роль из тела запроса игнорируется: всегда создаётся пациент. Ответ 201 или 400.')],
+    ['POST /auth/login', ['ok', 'ok', 'ok', 'ok', 'ok'], Array(5).fill('<code>AllowAny</code> + <code>ScopedRateThrottle</code> (5/мин). Ответ 200 с токенами или 401 «Неверный логин или пароль».')],
+    ['GET /clinics, /doctors', ['ok', 'ok', 'ok', 'ok', 'ok'], Array(5).fill('Каталог публичный (ТЗ, раздел 8: «Все»). <code>AllowAny</code> на ViewSet, хотя по умолчанию стоит <code>IsAuthenticated</code>.')],
+    ['GET /me/profiles', ['anon', 'own', 'no', 'no', 'no'], [
+      'Нет токена → <code>IsAuthenticated</code> (внутри <code>IsPatient</code>) → <b>401</b>.',
+      '<code>IsPatient</code> пропускает; <code>get_queryset</code> = <code>PatientProfile.objects.filter(owner=request.user)</code>. Пациент видит себя и членов семьи (F2), чужих — никогда.',
+      '<code>IsPatient.has_permission</code> → False → <b>403</b>. Если врач сам лечится, ему понадобится отдельный аккаунт пациента. Это упрощение MVP, запиши его в ограничения.',
+      '<b>403</b>: профили пациентов админ клиники смотрит в админке, а не здесь.',
+      '<b>403</b> на этом эндпоинте («мои профили»). Всех пользователей суперадмин видит в Django admin.']],
+    ['GET /me/profiles/{id}', ['anon', 'own', 'no', 'no', 'no'], [
+      '<b>401</b>.',
+      'Свой профиль → 200 и запись в AuditLog. <b>Чужой → 404</b>: его нет в queryset, поэтому мы не подтверждаем даже сам факт существования.',
+      '<b>403</b> (IsPatient).', '<b>403</b>.', '<b>403</b>.']],
+    ['POST /me/profiles', ['anon', 'own', 'no', 'no', 'no'], [
+      '<b>401</b>.', 'Создать члена семьи (F2, v1). Владелец берётся из токена в <code>perform_create</code>, а не из тела: <code>serializer.save(owner=request.user, is_family_member=True)</code>.', '<b>403</b>.', '<b>403</b>.', '<b>403</b>.']],
+    ['GET /appointments', ['anon', 'own', 'own', 'own', 'ok'], [
+      '<b>401</b>.',
+      'Записи всех <b>своих</b> профилей: <code>filter(patient__owner=request.user)</code>.',
+      'Своё расписание: <code>filter(doctor__user=request.user)</code> (AC12.1). <code>get_queryset</code> ветвится по <code>request.user.role</code>.',
+      'Записи врачей своей клиники: <code>filter(doctor__clinic=request.user.clinic)</code>.',
+      'Все записи (поддержка). Лучше через админку, чтобы не было «бога» в API.']],
+    ['PATCH /appointments/{id}', ['anon', 'own', 'own', 'own', 'ok'], [
+      '<b>401</b>.',
+      'Отмена и перенос своей записи; чужая — 404 (queryset). Поле <code>status</code> пациент может менять только на <code>cancelled</code>: это проверка в сериализаторе или сервисе.',
+      'Смена статуса своих записей (no_show). Чужая запись — 404.',
+      'Записи своей клиники (перенос при болезни врача, F18).',
+      '✓.']],
+    ['POST /referrals', ['anon', 'no', 'own', 'no', 'no'], [
+      '<b>401</b>.', '<b>403</b>: направления выписывает только врач (F8).',
+      '<code>IsDoctor</code> + проверка AC8.1 в сериализаторе: у пациента должна быть запись к этому врачу, иначе 400 или 403.',
+      '<b>403</b>.', '<b>403</b>: суперадмин не врач.']],
+    ['GET /referrals', ['anon', 'own', 'own', 'no', 'ok'], [
+      '<b>401</b>.', 'Направления своих профилей. Каждый просмотр пишется в AuditLog (NFR-S3).',
+      'Выписанные им (<code>issued_by</code>) и направления к его специальности для его пациентов.',
+      '<b>403</b>: медицинское содержание направлений админу клиники не нужно.', 'Все, через админку.']],
+    ['POST /appointments/{id}/start', ['anon', 'no', 'own', 'no', 'no'], [
+      '<b>401</b>.', '<b>403</b>.', '<code>IsDoctor</code> + <code>has_object_permission</code>: <code>obj.doctor.user_id == request.user.id</code>; чужая запись — <b>403</b> (F13).', '<b>403</b>.', '<b>403</b>.']],
+    ['GET /analytics/summary', ['anon', 'no', 'no', 'own', 'ok'], [
+      '<b>401</b>.', '<b>403</b>.', '<b>403</b>.', '<code>IsClinicAdmin</code>, данные только своей клиники (F19).', 'По всем клиникам или по выбранной в параметре <code>?clinic=</code>.']],
+  ];
+  const tbl = Lab.$('#mx');
+  tbl.innerHTML = '<tr><th>Эндпоинт</th>' + ROLES.map(r => `<th>${r}</th>`).join('') + '</tr>' +
+    R.map((row, i) => `<tr><td>${row[0]}</td>${row[1].map((c, j) => `<td class="c ${c}" data-r="${i}" data-c="${j}" tabindex="0">${SYM[c]}</td>`).join('')}</tr>`).join('');
+  function pick(td) {
+    Lab.$$('td.c', tbl).forEach(x => x.classList.toggle('sel', x === td));
+    const row = R[+td.dataset.r], j = +td.dataset.c;
+    Lab.$('#mx-note').innerHTML = `<b>${ROLES[j]} → <code>${row[0]}</code></b>: ${row[2][j]}`;
+  }
+  tbl.addEventListener('click', e => { const td = e.target.closest('td.c'); if (td) pick(td); });
+  tbl.addEventListener('keydown', e => { const td = e.target.closest('td.c'); if (td && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(td); } });
+})();
+
+/* ---------- 4. ИИН ---------- */
+(function () {
+  const $ = Lab.$;
+  const W1 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], W2 = [3, 4, 5, 6, 7, 8, 9, 10, 11, 1, 2];
+  function run() {
+    const v = $('#iin-in').value.trim();
+    const out = $('#iin-out');
+    if (!/^\d{12}$/.test(v)) { out.innerHTML = `<div class="badge bad">Не 12 цифр (сейчас ${v.length} символов${/\D/.test(v) ? ', есть не-цифры' : ''}) → ValidationError, до контрольной суммы дело не доходит</div>`; return; }
+    const d = v.split('').map(Number);
+    const pass = w => { const pr = w.map((x, i) => x * d[i]); const s = pr.reduce((a, b) => a + b, 0); return { pr, s, r: s % 11 }; };
+    const p1 = pass(W1);
+    let html = `<div class="iin-row"><b>цифры</b>${Lab.cells(d, { 11: 'hl' }, { index: false })}</div>
+      <div class="iin-row"><b>веса 1</b>${Lab.cells(W1, {}, { index: false })}</div>
+      <div class="iin-row"><b>произв.</b>${Lab.cells(p1.pr, {}, { index: false })}</div>
+      <p>Сумма = ${p1.s}, ${p1.s} mod 11 = <b>${p1.r}</b>${p1.r === 10 ? ' → получилось 10, нужен второй проход' : ''}</p>`;
+    let ctrl = p1.r;
+    if (p1.r === 10) {
+      const p2 = pass(W2);
+      html += `<div class="iin-row"><b>веса 2</b>${Lab.cells(W2, {}, { index: false })}</div>
+        <div class="iin-row"><b>произв.</b>${Lab.cells(p2.pr, {}, { index: false })}</div>
+        <p>Сумма = ${p2.s}, ${p2.s} mod 11 = <b>${p2.r}</b>${p2.r === 10 ? ' → снова 10: такой ИИН не выдаётся' : ''}</p>`;
+      ctrl = p2.r === 10 ? null : p2.r;
+    }
+    const ok = ctrl !== null && ctrl === d[11];
+    const c7 = d[6], century = { 1: 1800, 2: 1800, 3: 1900, 4: 1900, 5: 2000, 6: 2000 }[c7];
+    const sex = c7 ? (c7 % 2 ? 'мужской' : 'женский') : '?';
+    const born = century ? `${String(d[4]) + d[5]}.${String(d[2]) + d[3]}.${century + d[0] * 10 + d[1]}` : 'неизвестно (7-я цифра вне 1–6)';
+    html += `<div class="jwt-status">${ok ? `<span class="badge ok">Контрольная цифра ${ctrl} = 12-я цифра ${d[11]} → ИИН валиден</span>` : `<span class="badge bad">${ctrl === null ? 'Контрольную цифру получить нельзя' : `Ожидалась ${ctrl}, а 12-я цифра ${d[11]}`} → 400 (AC1.2)</span>`}
+      <span class="badge">дата рождения: ${born}; пол: ${sex}</span>
+      <span class="badge">в ответах API: ${v.slice(0, 4)}******${v.slice(10)}</span></div>`;
+    out.innerHTML = html;
+  }
+  $('#iin-in').addEventListener('input', run);
+  Lab.$$('button[data-iin]').forEach(b => b.addEventListener('click', () => { $('#iin-in').value = b.dataset.iin; run(); }));
+  run();
+})();
+
+/* ---------- 5. Где проверяются права (теория, раздел 15) ---------- */
+(function () {
+  const N = ['аутентификация<small>JWT → request.user</small>', 'has_permission<small>каждый запрос</small>', 'действие<small>retrieve / list</small>', 'get_queryset()<small>твой фильтр</small>', 'get_object()<small>поиск по pk</small>', 'has_object_permission<small>только для объекта</small>', 'ответ'];
+  // шаг: [индекс узла, текст, класс узла], ответ — в последнем шаге
+  const M = {
+    own: { req: 'GET /api/v1/tickets/1   Authorization: Bearer <access Алии>', steps: [
+      [0, '<code>JWTAuthentication</code> проверил подпись и срок токена и загрузил пользователя из БД по <code>user_id</code>. <code>request.user</code> = Алия.', 'ok'],
+      [1, '<code>check_permissions()</code>: для каждого класса из <code>permission_classes</code> вызывается <code>has_permission</code>. <code>IsAuthenticated</code> → True, <code>IsTicketOwner</code> (метод не переопределён) → True.', 'ok'],
+      [2, 'Роутер выбрал действие <b>retrieve</b>. Готовый <code>retrieve()</code> сразу вызывает <code>self.get_object()</code>.', 'on'],
+      [3, '<code>get_object()</code> начинает с <code>self.filter_queryset(self.get_queryset())</code>. Здесь работает твой фильтр «только свои».', 'on'],
+      [4, 'В отфильтрованном наборе ищется <code>pk=1</code>. Билет нашёлся.', 'ok'],
+      [5, '<code>check_object_permissions()</code>: <code>has_object_permission</code> у каждого класса. Владелец билета — Алия → True.', 'ok'],
+      [6, '<b>200 OK</b>, сериализованный билет.', 'ok'],
+    ] },
+    anon: { req: 'GET /api/v1/tickets/1   (без заголовка Authorization)', steps: [
+      [0, 'Заголовка нет. <code>JWTAuthentication</code> вернул <code>None</code>, и <code>request.user</code> = <code>AnonymousUser</code>. Это ещё не ошибка: аутентификация лишь отвечает на вопрос «кто ты».', 'on'],
+      [1, '<code>IsAuthenticated.has_permission</code> → False. DRF видит, что пользователь не вошёл, и бросает <code>NotAuthenticated</code>.', 'bad'],
+      [6, '<b>401</b> <code>{"detail": "Authentication credentials were not provided."}</code> и заголовок <code>WWW-Authenticate: Bearer realm="api"</code>. До действия и до базы дело не дошло.', 'bad'],
+    ] },
+    all: { req: 'GET /api/v1/tickets/2   (билет Ерлана, токен Алии; get_queryset = все билеты)', steps: [
+      [0, '<code>request.user</code> = Алия.', 'ok'],
+      [1, '<code>has_permission</code> у обоих классов → True.', 'ok'],
+      [2, 'Действие <b>retrieve</b> → <code>get_object()</code>.', 'on'],
+      [3, '<code>get_queryset()</code> возвращает <code>Ticket.objects.all()</code> — фильтра по владельцу нет.', 'on'],
+      [4, 'Билет 2 есть в наборе, нашёлся.', 'ok'],
+      [5, '<code>IsTicketOwner.has_object_permission</code>: владелец — Ерлан, а не Алия → False. DRF бросает <code>PermissionDenied</code>.', 'bad'],
+      [6, '<b>403 Forbidden</b>. Защита сработала, но ответ подтверждает: «билет с таким id существует». Для медданных это лишняя информация.', 'bad'],
+    ] },
+    filtered: { req: 'GET /api/v1/tickets/2   (билет Ерлана, токен Алии; get_queryset = только свои)', steps: [
+      [0, '<code>request.user</code> = Алия.', 'ok'],
+      [1, '<code>has_permission</code> → True.', 'ok'],
+      [2, 'Действие <b>retrieve</b> → <code>get_object()</code>.', 'on'],
+      [3, '<code>get_queryset()</code> = <code>Ticket.objects.filter(owner=request.user)</code>. Билета Ерлана в этом наборе просто нет.', 'on'],
+      [4, 'Поиск <code>pk=2</code> в наборе Алии ничего не нашёл → <code>Http404</code>. До <code>has_object_permission</code> очередь не дошла.', 'bad'],
+      [6, '<b>404 Not Found</b>. Снаружи не отличить «чужой» от «не существует». Так делаем с профилями, записями и направлениями пациента.', 'bad'],
+    ] },
+    list: { req: 'GET /api/v1/tickets   (токен Алии)', steps: [
+      [0, '<code>request.user</code> = Алия.', 'ok'],
+      [1, '<code>has_permission</code> → True.', 'ok'],
+      [2, 'Действие <b>list</b>. Готовый <code>list()</code> <b>не вызывает</b> <code>get_object()</code>: он берёт весь queryset, фильтрует и пагинирует.', 'on'],
+      [3, 'Всё решает <code>get_queryset()</code>. Если там <code>all()</code> — в ответ уйдут чужие билеты. Если <code>filter(owner=request.user)</code> — только свои.', 'warn'],
+      [6, '<b>200 OK</b> со списком. <code>has_object_permission</code> так и не был вызван ни разу. Поэтому «только своё» всегда начинается с <code>get_queryset()</code>.', 'ok'],
+    ] },
+  };
+  function render(mode) {
+    const sc = M[mode];
+    const seen = {};
+    const steps = sc.steps.map(([idx, note, cls]) => {
+      seen[idx] = cls;
+      const snap = { ...seen };
+      return {
+        note,
+        render(stage) {
+          stage.innerHTML = `<div style="width:100%;display:flex;flex-direction:column;gap:12px;align-items:center">
+            <div class="codebox" style="width:100%;text-align:center">${Lab.esc(sc.req)}</div>
+            <div class="flow">${N.map((n, i) => {
+              const c = i in snap ? (i === idx ? (snap[i] === 'warn' ? 'on' : snap[i]) : (snap[i] === 'bad' ? 'bad' : 'ok')) : '';
+              const skip = !(i in snap) && idx === 6 ? ' style="opacity:.35"' : '';
+              return (i ? '<span class="arrow">→</span>' : '') + `<div class="node ${c}"${skip}>${n}</div>`;
+            }).join('')}</div></div>`;
+        },
+      };
+    });
+    Lab.stepper('#viz-perm', steps, { title: 'Путь запроса через проверки DRF', sub: 'Серые узлы в конце — шаги, до которых запрос не дошёл.', interval: 1800 });
+  }
+  Lab.$('#perm-modes').addEventListener('click', e => {
+    const b = e.target.closest('button[data-m]');
+    if (!b) return;
+    Lab.$$('#perm-modes .btn').forEach(x => x.classList.toggle('on', x === b));
+    render(b.dataset.m);
+  });
+  render('own');
+})();
+</script>
+</body>
+</html>

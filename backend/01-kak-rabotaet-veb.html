@@ -1,0 +1,1229 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Как работает веб</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  /* только для этого урока */
+  .flow .node { min-width: 96px; }
+  .flow .node.dim { opacity: .35; }
+  .pkt { margin-top: 12px; width: 100%; max-width: 720px; }
+  .pkt pre { margin: 0; white-space: pre-wrap; }
+  .builder { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 10px; }
+  .builder label { font-size: .85rem; color: var(--muted); display: grid; gap: 4px; }
+  .builder select { width: 100%; }
+  .status-line { font: 700 15px var(--mono); padding: 6px 12px; border-radius: 8px; display: inline-block; margin: 8px 0 4px; }
+  .s2 { background: var(--ok-soft); color: var(--ok); }
+  .s3 { background: var(--accent-soft); color: var(--accent); }
+  .s4 { background: var(--warn-soft); color: var(--warn); }
+  .s5 { background: var(--bad-soft); color: var(--bad); }
+  .codes { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .codes button { font: 700 14px var(--mono); border: 2px solid var(--border); background: var(--surface); color: var(--text); border-radius: 8px; padding: 6px 10px; cursor: pointer; }
+  .codes button.on { border-color: var(--accent); background: var(--accent-soft); }
+  .codes button.c2 { border-left: 5px solid var(--ok); }
+  .codes button.c3 { border-left: 5px solid var(--accent); }
+  .codes button.c4 { border-left: 5px solid var(--warn); }
+  .codes button.c5 { border-left: 5px solid var(--bad); }
+  .code-card { background: var(--surface-2); border-radius: 8px; padding: 10px 14px; min-height: 8em; }
+  .code-card h4 { margin: 0 0 6px; }
+  .url-parts { display: flex; flex-wrap: wrap; gap: 4px; font: 600 14px var(--mono); margin-top: 10px; }
+  .url-parts span { padding: 6px 8px; border-radius: 6px; border: 2px solid var(--border); background: var(--surface); }
+  .url-parts span small { display: block; font: 500 11px var(--font); color: var(--muted); }
+  .url-parts .p-scheme { border-color: var(--algo); }
+  .url-parts .p-host { border-color: var(--accent); }
+  .url-parts .p-port { border-color: var(--warn); }
+  .url-parts .p-path { border-color: var(--ok); }
+  .url-parts .p-query { border-color: var(--dip); }
+  .url-parts .p-frag { border-color: var(--faint); }
+  #url-in { width: 100%; font-family: var(--mono); }
+  .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; width: 100%; }
+  .two-col h4 { margin: 0 0 6px; font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ============================ ЗАЧЕМ ============================ -->
+<section data-tab="why" data-title="Зачем">
+  <h2>Что ты получишь после этого урока</h2>
+  <p>На Web2 ты писал сервер на Express: <code>app.get('/users', (req, res) =&gt; res.json(...))</code>. Express многое прятал: как устроен запрос, откуда берутся <code>req.body</code> и <code>res.status</code>, почему браузер ругается на CORS. Django спрячет ещё больше. Поэтому в этом уроке мы <b>один раз спускаемся на уровень голого HTTP</b>: читаем сырые запросы, шлём их через curl и пишем сервер без фреймворка. После этого ни Django, ни DRF не будут казаться магией.</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="mt0">Сможешь</h3>
+      <ul>
+        <li>объяснить по шагам, что происходит между <code>fetch()</code> на фронте Айгерим и ответом твоего сервера;</li>
+        <li>прочитать сырой HTTP-запрос и ответ: стартовая строка, заголовки, тело;</li>
+        <li>выбрать правильный метод и код статуса для каждого эндпоинта диплома (почему занятый слот — это <code>409</code>, а не <code>400</code>);</li>
+        <li>спроектировать REST-пути: коллекции, вложенность, фильтры, версия <code>/api/v1/</code>;</li>
+        <li>отлаживать API через <code>curl -i</code> и Postman, понимать ошибку CORS.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="mt0">Сдашь</h3>
+      <ul>
+        <li>9 упражнений: curl к httpbin.org и к своему серверу, свой сервер на <code>http.server</code>;</li>
+        <li>проект «Мини-API без фреймворка»: 4 эндпоинта из ТЗ с ручной маршрутизацией, кодами 200/201/400/404/409. Через три урока ты сравнишь его с Django и увидишь, сколько работы фреймворк сделал за тебя.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout diploma">
+    <span class="ct">Где это в дипломе</span>
+    <p>Раздел 8 ТЗ — это и есть REST API: <code>GET /api/v1/doctors</code>, <code>POST /api/v1/appointments</code>, <code>PATCH /api/v1/appointments/{id}</code> и ещё 19 эндпоинтов. Это <b>контракт с Айгерим</b>: фронт на React шлёт эти запросы и ждёт ровно такие коды. В диаграмме бронирования (<code>docs/07-architecture.md</code>, раздел 7.4) записано: занятый слот → <code>409</code>, успешная запись → <code>201</code>. Требование безопасности ТЗ «HTTPS, JWT» тоже живёт на уровне HTTP: токен едет в заголовке <code>Authorization</code>.</p>
+  </div>
+
+  <div class="callout lecture"><span class="ct">Связь с лекциями</span>
+    <p>Web2 W3 «Working with Server Side» (клиент-сервер, обработка запроса, <code>res.json()</code>), W4 (API на Node), W8 «How to Build a REST API» (ресурсы, методы для CRUD, пример healthcare: <code>/patients</code>, <code>/doctors</code>, <code>/appointments</code>). Здесь то же, но глубже и на Python.</p>
+  </div>
+
+  <h3>Как проходить урок</h3>
+  <ol>
+    <li><b>Визуально</b>: 15 минут. Пройди путь запроса по шагам, собери 5–6 запросов в конструкторе, прощёлкай коды статусов.</li>
+    <li><b>Теория</b>: читай с открытым Git Bash. Каждую команду <code>curl</code> запускай сам и сравнивай вывод с тем, что в тексте.</li>
+    <li><b>Практика</b>: упражнения по порядку, они нарастают от curl к своему серверу.</li>
+    <li><b>Проект</b>: мини-API в <code>practice/be-01/</code>, проверка curl-командами, ревью кнопкой внизу.</li>
+  </ol>
+</section>
+
+<!-- ============================ ВИЗУАЛЬНО ============================ -->
+<section data-tab="viz" data-title="Визуально">
+  <h2>Путь одного запроса</h2>
+  <p>Айгерим открывает страницу «Мои записи», и фронт вызывает <code>fetch("https://api.example.kz/api/v1/appointments")</code>. Пройди по шагам, что происходит до того, как на экране появится список.</p>
+  <div id="viz-path"></div>
+
+  <h2>Разбор URL</h2>
+  <div class="viz">
+    <div class="viz-title">Из чего состоит адрес</div>
+    <div class="viz-sub">Измени адрес и посмотри, как браузер (и Django) разбивает его на части. Попробуй убрать порт, добавить <code>#anchor</code>, несколько параметров.</div>
+    <input type="text" id="url-in" value="http://localhost:8000/api/v1/doctors?specialty=cardiology&amp;language=kk&amp;page=2">
+    <div id="url-out"></div>
+  </div>
+
+  <h2>Конструктор HTTP-запроса к API диплома</h2>
+  <div class="viz">
+    <div class="viz-title">Собери запрос и посмотри, что ответит сервер</div>
+    <div class="viz-sub">Эндпоинты взяты из раздела 8 ТЗ. Поля тел — примерные (точный контракт вы с Айгерим зафиксируете в Swagger). Меняй сценарий и смотри, как меняется код ответа.</div>
+    <div class="builder">
+      <label>Эндпоинт<select id="b-ep"></select></label>
+      <label>Сценарий<select id="b-sc"></select></label>
+    </div>
+    <div class="two-col">
+      <div><h4>Запрос (как он идёт по сети)</h4><pre id="b-req" data-lang="text" data-notools></pre></div>
+      <div><h4>Ответ сервера</h4><div id="b-status"></div><pre id="b-res" data-lang="text" data-notools></pre></div>
+    </div>
+    <div class="viz-note" id="b-note"></div>
+    <pre id="b-curl" data-lang="text" data-notools></pre>
+  </div>
+
+  <h2>Коды статусов: кликни по коду</h2>
+  <div class="viz">
+    <div class="viz-title">Какие коды нужны в API записи к врачу</div>
+    <div class="viz-sub">Первая цифра — класс: 2xx успех, 3xx «иди в другое место», 4xx виноват клиент, 5xx виноват сервер.</div>
+    <div class="codes" id="codes"></div>
+    <div class="code-card" id="code-card"></div>
+  </div>
+
+  <h2>CORS: почему фронт Айгерим «не видит» твой API</h2>
+  <p>Фронт на Vite работает на <code>http://localhost:5173</code>, Django — на <code>http://localhost:8000</code>. Разный порт — значит, <b>разный origin</b>, и браузер включает защиту. Пройди по шагам запрос <code>POST /api/v1/appointments</code> с JSON и токеном.</p>
+  <div id="viz-cors"></div>
+</section>
+
+<!-- ============================ ТЕОРИЯ ============================ -->
+<section data-tab="theory" data-title="Теория">
+  <h2 id="t1">1. Клиент и сервер</h2>
+  <p>Веб построен на простой схеме: <b>клиент</b> отправляет запрос, <b>сервер</b> отвечает. Клиент — это браузер, мобильное приложение, Telegram-бот, curl или другой сервер. Сервер — программа, которая слушает порт и на каждый запрос возвращает ответ. Инициатива всегда у клиента: сервер в HTTP не может «сам написать» клиенту (для этого в дипломе будет WebSocket, BE 14).</p>
+  <p>В дипломе клиентов два: веб-приложение на React и Telegram-бот (v2). Оба ходят в <b>один и тот же</b> REST API. Поэтому API должен быть самодостаточным: не рассчитывать на то, что «фронт проверит», и сам проверять всё (права, валидность, занятость слота).</p>
+  <div class="callout tip"><span class="ct">API и SSR</span>
+    <p>Сервер может вернуть готовую HTML-страницу (server-side rendering, в Express это <code>res.render()</code>, в Django — шаблоны, BE 4) или только данные в JSON (<code>res.json()</code>, в Django — DRF, BE 6). В дипломе фронт отдельный, поэтому бэкенд отдаёт JSON. Шаблоны Django понадобятся только для учебного проекта и админки.</p>
+  </div>
+
+  <h2 id="t2">2. URL, DNS, порт и TCP</h2>
+  <p>URL <code>https://api.example.kz:443/api/v1/doctors?specialty=cardiology</code> состоит из частей:</p>
+  <table>
+    <tr><th>Часть</th><th>Пример</th><th>Зачем</th></tr>
+    <tr><td>Схема</td><td><code>https</code></td><td>Протокол. <code>https</code> = HTTP поверх TLS (шифрование). Порт по умолчанию: 443 для https, 80 для http.</td></tr>
+    <tr><td>Хост</td><td><code>api.example.kz</code></td><td>Имя сервера. DNS превращает его в IP-адрес.</td></tr>
+    <tr><td>Порт</td><td><code>:8000</code></td><td>Номер «двери» на машине. Один компьютер может держать Django на 8000, PostgreSQL на 5432, Redis на 6379.</td></tr>
+    <tr><td>Путь</td><td><code>/api/v1/doctors</code></td><td>Какой ресурс нужен. По нему Django выбирает view.</td></tr>
+    <tr><td>Query (строка запроса)</td><td><code>?specialty=cardiology&amp;page=2</code></td><td>Параметры: фильтры, сортировка, страница. В Django — <code>request.GET</code>.</td></tr>
+    <tr><td>Фрагмент</td><td><code>#reviews</code></td><td>Якорь внутри страницы. <b>На сервер не отправляется</b>.</td></tr>
+  </table>
+  <p><b>DNS</b> (Domain Name System) — «телефонная книга»: имя → IP. Ответы кэшируются в браузере, в ОС и у провайдера, поэтому обычно это занимает миллисекунды. Посмотреть можно командой <code>nslookup</code>:</p>
+<pre data-lang="sh">
+nslookup httpbin.org
+</pre>
+  <p><b>TCP</b> — надёжный канал поверх IP: доставляет байты по порядку и без потерь. Перед первым запросом клиент и сервер делают «рукопожатие» (SYN → SYN-ACK → ACK), для https сверху ещё договариваются о шифровании (TLS). Соединение потом переиспользуется для следующих запросов (keep-alive). HTTP — это просто <b>текст по определённым правилам</b>, который едет по TCP-соединению.</p>
+  <div class="callout tip"><span class="ct">localhost</span>
+    <p><code>localhost</code> = <code>127.0.0.1</code> = «этот же компьютер». DNS тут не нужен. Сервер, слушающий <code>127.0.0.1:8000</code>, доступен только с твоей машины; <code>0.0.0.0:8000</code> — со всех сетевых интерфейсов (так будет внутри Docker, BE 12).</p>
+  </div>
+
+  <h2 id="t3">3. HTTP-запрос: стартовая строка, заголовки, тело</h2>
+  <p>Вот полный запрос, который фронт отправит при записи на приём. Это обычный текст:</p>
+<pre data-lang="text" data-label="HTTP-запрос">
+POST /api/v1/appointments HTTP/1.1
+Host: localhost:8000
+Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJ1c2VyX2lkIjo3fQ.sig
+Content-Type: application/json
+Accept: application/json
+Content-Length: 72
+
+{"doctor_id": 12, "start": "2026-12-03T10:20:00+05:00", "profile_id": 7}
+</pre>
+  <ol>
+    <li><b>Стартовая строка</b>: метод, путь (с query), версия протокола.</li>
+    <li><b>Заголовки</b>: пары <code>Имя: значение</code>, по одной на строку. Регистр имени не важен.</li>
+    <li><b>Пустая строка</b> — граница между заголовками и телом. Строки разделяются <code>\r\n</code>.</li>
+    <li><b>Тело</b> — необязательно. У GET тела обычно нет, у POST/PUT/PATCH есть. Сколько байт читать, сервер узнаёт из <code>Content-Length</code>.</li>
+  </ol>
+  <p>Заголовки, которые встретятся постоянно:</p>
+  <table>
+    <tr><th>Заголовок</th><th>Где</th><th>Смысл</th></tr>
+    <tr><td><code>Host</code></td><td>запрос</td><td>Какой сайт нужен (на одном IP может жить много сайтов). В Django с ним сверяется <code>ALLOWED_HOSTS</code>.</td></tr>
+    <tr><td><code>Content-Type</code></td><td>оба</td><td>Формат тела: <code>application/json</code>, <code>application/x-www-form-urlencoded</code> (HTML-форма), <code>multipart/form-data</code> (файлы).</td></tr>
+    <tr><td><code>Accept</code></td><td>запрос</td><td>Какой формат клиент хочет получить.</td></tr>
+    <tr><td><code>Authorization</code></td><td>запрос</td><td><code>Bearer &lt;JWT&gt;</code> — кто ты (BE 7).</td></tr>
+    <tr><td><code>Cookie</code> / <code>Set-Cookie</code></td><td>запрос / ответ</td><td>Сервер ставит cookie, браузер сам присылает её в каждом запросе.</td></tr>
+    <tr><td><code>Location</code></td><td>ответ</td><td>Куда идти (при 3xx) или где создан ресурс (при 201).</td></tr>
+    <tr><td><code>Cache-Control</code></td><td>оба</td><td>Можно ли кэшировать ответ и сколько.</td></tr>
+  </table>
+  <p>Убедимся, что это действительно просто текст. Разберём запрос руками, как это делает любой сервер внутри:</p>
+<pre data-run>
+import json
+
+raw = (
+    "POST /api/v1/appointments?notify=email HTTP/1.1\r\n"
+    "Host: localhost:8000\r\n"
+    "Content-Type: application/json\r\n"
+    "Content-Length: 34\r\n"
+    "\r\n"
+    '{"doctor_id": 12, "profile_id": 7}'
+)
+
+head, body = raw.split("\r\n\r\n", 1)       # граница — пустая строка
+start_line, *header_lines = head.split("\r\n")
+method, target, version = start_line.split(" ")
+headers = {}
+for line in header_lines:
+    name, value = line.split(":", 1)
+    headers[name.strip().lower()] = value.strip()
+
+path, _, query = target.partition("?")
+print("метод:", method)
+print("путь:", path, "| query:", query)
+print("заголовки:", headers)
+print("длина тела совпадает:", len(body.encode()) == int(headers["content-length"]))
+data = json.loads(body)
+print("врач:", data["doctor_id"], "профиль:", data["profile_id"])
+</pre>
+
+  <h2 id="t4">4. HTTP-ответ</h2>
+<pre data-lang="text" data-label="HTTP-ответ">
+HTTP/1.1 201 Created
+Content-Type: application/json
+Location: /api/v1/appointments/431
+Content-Length: 86
+
+{"id": 431, "doctor_id": 12, "start": "2026-12-03T10:20:00+05:00", "status": "booked"}
+</pre>
+  <p>Та же структура: <b>строка статуса</b> (версия, код, текстовая фраза), заголовки, пустая строка, тело. Клиент смотрит в первую очередь на <b>код</b>, а не на текст: фронт Айгерим будет писать <code>if (res.status === 409) showMessage("Слот уже заняли")</code>.</p>
+  <div class="callout js"><span class="ct">Как это было на Express</span>
+    <p>В Express ты писал <code>res.status(201).json(appointment)</code>. Под капотом Express делал ровно это: ставил строку статуса <code>201 Created</code>, заголовок <code>Content-Type: application/json</code>, считал <code>Content-Length</code> и писал JSON в тело. В Django REST Framework будет <code>return Response(data, status=201)</code> — то же самое.</p>
+  </div>
+
+  <h2 id="t5">5. Методы: безопасность и идемпотентность</h2>
+  <p>Метод говорит, <b>что</b> сделать с ресурсом. Два свойства важны на практике:</p>
+  <ul>
+    <li><b>Безопасный</b> (safe) — не меняет данные на сервере. Его можно вызывать сколько угодно: браузер делает prefetch, поисковики ходят по ссылкам, прокси кэширует.</li>
+    <li><b>Идемпотентный</b> — повтор того же запроса даёт то же <b>состояние</b> сервера, что и один вызов. Важно при обрыве сети: клиент не знает, дошёл ли запрос, и повторяет его.</li>
+  </ul>
+  <table>
+    <tr><th>Метод</th><th>Смысл</th><th>Safe</th><th>Идемпотентный</th><th>В дипломе</th></tr>
+    <tr><td><code>GET</code></td><td>получить</td><td>да</td><td>да</td><td><code>GET /doctors</code>, <code>GET /slots/nearest</code></td></tr>
+    <tr><td><code>POST</code></td><td>создать / выполнить действие</td><td>нет</td><td><b>нет</b></td><td><code>POST /appointments</code>, <code>POST /appointments/{id}/start</code></td></tr>
+    <tr><td><code>PUT</code></td><td>заменить ресурс целиком</td><td>нет</td><td>да</td><td>в ТЗ не используется</td></tr>
+    <tr><td><code>PATCH</code></td><td>изменить часть полей</td><td>нет</td><td>обычно да*</td><td><code>PATCH /appointments/{id}</code> — отмена, перенос</td></tr>
+    <tr><td><code>DELETE</code></td><td>удалить</td><td>нет</td><td>да</td><td>в ТЗ записи не удаляются, а отменяются</td></tr>
+    <tr><td><code>OPTIONS</code></td><td>что можно делать с ресурсом</td><td>да</td><td>да</td><td>preflight CORS (браузер шлёт сам)</td></tr>
+  </table>
+  <p class="small muted">* PATCH по стандарту не обязан быть идемпотентным (например, «увеличить счётчик на 1»), но <code>{"status": "cancelled"}</code> идемпотентен: отменить дважды — то же, что отменить один раз.</p>
+  <div class="callout warn"><span class="ct">POST не идемпотентен — и это проблема записи к врачу</span>
+    <p>Пациент нажал «Записаться», сеть оборвалась, фронт повторил запрос. Без защиты появятся две записи. В дипломе от этого спасают ограничения: удержание слота (<code>POST /slots/hold</code>) и exclusion constraint в PostgreSQL — второй запрос получит <code>409 Conflict</code>. Об этом подробно в BE 10.</p>
+  </div>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p>Делать изменение данных через GET: <code>GET /appointments/5/cancel</code>. Браузер или прокси может вызвать GET сам (prefetch, повтор), и запись отменится без участия пользователя. Всё, что меняет данные, — только POST/PATCH/PUT/DELETE.</p>
+  </div>
+
+  <h2 id="t6">6. Коды статусов</h2>
+  <p>Полный список длинный, но в API записи к врачу нужна дюжина. Выучи их наизусть: на защите спросят, почему именно такой код.</p>
+  <table>
+    <tr><th>Код</th><th>Когда</th><th>Пример из диплома</th></tr>
+    <tr><td><code>200 OK</code></td><td>успешный GET, PATCH</td><td>список врачей, отмена записи вернула обновлённую запись</td></tr>
+    <tr><td><code>201 Created</code></td><td>POST создал ресурс</td><td>запись создана; в заголовке <code>Location</code> — её адрес</td></tr>
+    <tr><td><code>204 No Content</code></td><td>успех, тело не нужно</td><td>DELETE, выход из системы</td></tr>
+    <tr><td><code>301 / 302</code></td><td>ресурс в другом месте</td><td>Django перенаправляет <code>/doctors</code> → <code>/doctors/</code> (APPEND_SLASH)</td></tr>
+    <tr><td><code>400 Bad Request</code></td><td>кривые данные</td><td>нет поля <code>doctor_id</code>, дата в прошлом, невалидный JSON</td></tr>
+    <tr><td><code>401 Unauthorized</code></td><td>не знаем, кто ты</td><td>нет токена или токен истёк (access живёт 15 минут)</td></tr>
+    <tr><td><code>403 Forbidden</code></td><td>знаем, кто ты, но нельзя</td><td>пациент пытается выписать направление; запись к узкому специалисту без направления (F9)</td></tr>
+    <tr><td><code>404 Not Found</code></td><td>нет такого ресурса</td><td><code>/doctors/99999</code>; чужая запись (чтобы не раскрывать, что она существует)</td></tr>
+    <tr><td><code>405 Method Not Allowed</code></td><td>метод не поддерживается</td><td><code>DELETE /clinics</code></td></tr>
+    <tr><td><code>409 Conflict</code></td><td>конфликт с текущим состоянием</td><td><b>слот уже занят</b> или удерживается другим пациентом</td></tr>
+    <tr><td><code>429 Too Many Requests</code></td><td>слишком часто</td><td>перебор паролей на <code>/auth/login</code></td></tr>
+    <tr><td><code>500 Internal Server Error</code></td><td>ошибка в коде сервера</td><td>необработанное исключение — баг, его увидишь в Sentry</td></tr>
+  </table>
+  <div class="callout tip"><span class="ct">400 или 409?</span>
+    <p>Правило: <b>400</b> — запрос плохой сам по себе, его нет смысла повторять (нет обязательного поля). <b>409</b> — запрос нормальный, но не подходит к текущему состоянию данных: тот же запрос минуту назад прошёл бы. «Слот занят» — классический 409. Фронт на 409 предложит выбрать другое время, а на 400 покажет ошибку в форме.</p>
+  </div>
+  <div class="callout tip"><span class="ct">401 или 403?</span>
+    <p>401 — «представься» (нет или истёк токен; фронт попробует <code>/auth/refresh</code> и повторит запрос). 403 — «я тебя знаю, но тебе нельзя» (повтор с тем же токеном не поможет).</p>
+  </div>
+
+  <h2 id="t7">7. JSON</h2>
+  <p>JSON — текстовый формат данных: объекты <code>{}</code>, массивы <code>[]</code>, строки в <b>двойных</b> кавычках, числа, <code>true</code>/<code>false</code>/<code>null</code>. В Python за него отвечает модуль <code>json</code>: <code>dumps</code> (объект → строка) и <code>loads</code> (строка → объект).</p>
+<pre data-run>
+import json
+
+doctor = {"id": 12, "full_name": "Ахметова Айгуль", "languages": ["kk", "ru"],
+          "accepts_referrals": True, "rating": None}
+
+text = json.dumps(doctor, ensure_ascii=False)
+print(text)                  # True -> true, None -> null, кавычки двойные
+print(type(text))
+
+back = json.loads('{"id": 12, "slots": [540, 560], "ok": true}')
+print(back, type(back))
+
+try:
+    json.loads("{'id': 12}")          # одинарные кавычки — не JSON!
+except json.JSONDecodeError as e:
+    print("ошибка разбора:", e)       # на сервере это ответ 400
+</pre>
+  <div class="callout bug"><span class="ct">Дата и время в JSON</span>
+    <p>В JSON нет типа «дата». Договорись с Айгерим о формате ISO 8601 с часовым поясом: <code>"2026-12-03T10:20:00+05:00"</code>. Без пояса фронт и бэк могут понять время по-разному, и пациент придёт на час раньше. <code>json.dumps(datetime.now())</code> упадёт с <code>TypeError</code>, сначала нужно <code>.isoformat()</code> (DRF делает это сам).</p>
+  </div>
+
+  <h2 id="t8">8. REST: ресурсы вместо действий</h2>
+  <p>REST — не протокол, а стиль проектирования API. Главная идея: URL называет <b>ресурс</b> (существительное), а метод — <b>действие</b> над ним.</p>
+  <table>
+    <tr><th>Правило</th><th>Хорошо</th><th>Плохо</th></tr>
+    <tr><td>Коллекция — во множественном числе</td><td><code>GET /doctors</code></td><td><code>GET /getDoctors</code></td></tr>
+    <tr><td>Элемент — по id в пути</td><td><code>GET /doctors/12</code></td><td><code>GET /doctor?id=12</code></td></tr>
+    <tr><td>Действие = метод</td><td><code>POST /appointments</code></td><td><code>POST /createAppointment</code></td></tr>
+    <tr><td>Вложенность для принадлежности</td><td><code>GET /doctors/12/slots</code></td><td><code>GET /slots?doctor=12</code> (тоже допустимо, но вложенность нагляднее)</td></tr>
+    <tr><td>Фильтры, сортировка, страницы — в query</td><td><code>GET /doctors?specialty=3&amp;language=kk&amp;page=2</code></td><td><code>GET /doctors/specialty/3/language/kk</code></td></tr>
+    <tr><td>Версия в начале пути</td><td><code>/api/v1/...</code></td><td>без версии: любое изменение ломает фронт и бота</td></tr>
+  </table>
+  <p>Иногда действие не ложится на CRUD: «врач начал приём». В ТЗ это <code>POST /appointments/{id}/start</code> — допустимое исключение: подресурс-действие. Это лучше, чем <code>PATCH {"status": "in_progress"}</code>, потому что у начала приёма есть своя логика (проверить, что это врач этой записи, отправить событие в живую очередь).</p>
+  <div class="callout tip"><span class="ct">Зачем /api/v1/</span>
+    <p>Бот (v2) и старые версии фронта могут жить дольше, чем ты думаешь. Если однажды понадобится несовместимо поменять формат ответа, ты сделаешь <code>/api/v2/</code>, а <code>v1</code> продолжит работать. Глубина вложенности — не больше двух уровней: <code>/doctors/12/slots</code> — да, <code>/clinics/3/doctors/12/slots/45</code> — нет.</p>
+  </div>
+  <h3>Stateless: сервер не помнит клиента</h3>
+  <p>Каждый запрос <b>самодостаточен</b>: несёт всё, что нужно для его обработки, включая «кто я» (токен). Сервер не хранит в памяти «пользователь 7 сейчас на шаге 2». Плюс: любой из нескольких процессов Django может обработать любой запрос, а после перезапуска ничего не теряется. Состояние живёт в БД и Redis, а не в переменных процесса.</p>
+  <div class="callout bug"><span class="ct">Частая ошибка в учебных серверах</span>
+    <p>Хранить данные в глобальном списке Python (как в сегодняшнем мини-API). Для учёбы нормально, но перезапуск сервера всё стирает, а два процесса видят разные списки. Поэтому в BE 3 мы переходим на PostgreSQL.</p>
+  </div>
+
+  <h2 id="t9">9. Cookies и токены (коротко)</h2>
+  <p>HTTP stateless, а пользователю нужно «оставаться в системе». Есть два подхода:</p>
+  <div class="compare">
+    <div class="card"><h4 class="mt0">Сессия + cookie</h4>
+      <p class="small">Сервер после входа создаёт запись сессии в БД и ставит <code>Set-Cookie: sessionid=abc</code>. Браузер сам присылает cookie в каждом запросе. Так работает Django admin и учебный проект BE 4. Нужна защита от CSRF.</p></div>
+    <div class="card"><h4 class="mt0">Токен (JWT)</h4>
+      <p class="small">После входа сервер выдаёт подписанный токен, фронт хранит его и сам добавляет заголовок <code>Authorization: Bearer &lt;token&gt;</code>. Сервер проверяет подпись, в БД не ходит. Удобно для SPA и бота. Так в дипломе (F1: access 15 мин, refresh 7 дней).</p></div>
+  </div>
+  <p>Подробно — в BE 7. Сейчас запомни: токен едет в <b>заголовке</b>, а не в URL (URL попадает в логи и историю браузера).</p>
+  <div class="callout lecture"><span class="ct">Лекции</span><p>Web2 W9 «Authentication» — сессии, cookies и JWT на Express. В BE 7 повторим на Django.</p></div>
+
+  <h2 id="t10">10. CORS</h2>
+  <p><b>Origin</b> = схема + хост + порт. <code>http://localhost:5173</code> и <code>http://localhost:8000</code> — разные origin. Браузер по правилу <i>same-origin policy</i> не даёт JS-коду одной страницы читать ответы с другого origin, <b>пока сервер явно не разрешит</b>. Это разрешение и называется CORS (Cross-Origin Resource Sharing).</p>
+  <ul>
+    <li>Простой GET: браузер шлёт запрос с заголовком <code>Origin</code>, и если в ответе нет <code>Access-Control-Allow-Origin</code> с этим origin, JS получает ошибку (хотя сервер запрос обработал!).</li>
+    <li>POST с JSON или с <code>Authorization</code>: браузер <b>сначала</b> шлёт <code>OPTIONS</code> (preflight) и спрашивает, можно ли. Только после разрешения идёт настоящий запрос.</li>
+  </ul>
+  <div class="callout warn"><span class="ct">CORS — защита браузера, а не сервера</span>
+    <p>curl, Postman и Telegram-бот CORS не проверяют вообще. Поэтому «в Postman работает, а у Айгерим нет» — почти всегда CORS. Чинится на бэкенде: в Django ставится пакет <code>django-cors-headers</code> и в настройках перечисляются разрешённые origin (<code>CORS_ALLOWED_ORIGINS</code>). Ставить «разрешить всем» (<code>*</code>) в продакшене нельзя.</p>
+  </div>
+  <div class="callout js"><span class="ct">Как это было на Express</span>
+    <p><code>const cors = require('cors'); app.use(cors({ origin: 'http://localhost:5173' }))</code> — middleware, который добавляет те же заголовки <code>Access-Control-Allow-*</code>. В Django это тоже middleware.</p>
+  </div>
+
+  <h2 id="t11">11. curl, HTTPie и Postman</h2>
+  <p><b>curl</b> есть в Git Bash из коробки. Это главный инструмент отладки: в README диплома проверки будут написаны как curl-команды.</p>
+<pre data-lang="sh">
+curl https://httpbin.org/get                         # GET, печатает тело
+curl -i https://httpbin.org/get                      # + строка статуса и заголовки ответа
+curl -v https://httpbin.org/get                      # всё: и запрос (&gt;), и ответ (&lt;)
+curl -X POST https://httpbin.org/post \
+     -H "Content-Type: application/json" \
+     -d '{"doctor_id": 12, "start": "2026-12-03T10:20"}'
+curl -X PATCH https://httpbin.org/patch -H "Content-Type: application/json" -d '{"status": "cancelled"}'
+curl -H "Authorization: Bearer test123" https://httpbin.org/headers
+curl -s -o /dev/null -w "%{http_code}\n" https://httpbin.org/status/409   # только код
+</pre>
+  <table>
+    <tr><th>Флаг</th><th>Что делает</th></tr>
+    <tr><td><code>-i</code></td><td>показать заголовки ответа</td></tr>
+    <tr><td><code>-v</code></td><td>подробно: что отправлено и что получено</td></tr>
+    <tr><td><code>-X МЕТОД</code></td><td>метод (без него GET, а с <code>-d</code> — POST)</td></tr>
+    <tr><td><code>-H "Имя: значение"</code></td><td>добавить заголовок</td></tr>
+    <tr><td><code>-d 'тело'</code></td><td>тело запроса</td></tr>
+    <tr><td><code>-L</code></td><td>следовать редиректам 3xx</td></tr>
+    <tr><td><code>-s</code></td><td>без индикатора загрузки</td></tr>
+  </table>
+  <div class="callout bug"><span class="ct">Кавычки в Windows</span>
+    <p>В Git Bash JSON пишется в одинарных кавычках: <code>-d '{"a": 1}'</code>. В PowerShell <code>curl</code> — это вообще другая команда (<code>Invoke-WebRequest</code>), поэтому всегда работай в Git Bash или вызывай <code>curl.exe</code>.</p>
+  </div>
+  <p><b>HTTPie</b> — тот же curl, но удобнее для JSON: <code>pip install httpie</code>, затем <code>http POST :8000/api/v1/appointments doctor_id:=12 start=2026-12-03T10:20</code> (<code>:=</code> — число/JSON, <code>=</code> — строка). <b>Postman</b> — графический клиент: коллекции запросов, переменные окружения (<code>{{base_url}}</code>, <code>{{token}}</code>), удобно делиться коллекцией с Айгерим. В BE 6 у тебя появится ещё Swagger UI, который генерирует drf-spectacular.</p>
+
+  <h2 id="t12">12. Свой HTTP-сервер на http.server</h2>
+  <p>В стандартной библиотеке Python есть модуль <code>http.server</code>. Он берёт на себя TCP и разбор стартовой строки и заголовков, а всё остальное — маршрутизацию, JSON, коды — ты пишешь сам. Минимальный сервер с одним эндпоинтом:</p>
+<pre data-label="practice/be-01/hello_server.py">
+import json
+from datetime import datetime
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+
+class Handler(BaseHTTPRequestHandler):
+    def send_json(self, status, data):
+        body = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)                       # строка статуса
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()                               # пустая строка
+        self.wfile.write(body)                           # тело
+
+    def do_GET(self):                                    # вызывается на каждый GET
+        if self.path == "/ping":
+            self.send_json(200, {"status": "ok", "time": datetime.now().isoformat()})
+        else:
+            self.send_json(404, {"detail": "Not found"})
+
+
+if __name__ == "__main__":
+    print("Слушаю http://127.0.0.1:8000  (Ctrl+C — остановить)")
+    HTTPServer(("127.0.0.1", 8000), Handler).serve_forever()
+</pre>
+<pre data-lang="sh">
+python practice/be-01/hello_server.py
+# во втором окне Git Bash:
+curl -i http://127.0.0.1:8000/ping
+curl -i http://127.0.0.1:8000/nope
+</pre>
+<pre class="out" data-label="вывод (примерно)">
+HTTP/1.0 200 OK
+Server: BaseHTTP/0.6 Python/3.12.10
+Date: Thu, 26 Nov 2026 10:00:00 GMT
+Content-Type: application/json; charset=utf-8
+Content-Length: 54
+
+{"status": "ok", "time": "2026-11-26T15:00:00.123456"}
+</pre>
+  <p>Что даёт объект запроса (<code>self</code> внутри <code>do_GET</code>/<code>do_POST</code>):</p>
+  <table>
+    <tr><th>Атрибут</th><th>Что это</th><th>В Express</th><th>В Django</th></tr>
+    <tr><td><code>self.command</code></td><td>метод</td><td><code>req.method</code></td><td><code>request.method</code></td></tr>
+    <tr><td><code>self.path</code></td><td>путь <b>вместе с query</b></td><td><code>req.originalUrl</code></td><td><code>request.get_full_path()</code></td></tr>
+    <tr><td><code>self.headers</code></td><td>заголовки (без учёта регистра)</td><td><code>req.headers</code></td><td><code>request.headers</code></td></tr>
+    <tr><td><code>self.rfile.read(n)</code></td><td>прочитать n байт тела</td><td><code>req.body</code> (после <code>express.json()</code>)</td><td><code>request.body</code></td></tr>
+    <tr><td><code>self.wfile.write(b)</code></td><td>записать байты ответа</td><td><code>res.send()</code></td><td>вернуть <code>HttpResponse</code></td></tr>
+  </table>
+  <p>Чтение JSON-тела в <code>do_POST</code> выглядит так (это шаблон, а не решение упражнения):</p>
+<pre>
+length = int(self.headers.get("Content-Length", 0))
+raw = self.rfile.read(length)        # bytes
+data = json.loads(raw or b"{}")      # может бросить json.JSONDecodeError → ответ 400
+</pre>
+  <p>Путь и query удобно разбирать через <code>urllib.parse</code>:</p>
+<pre data-run>
+from urllib.parse import urlsplit, parse_qs
+
+parts = urlsplit("/api/v1/doctors?specialty=cardiology&amp;language=kk&amp;language=ru")
+print(parts.path)
+print(parse_qs(parts.query))      # значения — списки: параметр может повторяться
+
+# ручная маршрутизация: путь -> (ресурс, id)
+segments = "/api/v1/doctors/12/slots".strip("/").split("/")
+print(segments)
+if segments[:3] == ["api", "v1", "doctors"] and len(segments) == 5 and segments[4] == "slots":
+    print("слоты врача", int(segments[3]))
+</pre>
+  <div class="callout js"><span class="ct">Как это было на Node</span>
+    <p>На Web2 первый сервер был на модуле <code>http</code>: <code>http.createServer((req, res) =&gt; { res.writeHead(200, {'Content-Type': 'application/json'}); res.end(JSON.stringify(data)); }).listen(8000)</code>. Это прямой аналог <code>http.server</code>. Express добавил поверх маршрутизацию <code>app.get('/doctors/:id')</code>, разбор JSON и middleware — как Django добавит поверх WSGI.</p>
+  </div>
+  <div class="callout warn"><span class="ct">Только для учёбы</span>
+    <p>Документация Python прямо говорит: <code>http.server</code> не для продакшена (нет проверок безопасности). В дипломе запросы будет принимать сервер приложений (gunicorn/daphne), а код писаться на Django. Сегодняшний сервер нужен, чтобы ты увидел, что фреймворки делают за тебя.</p>
+  </div>
+  <div class="callout tip"><span class="ct">«Address already in use» и «порт занят»</span>
+    <p>Порт занят предыдущим запуском. Останови его (Ctrl+C в том окне) или запусти на другом порту. Как найти и остановить процесс, который держит порт, — в разделе <a href="#theory:t17">17</a>.</p>
+  </div>
+
+  <h2 id="t13">13. Как читать вывод curl</h2>
+  <p>В каждом упражнении с curl ответ на вопрос лежит в выводе. Нужно знать, где что искать. Ниже настоящий вывод для сервера <code>hello_server.py</code> из раздела 12.</p>
+
+  <h3>curl -i: ответ целиком</h3>
+<pre data-lang="sh">
+curl -i http://127.0.0.1:8000/ping
+</pre>
+<pre class="out" data-label="вывод">
+HTTP/1.0 200 OK                              ← строка статуса: версия, КОД, фраза
+Server: BaseHTTP/0.6 Python/3.12.10          ← дальше заголовки ответа
+Date: Thu, 26 Nov 2026 20:55:30 GMT
+Content-Type: application/json; charset=utf-8
+Content-Length: 16
+                                             ← пустая строка: граница
+{"status": "ok"}                             ← тело
+</pre>
+  <p>Без <code>-i</code> curl печатает только тело. Если код важен (а он важен почти всегда), добавляй <code>-i</code>. <code>http.server</code> отвечает версией <code>HTTP/1.0</code>, Django и httpbin — <code>HTTP/1.1</code> или <code>HTTP/2</code>. Для упражнений разницы нет.</p>
+
+  <h3>curl -v: что ушло и что пришло</h3>
+<pre class="out" data-label="curl -v http://127.0.0.1:8000/ping (curl 8.x)">
+*   Trying 127.0.0.1:8000...
+* Established connection to 127.0.0.1 (127.0.0.1 port 8000) from 127.0.0.1 port 49452
+&gt; GET /ping HTTP/1.1
+&gt; Host: 127.0.0.1:8000
+&gt; User-Agent: curl/8.18.0
+&gt; Accept: */*
+&gt;
+* Request completely sent off
+&lt; HTTP/1.0 200 OK
+&lt; Server: BaseHTTP/0.6 Python/3.12.10
+&lt; Content-Type: application/json; charset=utf-8
+&lt; Content-Length: 16
+&lt;
+{"status": "ok"}
+</pre>
+  <table>
+    <tr><th>Начало строки</th><th>Что это</th><th>Что там искать</th></tr>
+    <tr><td><code>*</code></td><td>заметки самого curl</td><td>к какому IP и порту подключился (<code>Trying</code>, <code>Connected to</code> или <code>Established connection</code> — зависит от версии curl), TLS, редиректы</td></tr>
+    <tr><td><code>&gt;</code></td><td>что curl <b>отправил</b></td><td>стартовая строка, заголовки запроса (<code>Content-Type</code>, <code>Authorization</code>)</td></tr>
+    <tr><td><code>&lt;</code></td><td>что сервер <b>ответил</b></td><td>строка статуса и заголовки ответа (<code>Location</code>, <code>Allow</code>, <code>WWW-Authenticate</code>)</td></tr>
+    <tr><td>без значка</td><td>тело ответа</td><td>JSON или HTML</td></tr>
+  </table>
+  <div class="callout bug"><span class="ct">Вместо ответа таблица с процентами</span>
+    <p>Строки вида <code>% Total % Received % Xferd ...</code> — индикатор загрузки. curl рисует его, когда вывод уходит в файл или в трубу (<code>| grep</code>). Убирается флагом <code>-s</code>. Если вместе с <code>-s</code> хочешь видеть ошибки — <code>-sS</code>.</p>
+  </div>
+
+  <h3>Редирект: код 3xx и заголовок Location</h3>
+  <p>Ответ 301/302 говорит «ресурс в другом месте» и кладёт новый адрес в заголовок <code>Location</code>. Без флагов curl просто покажет этот ответ. С <code>-L</code> он сам сделает <b>новый запрос</b> по адресу из <code>Location</code>, и так до конца цепочки. В выводе <code>-v</code> каждый новый запрос начинается со строки <code>&gt; GET ...</code>.</p>
+<pre class="out" data-label="пример ответа-редиректа">
+HTTP/1.1 302 Found
+Location: /clinics/
+Content-Length: 0
+</pre>
+
+  <h3>401 и заголовок WWW-Authenticate</h3>
+  <p>По стандарту ответ <code>401</code> должен сказать клиенту, <b>как</b> представиться. Для этого есть заголовок <code>WWW-Authenticate</code>: <code>Basic realm="admin"</code> значит «пришли логин и пароль», <code>Bearer</code> — «пришли токен в <code>Authorization: Bearer ...</code>». DRF с JWT в BE 7 будет отвечать именно так.</p>
+
+  <h3>nslookup: где здесь ответ</h3>
+<pre class="out" data-label="nslookup example.com (Windows)">
+Server:  gateway                     ← это ТВОЙ DNS-резолвер (роутер), не искомый сайт
+Address:  192.168.1.1
+
+Non-authoritative answer:            ← ответ из кэша резолвера, это нормально
+Name:    example.com
+Addresses:  2606:4700:10::6814:179a  ← IPv6 (с двоеточиями)
+          104.20.23.154              ← IPv4
+          172.66.147.243
+</pre>
+  <p>Адресов бывает несколько: у больших сайтов много серверов. curl выберет один из них, и в строке <code>* Trying ...</code> будет видно, какой именно.</p>
+
+  <h2 id="t14">14. Кавычки, тело и спецсимволы в терминале</h2>
+  <p>Половина «сервер не работает» на Windows — на самом деле терминал испортил запрос до отправки. Правила разные в разных оболочках.</p>
+  <table>
+    <tr><th>Оболочка</th><th>Как передать JSON</th><th>Подвох</th></tr>
+    <tr><td><b>Git Bash</b> (рекомендуем)</td><td><code>curl ... -d '{"rating": 5}'</code></td><td>снаружи одинарные кавычки, внутри двойные — и всё</td></tr>
+    <tr><td><b>PowerShell 5.1</b> (стандартный в Windows)</td><td><code>curl.exe ... -d '{\"rating\": 5}'</code></td><td>просто <code>curl</code> — это другая команда (<code>Invoke-WebRequest</code>). А <code>curl.exe</code> получает JSON <b>без двойных кавычек</b>, если их не экранировать</td></tr>
+    <tr><td><b>cmd.exe</b></td><td><code>curl ... -d "{\"rating\": 5}"</code></td><td>одинарные кавычки cmd не понимает</td></tr>
+    <tr><td>любая</td><td><code>curl ... -d @body.json</code></td><td>тело берётся из файла, кавычки терминала не мешают</td></tr>
+  </table>
+  <p>Вот что получает сервер из PowerShell 5.1, если не экранировать кавычки (сервер просто возвращает ошибку <code>json.loads</code>):</p>
+<pre data-lang="sh" data-label="PowerShell 5.1">
+curl.exe -s -X POST http://127.0.0.1:8000/reviews -H "Content-Type: application/json" -d '{"rating": 5}'
+curl.exe -s -X POST http://127.0.0.1:8000/reviews -H "Content-Type: application/json" -d '{\"rating\": 5}'
+</pre>
+<pre class="out" data-label="вывод">
+{"detail": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"}
+{"got": {"rating": 5}}
+</pre>
+  <p>Первая строка: до сервера дошло <code>{rating: 5}</code>. Если видишь эту ошибку, а JSON в команде «правильный», — дело в терминале, а не в сервере.</p>
+
+  <h3>Символы, которые терминал понимает по-своему</h3>
+  <ul>
+    <li><code>&amp;</code> в bash значит «запусти в фоне», <code>?</code> и <code>*</code> — шаблоны имён файлов. Поэтому URL с query <b>всегда в кавычках</b>: <code>curl "http://127.0.0.1:8000/clinics?city=Астана&amp;type=city"</code>.</li>
+    <li><code>\</code> в конце строки переносит длинную команду (в Git Bash). В PowerShell перенос — обратная кавычка <code>`</code>, проще писать в одну строку.</li>
+    <li><code>-d</code> без <code>-X</code> уже означает POST. Для PATCH пиши <code>-X PATCH</code> явно.</li>
+    <li>Без <code>-H "Content-Type: application/json"</code> curl с <code>-d</code> ставит свой Content-Type. Какой — увидишь в упражнении «POST с JSON-телом».</li>
+  </ul>
+
+  <h3>Пробелы и кириллица в URL</h3>
+  <p>В URL нельзя писать пробел и кириллицу как есть: их кодируют процентами (UTF-8 байты в виде <code>%D0%98</code>). Браузер делает это сам, curl — если попросить: <code>-G --data-urlencode "q=Иванов А"</code> (<code>-G</code> значит «положи данные в query, а не в тело»). Сервер получает проценты, а <code>parse_qs</code> раскодирует их обратно:</p>
+<pre data-run>
+from urllib.parse import urlencode, quote, urlsplit, parse_qs
+
+print(quote("Иванов А"))                       # так кириллица и пробел едут в URL
+query = urlencode({"q": "Иванов А", "city": "Астана"})
+print(query)
+
+parts = urlsplit("/clinics?" + query)
+print(parse_qs(parts.query))                   # обратно: проценты раскодированы
+</pre>
+<pre class="out" data-label="вывод">
+%D0%98%D0%B2%D0%B0%D0%BD%D0%BE%D0%B2%20%D0%90
+q=%D0%98%D0%B2%D0%B0%D0%BD%D0%BE%D0%B2+%D0%90&amp;city=%D0%90%D1%81%D1%82%D0%B0%D0%BD%D0%B0
+{'q': ['Иванов А'], 'city': ['Астана']}
+</pre>
+
+  <h2 id="t15">15. Жизнь POST-запроса внутри http.server</h2>
+  <p>Express сам разбирал тело (<code>express.json()</code>), и ты получал готовый <code>req.body</code>. В <code>http.server</code> тело никто не читает за тебя: оно лежит в потоке <code>self.rfile</code>, и ты сам решаешь, сколько байт взять. Пройди по шагам запрос <code>POST /reviews</code> (отзыв о клинике):</p>
+  <div id="viz-post-life"></div>
+
+  <h3>Читаем тело: сколько байт и что внутри</h3>
+  <p><code>self.rfile</code> — поток байтов, как открытый файл. Ниже его заменяет <code>io.BytesIO</code>, чтобы пример запускался без сервера:</p>
+<pre data-run>
+import io
+import json
+
+body_bytes = b'{"clinic_id": 3, "rating": 5}'
+rfile = io.BytesIO(body_bytes)               # так устроен self.rfile: поток байтов
+headers = {"Content-Length": str(len(body_bytes))}
+
+length = int(headers.get("Content-Length", 0))
+raw = rfile.read(length)                     # ровно столько байт, сколько обещано
+print(type(raw).__name__, raw)
+data = json.loads(raw)                       # loads принимает и bytes, и str
+print(type(data).__name__, data["rating"])
+</pre>
+<pre class="out" data-label="вывод">
+bytes b'{"clinic_id": 3, "rating": 5}'
+dict 5
+</pre>
+  <div class="callout bug"><span class="ct">Сервер завис и curl ждёт вечно</span>
+    <p><code>self.rfile.read()</code> <b>без числа</b> читает «до конца потока». А поток не кончается: curl держит соединение и ждёт ответа. Оба ждут друг друга. Всегда читай ровно <code>Content-Length</code> байт.</p>
+  </div>
+
+  <p>Что бывает с телом в жизни. Каждый случай здесь — ответ <code>400</code>, а не падение сервера:</p>
+<pre data-run>
+import json
+
+bodies = [
+    b'{"rating": 5}',
+    b'',                      # тело не прислали
+    b'{"rating": 5',          # обрезанный JSON
+    b'{rating: 5}',           # кавычки съедены (так бывает из PowerShell)
+    b'[5]',                   # валидный JSON, но не объект
+    '{"comment": "Жақсы"}'.encode("utf-8"),
+]
+for body in bodies:
+    try:
+        data = json.loads(body or b"{}")
+        kind = "dict" if isinstance(data, dict) else "НЕ dict, а " + type(data).__name__
+        print(body, "-&gt;", data, "|", kind)
+    except json.JSONDecodeError as e:
+        print(body, "-&gt; JSONDecodeError:", e)
+</pre>
+<pre class="out" data-label="вывод">
+b'{"rating": 5}' -&gt; {'rating': 5} | dict
+b'' -&gt; {} | dict
+b'{"rating": 5' -&gt; JSONDecodeError: Expecting ',' delimiter: line 1 column 13 (char 12)
+b'{rating: 5}' -&gt; JSONDecodeError: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)
+b'[5]' -&gt; [5] | НЕ dict, а list
+b'{"comment": "\xd0\x96\xd0\xb0\xd2\x9b\xd1\x81\xd1\x8b"}' -&gt; {'comment': 'Жақсы'} | dict
+</pre>
+  <p>Два вывода. Первый: <code>JSONDecodeError</code> нужно ловить (это подкласс <code>ValueError</code>, PY 6). Второй: даже валидный JSON может оказаться списком или строкой, и тогда <code>data["rating"]</code> упадёт с <code>TypeError</code>. Проверяй <code>isinstance(data, dict)</code>.</p>
+
+  <h3>Проверяем поля</h3>
+  <p>JSON разобран, но поля могут отсутствовать или быть не того типа. Собери все ошибки в список и верни их одним ответом 400. Пример на отзывах (у тебя в задании будут другие поля):</p>
+<pre data-run>
+data = {"clinic_id": 3, "rating": "5", "comment": ""}
+
+errors = []
+if "clinic_id" not in data:
+    errors.append("clinic_id: обязательное поле")
+rating = data.get("rating")
+if not isinstance(rating, int) or isinstance(rating, bool):
+    errors.append("rating: нужно целое число")
+elif not 1 &lt;= rating &lt;= 5:
+    errors.append("rating: от 1 до 5")
+print(errors)
+
+print(isinstance(True, int))   # True: bool в Python — подкласс int, отсюда вторая проверка
+</pre>
+<pre class="out" data-label="вывод">
+['rating: нужно целое число']
+True
+</pre>
+  <div class="callout java"><span class="ct">Как это было в Java и JS</span>
+    <p>В Spring за тебя это делали <code>@RequestBody</code> и <code>@Valid</code>, в Express — <code>express.json()</code> и, например, Joi. Здесь ты пишешь всё руками один раз, чтобы в BE 6 понимать, что делает сериализатор DRF с <code>is_valid()</code>.</p>
+  </div>
+
+  <h3>Собираем ответ: порядок вызовов</h3>
+  <p>Ответ пишется строго по порядку: строка статуса → заголовки → пустая строка → тело. Лишний заголовок (например, <code>Location</code> для 201) добавляется <b>до</b> <code>end_headers()</code>:</p>
+<pre>
+body = json.dumps(review, ensure_ascii=False).encode("utf-8")   # str → bytes
+self.send_response(201)                             # HTTP/1.0 201 Created
+self.send_header("Content-Type", "application/json; charset=utf-8")
+self.send_header("Content-Length", str(len(body)))  # длина в БАЙТАХ, а не в символах
+self.send_header("Location", f"/reviews/{review['id']}")
+self.end_headers()                                  # пустая строка
+self.wfile.write(body)
+</pre>
+  <p>Если твой помощник <code>send_json(status, data)</code> не умеет лишние заголовки, добавь ему необязательный параметр, например <code>headers=None</code>, и пройди по нему циклом перед <code>end_headers()</code>.</p>
+  <div class="callout bug"><span class="ct">Content-Length в символах</span>
+    <p><code>len("Жақсы")</code> = 5, а в UTF-8 это 10 байт. Если указать длину строки, а не байтов, клиент обрежет ответ на кириллице. Считай <code>len()</code> уже от <code>bytes</code>, после <code>.encode("utf-8")</code>.</p>
+  </div>
+  <div class="callout warn"><span class="ct">Новый объект на каждый запрос</span>
+    <p><code>HTTPServer</code> создаёт <b>новый</b> объект <code>Handler</code> на каждый запрос. Если записать данные в <code>self.reviews</code>, при следующем запросе их не будет. Данные учебного сервера живут в переменных модуля (<code>REVIEWS = []</code> наверху файла). Новый id удобно брать из счётчика: <code>max(ids) + 1</code> или отдельная переменная, которую увеличиваешь (не <code>len(список) + 1</code>: после удаления id повторятся).</p>
+  </div>
+
+  <h2 id="t16">16. Маршрутизация руками: 404, 405 и 501</h2>
+  <p><code>http.server</code> вызывает метод с именем <code>do_</code> + метод запроса: на <code>GET</code> — <code>do_GET</code>, на <code>PATCH</code> — <code>do_PATCH</code>. Метод может называться как угодно, лишь бы такой <code>do_...</code> был в классе. Если его нет, сервер отвечает сам — HTML-страницей с кодом <code>501</code>:</p>
+<pre data-lang="sh">
+curl -i -X DELETE http://127.0.0.1:8000/ping     # в hello_server нет do_DELETE
+</pre>
+<pre class="out" data-label="вывод (сокращён)">
+HTTP/1.0 501 Unsupported method ('DELETE')
+Content-Type: text/html;charset=utf-8
+
+&lt;!DOCTYPE HTML&gt; ... &lt;p&gt;Message: Unsupported method ('DELETE').&lt;/p&gt; ...
+</pre>
+  <p>Для API это плохой ответ: не JSON и не тот код. Правило такое:</p>
+  <table>
+    <tr><th>Ситуация</th><th>Код</th><th>Пример</th></tr>
+    <tr><td>Такого пути нет вообще</td><td><code>404</code></td><td><code>GET /nope</code>, <code>GET /clinics/abc</code></td></tr>
+    <tr><td>Путь есть, но этот метод для него не поддерживается</td><td><code>405</code> + заголовок <code>Allow: GET, POST</code></td><td><code>DELETE /clinics</code></td></tr>
+    <tr><td>Метод не реализован во всём сервере</td><td><code>501</code></td><td>так отвечает <code>http.server</code> сам; в своём API лучше определить <code>do_DELETE</code> и вернуть 405 в JSON</td></tr>
+  </table>
+
+  <h3>Путь → ресурс и id</h3>
+  <p>Есть два способа узнать в пути id. Первый — сегменты через <code>split("/")</code> (раздел 12). Второй — регулярное выражение с группой. <code>re.fullmatch</code> требует совпадения <b>всей</b> строки, а <code>(\d+)</code> пропускает только цифры, поэтому <code>/clinics/abc</code> просто не совпадёт (это 404, а не падение на <code>int("abc")</code>):</p>
+<pre data-run>
+import re
+
+pattern = r"/clinics/(\d+)/reviews"
+for path in ["/clinics/5/reviews", "/clinics/abc/reviews", "/clinics/5/reviews/", "/clinics/5"]:
+    m = re.fullmatch(pattern, path)
+    print(f"{path:22} -&gt;", m.groups() if m else None)
+
+m = re.fullmatch(pattern, "/clinics/42/reviews")
+clinic_id = int(m.group(1))          # группа — всегда строка, в число переводишь сам
+print(clinic_id + 1)
+</pre>
+<pre class="out" data-label="вывод">
+/clinics/5/reviews     -&gt; ('5',)
+/clinics/abc/reviews   -&gt; None
+/clinics/5/reviews/    -&gt; None
+/clinics/5             -&gt; None
+43
+</pre>
+  <p>Заметь третью строку: слеш в конце — уже другой путь. Реши заранее, принимает ли твой сервер оба варианта (например, <code>path.rstrip("/")</code> перед сравнением). Django решает это настройкой <code>APPEND_SLASH</code> (BE 4).</p>
+
+  <h3>Несколько фильтров в query</h3>
+  <p>Приём: начни со всего списка и сужай его по одному фильтру. Параметра нет — шаг пропускается. Так любое сочетание фильтров работает без отдельного <code>if</code> на каждую комбинацию. Пример на клиниках:</p>
+<pre data-run>
+from urllib.parse import urlsplit, parse_qs
+
+CLINICS = [
+    {"id": 1, "name": "Поликлиника №4", "city": "Астана", "type": "city"},
+    {"id": 2, "name": "Медцентр Сункар", "city": "Астана", "type": "private"},
+    {"id": 3, "name": "Городская №1", "city": "Алматы", "type": "city"},
+]
+
+q = parse_qs(urlsplit("/clinics?city=Астана&amp;type=private").query)
+print(q)
+
+city = q.get("city", [None])[0]      # одно значение или None, если параметра нет
+ctype = q.get("type", [None])[0]
+
+result = CLINICS                     # начинаем со всех и сужаем по одному фильтру
+if city:
+    result = [c for c in result if c["city"] == city]
+if ctype:
+    result = [c for c in result if c["type"] == ctype]
+print([c["name"] for c in result])
+</pre>
+<pre class="out" data-label="вывод">
+{'city': ['Астана'], 'type': ['private']}
+['Медцентр Сункар']
+</pre>
+
+  <h2 id="t17">17. Частые ошибки и как их читать</h2>
+  <p>Ошибку ищи в двух местах: в выводе curl (что получил клиент) и в окне, где запущен сервер (там трейсбек и строка лога на каждый запрос). Строка лога выглядит так: <code>127.0.0.1 - - [27/Nov/2026 01:55:31] "POST /reviews HTTP/1.1" 201 -</code> — кто, когда, какой запрос и какой код ушёл.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Что видишь</th><th>Что это значит</th><th>Что делать</th></tr>
+    <tr><td><code>curl: (7) Failed to connect to 127.0.0.1 port 8000 ...: Could not connect to server</code></td><td>на этом порту никто не слушает</td><td>сервер не запущен, упал при старте или слушает другой порт. Посмотри окно сервера</td></tr>
+    <tr><td><code>curl: (52) Empty reply from server</code></td><td>соединение закрылось без ответа: в обработчике упало исключение до <code>send_response</code></td><td>в окне сервера будет <code>Exception occurred during processing of request</code> и трейсбек. Читай его снизу вверх: последняя строка — тип ошибки, выше — строка твоего кода</td></tr>
+    <tr><td><code>HTTP/1.0 501 Unsupported method ('PATCH')</code></td><td>в классе нет <code>do_PATCH</code></td><td>добавь метод (раздел <a href="#theory:t16">16</a>)</td></tr>
+    <tr><td><code>Expecting property name enclosed in double quotes</code></td><td>до сервера дошёл не JSON: обычно кавычки съел терминал</td><td>раздел <a href="#theory:t14">14</a>: Git Bash или <code>-d @body.json</code></td></tr>
+    <tr><td><code>Expecting value: line 1 column 1 (char 0)</code></td><td><code>json.loads</code> получил пустую строку или не JSON</td><td>тело не отправлено (забыл <code>-d</code>) или прочитано не то число байт</td></tr>
+    <tr><td>в ответе <code>Ахм...</code> вместо кириллицы</td><td><code>json.dumps</code> по умолчанию экранирует не-ASCII</td><td><code>ensure_ascii=False</code> (раздел <a href="#theory:t7">7</a>)</td></tr>
+    <tr><td><code>TypeError: a bytes-like object is required, not 'str'</code></td><td>в <code>self.wfile.write()</code> передана строка</td><td>сначала <code>.encode("utf-8")</code></td></tr>
+    <tr><td><code>TypeError: Object of type datetime is not JSON serializable</code></td><td>в данных объект, которого нет в JSON</td><td><code>.isoformat()</code> перед <code>dumps</code></td></tr>
+    <tr><td>curl висит и не отвечает</td><td>сервер ждёт тело, которого не будет</td><td><code>rfile.read(length)</code> с числом (раздел <a href="#theory:t15">15</a>)</td></tr>
+    <tr><td>поправил код, а сервер отвечает по-старому</td><td><code>http.server</code> не перезагружает код сам; или работает второй, старый процесс</td><td>Ctrl+C и запусти заново. Проверь порт командой ниже</td></tr>
+    <tr><td><code>OSError: [Errno 98] Address already in use</code> (Linux, macOS) / <code>[WinError 10048]</code> (Windows)</td><td>порт уже занят другим процессом</td><td>останови тот процесс или возьми другой порт</td></tr>
+    <tr><td>в консоли браузера <code>... has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource</code></td><td>сервер ответил, но без разрешения для origin страницы</td><td>раздел <a href="#theory:t10">10</a>. Origin — это схема + хост + порт, и <code>http://localhost:5500</code> ≠ <code>http://127.0.0.1:5500</code></td></tr>
+  </table></div>
+  <div class="callout warn"><span class="ct">Windows: два сервера на одном порту</span>
+    <p><code>HTTPServer</code> включает у сокета опцию повторного использования адреса. На Linux второй запуск на том же порту упадёт с «Address already in use», а на Windows он часто <b>молча запускается</b>, и на порту оказываются два процесса. Отвечать может старый, с прошлой версией кода. Если поведение не меняется после правки, проверь, сколько процессов слушают порт.</p>
+  </div>
+<pre data-lang="sh" data-label="Git Bash: кто слушает порт 8000">
+netstat -ano | grep :8000
+</pre>
+<pre class="out" data-label="вывод: два процесса (PID в последней колонке)">
+  TCP    127.0.0.1:8000         0.0.0.0:0              LISTENING       5624
+  TCP    127.0.0.1:8000         0.0.0.0:0              LISTENING       25132
+</pre>
+<pre data-lang="sh" data-label="Git Bash: остановить процесс по PID">
+taskkill //PID 5624 //F       # в Git Bash слеши двойные, в cmd и PowerShell — /PID 5624 /F
+</pre>
+<pre class="out" data-label="вывод">
+SUCCESS: The process with PID 5624 has been terminated.
+</pre>
+  <p>В PowerShell то же самое: <code>Get-NetTCPConnection -LocalPort 8000 -State Listen</code> покажет <code>OwningProcess</code>, а <code>Stop-Process -Id 5624</code> остановит его. После Ctrl+C сервер печатает трейсбек <code>KeyboardInterrupt</code> — это нормально, так он и останавливается.</p>
+</section>
+
+<!-- ============================ ПРАКТИКА ============================ -->
+<section data-tab="practice" data-title="Практика">
+  <h2>Упражнения</h2>
+  <p>Работай в папке практики: <code>practice/be-01/</code>. Команды — в Git Bash. В каждом упражнении записывай в файл <code>practice/be-01/notes.md</code> команду и <b>одну строку вывода</b>, которая доказывает результат (строку статуса, нужное поле). Это тренировка к тому, как ты будешь описывать проверку в PR.</p>
+
+  <h3>Перед заданиями</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Группа заданий</th><th>Перечитай в теории</th><th>Главное</th></tr>
+    <tr><td>curl и httpbin.org</td><td><a href="#theory:t2">2</a>, <a href="#theory:t3">3</a>, <a href="#theory:t6">6</a>, <a href="#theory:t11">11</a>, <a href="#theory:t13">13</a>, <a href="#theory:t14">14</a></td><td>где в выводе <code>-i</code> / <code>-v</code> код, заголовки и тело; URL и JSON в правильных кавычках</td></tr>
+    <tr><td>Свой сервер: GET, фильтр, 404</td><td><a href="#theory:t7">7</a>, <a href="#theory:t12">12</a>, <a href="#theory:t16">16</a>, <a href="#theory:t17">17</a></td><td><code>self.path</code> содержит query → <code>urlsplit</code> + <code>parse_qs</code>; путь → сегменты или <code>re.fullmatch</code>; не падать на <code>/abc</code></td></tr>
+    <tr><td>Свой сервер: POST</td><td><a href="#theory:t3">3</a>, <a href="#theory:t6">6</a>, <a href="#theory:t15">15</a>, <a href="#theory:t17">17</a></td><td>тело читаешь сам: <code>Content-Length</code> → <code>rfile.read(n)</code> → <code>json.loads</code>; порядок проверок 400 → 404 → 409 → 201</td></tr>
+    <tr><td>CORS</td><td><a href="#theory:t10">10</a>, <a href="#theory:t17">17</a></td><td>origin = схема + хост + порт; запрос дошёл, но браузер не отдал ответ скрипту</td></tr>
+    <tr><td>Проект</td><td>всё выше + <a href="#theory:t5">5</a>, <a href="#theory:t8">8</a></td><td>404 против 405 против 501; идемпотентная отмена; логика отдельно от HTTP</td></tr>
+  </table></div>
+
+  <h3>curl и httpbin.org</h3>
+  <p><a href="https://httpbin.org" target="_blank" rel="noopener">httpbin.org</a> — публичный сервис, который возвращает тебе твой же запрос в виде JSON. Идеален, чтобы увидеть, что на самом деле отправил клиент.</p>
+  <div class="tasks">
+    <div class="task" data-id="be1-dns">
+      <span class="task-title">DNS и порт</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Выполни <code>nslookup httpbin.org</code> и <code>curl -v https://httpbin.org/get</code>. Найди в выводе curl строку, где он подключается к IP и порту. Совпадает ли IP с одним из адресов nslookup? Какой порт и почему именно он?</p>
+      <a class="theory-link" href="#theory:t13">Теория: раздел 13</a> <a class="theory-link" href="#theory:t2">раздел 2</a>
+      <details class="hint"><summary>Подсказка 1</summary><div>В выводе nslookup верхние строки <code>Server</code>/<code>Address</code> — это твой резолвер. Адреса сайта — под <code>Name:</code>.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>В выводе curl ищи строку, начинающуюся с <code>* Trying</code> (а также <code>* Connected to</code> или <code>* Established connection</code>, зависит от версии). Порт следует из схемы URL (таблица в разделе 2).</div></details>
+    </div>
+    <div class="task" data-id="be1-get-query">
+      <span class="task-title">GET с query-параметрами</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Отправь <code>curl -i "https://httpbin.org/get?specialty=cardiology&amp;language=kk&amp;language=ru"</code>. Посмотри поле <code>args</code>: как сервис показал повторяющийся параметр? Что будет без кавычек вокруг URL в Git Bash?</p>
+      <a class="theory-link" href="#theory:t14">Теория: раздел 14</a>
+      <details class="hint"><summary>Подсказка 1</summary><div>Сравни <code>args</code> для одного <code>language</code> и для двух. Чем стало значение — строкой или чем-то ещё? Вспомни, что возвращает <code>parse_qs</code> (раздел 12).</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Символ <code>&amp;</code> в bash означает «запусти в фоне». Без кавычек до сервера дойдёт только первый параметр. Проверь это по строке <code>&gt; GET</code> в выводе <code>-v</code>.</div></details>
+    </div>
+    <div class="task" data-id="be1-post-json">
+      <span class="task-title">POST с JSON-телом</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Отправь на <code>https://httpbin.org/post</code> тело записи на приём <code>{"doctor_id": 12, "start": "2026-12-03T10:20:00+05:00"}</code>. Сначала <b>без</b> заголовка <code>Content-Type: application/json</code>, потом с ним. Сравни поля <code>form</code>, <code>data</code> и <code>json</code> в ответе.</p>
+      <a class="theory-link" href="#theory:t14">Теория: раздел 14</a> <a class="theory-link" href="#theory:t3">раздел 3</a>
+      <details class="hint"><summary>Подсказка 1</summary><div>Без заголовка curl с <code>-d</code> ставит какой-то Content-Type сам. Какой? Посмотри поле <code>headers</code> в ответе.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Вывод для PR: сервер разбирает тело по <code>Content-Type</code>. Именно поэтому в Django <code>request.POST</code> пуст при JSON-запросе, а данные лежат в <code>request.body</code> (в DRF — в <code>request.data</code>).</div></details>
+    </div>
+    <div class="task" data-id="be1-methods">
+      <span class="task-title">Методы и 405</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Вызови <code>PATCH https://httpbin.org/patch</code> с телом <code>{"status": "cancelled"}</code> и <code>DELETE https://httpbin.org/delete</code>. Потом отправь <code>DELETE</code> на <code>/get</code>. Какой код вернулся и какой заголовок подсказывает, какие методы разрешены?</p>
+      <a class="theory-link" href="#theory:t5">Теория: раздел 5</a> <a class="theory-link" href="#theory:t16">раздел 16</a>
+      <details class="hint"><summary>Подсказка 1</summary><div>Для PATCH нужен явный <code>-X PATCH</code>: один <code>-d</code> даёт POST. Тело и Content-Type — как в прошлом упражнении.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Используй <code>-i</code>. Ищи код 405 в строке статуса и заголовок <code>Allow</code> среди заголовков ответа.</div></details>
+    </div>
+    <div class="task" data-id="be1-status">
+      <span class="task-title">Коды статусов и редиректы</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Получи только код ответа (без тела) для <code>/status/201</code>, <code>/status/409</code>, <code>/status/503</code>. Затем запроси <code>https://httpbin.org/redirect/2</code> с <code>-i</code> и без него с <code>-L</code>. Сколько запросов на самом деле сделал curl во втором случае?</p>
+      <a class="theory-link" href="#theory:t11">Теория: раздел 11</a> <a class="theory-link" href="#theory:t13">раздел 13</a>
+      <details class="hint"><summary>Подсказка 1</summary><div>В ответе с <code>-i</code> на <code>/redirect/2</code> найди заголовок <code>Location</code>. Куда он ведёт? Что будет, если запросить этот адрес?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Флаг <code>-w "%{http_code}\n"</code> вместе с <code>-s -o /dev/null</code>. Для подсчёта запросов включи <code>-v</code> и посчитай строки с <code>&gt; GET</code>. Подсчитать можно и командой: <code>-v</code> пишет в поток ошибок, поэтому <code>curl -sv -L ... 2&gt;&amp;1 | grep "&gt; GET"</code> (<code>2&gt;&amp;1</code> сливает его с обычным выводом).</div></details>
+    </div>
+    <div class="task" data-id="be1-headers">
+      <span class="task-title">Заголовок Authorization</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Отправь на <code>https://httpbin.org/bearer</code> запрос без заголовка, потом с <code>Authorization: Bearer test123</code>. Какие коды вернулись? Какой заголовок в ответе 401 говорит клиенту, как ему авторизоваться?</p>
+      <a class="theory-link" href="#theory:t13">Теория: раздел 13</a> <a class="theory-link" href="#theory:t6">раздел 6</a>
+      <details class="hint"><summary>Подсказка 1</summary><div>Заголовок добавляется флагом <code>-H</code>: имя и значение через двоеточие, всё в двойных кавычках.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Смотри заголовок <code>WWW-Authenticate</code> в ответе с <code>-i</code> и сравни с разделом 13. DRF с JWT отвечает так же.</div></details>
+    </div>
+  </div>
+
+  <h3>Свой сервер</h3>
+  <p>Начни с <code>hello_server.py</code> из теории (раздел 12), перепиши его руками и дальше расширяй. Данные храни в списках в памяти.</p>
+  <div class="tasks">
+    <div class="task" data-id="be1-srv-doctors">
+      <span class="task-title">GET /doctors → JSON из списка</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Добавь в сервер список из 4–5 врачей (id, ФИО, специальность, клиника) и эндпоинт <code>GET /doctors</code>, который отдаёт его как JSON. Проверка: <code>curl -i http://127.0.0.1:8000/doctors</code> → <code>200</code>, <code>Content-Type: application/json</code>, кириллица читается.</p>
+      <a class="theory-link" href="#theory:t12">Теория: раздел 12</a> <a class="theory-link" href="#theory:t17">раздел 17</a>
+      <details class="hint"><summary>Подсказка 1</summary><div>Если вместо кириллицы видишь <code>А...</code> — вспомни параметр <code>json.dumps</code>, который за это отвечает.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div><code>self.path</code> содержит и query. Для <code>/doctors?specialty=...</code> простое сравнение строк не сработает — используй <code>urlsplit</code>.</div></details>
+    </div>
+    <div class="task" data-id="be1-srv-filter">
+      <span class="task-title">Фильтр через query и 404 по id</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Поддержи <code>GET /doctors?specialty=cardiology</code> (фильтр) и <code>GET /doctors/3</code> (один врач). Несуществующий id → <code>404</code> с телом <code>{"detail": "..."}</code>, нечисловой id (<code>/doctors/abc</code>) → тоже 404, а не падение сервера.</p>
+      <a class="theory-link" href="#theory:t16">Теория: раздел 16</a> <a class="theory-link" href="#theory:t12">раздел 12</a>
+      <details class="hint"><summary>Подсказка 1</summary><div>Сначала отдели путь от query (<code>urlsplit</code>). Фильтр — приём «начни со всех и сужай» из раздела 16, только на врачах.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Раздели путь на сегменты через <code>strip("/").split("/")</code> или возьми <code>re.fullmatch</code> с <code>(\d+)</code>. Что вернёт <code>int("abc")</code>? Значит, нужен <code>try/except</code>, проверка <code>str.isdigit()</code> или шаблон, который не пропустит буквы.</div></details>
+      <details class="hint"><summary>Подсказка 3</summary><div>Одного врача по id найдёт цикл с <code>return</code> или <code>next((d for d in ... if ...), None)</code>. Получил <code>None</code> → 404.</div></details>
+    </div>
+    <div class="task" data-id="be1-srv-post">
+      <span class="task-title">POST /appointments → 201 / 400 / 409</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Принимает JSON <code>{"doctor_id": 2, "start": "2026-12-03T10:20"}</code>. Новая запись → <code>201</code> и заголовок <code>Location</code>. Тот же врач и то же время ещё раз → <code>409</code>. Невалидный JSON, нет поля или несуществующий врач → <code>400</code>. Проверь каждый случай curl-командой и запиши их в <code>notes.md</code>.</p>
+      <a class="theory-link" href="#theory:t15">Теория: раздел 15</a> <a class="theory-link" href="#theory:t6">раздел 6</a> <a class="theory-link" href="#theory:t14">раздел 14</a>
+      <details class="hint"><summary>Подсказка 0</summary><div>Начни с <code>do_POST</code>, который просто читает тело и отдаёт его обратно (<code>{"got": data}</code>). Убедись curl-ом, что тело доходит целым. Только потом добавляй проверки.</div></details>
+      <details class="hint"><summary>Подсказка 1</summary><div>Порядок проверок важен: сначала «можно ли вообще разобрать запрос» (400), потом «существует ли врач», потом «свободно ли время» (409), и только потом создание.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Для проверки занятости достаточно поискать в списке записей пару (doctor_id, start). Пересечение интервалов разной длины — задача BE 10, сейчас сравнивай точное совпадение.</div></details>
+    </div>
+    <div class="task" data-id="be1-cors">
+      <span class="task-title">Поймать и починить CORS</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>В отдельной папке создай <code>index.html</code> со скриптом <code>fetch("http://127.0.0.1:8000/doctors").then(r =&gt; r.json()).then(console.log)</code> и раздай её командой <code>python -m http.server 5500</code>. Открой <code>http://127.0.0.1:5500</code>, в консоли DevTools увидишь ошибку CORS. Почини её на своём сервере, добавив один заголовок в ответ.</p>
+      <a class="theory-link" href="#theory:t10">Теория: раздел 10</a> <a class="theory-link" href="#theory:t17">раздел 17</a>
+      <details class="hint"><summary>Подсказка 1</summary><div>Чем отличаются origin двух серверов? Что пишет консоль браузера — какой заголовок ей не хватает?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Заголовок <code>Access-Control-Allow-Origin</code> со значением origin страницы. Заметь: во вкладке Network запрос <b>дошёл</b> и вернул 200 — браузер просто не отдал ответ скрипту.</div></details>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ ПРОЕКТ ============================ -->
+<section data-tab="project" data-title="Проект">
+  <h2>Мини-проект: API записи к врачу без фреймворка</h2>
+  <div class="mission">
+    <div class="mission-head">Задание BE-01 <span class="pill">≈ 3 ч</span> <span class="pill">practice/be-01/mini_api.py</span></div>
+    <div class="mission-body">
+      <p>Сервер на <code>http.server</code> + <code>json</code>, без сторонних библиотек. Данные — в памяти (списки словарей). Пути и коды — как в разделе 8 ТЗ, чтобы потом сравнить с Django один в один.</p>
+      <table>
+        <tr><th>Метод и путь</th><th>Что делает</th><th>Коды</th></tr>
+        <tr><td><code>GET /api/v1/doctors</code></td><td>список врачей, фильтры <code>?specialty=</code> и <code>?clinic=</code> (можно оба сразу)</td><td>200</td></tr>
+        <tr><td><code>GET /api/v1/doctors/{id}</code></td><td>один врач</td><td>200, 404</td></tr>
+        <tr><td><code>POST /api/v1/appointments</code></td><td>создать запись <code>{doctor_id, profile_id, start}</code></td><td>201, 400, 409</td></tr>
+        <tr><td><code>PATCH /api/v1/appointments/{id}</code></td><td>отмена: тело <code>{"status": "cancelled"}</code>, после отмены слот снова свободен</td><td>200, 400, 404</td></tr>
+      </table>
+      <p>Скелет, от которого можно оттолкнуться (реализацию методов пишешь сам):</p>
+<pre data-label="practice/be-01/mini_api.py (скелет)">
+import json
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from urllib.parse import urlsplit, parse_qs
+
+DOCTORS = [...]        # 5–6 врачей: id, full_name, specialty, clinic
+APPOINTMENTS = []      # id, doctor_id, profile_id, start, status
+
+
+class ApiHandler(BaseHTTPRequestHandler):
+    def send_json(self, status: int, data) -> None: ...
+    def read_json(self) -> dict: ...             # бросает ValueError на кривом JSON
+
+    def do_GET(self) -> None: ...                # разобрать путь, вызвать нужную функцию
+    def do_POST(self) -> None: ...
+    def do_PATCH(self) -> None: ...
+
+
+def list_doctors(query: dict) -> tuple[int, object]: ...
+def get_doctor(doctor_id: int) -> tuple[int, object]: ...
+def create_appointment(data: dict) -> tuple[int, object]: ...
+def cancel_appointment(appointment_id: int, data: dict) -> tuple[int, object]: ...
+</pre>
+      <p>Проверочный сценарий (должен пройти целиком):</p>
+<pre data-lang="sh">
+curl -s "http://127.0.0.1:8000/api/v1/doctors?specialty=cardiology"
+curl -i http://127.0.0.1:8000/api/v1/doctors/999                                   # 404
+curl -i -X POST http://127.0.0.1:8000/api/v1/appointments \
+     -H "Content-Type: application/json" -d '{"doctor_id": 1, "profile_id": 7, "start": "2026-12-03T10:20"}'   # 201
+# та же команда ещё раз                                                             # 409
+curl -i -X POST http://127.0.0.1:8000/api/v1/appointments \
+     -H "Content-Type: application/json" -d '{"doctor_id": 1'                       # 400
+curl -i -X PATCH http://127.0.0.1:8000/api/v1/appointments/1 \
+     -H "Content-Type: application/json" -d '{"status": "cancelled"}'               # 200
+# снова POST на то же время                                                         # 201
+</pre>
+      <h3>Критерии приёмки</h3>
+      <ul class="accept">
+        <li>Все команды сценария выше дают указанные коды; ответы — валидный JSON с <code>Content-Type: application/json; charset=utf-8</code>.</li>
+        <li>Ответ 201 содержит созданную запись и заголовок <code>Location: /api/v1/appointments/{id}</code>.</li>
+        <li>Ошибки возвращаются в одном формате: <code>{"detail": "понятное сообщение"}</code>.</li>
+        <li>Неизвестный путь → 404, известный путь с неподдерживаемым методом (например, <code>DELETE /api/v1/doctors</code>) → 405. Сервер не падает ни на одном запросе (проверь кривой JSON, пустое тело, <code>/doctors/abc</code>).</li>
+        <li>Отменённая запись не блокирует слот, повторная отмена не ломает данные (идемпотентность).</li>
+        <li>Логика (функции <code>list_doctors</code>, <code>create_appointment</code>…) отделена от HTTP: функции принимают данные и возвращают <code>(код, тело)</code>, а не пишут в <code>self.wfile</code>.</li>
+        <li>В <code>practice/be-01/README.md</code>: как запустить и таблица «что пришлось написать руками» (маршрутизация, разбор JSON, валидация, коды, заголовки) — она понадобится в BE 4.</li>
+      </ul>
+      <h3>Усложнение (по желанию)</h3>
+      <ul>
+        <li>Обработать preflight: <code>do_OPTIONS</code> с заголовками <code>Access-Control-Allow-Origin/Methods/Headers</code>, и проверить POST из страницы на порту 5500.</li>
+        <li>Таблица маршрутов вместо цепочки <code>if</code>: список кортежей <code>(метод, регулярное выражение, функция)</code>. Это почти то, что делает <code>urlpatterns</code> в Django.</li>
+      </ul>
+      <p><a class="theory-link" href="#theory:t15">Теория: раздел 15 (тело и ответ)</a> <a class="theory-link" href="#theory:t16">раздел 16 (404 / 405 / 501)</a> <a class="theory-link" href="#theory:t17">раздел 17 (ошибки)</a></p>
+      <details class="hint"><summary>С чего начать</summary><div>Сначала <code>send_json</code> и один <code>GET /api/v1/doctors</code> без фильтров — проверь curl. Потом функция, которая из пути делает список сегментов. Потом остальные эндпоинты по одному, после каждого — curl. Функции логики можно проверить без сервера: вызови <code>create_appointment({...})</code> в REPL.</div></details>
+      <details class="hint"><summary>Подсказка: 405 и PATCH</summary><div>Без <code>do_DELETE</code> сервер сам ответит 501 (раздел 16). Чтобы был 405 в JSON, метод должен существовать и отвечать 405 с заголовком <code>Allow</code>. Для каждого известного пути выпиши на бумаге, какие методы он принимает, — из этой таблицы и получится <code>Allow</code>.</div></details>
+      <details class="hint"><summary>Подсказка: проверить логику без сервера</summary><div>Запускай сервер только под <code>if __name__ == "__main__":</code> (как в <code>hello_server.py</code>). Тогда импорт файла сервер не стартует: в папке <code>practice/be-01</code> набери <code>python</code>, затем <code>from mini_api import create_appointment</code>, вызывай функцию с разными словарями и смотри на кортежи <code>(код, тело)</code>.</div></details>
+      <div class="task" data-id="project" style="margin-top:14px">
+        <span class="task-title">Проект сделан, ревью пройдено, замечания исправлены</span>
+        <p>Отмечай, когда весь сценарий curl проходит, ИИ сделал ревью и ты исправил найденное.</p>
+      </div>
+      <p data-review="Мини-API без фреймворка (practice/be-01/mini_api.py)"></p>
+    </div>
+  </div>
+
+  <div class="callout diploma"><span class="ct">Что дальше</span>
+    <p>В BE 2 ты положишь эту практику под Git и подготовишь репозиторий диплома. В BE 3 данные переедут из списков в PostgreSQL. В BE 4 ты перепишешь тот же каталог на Django и сравнишь со своей таблицей «что пришлось написать руками», а в BE 6 эти же эндпоинты появятся в дипломе на DRF — уже с валидацией, правами и Swagger.</p>
+  </div>
+</section>
+
+</main>
+
+<script src="../assets/registry.js"></script>
+<script src="../assets/lab.js"></script>
+<script>
+Lab.init({ id: 'back-01' });
+
+/* ---- 1. Путь запроса ---- */
+(function () {
+  const nodes = [
+    ['br', 'Браузер', 'React, fetch()'],
+    ['dns', 'DNS', 'имя → IP'],
+    ['tcp', 'TCP + TLS', 'соединение'],
+    ['srv', 'Сервер', 'Nginx → Django'],
+    ['db', 'PostgreSQL', 'SQL'],
+  ];
+  const steps = [
+    { on: ['br'], note: 'Фронт вызывает <code>fetch("https://api.example.kz/api/v1/appointments", {headers: {Authorization: "Bearer …"}})</code>. Браузер разбирает URL: схема <code>https</code>, хост <code>api.example.kz</code>, порт по умолчанию 443, путь <code>/api/v1/appointments</code>.',
+      pkt: 'URL → https | api.example.kz | 443 | /api/v1/appointments' },
+    { on: ['br', 'dns'], note: 'Браузер не знает IP сервера. Он смотрит свой кэш, кэш ОС, потом спрашивает DNS-резолвер провайдера. Ответ кэшируется на время TTL, поэтому следующий запрос пропустит этот шаг.',
+      pkt: 'DNS-запрос:  api.example.kz  A ?\nDNS-ответ:   api.example.kz  A  203.0.113.10  (TTL 300)' },
+    { on: ['br', 'tcp'], note: 'Открывается TCP-соединение на <code>203.0.113.10:443</code> (тройное рукопожатие SYN → SYN-ACK → ACK), поверх — TLS: стороны договариваются о ключах, и дальше всё зашифровано. Соединение будет переиспользовано (keep-alive).',
+      pkt: 'SYN  →\n     ← SYN-ACK\nACK  →\nTLS ClientHello → … ← сертификат api.example.kz' },
+    { on: ['tcp', 'srv'], note: 'По соединению уходит HTTP-запрос — обычный текст: стартовая строка, заголовки, пустая строка.',
+      pkt: 'GET /api/v1/appointments HTTP/1.1\nHost: api.example.kz\nAuthorization: Bearer eyJhbGciOi…\nAccept: application/json' },
+    { on: ['srv'], note: 'Веб-сервер (Nginx) принимает соединение и передаёт запрос приложению. Django прогоняет его через middleware, проверяет токен, по пути находит view «мои записи» (URL resolver).',
+      pkt: 'middleware → URL resolver: /api/v1/appointments → AppointmentViewSet.list\nuser = пациент #7 (из JWT)' },
+    { on: ['srv', 'db'], note: 'View просит ORM достать записи этого пациента. ORM превращает это в SQL и отправляет в PostgreSQL по своему TCP-соединению (порт 5432).',
+      pkt: 'SELECT id, doctor_id, time_range, status\nFROM appointment\nWHERE patient_id IN (7, 8) ORDER BY time_range;' },
+    { on: ['db', 'srv'], note: 'PostgreSQL возвращает строки. Django превращает их в объекты Python, сериализатор DRF — в JSON.',
+      pkt: '2 rows → [{"id": 431, "status": "booked", …}, {"id": 455, …}]' },
+    { on: ['srv', 'tcp', 'br'], ok: true, note: 'Ответ уходит назад тем же соединением: строка статуса <code>200 OK</code>, заголовки, JSON в теле. Весь путь занимает десятки миллисекунд; цель ТЗ — 95 % запросов быстрее 500 мс.',
+      pkt: 'HTTP/1.1 200 OK\nContent-Type: application/json\nContent-Length: 312\n\n[{"id": 431, "doctor": "Ахметова А.", "start": "2026-12-03T10:20:00+05:00", "status": "booked"}, …]' },
+    { on: ['br'], ok: true, note: 'Браузер отдаёт ответ в JS, React рисует список. Если пользователь обновит страницу, DNS и TCP уже не нужны: IP в кэше, соединение живо. Сервер же <b>ничего не помнит</b> о прошлом запросе: токен придёт снова.',
+      pkt: 'res.status === 200 → setAppointments(await res.json())' },
+  ];
+  Lab.stepper('#viz-path', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      const flow = nodes.map(([k, t, sub], i) =>
+        `<div class="node ${s.on.includes(k) ? (s.ok ? 'ok' : 'on') : 'dim'}">${t}<small>${sub}</small></div>` +
+        (i < nodes.length - 1 ? '<span class="arrow">⇄</span>' : '')).join('');
+      stage.innerHTML = `<div style="width:100%"><div class="flow">${flow}</div>
+        <div class="pkt" style="margin:12px auto 0"><pre data-lang="text" style="margin:0">${Lab.esc(s.pkt)}</pre></div></div>`;
+    },
+  })), { title: 'Браузер → DNS → сервер → БД → ответ', sub: 'Нажимай «Вперёд» или «Играть». Подсвечены участники текущего шага.', interval: 2200 });
+})();
+
+/* ---- 2. Разбор URL ---- */
+(function () {
+  const inp = Lab.$('#url-in'), out = Lab.$('#url-out');
+  function upd() {
+    let u;
+    try { u = new URL(inp.value); } catch (e) { out.innerHTML = '<p class="muted">Это не похоже на полный URL. Начни со схемы: <code>http://</code> или <code>https://</code>.</p>'; return; }
+    const defPort = { 'http:': '80', 'https:': '443' }[u.protocol] || '';
+    const parts = [
+      ['p-scheme', u.protocol.replace(':', ''), 'схема'],
+      ['p-host', u.hostname, 'хост'],
+      ['p-port', u.port || defPort, u.port ? 'порт' : 'порт (по умолч.)'],
+      ['p-path', u.pathname, 'путь'],
+    ];
+    if (u.search) parts.push(['p-query', u.search, 'query']);
+    if (u.hash) parts.push(['p-frag', u.hash, 'фрагмент (не уходит на сервер)']);
+    const params = [...u.searchParams.entries()];
+    const segs = u.pathname.split('/').filter(Boolean);
+    out.innerHTML = '<div class="url-parts">' + parts.map(([c, v, l]) => `<span class="${c}"><small>${l}</small>${Lab.esc(v)}</span>`).join('') + '</div>' +
+      `<p class="small" style="margin-top:12px"><b>Сегменты пути:</b> ${segs.map(s => '<code>' + Lab.esc(s) + '</code>').join(' / ') || '—'}</p>` +
+      `<p class="small"><b>Параметры</b> (в Django: <code>request.GET</code>): ${params.length ? params.map(([k, v]) => `<code>${Lab.esc(k)}=${Lab.esc(v)}</code>`).join(', ') : 'нет'}</p>` +
+      `<p class="small"><b>Стартовая строка запроса:</b> <code>GET ${Lab.esc(u.pathname + u.search)} HTTP/1.1</code>, заголовок <code>Host: ${Lab.esc(u.host)}</code></p>`;
+  }
+  inp.addEventListener('input', upd);
+  upd();
+})();
+
+/* ---- 3. Конструктор запроса ---- */
+(function () {
+  const TOKEN = 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJ1c2VyX2lkIjo3LCJyb2xlIjoicGF0aWVudCJ9.sig';
+  const J = o => JSON.stringify(o, null, 2);
+  const EP = [
+    { m: 'GET', p: '/api/v1/doctors?specialty=cardiology&language=kk', auth: false, sc: [
+      { n: 'Успех', code: 200, res: [{ id: 12, full_name: 'Ахметова Айгуль', specialty: 'Кардиолог', clinic: 'Поликлиника №4', languages: ['kk', 'ru'] }], note: 'GET безопасен и идемпотентен. Фильтры — в query, а не в пути. Каталог доступен всем, токен не нужен.' },
+      { n: 'Неизвестная специальность', code: 200, res: [], note: 'Пустой результат фильтра — это не ошибка: коллекция существует, просто в ней ничего не нашлось. Ответ <code>200</code> и пустой массив, а не 404.' },
+    ] },
+    { m: 'GET', p: '/api/v1/doctors/12/slots?date_from=2026-12-03&date_to=2026-12-05', auth: true, sc: [
+      { n: 'Успех', code: 200, res: { doctor_id: 12, slots: ['2026-12-03T10:20:00+05:00', '2026-12-03T10:40:00+05:00'] }, note: 'Вложенный ресурс: слоты принадлежат врачу. Слоты не хранятся в БД, а генерируются на лету из графика (BE 9).' },
+      { n: 'Нет такого врача', code: 404, path: '/api/v1/doctors/99999/slots?date_from=2026-12-03&date_to=2026-12-05', res: { detail: 'Врач не найден' }, note: 'Ресурс в пути не существует → <code>404</code>.' },
+      { n: 'Перепутаны даты', code: 400, path: '/api/v1/doctors/12/slots?date_from=2026-12-05&date_to=2026-12-03', res: { detail: 'date_from должна быть не позже date_to' }, note: 'Сам запрос некорректен, повторять его бессмысленно → <code>400</code>.' },
+    ] },
+    { m: 'POST', p: '/api/v1/slots/hold', auth: true, body: { doctor_id: 12, start: '2026-12-03T10:20:00+05:00' }, sc: [
+      { n: 'Слот свободен', code: 201, res: { hold_id: 'h-8f2c', expires_in: 300 }, note: 'Слот удерживается в Redis на 5 минут (алгоритм 4.2 ТЗ, уровень 1). Создан ресурс «удержание» → <code>201</code>.' },
+      { n: 'Слот держит другой пациент', code: 409, res: { detail: 'Слот сейчас бронирует другой пациент' }, note: 'Запрос правильный, но конфликтует с текущим состоянием → <code>409 Conflict</code>. Фронт предложит соседний слот.' },
+    ] },
+    { m: 'POST', p: '/api/v1/appointments', auth: true, body: { doctor_id: 12, profile_id: 7, start: '2026-12-03T10:20:00+05:00', hold_id: 'h-8f2c' }, sc: [
+      { n: 'Успех', code: 201, hdr: 'Location: /api/v1/appointments/431', res: { id: 431, doctor_id: 12, profile_id: 7, start: '2026-12-03T10:20:00+05:00', status: 'booked' }, note: 'Запись создана → <code>201 Created</code> и заголовок <code>Location</code> с адресом нового ресурса.' },
+      { n: 'Слот уже занят', code: 409, res: { detail: 'Время уже занято, выберите другой слот' }, note: 'Сработал exclusion constraint в PostgreSQL или блокировка строки → <code>409</code>. Именно этот код записан в диаграмме бронирования (docs/07-architecture.md).' },
+      { n: 'Нет поля start', code: 400, body: { doctor_id: 12, profile_id: 7 }, res: { start: ['Обязательное поле.'] }, note: 'Ошибка валидации → <code>400</code>. DRF возвращает ошибки по полям, фронт подсветит поле в форме.' },
+      { n: 'Без токена', code: 401, noauth: true, hdr: 'WWW-Authenticate: Bearer realm="api"', res: { detail: 'Учетные данные не были предоставлены.' }, note: 'Нет заголовка <code>Authorization</code> → <code>401</code>. Фронт отправит пользователя на вход или обновит токен через <code>/auth/refresh</code>.' },
+      { n: 'Узкий специалист без направления', code: 403, body: { doctor_id: 31, profile_id: 7, start: '2026-12-04T09:00:00+05:00' }, res: { detail: 'К эндокринологу можно записаться только по активному направлению' }, note: 'Пользователь известен, но действие ему запрещено правилом F9 → <code>403</code>.' },
+    ] },
+    { m: 'PATCH', p: '/api/v1/appointments/431', auth: true, body: { status: 'cancelled' }, sc: [
+      { n: 'Отмена', code: 200, res: { id: 431, status: 'cancelled' }, note: 'Частичное изменение → PATCH. Запись не удаляется, а меняет статус: история нужна для аналитики неявок и ML. Повторная отмена даст то же состояние (идемпотентно).' },
+      { n: 'Чужая запись', code: 404, res: { detail: 'Не найдено.' }, note: 'Пациент видит только свои записи (требование безопасности ТЗ). Отвечаем <code>404</code>, а не 403, чтобы не раскрывать, что запись с таким id существует.' },
+      { n: 'Недопустимый статус', code: 400, body: { status: 'completed' }, res: { status: ['Пациент может только отменить запись'] }, note: 'Пациент не может поставить «состоялся» — это делает врач через <code>/finish</code>. Ошибка данных → <code>400</code>.' },
+    ] },
+    { m: 'POST', p: '/api/v1/auth/login', auth: false, body: { iin: '000101500123', password: '••••••••' }, sc: [
+      { n: 'Верный пароль', code: 200, res: { access: 'eyJhbGciOi…', refresh: 'eyJhbGciOi…' }, note: 'Вход ничего не создаёт в смысле REST, поэтому <code>200</code>. Access-токен живёт 15 минут, refresh — 7 дней (ТЗ, раздел 5).' },
+      { n: 'Неверный пароль', code: 401, res: { detail: 'Неверный ИИН или пароль' }, note: 'Не говорим, что именно неверно (ИИН или пароль), чтобы нельзя было перебором узнать, кто зарегистрирован.' },
+      { n: 'Перебор паролей', code: 429, hdr: 'Retry-After: 60', res: { detail: 'Слишком много попыток, повторите через 60 с' }, note: 'Ограничение частоты (throttling) → <code>429</code> и заголовок <code>Retry-After</code>.' },
+    ] },
+    { m: 'POST', p: '/api/v1/appointments/431/start', auth: true, body: null, sc: [
+      { n: 'Врач начал приём', code: 200, res: { id: 431, status: 'in_progress', started_at: '2026-12-03T10:22:10+05:00' }, note: 'Действие, которое не ложится на CRUD → POST на подресурс-действие. Сервер ещё и рассылает событие в живую очередь (WebSocket, BE 14).' },
+      { n: 'Вызвал пациент', code: 403, res: { detail: 'Только врач может начать приём' }, note: 'Роль не та → <code>403</code>.' },
+    ] },
+  ];
+  const fill = (sel, items) => { sel.innerHTML = items.map((t, i) => `<option value="${i}">${Lab.esc(t)}</option>`).join(''); };
+  const epSel = Lab.$('#b-ep'), scSel = Lab.$('#b-sc');
+  fill(epSel, EP.map(e => e.m + ' ' + e.p.split('?')[0]));
+  const reason = { 200: 'OK', 201: 'Created', 204: 'No Content', 400: 'Bad Request', 401: 'Unauthorized', 403: 'Forbidden', 404: 'Not Found', 409: 'Conflict', 429: 'Too Many Requests' };
+  function draw() {
+    const ep = EP[+epSel.value], sc = ep.sc[+scSel.value] || ep.sc[0];
+    const path = sc.path || ep.p;
+    const body = 'body' in sc ? sc.body : ep.body;
+    const bodyText = body ? JSON.stringify(body) : '';
+    const len = new TextEncoder().encode(bodyText).length;
+    const lines = [`${ep.m} ${path} HTTP/1.1`, 'Host: localhost:8000', 'Accept: application/json'];
+    if (ep.auth && !sc.noauth) lines.push('Authorization: ' + TOKEN);
+    if (bodyText) lines.push('Content-Type: application/json', 'Content-Length: ' + len);
+    Lab.$('#b-req').textContent = lines.join('\n') + '\n\n' + bodyText;
+    const resText = J(sc.res);
+    const rl = ['HTTP/1.1 ' + sc.code + ' ' + reason[sc.code], 'Content-Type: application/json'];
+    if (sc.hdr) rl.push(sc.hdr);
+    rl.push('Content-Length: ' + new TextEncoder().encode(JSON.stringify(sc.res)).length);
+    Lab.$('#b-res').textContent = rl.join('\n') + '\n\n' + resText;
+    Lab.$('#b-status').innerHTML = `<span class="status-line s${String(sc.code)[0]}">${sc.code} ${reason[sc.code]}</span>`;
+    Lab.$('#b-note').innerHTML = sc.note;
+    let curl = `curl -i -X ${ep.m} "http://localhost:8000${path}"`;
+    if (ep.auth && !sc.noauth) curl += ` \\\n     -H "Authorization: Bearer $TOKEN"`;
+    if (bodyText) curl += ` \\\n     -H "Content-Type: application/json" \\\n     -d '${bodyText}'`;
+    Lab.$('#b-curl').textContent = '# то же самое через curl\n' + curl;
+  }
+  epSel.addEventListener('change', () => { fill(scSel, EP[+epSel.value].sc.map(s => s.n)); draw(); });
+  scSel.addEventListener('change', draw);
+  fill(scSel, EP[0].sc.map(s => s.n));
+  draw();
+})();
+
+/* ---- 4. Коды статусов ---- */
+(function () {
+  const C = [
+    [200, 'OK', 'Запрос выполнен, в теле результат.', 'GET /doctors, PATCH /appointments/{id} (вернули обновлённую запись).', 'DRF: <code>Response(data)</code> — 200 по умолчанию.'],
+    [201, 'Created', 'Создан новый ресурс. Хороший тон — заголовок <code>Location</code> с его адресом и сам ресурс в теле.', 'POST /appointments, POST /referrals, POST /auth/register.', 'DRF: <code>Response(data, status=status.HTTP_201_CREATED)</code>; <code>CreateModelMixin</code> делает это сам.'],
+    [204, 'No Content', 'Успех, но тела нет совсем.', 'DELETE (в ТЗ не используется), выход из системы.', 'DRF: <code>Response(status=204)</code>; <code>DestroyModelMixin</code> отвечает так.'],
+    [301, 'Moved Permanently', 'Ресурс переехал навсегда, новый адрес в <code>Location</code>.', 'Django перенаправляет <code>/doctors</code> на <code>/doctors/</code>, если включён APPEND_SLASH (BE 4). Для POST это опасно: тело потеряется.', 'Django: <code>HttpResponsePermanentRedirect</code>.'],
+    [302, 'Found', 'Временный редирект.', 'После успешной отправки HTML-формы — redirect на список (паттерн Post/Redirect/Get, BE 4).', 'Django: <code>redirect("clinics:list")</code>.'],
+    [304, 'Not Modified', 'Ресурс не изменился с прошлого раза, бери из кэша.', 'Статика фронта, справочник специальностей.', 'Работает через заголовки <code>ETag</code> / <code>If-None-Match</code>.'],
+    [400, 'Bad Request', 'Запрос некорректен сам по себе: кривой JSON, нет поля, неверный формат. Повтор без изменений не поможет.', 'POST /appointments без <code>start</code>; дата в прошлом.', 'DRF: <code>serializers.ValidationError</code> → 400 с ошибками по полям.'],
+    [401, 'Unauthorized', 'Не знаем, кто ты: нет токена, токен неверный или истёк. На самом деле означает «не аутентифицирован».', 'Любой запрос пациента без <code>Authorization</code> или с истёкшим access-токеном.', 'DRF: <code>NotAuthenticated</code>, <code>AuthenticationFailed</code>.'],
+    [403, 'Forbidden', 'Знаем, кто ты, но это действие тебе запрещено.', 'Пациент выписывает направление; запись к узкому специалисту без направления (F9); врач смотрит чужого пациента.', 'DRF: <code>PermissionDenied</code>, классы permissions (BE 7).'],
+    [404, 'Not Found', 'Ресурса нет (или его не нужно показывать этому пользователю).', '/doctors/99999; чужая запись — 404 вместо 403, чтобы не раскрывать её существование.', 'Django: <code>get_object_or_404</code>; DRF: <code>NotFound</code>.'],
+    [405, 'Method Not Allowed', 'Путь есть, но метод не поддерживается. В ответе заголовок <code>Allow</code>.', 'DELETE /clinics для пациента.', 'DRF делает сам, если метода нет во view.'],
+    [409, 'Conflict', 'Запрос корректен, но противоречит текущему состоянию данных.', '<b>Слот уже занят</b> (exclusion constraint) или удерживается другим (Redis hold). Главный код алгоритма 4.2.', 'В DRF нет готового исключения: <code>Response(..., status=409)</code> или свой подкласс <code>APIException</code> с <code>status_code = 409</code>.'],
+    [422, 'Unprocessable Content', 'Синтаксис верный, но семантика нет. Некоторые API используют вместо 400.', 'В дипломе не используем: DRF по умолчанию отвечает 400, держимся его.', '—'],
+    [429, 'Too Many Requests', 'Слишком много запросов за период. Заголовок <code>Retry-After</code>.', 'Перебор паролей на /auth/login; бот заваливает /slots/nearest.', 'DRF: throttling, исключение <code>Throttled</code>.'],
+    [500, 'Internal Server Error', 'Необработанное исключение в коде сервера. Всегда баг.', 'Забыл проверить None, упал на неожиданных данных.', 'Ошибка попадёт в логи и Sentry (BE 15). Клиенту — без подробностей.'],
+    [502, 'Bad Gateway', 'Прокси (Nginx) не получил нормального ответа от приложения.', 'Контейнер backend упал или ещё не стартовал (BE 12).', '—'],
+    [503, 'Service Unavailable', 'Сервис временно недоступен.', 'Техработы, перегрузка.', '—'],
+  ];
+  const box = Lab.$('#codes'), card = Lab.$('#code-card');
+  function show(i) {
+    const [code, name, what, dip, how] = C[i];
+    Lab.$$('button', box).forEach((b, j) => b.classList.toggle('on', i === j));
+    card.innerHTML = `<h4><span class="status-line s${String(code)[0]}" style="margin:0">${code} ${name}</span></h4>
+      <p><b>Что значит:</b> ${what}</p><p><b>В дипломе:</b> ${dip}</p><p class="small muted"><b>Как вернуть:</b> ${how}</p>`;
+  }
+  C.forEach((c, i) => box.append(Lab.h('button', { class: 'c' + String(c[0])[0], onclick: () => show(i) }, String(c[0]))));
+  show(11);
+})();
+
+/* ---- 5. CORS ---- */
+(function () {
+  const steps = [
+    { a: 'fe', note: 'Страница загружена с <code>http://localhost:5173</code> (Vite). JS вызывает <code>fetch("http://localhost:8000/api/v1/appointments", {method: "POST", headers: {"Content-Type": "application/json", Authorization: "Bearer …"}, body})</code>. Origin страницы и API разные (порт 5173 ≠ 8000).',
+      req: '', res: '' },
+    { a: 'pre', note: 'Запрос «непростой» (JSON + Authorization), поэтому браузер <b>сам</b> сначала отправляет preflight-запрос <code>OPTIONS</code>: «можно ли с origin 5173 делать POST с такими заголовками?» Тело ещё не отправлено.',
+      req: 'OPTIONS /api/v1/appointments HTTP/1.1\nHost: localhost:8000\nOrigin: http://localhost:5173\nAccess-Control-Request-Method: POST\nAccess-Control-Request-Headers: authorization, content-type', res: '' },
+    { a: 'bad', note: 'Если сервер не настроен, он ответит без заголовков <code>Access-Control-Allow-*</code>. Браузер блокирует настоящий запрос, а в консоли: <i>has been blocked by CORS policy</i>. В Postman при этом всё работает — он CORS не проверяет.',
+      req: '', res: 'HTTP/1.1 200 OK\nAllow: GET, POST, HEAD, OPTIONS\n\n(нет Access-Control-Allow-Origin → браузер: CORS error)' },
+    { a: 'ok', note: 'После установки <code>django-cors-headers</code> и <code>CORS_ALLOWED_ORIGINS = ["http://localhost:5173"]</code> сервер отвечает на preflight разрешением: какой origin, какие методы и заголовки, и на сколько секунд можно запомнить ответ.',
+      req: '', res: 'HTTP/1.1 200 OK\nAccess-Control-Allow-Origin: http://localhost:5173\nAccess-Control-Allow-Methods: DELETE, GET, OPTIONS, PATCH, POST, PUT\nAccess-Control-Allow-Headers: authorization, content-type, …\nAccess-Control-Max-Age: 86400' },
+    { a: 'real', note: 'Теперь браузер отправляет настоящий POST с телом. Заголовок <code>Origin</code> снова в запросе.',
+      req: 'POST /api/v1/appointments HTTP/1.1\nHost: localhost:8000\nOrigin: http://localhost:5173\nAuthorization: Bearer eyJhbGciOi…\nContent-Type: application/json\n\n{"doctor_id": 12, "profile_id": 7, "start": "2026-12-03T10:20:00+05:00"}', res: '' },
+    { a: 'done', note: 'Ответ тоже должен содержать <code>Access-Control-Allow-Origin</code>, иначе JS не получит тело даже при 201. Готово: фронт видит <code>201</code> и показывает «Вы записаны».',
+      req: '', res: 'HTTP/1.1 201 Created\nAccess-Control-Allow-Origin: http://localhost:5173\nContent-Type: application/json\n\n{"id": 431, "status": "booked"}' },
+  ];
+  const cls = (a, k) => {
+    const m = { fe: { fe: 'on' }, pre: { fe: 'on', br: 'on' }, bad: { br: 'bad', api: 'on' }, ok: { br: 'ok', api: 'ok' }, real: { br: 'on', api: 'on' }, done: { fe: 'ok', br: 'ok', api: 'ok' } };
+    return (m[a] || {})[k] || '';
+  };
+  Lab.stepper('#viz-cors', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      stage.innerHTML = `<div style="width:100%"><div class="flow">
+        <div class="node ${cls(s.a, 'fe')}">Фронт<small>localhost:5173</small></div><span class="arrow">→</span>
+        <div class="node ${cls(s.a, 'br')}">Браузер<small>проверяет CORS</small></div><span class="arrow">⇄</span>
+        <div class="node ${cls(s.a, 'api')}">Django API<small>localhost:8000</small></div></div>
+        <div class="two-col" style="margin-top:12px">
+          <div><h4>Запрос</h4><pre data-lang="text" style="margin:0;white-space:pre-wrap">${Lab.esc(s.req || '—')}</pre></div>
+          <div><h4>Ответ</h4><pre data-lang="text" style="margin:0;white-space:pre-wrap">${Lab.esc(s.res || '—')}</pre></div>
+        </div></div>`;
+    },
+  })), { title: 'Preflight-запрос CORS', sub: 'Почему один fetch превращается в два HTTP-запроса.', interval: 2600 });
+})();
+
+/* ---- Теория 15. Жизнь POST-запроса внутри http.server ---- */
+(function () {
+  const nodes = [['curl', 'curl', 'клиент'], ['srv', 'HTTPServer', 'принял соединение'], ['h', 'Handler', 'новый объект'], ['code', 'do_POST', 'твой код'], ['out', 'Ответ', 'wfile']];
+  const steps = [
+    { on: ['curl'], note: 'curl собирает запрос и отправляет байты по TCP. Тело — 29 байт, это число он сам пишет в <code>Content-Length</code>.',
+      st: 'POST /reviews HTTP/1.1\nHost: 127.0.0.1:8000\nContent-Type: application/json\nContent-Length: 29\n\n{"clinic_id": 3, "rating": 5}' },
+    { on: ['curl', 'srv'], note: '<code>HTTPServer</code> принимает соединение и для этого запроса создаёт <b>новый</b> объект <code>Handler</code>. Прошлых запросов он не помнит: всё, что надо хранить, лежит в переменных модуля.',
+      st: 'handler = Handler(соединение, адрес, server)   # на каждый запрос заново' },
+    { on: ['h'], note: 'Handler сам читает стартовую строку и заголовки и раскладывает их по атрибутам. <b>Тело он не трогает</b>: оно ещё лежит в потоке.',
+      st: 'self.command = "POST"\nself.path    = "/reviews"\nself.headers["Content-Length"] = "29"\nself.rfile   → ещё не прочитанные 29 байт тела' },
+    { on: ['h', 'code'], note: 'По имени метода ищется функция <code>"do_" + self.command</code>, то есть <code>do_POST</code>. Если её нет — ответ 501 без участия твоего кода.',
+      st: 'method = getattr(self, "do_POST")   # нет такого → 501 Unsupported method\nmethod()' },
+    { on: ['code'], note: 'Твой код читает тело: сначала длину из заголовка (это строка, нужен <code>int</code>), потом ровно столько байт.',
+      st: 'length = int(self.headers.get("Content-Length", 0))   # 29\nraw = self.rfile.read(length)    # b\'{"clinic_id": 3, "rating": 5}\'' },
+    { on: ['code'], note: 'bytes → объект Python. Кривой JSON бросит <code>JSONDecodeError</code>: лови его и отвечай 400.',
+      st: 'data = json.loads(raw)           # {"clinic_id": 3, "rating": 5}\nexcept json.JSONDecodeError → 400 {"detail": "invalid JSON"}' },
+    { on: ['code'], note: 'Проверки по порядку: запрос разобран? поля на месте и нужного типа? связанный объект существует? нет конфликта? Первая не прошедшая проверка определяет код.',
+      st: 'isinstance(data, dict)?  поля есть?  → иначе 400\nклиника 3 существует?             → иначе 404 / 400\nконфликт с текущими данными?      → 409\nвсё хорошо → создать, код 201' },
+    { on: ['code', 'out'], ok: true, note: 'Ответ пишется по порядку: строка статуса, заголовки (включая <code>Location</code>), пустая строка, тело в байтах.',
+      st: 'send_response(201)      → HTTP/1.0 201 Created\nsend_header(...)         → Content-Type, Content-Length, Location: /reviews/17\nend_headers()            → пустая строка\nwfile.write(body_bytes)  → {"id": 17, "clinic_id": 3, "rating": 5}' },
+    { on: ['out', 'curl'], ok: true, note: 'curl печатает ответ, а в окне сервера появляется строка лога. Если бы на шаге 5–7 вылетело исключение, curl написал бы <code>Empty reply from server</code>, а в окне сервера был бы трейсбек.',
+      st: '127.0.0.1 - - [27/Nov/2026 01:55:31] "POST /reviews HTTP/1.1" 201 -' },
+  ];
+  Lab.stepper('#viz-post-life', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      const flow = nodes.map(([k, t, sub], i) =>
+        `<div class="node ${s.on.includes(k) ? (s.ok ? 'ok' : 'on') : 'dim'}">${t}<small>${sub}</small></div>` +
+        (i < nodes.length - 1 ? '<span class="arrow">→</span>' : '')).join('');
+      stage.innerHTML = `<div style="width:100%"><div class="flow">${flow}</div>
+        <div class="pkt" style="margin:12px auto 0"><pre data-lang="text" style="margin:0">${Lab.esc(s.st)}</pre></div></div>`;
+    },
+  })), { title: 'POST /reviews: от байтов к ответу 201', sub: 'Что делает http.server сам, а что — твой код.', interval: 2600 });
+})();
+</script>
+</body>
+</html>

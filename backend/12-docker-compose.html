@@ -1,0 +1,880 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Docker и Compose</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  /* только для этого урока */
+  .scen { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .scen .btn.sel { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  .layers { display: grid; gap: 5px; width: 100%; max-width: 680px; }
+  .lyr { display: grid; grid-template-columns: 28px 1fr 92px 60px; gap: 8px; align-items: center; padding: 6px 10px; border-radius: 8px; border: 2px solid var(--border); background: var(--surface); font: 12.5px var(--mono); }
+  .lyr .n { color: var(--faint); font-weight: 700; }
+  .lyr .st { font-weight: 700; text-align: center; border-radius: 6px; padding: 1px 4px; }
+  .lyr .t { text-align: right; color: var(--muted); }
+  .lyr.cached { border-color: var(--ok); }
+  .lyr.cached .st { color: var(--ok); background: var(--ok-soft); }
+  .lyr.rebuild { border-color: var(--warn); background: var(--warn-soft); }
+  .lyr.rebuild .st { color: var(--warn); }
+  .lyr.meta { opacity: .7; }
+  .lyr.trigger { border-color: var(--bad); }
+  .tot { font-size: .95rem; margin-top: 8px; }
+  .cmp-grid { display: grid; grid-template-columns: minmax(280px, 1.15fr) minmax(260px, 1fr); gap: 14px; align-items: start; }
+  @media (max-width: 760px) { .cmp-grid { grid-template-columns: 1fr; } }
+  .cmp-svg { width: 100%; height: auto; display: block; }
+  .cmp-svg .svc { cursor: pointer; }
+  .yaml-box h4 { margin: 0 0 6px; }
+  .flow .node { min-width: 96px; font-size: .9rem; }
+  .flow .node.wait { border-color: var(--warn); background: var(--warn-soft); }
+  .term { font: 12px/1.55 var(--mono); background: var(--code-bg); color: var(--code-text); border-radius: 10px; padding: 10px 12px; width: 100%; max-width: 680px; min-height: 120px; white-space: pre-wrap; margin-top: 10px; }
+  .term .g { color: var(--code-str); }
+  .term .y { color: var(--code-bi); }
+  .term .c { color: var(--code-com); }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ============================ ЗАЧЕМ ============================ -->
+<section data-tab="why" data-title="Зачем">
+  <h2>Что ты получишь после этого урока</h2>
+  <p>Сейчас, чтобы запустить твой бэкенд, нужно поставить правильный Python, создать venv, установить пакеты, поднять PostgreSQL 17 с расширением <code>btree_gist</code>, Redis 7, правильно заполнить переменные окружения и выполнить миграции. Айгерим нужен работающий API, чтобы подключить фронт, проверяющим на предзащите нужно «скачал и запустил». В ТЗ это записано как требование: <b>«Весь проект запускается одной командой через Docker Compose»</b>. После урока эта команда будет <code>docker compose up --build</code>.</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="mt0">Сможешь</h3>
+      <ul>
+        <li>объяснить разницу между образом и контейнером и почему порядок строк в Dockerfile влияет на скорость сборки;</li>
+        <li>написать Dockerfile для Django: <code>python:3.12-slim</code>, переменные Python, пользователь не root, кэш зависимостей;</li>
+        <li>собрать <code>docker-compose.yml</code> из backend, PostgreSQL 17 и Redis 7 с volume, healthcheck и <code>.env</code>;</li>
+        <li>объяснить, почему внутри контейнера база называется <code>db</code>, а не <code>localhost</code>;</li>
+        <li>запускать миграции, тесты и shell внутри контейнера и чинить типичные ошибки Docker на Windows.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="mt0">Сдашь</h3>
+      <ul>
+        <li>11 упражнений: от <code>hello-world</code> до воспроизведения и исправления ошибки CRLF;</li>
+        <li>задачу <b>DIP-N</b>: <code>src/backend/Dockerfile</code>, <code>docker-compose.yml</code>, обновлённый <code>.env.example</code>, раздел README «Запуск». Проверка: на чистой машине <code>docker compose up --build</code> поднимает всё, а <code>docker compose exec backend pytest</code> зелёный.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout diploma">
+    <span class="ct">Где это в дипломе</span>
+    <p>Нефункциональное требование ТЗ «Развёртывание: весь проект запускается одной командой через Docker Compose» (в <code>docs/06-requirements.md</code> это <b>NFR-M2</b>, проверка: «чистый запуск на новой машине»). В <code>docs/07-architecture.md</code>, раздел 7.5, уже перечислены сервисы: <code>frontend</code>, <code>backend</code>, <code>worker</code>, <code>beat</code>, <code>db</code> (PostgreSQL с <code>btree_gist</code>), <code>redis</code>. Сегодня делаем <code>backend</code>, <code>db</code> и <code>redis</code>; <code>worker</code> и <code>beat</code> добавишь в BE 13, <code>frontend</code> — Айгерим.</p>
+    <p>Все эксперименты диплома (E2, E3) по плану проверки запускаются «в Docker Compose на одной машине», так что compose — это ещё и стенд для глав «Тестирование» и «Эксперименты».</p>
+  </div>
+
+  <h3>Как проходить урок</h3>
+  <ol>
+    <li><b>Визуально</b>: поменяй строку Dockerfile и посмотри, какие слои пересобираются. Покликай по сервисам схемы. Пройди «docker compose up» по шагам.</li>
+    <li><b>Теория</b>: команды выполняй сразу, Docker Desktop должен быть запущен. Учебные примеры собраны на проекте «Справочник клиник» из BE 4, так что можно пробовать без риска для диплома.</li>
+    <li><b>Практика</b>: упражнения 1–6 на учебном проекте, 7–11 уже на репозитории диплома.</li>
+    <li><b>Проект</b>: финальная проверка — склонировать репозиторий в новую папку и поднять одной командой, как это сделает проверяющий.</li>
+  </ol>
+</section>
+
+<!-- ============================ ВИЗУАЛЬНО ============================ -->
+<section data-tab="viz" data-title="Визуально">
+  <h2>Слои образа и кэш сборки</h2>
+  <div class="viz">
+    <div class="viz-title">Что пересоберётся, если поменять…</div>
+    <div class="viz-sub">Каждая инструкция Dockerfile даёт слой. Docker переиспользует слой из кэша, пока не встретит первую изменённую инструкцию (или изменённые файлы у <code>COPY</code>). Всё, что ниже неё, собирается заново. Выбери, что ты поменял, и сравни хороший и плохой порядок строк.</div>
+    <div class="scen" id="ly-scen">
+      <button class="btn sel" data-s="first">первая сборка</button>
+      <button class="btn" data-s="none">ничего не менял</button>
+      <button class="btn" data-s="code">поменял views.py</button>
+      <button class="btn" data-s="req">добавил пакет в requirements.txt</button>
+      <button class="btn" data-s="env">поменял ENV</button>
+      <button class="btn" data-s="base">python:3.12-slim → 3.13-slim</button>
+    </div>
+    <label class="small"><input type="checkbox" id="ly-bad"> плохой порядок: <code>COPY . .</code> до <code>pip install</code></label>
+    <div class="viz-stage"><div class="layers" id="ly-list"></div></div>
+    <div class="tot" id="ly-tot"></div>
+  </div>
+
+  <h2>Схема compose: контейнеры, сеть, volume, порты</h2>
+  <div class="viz">
+    <div class="viz-title">docker-compose.yml как картинка</div>
+    <div class="viz-sub"><b>Кликни по сервису, volume или стрелке порта</b>, чтобы увидеть его кусок YAML. Внутри сети контейнеры обращаются друг к другу по имени сервиса, а снаружи (с твоего Windows) — через опубликованные порты <code>localhost:…</code>.</div>
+    <div class="cmp-grid">
+      <svg class="cmp-svg" id="cmp-svg" viewBox="0 0 520 430" role="img" aria-label="Схема docker compose"></svg>
+      <div class="yaml-box"><h4 id="cmp-title"></h4><pre data-lang="text" data-notools id="cmp-yaml"></pre><p class="small" id="cmp-note"></p></div>
+    </div>
+  </div>
+
+  <h2>docker compose up --build по шагам</h2>
+  <div id="viz-up"></div>
+</section>
+
+<!-- ============================ ТЕОРИЯ ============================ -->
+<section data-tab="theory" data-title="Теория">
+  <h2 id="t1">1. Зачем Docker</h2>
+  <p>«У меня работает» — самая частая фраза перед провалом демонстрации. У тебя Python 3.12, у Айгерим 3.11, у проверяющего на ноутбуке нет PostgreSQL, а на сервере не та версия Redis. Docker упаковывает приложение <b>вместе с окружением</b>: версией Python, системными библиотеками, пакетами и командой запуска. А Compose описывает в одном файле все сервисы проекта и их связи.</p>
+  <div class="grid-2">
+    <div class="card"><h3 class="mt0">Без Docker</h3><ul><li>README на две страницы: «установите PostgreSQL 17, создайте базу, включите btree_gist…»;</li><li>у каждого своя версия всего;</li><li>проверяющий сдаётся на третьем шаге.</li></ul></div>
+    <div class="card"><h3 class="mt0">С Docker Compose</h3><ul><li><code>cp .env.example .env</code> и <code>docker compose up --build</code>;</li><li>у всех одинаковые PostgreSQL 17 и Redis 7;</li><li>тесты и эксперименты идут в том же окружении, что и демо.</li></ul></div>
+  </div>
+  <p>Docker — это не виртуальная машина. Контейнер — обычный процесс Linux, изолированный от остальной системы (своя файловая система, сеть, процессы). На Windows Docker Desktop запускает лёгкую Linux-среду через <b>WSL 2</b>, и контейнеры живут в ней.</p>
+
+  <h2 id="t2">2. Образ и контейнер</h2>
+  <div class="table-wrap"><table>
+    <tr><th></th><th>Образ (image)</th><th>Контейнер (container)</th></tr>
+    <tr><td>Что это</td><td>неизменяемый шаблон: файловая система + команда запуска</td><td>запущенный экземпляр образа со своим слоем для записи</td></tr>
+    <tr><td>Откуда берётся</td><td><code>docker build</code> из Dockerfile или <code>docker pull</code> из Docker Hub</td><td><code>docker run</code> / <code>docker compose up</code></td></tr>
+    <tr><td>Сколько штук</td><td>один <code>postgres:17</code></td><td>сколько угодно контейнеров из него</td></tr>
+    <tr><td>Что теряется</td><td>ничего, он неизменяем</td><td>всё, что записано внутрь, при удалении контейнера (если не в volume)</td></tr>
+  </table></div>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p>Образ относится к контейнеру как класс к объекту: <code>new Container(image)</code> можно вызвать много раз, и у каждого объекта своё состояние. Ещё одна аналогия: образ похож на собранный <code>.jar</code> вместе с нужной JVM внутри.</p>
+  </div>
+<pre data-lang="sh">
+docker run --rm hello-world                     # скачать образ и запустить контейнер
+docker images                                   # какие образы есть локально
+docker ps                                       # запущенные контейнеры (-a — и остановленные)
+docker run --rm -it python:3.12-slim python     # Python 3.12 без установки, выход Ctrl+D
+</pre>
+  <p>В BE 3 ты уже запускал так PostgreSQL: <code>docker run --name pg -e POSTGRES_PASSWORD=… -p 5432:5432 postgres:17</code>. Compose делает то же самое для нескольких контейнеров сразу, но описанием в файле, а не длинными командами.</p>
+
+  <h2 id="t3">3. Слои и кэш</h2>
+  <p>Каждая инструкция Dockerfile (<code>RUN</code>, <code>COPY</code>, <code>ENV</code>…) создаёт слой — снимок изменений файловой системы. При повторной сборке Docker идёт сверху вниз и для каждой инструкции проверяет: та же ли строка и, для <code>COPY</code>, те же ли файлы (по содержимому). Пока всё совпадает, берётся слой из кэша (<code>CACHED</code> в выводе). На первом несовпадении кэш <b>обрывается</b>: эта инструкция и все ниже выполняются заново.</p>
+  <p>Отсюда главное правило: <b>редко меняющееся — наверх, часто меняющееся — вниз</b>. Пакеты из <code>requirements.txt</code> меняются раз в неделю, код — каждые пять минут. Поэтому сначала копируем только <code>requirements.txt</code> и ставим пакеты, а код копируем последним. Тогда правка <code>views.py</code> пересобирает один быстрый слой, а не минутный <code>pip install</code> (посмотри на первой визуализации).</p>
+<pre data-lang="sh">
+docker build -t clinic-catalog .        # первая сборка: всё по-настоящему
+docker build -t clinic-catalog .        # вторая: все шаги CACHED, пара секунд
+docker history clinic-catalog           # слои образа и их размер
+</pre>
+  <h3>Как читать вывод docker build</h3>
+<pre class="out" data-label="вторая сборка после правки views.py (примерно, сокращено)">
+[+] Building 3.4s (11/11) FINISHED
+ =&gt; [internal] load build definition from Dockerfile              0.0s
+ =&gt; [internal] load .dockerignore                                 0.0s
+ =&gt; [internal] load build context                                 0.1s
+ =&gt; =&gt; transferring context: 48.21kB                              0.0s
+ =&gt; [1/6] FROM docker.io/library/python:3.12-slim                 0.0s
+ =&gt; CACHED [2/6] RUN useradd --create-home --uid 1000 app         0.0s
+ =&gt; CACHED [3/6] WORKDIR /app                                     0.0s
+ =&gt; CACHED [4/6] COPY requirements.txt .                          0.0s
+ =&gt; CACHED [5/6] RUN pip install -r requirements.txt              0.0s
+ =&gt; [6/6] COPY --chown=app:app . .                                0.3s
+ =&gt; exporting to image                                            0.2s
+</pre>
+  <ul>
+    <li><code>[N/6]</code> — номер шага. Шаги — это <code>FROM</code>, <code>RUN</code>, <code>WORKDIR</code>, <code>COPY</code>; <code>ENV</code>, <code>USER</code>, <code>EXPOSE</code>, <code>CMD</code> только записывают настройки и отдельной строкой не показываются.</li>
+    <li><code>CACHED</code> — слой взят из кэша. Первый шаг без <code>CACHED</code> — место, где кэш оборвался.</li>
+    <li><code>transferring context: 48.21kB</code> — сколько файлов ушло в сборку. Сотни мегабайт значат, что <code>.venv</code> или <code>.git</code> не исключены (раздел 5).</li>
+    <li>Если вывод сворачивается и ошибку не видно, собери с <code>docker build --progress=plain .</code>: каждый шаг печатается целиком.</li>
+  </ul>
+
+  <h2 id="t4">4. Dockerfile для Django</h2>
+  <p>Образец для учебного проекта из BE 4 (в дипломе файл лежит в <code>src/backend/Dockerfile</code>, рядом с <code>manage.py</code>):</p>
+<pre data-lang="text" data-label="Dockerfile">
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+RUN useradd --create-home --uid 1000 app
+
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip install -r requirements.txt
+
+COPY --chown=app:app . .
+
+USER app
+
+EXPOSE 8000
+ENTRYPOINT ["sh", "/app/entrypoint.sh"]
+CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+</pre>
+  <div class="table-wrap"><table>
+    <tr><th>Строка</th><th>Зачем</th></tr>
+    <tr><td><code>FROM python:3.12-slim</code></td><td>официальный образ Python на Debian без лишнего (≈ 130 МБ против ≈ 1 ГБ у полного). Версия зафиксирована: <code>python:latest</code> однажды тихо станет 3.14, и сборка сломается в день демо</td></tr>
+    <tr><td><code>PYTHONDONTWRITEBYTECODE=1</code></td><td>не писать <code>__pycache__/*.pyc</code>: в контейнере от них нет пользы, а при монтировании кода они засоряют папку на Windows</td></tr>
+    <tr><td><code>PYTHONUNBUFFERED=1</code></td><td>печатать сразу, без буфера. Без этого <code>print</code> и логи Django появляются в <code>docker compose logs</code> с задержкой или пропадают при падении</td></tr>
+    <tr><td><code>PIP_NO_CACHE_DIR=1</code></td><td>не хранить кэш pip внутри образа: минус десятки мегабайт</td></tr>
+    <tr><td><code>useradd … app</code>, <code>USER app</code></td><td>процесс работает не от root. Если в Django найдут уязвимость, атакующий получит права пользователя <code>app</code>, а не всего контейнера. Пользователя создаём наверху, чтобы этот слой не пересобирался</td></tr>
+    <tr><td><code>WORKDIR /app</code></td><td>рабочая папка; относительные пути <code>COPY</code> и команд — от неё</td></tr>
+    <tr><td><code>COPY requirements.txt .</code> → <code>RUN pip install</code></td><td>отдельно от кода, ради кэша (раздел 3). <code>psycopg[binary]</code> ставится колесом, системные библиотеки и компилятор не нужны</td></tr>
+    <tr><td><code>COPY --chown=app:app . .</code></td><td>код последним; владелец сразу <code>app</code>, без отдельного тяжёлого <code>RUN chown -R</code></td></tr>
+    <tr><td><code>EXPOSE 8000</code></td><td>документация: какой порт слушает приложение. Публикует порт не он, а <code>ports</code> в compose</td></tr>
+    <tr><td><code>ENTRYPOINT</code> + <code>CMD</code></td><td>сначала скрипт подготовки (раздел 10), потом команда. <code>CMD</code> легко подменить: <code>docker compose run backend pytest</code></td></tr>
+  </table></div>
+  <h3>ENTRYPOINT + CMD: какой процесс реально запустится</h3>
+  <p>Docker склеивает их в одну команду: сначала <code>ENTRYPOINT</code>, потом <code>CMD</code>. Если при запуске передать свою команду, она заменит <code>CMD</code>, а <code>ENTRYPOINT</code> останется. Это обычная склейка списков:</p>
+<pre data-run>
+entrypoint = ["sh", "/app/entrypoint.sh"]                     # ENTRYPOINT из Dockerfile
+cmd = ["python", "manage.py", "runserver", "0.0.0.0:8000"]    # CMD из Dockerfile
+override = ["pytest", "-q"]           # docker compose run --rm backend pytest -q
+
+print("up :", entrypoint + cmd)       # CMD дописывается в конец ENTRYPOINT
+print("run:", entrypoint + override)  # команда из run заменяет CMD, ENTRYPOINT остаётся
+print("$@ :", override)               # что увидит entrypoint.sh в "$@" при run
+</pre>
+<pre class="out" data-label="вывод">
+up : ['sh', '/app/entrypoint.sh', 'python', 'manage.py', 'runserver', '0.0.0.0:8000']
+run: ['sh', '/app/entrypoint.sh', 'pytest', '-q']
+$@ : ['pytest', '-q']
+</pre>
+  <p>Поэтому <code>entrypoint.sh</code> заканчивается строкой <code>exec "$@"</code>: «выполни то, что мне передали». А <code>docker compose exec</code> работает иначе: он не запускает контейнер заново и не проходит через <code>ENTRYPOINT</code>, а просто выполняет команду в уже работающем контейнере.</p>
+  <div class="callout tip"><span class="ct">requirements.txt</span>
+    <p>Зафиксируй версии: <code>Django==5.2.*</code>, <code>djangorestframework==3.16.*</code>, <code>psycopg[binary]==3.*</code>, <code>django-redis</code>, <code>redis==5.*</code>, <code>pytest-django</code>, <code>factory-boy</code>, <code>tzdata</code>. Для диплома тестовые пакеты можно держать в том же файле, чтобы <code>docker compose exec backend pytest</code> работал без второго образа. В проде их обычно выносят в <code>requirements-dev.txt</code>.</p>
+  </div>
+
+  <h2 id="t5">5. .dockerignore</h2>
+  <p>Перед сборкой Docker отправляет «контекст» (папку сборки) демону. Без <code>.dockerignore</code> туда уедут <code>.venv</code> на 300 МБ, <code>.git</code>, кэши и, что хуже всего, <code>.env</code> с паролями, который окажется внутри образа.</p>
+<pre data-lang="text" data-label=".dockerignore">
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.coverage
+htmlcov/
+.git/
+.env
+*.sqlite3
+media/
+node_modules/
+</pre>
+  <div class="callout bug"><span class="ct">Секреты в образе</span>
+    <p>Если <code>.env</code> попал в образ, его можно достать из любого слоя, даже если позже его удалить командой <code>RUN rm .env</code>: слои неизменяемы. Секреты приходят в контейнер только при запуске, через <code>env_file</code> или <code>environment</code>.</p>
+  </div>
+
+  <h2 id="t6">6. docker compose: сервисы, порты, volumes</h2>
+  <p>Файл <code>docker-compose.yml</code> лежит в корне репозитория. Ключ <code>version:</code> в начале больше не нужен: современный Compose v2 (команда <code>docker compose</code> через пробел) его игнорирует и предупреждает.</p>
+<pre data-lang="text" data-label="docker-compose.yml (образец; у диплома build: ./src/backend)">
+services:
+  backend:
+    build: .
+    env_file: .env
+    environment:
+      RUN_MIGRATIONS: "1"
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - .:/app                     # только для разработки: правки кода видны без пересборки
+
+  db:
+    image: postgres:17
+    env_file: .env                 # POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"                # чтобы подключаться из DBeaver и psql с Windows
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:
+</pre>
+  <ul>
+    <li><code>image</code> — взять готовый образ, <code>build</code> — собрать из Dockerfile в указанной папке.</li>
+    <li><code>ports: "8000:8000"</code> — «порт на Windows : порт в контейнере». Нужен только тем сервисам, к которым ты ходишь снаружи.</li>
+    <li><code>volumes: pgdata:/var/lib/postgresql/data</code> — <b>именованный volume</b>: данные базы живут отдельно от контейнера и переживают <code>docker compose down</code>. <code>.:/app</code> — <b>bind mount</b>: папка с Windows видна внутри контейнера.</li>
+    <li><code>$${POSTGRES_USER}</code> — двойной <code>$</code>, чтобы переменную подставил shell внутри контейнера, а не Compose при чтении файла.</li>
+  </ul>
+  <h3>YAML за пять минут</h3>
+  <p>YAML — это тот же JSON, только структуру задают отступы, а не скобки. Слева кусок compose, справа то же самое в JSON:</p>
+  <div class="compare">
+    <div><span class="lbl">YAML</span>
+<pre data-lang="text">
+services:
+  db:
+    image: postgres:17
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: appointments
+</pre></div>
+    <div><span class="lbl">то же в JSON</span>
+<pre data-lang="text">
+{"services": {
+  "db": {
+    "image": "postgres:17",
+    "ports": ["5432:5432"],
+    "environment": {"POSTGRES_DB": "appointments"}
+  }
+}}
+</pre></div>
+  </div>
+  <ul>
+    <li><code>ключ: значение</code> — словарь. Вложенность — <b>отступом из пробелов</b> (обычно 2). Табы запрещены.</li>
+    <li><code>- элемент</code> — элемент списка.</li>
+    <li>Порты пиши в кавычках: <code>"5432:5432"</code>. Без кавычек старый YAML может прочитать <code>22:22</code> как число в шестидесятеричной записи.</li>
+    <li>Проверить файл без запуска: <code>docker compose config</code>. Команда печатает итоговую конфигурацию с подставленными переменными или показывает строку с ошибкой.</li>
+  </ul>
+  <h3>$VAR и $$VAR</h3>
+  <p>Compose при чтении файла подставляет <code>${VAR}</code> из переменных окружения и файла <code>.env</code> рядом с compose-файлом, а <code>$$</code> превращает в один <code>$</code>. В стандартной библиотеке Python так же работает <code>string.Template</code>:</p>
+<pre data-run>
+from string import Template      # подставляет ${VAR}, а $$ превращает в один $ — как Compose
+
+line = Template('pg_isready -U $${POSTGRES_USER} -h ${DB_HOST}')
+print(line.substitute(DB_HOST="db"))
+try:
+    Template('pg_isready -U ${POSTGRES_USER}').substitute(DB_HOST="db")
+except KeyError as e:
+    print("KeyError:", e)
+</pre>
+<pre class="out" data-label="вывод">
+pg_isready -U ${POSTGRES_USER} -h db
+KeyError: 'POSTGRES_USER'
+</pre>
+  <p>Первая строка: <code>$${POSTGRES_USER}</code> пережил подстановку и дойдёт до shell внутри контейнера, где переменная есть. Вторая: одиночный <code>${...}</code> ищется сразу при чтении. <code>Template</code> падает с <code>KeyError</code>, а Compose подставит пустую строку и предупредит: <code>The "POSTGRES_USER" variable is not set. Defaulting to a blank string.</code></p>
+  <div class="callout tip"><span class="ct">Один .env на всех</span>
+    <p>Официальный образ <code>postgres</code> при первом старте создаёт базу и пользователя из переменных <code>POSTGRES_DB</code>, <code>POSTGRES_USER</code>, <code>POSTGRES_PASSWORD</code>. В <code>.env.example</code> диплома переменные уже названы именно так, а <code>settings.py</code> из BE 5 читает те же имена. Поэтому один файл <code>.env</code> настраивает и базу, и Django.</p>
+  </div>
+
+  <h2 id="t7">7. Сеть и имена хостов: почему POSTGRES_HOST=db</h2>
+  <p>Compose создаёт для проекта сеть (<code>&lt;имя папки&gt;_default</code>) и подключает к ней все сервисы. Внутри сети работает DNS: имя сервиса — это имя хоста. Контейнер <code>backend</code> находит базу по адресу <code>db:5432</code>, а Redis — по <code>redis:6379</code>.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Откуда подключаемся</th><th>Адрес базы</th><th>Почему</th></tr>
+    <tr><td>из контейнера <code>backend</code></td><td><code>db:5432</code></td><td>имя сервиса в сети compose</td></tr>
+    <tr><td>из Windows (DBeaver, pytest в venv)</td><td><code>localhost:5432</code></td><td>опубликованный порт из <code>ports</code></td></tr>
+    <tr><td>из контейнера по <code>localhost</code></td><td>никуда</td><td><code>localhost</code> внутри контейнера — это сам контейнер, базы в нём нет</td></tr>
+  </table></div>
+  <p>Поэтому в <code>.env.example</code> диплома стоит <code>POSTGRES_HOST=db</code> и <code>REDIS_URL=redis://redis:6379/0</code>. Если запускаешь Django не в контейнере, а из venv на Windows, переопредели переменные: <code>POSTGRES_HOST=localhost</code>.</p>
+  <h3>0.0.0.0 и 127.0.0.1 внутри контейнера</h3>
+  <p>У контейнера своя сеть. <code>runserver 127.0.0.1:8000</code> слушает только «самого себя внутри контейнера», и опубликованный порт до него не достучится: браузер на Windows получит пустой ответ. <code>0.0.0.0:8000</code> значит «слушать на всех сетевых интерфейсах контейнера», и тогда <code>ports: "8000:8000"</code> работает. Вторая половина — <code>ALLOWED_HOSTS</code>: Django отвечает только на имена из списка, поэтому там нужен <code>localhost</code>.</p>
+  <p>Проверить сеть изнутри можно без лишних утилит, тем Python, что уже есть в образе: <code>socket.gethostbyname("db")</code> спрашивает DNS сети compose «какой адрес у db», а <code>socket.create_connection(("db", 5432))</code> пробует открыть соединение. Первое проверяет имя, второе — что по этому адресу кто-то слушает порт.</p>
+  <div class="callout bug"><span class="ct">Самая частая ошибка урока</span>
+    <p><code>connection to server at "localhost" (127.0.0.1), port 5432 failed: Connection refused</code> в логах <code>backend</code>. Это значит, что <code>POSTGRES_HOST</code> не попал в контейнер (нет <code>env_file</code>) или в нём <code>localhost</code>. Проверь: <code>docker compose exec backend env | grep POSTGRES</code>.</p>
+  </div>
+
+  <h2 id="t8">8. depends_on и healthcheck</h2>
+  <p><code>depends_on: [db]</code> только задаёт порядок: сначала <b>запустить</b> контейнер <code>db</code>, потом <code>backend</code>. Но запущенный PostgreSQL ещё 2–5 секунд инициализирует базу и не принимает подключения. Django успеет упасть на <code>migrate</code>.</p>
+  <p><code>healthcheck</code> учит Docker проверять, что сервис действительно готов: для PostgreSQL это <code>pg_isready</code>, для Redis — <code>redis-cli ping</code>. А <code>condition: service_healthy</code> в <code>depends_on</code> заставляет <code>backend</code> ждать статуса <code>healthy</code>.</p>
+<pre data-lang="sh">
+docker compose ps
+</pre>
+<pre class="out" data-label="вывод (сокращён)">
+NAME                 SERVICE   STATUS                    PORTS
+doctor-appointment-system-backend-1    backend   Up 10 seconds             0.0.0.0:8000-&gt;8000/tcp
+doctor-appointment-system-db-1         db        Up 16 seconds (healthy)   0.0.0.0:5432-&gt;5432/tcp
+doctor-appointment-system-redis-1      redis     Up 16 seconds (healthy)   0.0.0.0:6379-&gt;6379/tcp
+</pre>
+
+  <h2 id="t9">9. .env и .env.example</h2>
+  <ul>
+    <li><code>.env</code> — настоящие значения, <b>в .gitignore</b> (он уже там с DIP-3), в репозиторий не попадает никогда;</li>
+    <li><code>.env.example</code> — те же ключи с заглушками, в репозитории. Новый человек делает <code>cp .env.example .env</code> и сразу может запускать;</li>
+    <li>при добавлении новой переменной в <code>settings.py</code> добавляй её и в <code>.env.example</code>, в том же коммите. Иначе у Айгерим после <code>git pull</code> всё упадёт с непонятной ошибкой.</li>
+  </ul>
+<pre data-lang="sh">
+cp .env.example .env
+grep -c . .env.example        # сколько строк-переменных
+</pre>
+  <div class="callout warn"><span class="ct">Публичный репозиторий</span>
+    <p>Репозиторий диплома публичный. Заглушка <code>change-me</code> в <code>.env.example</code> подходит для разработки, но настоящий <code>DJANGO_SECRET_KEY</code>, пароль почты и токен бота живут только в твоём <code>.env</code>. Если секрет случайно попал в коммит, его нужно <b>сменить</b>: удаление из следующего коммита не помогает, он остался в истории.</p>
+  </div>
+
+  <h2 id="t10">10. entrypoint: миграции при старте</h2>
+  <p>Чтобы после <code>up</code> не приходилось руками делать <code>migrate</code>, контейнер выполняет короткий скрипт перед основной командой:</p>
+<pre data-lang="sh" data-label="entrypoint.sh">
+#!/bin/sh
+set -e
+
+if [ "$RUN_MIGRATIONS" = "1" ]; then
+    python manage.py migrate --noinput
+fi
+
+exec "$@"
+</pre>
+  <div class="table-wrap"><table>
+    <tr><th>Строка</th><th>Что значит</th></tr>
+    <tr><td><code>#!/bin/sh</code></td><td>«шебанг»: каким интерпретатором выполнять файл. <code>sh</code> есть в любом образе, <code>bash</code> не везде</td></tr>
+    <tr><td><code>if [ "$RUN_MIGRATIONS" = "1" ]; then</code></td><td>условие. Пробелы внутри <code>[ ]</code> обязательны, переменная в кавычках (если она пустая, без кавычек получится синтаксическая ошибка). <code>=</code> сравнивает строки</td></tr>
+    <tr><td><code>fi</code></td><td>конец <code>if</code> (это <code>if</code> задом наперёд)</td></tr>
+    <tr><td><code>"$@"</code></td><td>все аргументы скрипта как есть, каждый отдельно (раздел 4: это <code>CMD</code> или команда из <code>run</code>)</td></tr>
+  </table></div>
+  <p>Окончания строк — отдельная ловушка. Windows сохраняет перевод строки как <code>\r\n</code> (CRLF), Linux ждёт <code>\n</code> (LF). Невидимый <code>\r</code> становится частью команды:</p>
+<pre data-run>
+script = "#!/bin/sh\r\nset -e\r\nexec \"$@\"\r\n"      # так файл сохранил Windows (CRLF)
+for line in script.split("\n"):
+    print(repr(line))                                 # \r виден только в repr
+fixed = script.replace("\r\n", "\n")                  # LF, как ждёт Linux
+print(fixed.split("\n"))
+</pre>
+<pre class="out" data-label="вывод">
+'#!/bin/sh\r'
+'set -e\r'
+'exec "$@"\r'
+''
+['#!/bin/sh', 'set -e', 'exec "$@"', '']
+</pre>
+  <p>Shell получает команду <code>set -e\r</code>, не знает опции «<code>e\r</code>» и пишет <code>set: Illegal option -</code>. А строка <code>#!/bin/sh\r</code> просит интерпретатор с именем <code>sh\r</code>, которого нет. Лечение — в таблице раздела 14.</p>
+  <ul>
+    <li><code>set -e</code> — если миграция упала, контейнер останавливается с ошибкой, а не запускает сервер на кривой схеме.</li>
+    <li><code>exec "$@"</code> — заменить процесс shell командой из <code>CMD</code> (<code>runserver</code>, позже <code>daphne</code>). Тогда Django становится процессом №1 и получает сигнал остановки от <code>docker compose down</code>, а не висит 10 секунд до принудительного завершения.</li>
+    <li>Миграции только при <code>RUN_MIGRATIONS=1</code>: в BE 13 из этого же образа запустятся <code>worker</code> и <code>beat</code>, и три контейнера не должны мигрировать одновременно.</li>
+  </ul>
+  <div class="callout tip"><span class="ct">btree_gist в контейнере</span>
+    <p>Расширение из BE 10 входит в официальный образ <code>postgres:17</code>, а пользователь из <code>POSTGRES_USER</code> — суперпользователь. Миграция с <code>BtreeGistExtension()</code> выполнится сама при первом <code>up</code>. Если когда-нибудь будет хостинг с управляемой базой, проверь там права заранее.</p>
+  </div>
+
+  <h2 id="t11">11. Команды на каждый день</h2>
+<pre data-lang="sh">
+docker compose up --build            # собрать и запустить всё, логи в этом окне (Ctrl+C — стоп)
+docker compose up -d --build         # то же в фоне
+docker compose ps                    # что запущено и healthy ли
+docker compose logs -f backend       # логи одного сервиса в реальном времени
+docker compose exec backend python manage.py migrate
+docker compose exec backend python manage.py createsuperuser
+docker compose exec backend python manage.py shell
+docker compose exec db psql -U appointments -d appointments
+docker compose run --rm backend python manage.py makemigrations   # одноразовый контейнер
+docker compose restart backend
+docker compose down                  # остановить и удалить контейнеры (данные в volume остаются)
+docker compose down -v               # ... и удалить volumes: БАЗА БУДЕТ ПУСТОЙ
+</pre>
+  <div class="callout bug"><span class="ct">Git Bash и TTY</span>
+    <p>Если Git Bash пишет <i>the input device is not a TTY</i>, для интерактивных команд (shell, psql) добавь в начало <code>winpty</code>, как в BE 3: <code>winpty docker compose exec backend python manage.py shell</code>. Для неинтерактивных (pytest, migrate) можно отключить TTY флагом <code>-T</code>: <code>docker compose exec -T backend pytest</code>.</p>
+  </div>
+  <div class="callout warn"><span class="ct">down -v</span>
+    <p><code>-v</code> удаляет именованные volumes, то есть все данные PostgreSQL, включая тестовых врачей и пациентов. Полезно, когда хочешь начать с чистой базы, опасно перед демо. Seed-данные (5 клиник, 30 врачей, 200 пациентов из ТЗ) должны восстанавливаться одной командой, тогда это не страшно.</p>
+  </div>
+
+  <h2 id="t12">12. Тесты в контейнере</h2>
+<pre data-lang="sh">
+docker compose exec backend pytest -q
+docker compose exec backend pytest --cov --cov-report=term-missing
+</pre>
+  <ul>
+    <li>pytest-django создаёт отдельную базу <code>test_&lt;имя&gt;</code> в том же PostgreSQL, прогоняет миграции (включая <code>btree_gist</code>) и удаляет её в конце. Пользователю нужно право создавать базы, у суперпользователя из образа оно есть.</li>
+    <li>Тест конкурентности из BE 10 с 50+ потоками может упереться в <code>max_connections = 100</code>. Для стенда можно поднять лимит: <code>command: postgres -c max_connections=200</code> у сервиса <code>db</code>.</li>
+    <li>В CI (BE 15) GitHub Actions поднимет те же PostgreSQL 17 и Redis 7 сервисами, поэтому тесты в контейнере и в CI ведут себя одинаково.</li>
+  </ul>
+
+  <h2 id="t13">13. dev и prod: коротко</h2>
+  <div class="table-wrap"><table>
+    <tr><th></th><th>Разработка</th><th>Демо / прод</th></tr>
+    <tr><td>Сервер</td><td><code>runserver</code>: автоперезагрузка, подробные ошибки</td><td><code>gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3</code>; для WebSocket (BE 14) ASGI-сервер <code>daphne -b 0.0.0.0 -p 8000 config.asgi:application</code> или <code>uvicorn config.asgi:application --host 0.0.0.0 --port 8000</code></td></tr>
+    <tr><td>Код</td><td>bind mount <code>./src/backend:/app</code></td><td>код внутри образа, без монтирования</td></tr>
+    <tr><td>Настройки</td><td><code>DJANGO_DEBUG=True</code></td><td><code>DJANGO_DEBUG=False</code>, <code>ALLOWED_HOSTS</code>, <code>collectstatic</code></td></tr>
+    <tr><td>Перезапуск</td><td>руками</td><td><code>restart: unless-stopped</code></td></tr>
+  </table></div>
+  <p>Различия удобно держать в двух файлах: базовый <code>docker-compose.yml</code> (как для демо) и <code>docker-compose.override.yml</code> с bind mount и <code>runserver</code>. Compose автоматически объединяет их при <code>docker compose up</code>. Для MVP хватит одного файла с <code>runserver</code>.</p>
+
+  <h2 id="t14">14. Частые ошибки на Windows</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Симптом</th><th>Причина</th><th>Что делать</th></tr>
+    <tr><td><code>set: Illegal option -</code>, <code>$'\r': command not found</code> или <code>exec /app/entrypoint.sh: no such file or directory</code></td><td>Git на Windows сохранил <code>entrypoint.sh</code> с окончаниями строк CRLF, а Linux ждёт LF</td><td>файл <code>.gitattributes</code> со строкой <code>*.sh text eol=lf</code>, затем <code>git add --renormalize .</code>; в VS Code внизу справа CRLF → LF</td></tr>
+    <tr><td>Docker Desktop не стартует, «WSL 2 installation is incomplete»</td><td>не установлен или устарел WSL 2, выключена виртуализация</td><td><code>wsl --update</code> в PowerShell от администратора, перезагрузка; в BIOS включить виртуализацию (Intel VT-x / AMD-V)</td></tr>
+    <tr><td><code>Bind for 0.0.0.0:5432 failed: port is already allocated</code></td><td>порт занят: стоит локальный PostgreSQL или старый контейнер <code>pg</code> из BE 3</td><td><code>docker ps</code> и <code>docker stop pg</code>; найти процесс: <code>netstat -ano | grep 5432</code>; или публиковать <code>"5433:5432"</code></td></tr>
+    <tr><td><code>permission denied</code> при запуске <code>entrypoint.sh</code></td><td>на Windows у файла нет бита исполнения</td><td>запускать через <code>sh</code>: <code>ENTRYPOINT ["sh", "/app/entrypoint.sh"]</code> (так в образце)</td></tr>
+    <tr><td>правки кода не видны</td><td>нет bind mount, а образ не пересобран</td><td><code>docker compose up --build</code> или добавить <code>volumes: - ./src/backend:/app</code></td></tr>
+    <tr><td><code>password authentication failed for user "appointments"</code></td><td>поменял <code>POSTGRES_PASSWORD</code> в <code>.env</code>, а volume с базой старый. Переменные <code>POSTGRES_*</code> действуют только при <b>первом</b> запуске на пустом volume</td><td>верни старый пароль, или смени его в базе (<code>ALTER USER ... PASSWORD ...</code> в psql), или начни с нуля: <code>docker compose down -v</code> (данные пропадут)</td></tr>
+    <tr><td><code>database "appointments" does not exist</code></td><td>то же самое с <code>POSTGRES_DB</code>: база создана под старым именем</td><td><code>docker compose down -v</code> и <code>up</code> или создай базу руками</td></tr>
+    <tr><td><code>dependency failed to start: container ...-db-1 is unhealthy</code></td><td>healthcheck базы так и не прошёл</td><td><code>docker compose logs db</code>: чаще всего ошибка в <code>.env</code> или в команде healthcheck (одиночный <code>$</code> вместо <code>$$</code>)</td></tr>
+    <tr><td><code>service "backend" is not running</code></td><td><code>exec</code> в контейнер, который упал или не запущен</td><td><code>docker compose ps -a</code> и логи; зайти в упавший — <code>docker compose run --rm --entrypoint sh backend</code> (раздел 15)</td></tr>
+    <tr><td><code>Invalid HTTP_HOST header: 'localhost:8000'. You may need to add 'localhost' to ALLOWED_HOSTS.</code></td><td>Django не отвечает на это имя хоста</td><td>добавь <code>localhost</code> (и <code>127.0.0.1</code>) в <code>ALLOWED_HOSTS</code> через <code>.env</code></td></tr>
+    <tr><td><code>ModuleNotFoundError: No module named 'django_redis'</code> в контейнере</td><td>пакет добавлен в <code>requirements.txt</code>, а образ не пересобран</td><td><code>docker compose up --build</code></td></tr>
+    <tr><td><code>no configuration file provided: not found</code></td><td>команда запущена не в папке с <code>docker-compose.yml</code></td><td><code>cd</code> в корень репозитория</td></tr>
+    <tr><td><code>yaml: line 12: mapping values are not allowed in this context</code></td><td>сломан YAML: съехал отступ или нет пробела после двоеточия</td><td>посмотри строку 12 и выше, проверь <code>docker compose config</code></td></tr>
+    <tr><td><code>error during connect: ... dockerDesktopLinuxEngine: The system cannot find the file specified.</code></td><td>Docker Desktop не запущен</td><td>запусти Docker Desktop и дождись зелёного статуса Engine running</td></tr>
+    <tr><td>сборка очень долгая и образ огромный</td><td>нет <code>.dockerignore</code>, в контекст уходит <code>.venv</code></td><td>раздел 5; размер контекста виден в первой строке вывода <code>docker build</code></td></tr>
+  </table></div>
+  <div class="callout tip"><span class="ct">.gitattributes в репозиторий диплома</span>
+    <p>Добавь <code>.gitattributes</code> в этой же задаче: <code>*.sh text eol=lf</code> и <code>Dockerfile text eol=lf</code>. Тогда у Айгерим (и у проверяющих на Windows) скрипт не сломается, даже если у них в Git включено <code>core.autocrlf=true</code>.</p>
+  </div>
+
+  <h2 id="t15">15. Диагностика: что делать, когда «ничего не работает»</h2>
+  <p>Почти любая поломка compose ищется одними и теми же четырьмя шагами. Не гадай, иди по порядку:</p>
+  <ol>
+    <li><b>Кто жив?</b> <code>docker compose ps -a</code>. Флаг <code>-a</code> показывает и упавшие контейнеры: статус <code>Exited (1)</code> значит «процесс завершился с ошибкой».</li>
+    <li><b>Что он сказал перед смертью?</b> <code>docker compose logs --tail 50 backend</code>. Читай <b>снизу вверх</b>: последняя строка Traceback — сама ошибка, строки выше — где она случилась.</li>
+    <li><b>Что у него внутри?</b> Если контейнер работает: <code>docker compose exec backend sh</code>. Если падает сразу после старта, <code>exec</code> не поможет (<code>service "backend" is not running</code>), тогда запусти одноразовый контейнер из того же образа, минуя <code>entrypoint.sh</code>: <code>docker compose run --rm --entrypoint sh backend</code>. (в Git Bash — с <code>winpty</code> в начале). Внутри смотри <code>env | grep POSTGRES</code>, <code>ls -la /app</code>, <code>python manage.py check</code>.</li>
+    <li><b>Исправил — пересоздай.</b> Правка <code>.env</code> или compose-файла: <code>docker compose up -d</code> пересоздаст изменённые контейнеры. Правка <code>Dockerfile</code> или <code>requirements.txt</code>: <code>docker compose up -d --build</code>.</li>
+  </ol>
+  <p>Пройди по шагам типичный случай: бэкенд упал сразу после запуска.</p>
+  <div id="viz-diag"></div>
+  <div class="callout tip"><span class="ct">Как просить помощи</span>
+    <p>Если не нашёл сам, в вопрос Айгерим или ИИ вставляй три вещи: вывод <code>docker compose ps -a</code>, последние 30 строк <code>docker compose logs</code> упавшего сервиса и кусок compose-файла с этим сервисом. Без них ответить можно только «попробуй перезапустить».</p>
+  </div>
+</section>
+
+<!-- ============================ ПРАКТИКА ============================ -->
+<section data-tab="practice" data-title="Практика">
+  <h2>Упражнения</h2>
+  <h3>Перед заданиями</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Группа</th><th>Разделы теории</th><th>Главное</th></tr>
+    <tr><td>Учебный проект: образ (1–6)</td><td><a href="#theory:t2">2</a>, <a href="#theory:t3">3</a>, <a href="#theory:t4">4</a>, <a href="#theory:t5">5</a>, <a href="#theory:t10">10</a>, <a href="#theory:t14">14</a></td><td>образ и контейнер, кэш слоёв и чтение вывода сборки, каждая строка Dockerfile, ENTRYPOINT + CMD, CRLF</td></tr>
+    <tr><td>Диплом: compose (7–10)</td><td><a href="#theory:t6">6</a>, <a href="#theory:t7">7</a>, <a href="#theory:t8">8</a>, <a href="#theory:t9">9</a>, <a href="#theory:t15">15</a></td><td>YAML и <code>$$</code>, имя сервиса вместо <code>localhost</code>, healthcheck, volume помнит старую базу, диагностика по шагам</td></tr>
+    <tr><td>Тесты в контейнере (11)</td><td><a href="#theory:t11">11</a>, <a href="#theory:t12">12</a></td><td><code>exec</code> против <code>run</code>, флаг <code>-T</code>, <code>max_connections</code></td></tr>
+  </table></div>
+  <p>Первые шесть — на учебном проекте «Справочник клиник» из BE 4 (<code>practice/be-04/</code>), остальные — в репозитории диплома в ветке задачи.</p>
+
+  <h3>Учебный проект</h3>
+  <div class="tasks">
+    <div class="task" data-id="be12-install">
+      <span class="task-title">1. Docker Desktop на WSL 2</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Проверь, что в Docker Desktop включено «Use the WSL 2 based engine». Проверка: <code>docker version</code> показывает Client и Server, <code>docker compose version</code> — v2.x, <code>docker run --rm hello-world</code> печатает «Hello from Docker!».</p>
+      <p class="small"><a class="theory-link" href="#theory:t1">Теория: раздел 1</a> <a class="theory-link" href="#theory:t14">Теория: раздел 14</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Если <code>docker version</code> показывает только Client, а вместо Server ошибка <code>error during connect</code>, Docker Desktop не запущен или ещё стартует (таблица раздела 14). Если не ставится WSL 2 — <code>wsl --status</code> и <code>wsl --update</code> в PowerShell.</div></details>
+    </div>
+    <div class="task" data-id="be12-image">
+      <span class="task-title">2. Первый образ</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Напиши <code>Dockerfile</code> и <code>entrypoint.sh</code> по образцу для учебного проекта (пока с SQLite, без compose). Проверка: <code>docker build -t clinic-catalog .</code> проходит, <code>docker run --rm -p 8000:8000 clinic-catalog</code> открывает сайт на <code>http://localhost:8000</code>.</p>
+      <p class="small"><a class="theory-link" href="#theory:t4">Теория: раздел 4</a> <a class="theory-link" href="#theory:t7">Теория: раздел 7</a> <a class="theory-link" href="#theory:t10">Теория: раздел 10</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Если сайт не открывается, проверь, что <code>runserver</code> слушает <code>0.0.0.0</code>, а не <code>127.0.0.1</code>: внутри контейнера 127.0.0.1 недоступен снаружи. И <code>ALLOWED_HOSTS</code> должен содержать <code>localhost</code>.</div></details>
+    </div>
+    <div class="task" data-id="be12-cache">
+      <span class="task-title">3. Увидеть кэш слоёв</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Собери образ три раза: без изменений, после правки <code>views.py</code>, после добавления пакета в <code>requirements.txt</code>. Проверка: запиши для каждого раза время и номера шагов с <code>CACHED</code>. Потом переставь <code>COPY . .</code> выше <code>pip install</code> и повтори второй случай. Время должно заметно вырасти.</p>
+      <p class="small"><a class="theory-link" href="#theory:t3">Теория: раздел 3</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Номера шагов и <code>CACHED</code> смотри так, как разобрано в разделе 3 («Как читать вывод docker build»). Время сборки — первая строка вывода <code>[+] Building 3.4s</code>. Если вывод сворачивается, добавь <code>--progress=plain</code>.</div></details>
+    </div>
+    <div class="task" data-id="be12-ignore">
+      <span class="task-title">4. .dockerignore</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Собери образ без <code>.dockerignore</code> и с ним. Проверка: строка <code>transferring context</code> в выводе сборки уменьшилась в разы; <code>docker run --rm clinic-catalog ls -a /app</code> не показывает <code>.venv</code>, <code>.git</code> и <code>.env</code>.</p>
+      <p class="small"><a class="theory-link" href="#theory:t3">Теория: раздел 3</a> <a class="theory-link" href="#theory:t5">Теория: раздел 5</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Строка <code>transferring context</code> есть в выводе каждой сборки (раздел 3). Синтаксис <code>.dockerignore</code> похож на <code>.gitignore</code>: путь от корня контекста, <code>/</code> на конце — папка.</div></details>
+    </div>
+    <div class="task" data-id="be12-nonroot">
+      <span class="task-title">5. Не root</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Проверка: <code>docker run --rm clinic-catalog whoami</code> печатает <code>app</code>, а <code>docker run --rm clinic-catalog touch /etc/x</code> падает с <code>Permission denied</code>. Объясни в заметках одной фразой, что это даёт.</p>
+      <p class="small"><a class="theory-link" href="#theory:t4">Теория: раздел 4</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Команда после имени образа заменяет <code>CMD</code>, но проходит через <code>ENTRYPOINT</code> (раздел 4). Если вместо <code>app</code> напечаталось <code>root</code>, проверь, что <code>USER app</code> стоит в Dockerfile и образ пересобран.</div></details>
+    </div>
+    <div class="task" data-id="be12-crlf">
+      <span class="task-title">6. Сломать и починить CRLF</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Сохрани <code>entrypoint.sh</code> в VS Code с окончаниями CRLF, пересобери и запусти. Проверка: контейнер падает с одной из ошибок из таблицы раздела 14. Добавь <code>.gitattributes</code>, переведи файл в LF, пересобери: контейнер стартует.</p>
+      <p class="small"><a class="theory-link" href="#theory:t10">Теория: раздел 10</a> <a class="theory-link" href="#theory:t14">Теория: раздел 14</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Увидеть невидимые <code>\r</code> в Git Bash: <code>cat -A entrypoint.sh | head -3</code>. Строки, которые заканчиваются на <code>^M$</code>, — это CRLF.</div></details>
+    </div>
+  </div>
+
+  <h3>Репозиторий диплома</h3>
+  <div class="tasks">
+    <div class="task" data-id="be12-compose">
+      <span class="task-title">7. db и redis с healthcheck</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Сначала только два сервиса: <code>db</code> (postgres:17, volume, healthcheck) и <code>redis</code> (redis:7, healthcheck). Останови контейнеры из BE 3 и BE 10 (<code>docker stop pg redis</code>). Проверка: <code>docker compose up -d db redis</code>, через 10–15 секунд <code>docker compose ps</code> показывает оба <code>(healthy)</code>; Django из venv на Windows с <code>POSTGRES_HOST=localhost</code> делает <code>migrate</code>.</p>
+      <p class="small"><a class="theory-link" href="#theory:t6">Теория: раздел 6</a> <a class="theory-link" href="#theory:t8">Теория: раздел 8</a> <a class="theory-link" href="#theory:t15">Теория: раздел 15</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Перед запуском — <code>docker compose config</code>: он покажет ошибку YAML или пустые переменные. Если <code>db</code> не становится <code>healthy</code>, иди по шагам раздела 15: <code>ps -a</code>, потом <code>logs db</code>. Порт 5432 занят — значит, контейнер <code>pg</code> из BE 3 всё ещё работает.</div></details>
+    </div>
+    <div class="task" data-id="be12-backend">
+      <span class="task-title">8. Сервис backend</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Dockerfile в <code>src/backend</code>, сервис <code>backend</code> с <code>build: ./src/backend</code>, <code>env_file</code>, <code>depends_on … service_healthy</code>, <code>RUN_MIGRATIONS=1</code>. Проверка: <code>docker compose up --build</code> на пустом volume сам применяет все миграции (включая <code>btree_gist</code>) и открывает Swagger на <code>http://localhost:8000</code>.</p>
+      <p class="small"><a class="theory-link" href="#theory:t6">Теория: раздел 6</a> <a class="theory-link" href="#theory:t8">Теория: раздел 8</a> <a class="theory-link" href="#theory:t10">Теория: раздел 10</a> <a class="theory-link" href="#theory:t15">Теория: раздел 15</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Если backend стартует раньше базы и падает, значит <code>condition: service_healthy</code> не сработал: проверь отступы в YAML (<code>condition</code> вложен в имя сервиса внутри <code>depends_on</code>).</div></details>
+    </div>
+    <div class="task" data-id="be12-dns">
+      <span class="task-title">9. Имена хостов в сети compose</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Проверка: <code>docker compose exec backend python -c "import socket; print(socket.gethostbyname('db'), socket.gethostbyname('redis'))"</code> печатает два адреса из одной подсети; <code>docker compose exec backend python -c "import socket; socket.create_connection(('localhost', 5432))"</code> падает с <code>Connection refused</code>. Запиши, почему.</p>
+      <p class="small"><a class="theory-link" href="#theory:t7">Теория: раздел 7</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Что проверяет каждая из двух команд, написано в разделе 7 («0.0.0.0 и 127.0.0.1 внутри контейнера»). Ответ на «почему» — в таблице того же раздела: что такое <code>localhost</code> внутри контейнера.</div></details>
+    </div>
+    <div class="task" data-id="be12-volume">
+      <span class="task-title">10. Данные переживают down</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Создай суперпользователя, сделай <code>docker compose down</code> и снова <code>up</code>: войти в админку можно. Затем <code>down -v</code> и <code>up</code>: пользователя нет, миграции применились заново. Проверка: <code>docker volume ls</code> до и после <code>-v</code>.</p>
+      <p class="small"><a class="theory-link" href="#theory:t6">Теория: раздел 6</a> <a class="theory-link" href="#theory:t14">Теория: раздел 14</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Имя volume в списке будет с префиксом проекта: <code>&lt;папка&gt;_pgdata</code>. Попутно проверь ловушку из раздела 14: поменяй <code>POSTGRES_PASSWORD</code> в <code>.env</code> без <code>-v</code> и посмотри, что скажет backend. Потом верни пароль.</div></details>
+    </div>
+    <div class="task" data-id="be12-tests">
+      <span class="task-title">11. Тесты и команды внутри контейнера</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Проверка: <code>docker compose exec -T backend pytest -q</code> зелёный, включая тест конкурентности из BE 10; <code>docker compose exec backend python manage.py expire_referrals</code> (BE 11) отрабатывает. Если тест с потоками упал на <code>too many clients</code>, подними <code>max_connections</code> у сервиса <code>db</code>.</p>
+      <p class="small"><a class="theory-link" href="#theory:t11">Теория: раздел 11</a> <a class="theory-link" href="#theory:t12">Теория: раздел 12</a></p>
+      <details class="hint"><summary>Подсказка</summary><div><code>exec</code> выполняет команду в уже работающем контейнере <code>backend</code>, поэтому сначала <code>docker compose up -d</code>. <code>-T</code> отключает псевдотерминал: без него в Git Bash бывает <i>the input device is not a TTY</i> (раздел 11). Если pytest не находит тесты, проверь, что папка с тестами попала в образ или примонтирована.</div></details>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ ПРОЕКТ ============================ -->
+<section data-tab="project" data-title="Проект">
+  <h2>DIP-N: проект запускается одной командой (NFR-M2)</h2>
+  <div class="mission">
+    <div class="mission-head">Задача DIP-N · NFR-M2 <span class="pill">≈ 5–6 ч</span> <span class="pill">ветка DIP-N-docker-compose</span></div>
+    <div class="mission-body">
+      <p>Упакуй бэкенд в Docker и опиши <code>backend</code>, <code>db</code>, <code>redis</code> в <code>docker-compose.yml</code> в корне репозитория. Обнови <code>docs/07-architecture.md</code> (раздел 7.5), если что-то отличается от таблицы сервисов, и попроси Айгерим проверить запуск на её ноутбуке: это и есть ревью.</p>
+      <h3>Файлы</h3>
+<pre data-lang="text">
+doctor-appointment-system/
+├── docker-compose.yml           # backend, db (postgres:17), redis (redis:7), volume pgdata
+├── .env.example                 # все переменные из settings.py, заглушки; POSTGRES_HOST=db
+├── .gitattributes               # *.sh text eol=lf, Dockerfile text eol=lf
+├── README.md                    # новый раздел «Запуск»
+└── src/backend/
+    ├── Dockerfile               # python:3.12-slim, не root, requirements до кода
+    ├── .dockerignore
+    ├── entrypoint.sh            # migrate при RUN_MIGRATIONS=1, exec "$@"
+    └── requirements.txt         # версии зафиксированы
+</pre>
+      <h3>Раздел README «Запуск» (структура)</h3>
+<pre data-lang="text" data-label="README.md">
+## Запуск
+
+Нужно: Docker Desktop (WSL 2 на Windows), Git.
+
+    git clone https://github.com/paranoia3/doctor-appointment-system.git
+    cd doctor-appointment-system
+    cp .env.example .env
+    docker compose up --build
+
+- API и Swagger: http://localhost:8000/…
+- Админка: http://localhost:8000/admin/ (пользователь: docker compose exec backend python manage.py createsuperuser)
+- Тестовые данные: docker compose exec backend python manage.py …   ← твоя команда seed
+- Тесты: docker compose exec -T backend pytest
+- Остановить: docker compose down (данные сохраняются), с нуля: docker compose down -v
+</pre>
+      <h3>Критерии приёмки</h3>
+      <ul class="accept">
+        <li>NFR-M2: на чистой копии репозитория <code>cp .env.example .env &amp;&amp; docker compose up --build</code> поднимает <code>backend</code>, <code>db</code>, <code>redis</code> без ручных шагов; миграции применяются сами. <a class="theory-link" href="#theory:t6">Теория: раздел 6</a> <a class="theory-link" href="#theory:t10">Теория: раздел 10</a></li>
+        <li><code>docker compose ps</code> показывает <code>db</code> и <code>redis</code> в статусе <code>(healthy)</code>; <code>backend</code> стартует только после них (<code>condition: service_healthy</code>). <a class="theory-link" href="#theory:t8">Теория: раздел 8</a></li>
+        <li>Данные PostgreSQL в именованном volume и переживают <code>docker compose down</code>. <a class="theory-link" href="#theory:t6">Теория: раздел 6</a></li>
+        <li><code>docker compose exec -T backend pytest</code> проходит в контейнере, включая тесты с exclusion constraint (BE 10). <a class="theory-link" href="#theory:t12">Теория: раздел 12</a></li>
+        <li>Образ: <code>python:3.12-slim</code>, <code>PYTHONDONTWRITEBYTECODE</code> и <code>PYTHONUNBUFFERED</code>, процесс не от root (<code>whoami</code> → <code>app</code>), <code>requirements.txt</code> копируется до кода; правка кода не пересобирает слой <code>pip install</code>. <a class="theory-link" href="#theory:t3">Теория: раздел 3</a> <a class="theory-link" href="#theory:t4">Теория: раздел 4</a></li>
+        <li>В образе нет <code>.env</code>, <code>.venv</code>, <code>.git</code> (<code>.dockerignore</code>); в репозитории нет настоящих секретов. <a class="theory-link" href="#theory:t5">Теория: раздел 5</a> <a class="theory-link" href="#theory:t9">Теория: раздел 9</a></li>
+        <li><code>.env.example</code> содержит каждую переменную, которую читает <code>settings.py</code>. <a class="theory-link" href="#theory:t9">Теория: раздел 9</a></li>
+        <li><code>.gitattributes</code> гарантирует LF для <code>*.sh</code>; запуск проверен на Windows у Айгерим (отметка в PR). <a class="theory-link" href="#theory:t10">Теория: раздел 10</a> <a class="theory-link" href="#theory:t14">Теория: раздел 14</a></li>
+        <li>README «Запуск» описывает установку, запуск, адреса, тесты и остановку.</li>
+      </ul>
+      <h3>Команды проверки</h3>
+<pre data-lang="sh">
+# как проверяющий: чистая копия в новой папке
+cd /tmp &amp;&amp; git clone https://github.com/paranoia3/doctor-appointment-system.git check &amp;&amp; cd check
+git switch DIP-N-docker-compose
+cp .env.example .env
+docker compose up -d --build
+docker compose ps
+curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8000/api/v1/specialties
+docker compose exec -T backend whoami
+docker compose exec -T backend pytest -q
+docker compose down -v
+</pre>
+      <details class="hint"><summary>С чего начать</summary><div>С упражнения 7: только <code>db</code> и <code>redis</code>, Django пока из venv. Когда они healthy и миграции из venv проходят, добавь <code>backend</code>. Так при ошибке ты знаешь, в каком из двух кусков проблема. Финальная проверка — обязательно в новой папке: в рабочей у тебя есть <code>.env</code>, <code>.venv</code> и старые volumes, которых у проверяющего не будет.</div></details>
+      <div class="task" data-id="project" style="margin-top:14px">
+        <span class="task-title">Проект сделан, ревью пройдено, замечания исправлены</span>
+        <p>Отмечай, когда Айгерим подняла проект у себя по README без твоей помощи, и PR смержен.</p>
+      </div>
+      <p data-review="Docker и Docker Compose (src/backend/Dockerfile, docker-compose.yml, entrypoint.sh)"></p>
+    </div>
+  </div>
+
+  <div class="callout diploma"><span class="ct">Что дальше</span>
+    <p>В BE 13 в этот же <code>docker-compose.yml</code> добавятся <code>worker</code> и <code>beat</code> (тот же образ, другая команда, без миграций) и Mailpit для писем. В BE 14 <code>backend</code> переедет с <code>runserver</code> на ASGI-сервер <code>daphne</code> ради WebSocket. В BE 15 GitHub Actions будет поднимать PostgreSQL и Redis так же, а Locust пойдёт против этого стенда в эксперименте E3. Айгерим добавит сервис <code>frontend</code> (nginx), и тогда <code>docker compose up</code> поднимет весь диплом целиком.</p>
+  </div>
+</section>
+
+</main>
+
+<script src="../assets/registry.js"></script>
+<script src="../assets/lab.js"></script>
+<script>
+Lab.init({ id: 'back-12' });
+
+/* ---- 1. Слои и кэш ---- */
+(function () {
+  const $ = Lab.$, $$ = Lab.$$;
+  // dep: от чего зависит слой: base | env | req | code ; t — время выполнения, с
+  const GOOD = [
+    { txt: 'FROM python:3.12-slim', dep: 'base', t: 18 },
+    { txt: 'ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 …', dep: 'env', t: 0.1 },
+    { txt: 'RUN useradd --create-home --uid 1000 app', dep: '', t: 1 },
+    { txt: 'WORKDIR /app', dep: '', t: 0.1 },
+    { txt: 'COPY requirements.txt .', dep: 'req', t: 0.2 },
+    { txt: 'RUN pip install -r requirements.txt', dep: '', t: 75 },
+    { txt: 'COPY --chown=app:app . .', dep: 'code', t: 1 },
+    { txt: 'USER app', dep: '', t: 0, meta: 1 },
+    { txt: 'ENTRYPOINT … / CMD …', dep: '', t: 0, meta: 1 },
+  ];
+  const BAD = [GOOD[0], GOOD[1], GOOD[2], GOOD[3],
+    { txt: 'COPY --chown=app:app . .', dep: 'code req', t: 1 },
+    { txt: 'RUN pip install -r requirements.txt', dep: '', t: 75 },
+    GOOD[7], GOOD[8]];
+  let scen = 'first';
+  function draw() {
+    const bad = $('#ly-bad').checked, L = bad ? BAD : GOOD;
+    let k = -1;
+    if (scen === 'first') k = 0;
+    else if (scen !== 'none') k = L.findIndex(l => l.dep.split(' ').includes(scen));
+    let tot = 0;
+    $('#ly-list').innerHTML = L.map((l, i) => {
+      const rb = k >= 0 && i >= k;
+      if (rb) tot += l.t;
+      const st = rb ? (i === k && scen !== 'first' ? 'ИЗМЕНЁН' : 'ЗАНОВО') : 'CACHED';
+      return `<div class="lyr ${rb ? 'rebuild' : 'cached'} ${l.meta ? 'meta' : ''} ${rb && i === k && scen !== 'first' ? 'trigger' : ''}"><span class="n">${i + 1}</span><span>${Lab.esc(l.txt)}</span><span class="st">${st}</span><span class="t">${rb ? (l.t >= 1 ? '~' + Math.round(l.t) + ' с' : '&lt;1 с') : '0 с'}</span></div>`;
+    }).join('');
+    const msg = {
+      first: 'Первая сборка: скачивается базовый образ и выполняется всё.',
+      none: 'Ничего не поменялось: весь образ из кэша.',
+      code: bad ? 'Код поменялся, а <code>COPY . .</code> стоит до <code>pip install</code>: кэш оборвался рано, и пакеты ставятся заново после <b>каждой</b> правки.' : 'Поменялся только код: пересобран последний <code>COPY</code>, пакеты взяты из кэша.',
+      req: 'Поменялся <code>requirements.txt</code>: пакеты нужно поставить заново, это честная цена.',
+      env: 'Поменялась строка ENV почти в самом верху: пересобирается почти всё. Поэтому ENV, которые часто меняются, сюда не кладут, их передают в compose через <code>environment</code>.',
+      base: 'Новый базовый образ: кэш недействителен целиком.',
+    }[scen];
+    $('#ly-tot').innerHTML = `Время сборки ≈ <b>${Math.round(tot)} с</b>. ${msg}`;
+  }
+  $$('#ly-scen .btn').forEach(b => b.addEventListener('click', () => {
+    scen = b.dataset.s;
+    $$('#ly-scen .btn').forEach(x => x.classList.toggle('sel', x === b));
+    draw();
+  }));
+  $('#ly-bad').addEventListener('input', draw);
+  draw();
+})();
+
+/* ---- 2. Схема compose ---- */
+(function () {
+  const $ = Lab.$;
+  const Y = {
+    backend: ['backend', `backend:
+  build: ./src/backend
+  env_file: .env
+  environment:
+    RUN_MIGRATIONS: "1"
+  ports:
+    - "8000:8000"
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_healthy`, 'Собирается из <code>src/backend/Dockerfile</code>. В базу ходит по адресу <code>db:5432</code> (POSTGRES_HOST=db), в Redis — по <code>redis:6379</code>. Ждёт, пока оба станут healthy.'],
+    db: ['db', `db:
+  image: postgres:17
+  env_file: .env
+  volumes:
+    - pgdata:/var/lib/postgresql/data
+  ports:
+    - "5432:5432"
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U $\${POSTGRES_USER} -d $\${POSTGRES_DB}"]
+    interval: 5s
+    retries: 10`, 'Готовый образ PostgreSQL 17 (btree_gist внутри). Создаёт базу и пользователя из POSTGRES_* при первом старте пустого volume.'],
+    redis: ['redis', `redis:
+  image: redis:7
+  ports:
+    - "6379:6379"
+  healthcheck:
+    test: ["CMD", "redis-cli", "ping"]`, 'Удержание слотов (BE 10), кэш, а с BE 13 брокер Celery. Данные Redis здесь не сохраняем: удержания живут 5 минут, им volume не нужен.'],
+    pgdata: ['volume pgdata', `volumes:
+  pgdata:`, 'Именованный volume живёт отдельно от контейнера. <code>down</code> его не трогает, <code>down -v</code> удаляет вместе со всеми данными.'],
+    net: ['сеть default', `# объявлять не нужно: compose создаёт
+# сеть <папка>_default сам и подключает
+# к ней все сервисы`, 'Внутри сети имя сервиса — это имя хоста. <code>localhost</code> внутри контейнера — сам контейнер.'],
+    p8000: ['порт 8000', `ports:
+  - "8000:8000"   # Windows:контейнер`, 'С Windows: <code>http://localhost:8000</code> попадает в контейнер backend. Браузер и Айгерим с фронтом ходят сюда.'],
+    p5432: ['порт 5432', `ports:
+  - "5432:5432"   # или "5433:5432", если занят`, 'Для DBeaver, psql и pytest из venv на Windows. Самому backend этот порт не нужен: он ходит в <code>db:5432</code> внутри сети.'],
+  };
+  const NODES = [
+    { id: 'backend', x: 70, y: 150, w: 130, h: 60, label: 'backend', sub: 'Django · :8000' },
+    { id: 'db', x: 300, y: 110, w: 140, h: 60, label: 'db', sub: 'postgres:17 · :5432' },
+    { id: 'redis', x: 300, y: 230, w: 140, h: 60, label: 'redis', sub: 'redis:7 · :6379' },
+  ];
+  let sel = 'backend';
+  function draw() {
+    const box = (n) => `<g class="svc" data-id="${n.id}"><rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="10" fill="${sel === n.id ? 'var(--accent-soft)' : 'var(--surface)'}" stroke="${sel === n.id ? 'var(--accent)' : 'var(--border)'}" stroke-width="2.5"/>
+      <text x="${n.x + n.w / 2}" y="${n.y + 26}" text-anchor="middle" font-size="15" font-weight="700" fill="var(--text)">${n.label}</text>
+      <text x="${n.x + n.w / 2}" y="${n.y + 45}" text-anchor="middle" font-size="11" fill="var(--muted)" font-family="var(--mono)">${n.sub}</text></g>`;
+    let g = `<defs><marker id="cm-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--faint)"/></marker></defs>`;
+    g += `<rect x="6" y="6" width="508" height="418" rx="14" fill="none" stroke="var(--border)" stroke-width="2"/><text x="20" y="28" font-size="12" fill="var(--muted)">Windows (твой ноутбук) · Docker Desktop / WSL 2</text>`;
+    g += `<g class="svc" data-id="net"><rect x="40" y="70" width="440" height="250" rx="12" fill="none" stroke="${sel === 'net' ? 'var(--accent)' : 'var(--faint)'}" stroke-width="2" stroke-dasharray="7 5"/><text x="54" y="92" font-size="12" fill="var(--muted)" font-family="var(--mono)">сеть doctor-appointment-system_default</text></g>`;
+    g += `<path d="M200,172 L296,145" stroke="var(--faint)" stroke-width="2" marker-end="url(#cm-a)"/><text x="232" y="146" font-size="11" fill="var(--muted)" font-family="var(--mono)">db:5432</text>`;
+    g += `<path d="M200,190 L296,252" stroke="var(--faint)" stroke-width="2" marker-end="url(#cm-a)"/><text x="222" y="236" font-size="11" fill="var(--muted)" font-family="var(--mono)">redis:6379</text>`;
+    NODES.forEach(n => { g += box(n); });
+    g += `<g class="svc" data-id="pgdata"><ellipse cx="458" cy="352" rx="46" ry="10" fill="${sel === 'pgdata' ? 'var(--accent-soft)' : 'var(--surface-2)'}" stroke="${sel === 'pgdata' ? 'var(--accent)' : 'var(--border)'}" stroke-width="2"/>
+      <path d="M412,352 L412,392 A46,10 0 0 0 504,392 L504,352" fill="${sel === 'pgdata' ? 'var(--accent-soft)' : 'var(--surface-2)'}" stroke="${sel === 'pgdata' ? 'var(--accent)' : 'var(--border)'}" stroke-width="2"/>
+      <text x="458" y="382" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">pgdata</text></g>
+      <path d="M440,150 L458,338" stroke="var(--faint)" stroke-width="2" stroke-dasharray="4 4"/><text x="444" y="336" text-anchor="end" font-size="10" fill="var(--muted)">/var/lib/postgresql/data</text>`;
+    g += `<g class="svc" data-id="p8000"><rect x="60" y="370" width="150" height="30" rx="8" fill="${sel === 'p8000' ? 'var(--accent-soft)' : 'var(--surface)'}" stroke="${sel === 'p8000' ? 'var(--accent)' : 'var(--border)'}" stroke-width="2"/><text x="135" y="390" text-anchor="middle" font-size="12" fill="var(--text)" font-family="var(--mono)">localhost:8000</text></g>
+      <path d="M135,368 L135,214" stroke="var(--dip)" stroke-width="2" marker-end="url(#cm-a)"/>`;
+    g += `<g class="svc" data-id="p5432"><rect x="250" y="34" width="120" height="28" rx="8" fill="${sel === 'p5432' ? 'var(--accent-soft)' : 'var(--surface)'}" stroke="${sel === 'p5432' ? 'var(--accent)' : 'var(--border)'}" stroke-width="2"/><text x="310" y="53" text-anchor="middle" font-size="12" fill="var(--text)" font-family="var(--mono)">localhost:5432</text></g>
+      <path d="M330,64 L355,106" stroke="var(--dip)" stroke-width="2" marker-end="url(#cm-a)"/>`;
+    $('#cmp-svg').innerHTML = g;
+    const [t, y, n] = Y[sel];
+    $('#cmp-title').textContent = t;
+    $('#cmp-yaml').textContent = y;
+    $('#cmp-note').innerHTML = n;
+  }
+  $('#cmp-svg').addEventListener('click', e => {
+    const g = e.target.closest('.svc'); if (!g) return;
+    sel = g.dataset.id; draw();
+  });
+  draw();
+})();
+
+/* ---- 3. docker compose up по шагам ---- */
+(function () {
+  const N = ['compose', 'images', 'network', 'db', 'redis', 'backend'];
+  const LBL = { compose: ['compose.yml', '+ .env'], images: ['образы', 'pull / build'], network: ['сеть', 'volume'], db: ['db', 'postgres:17'], redis: ['redis', 'redis:7'], backend: ['backend', 'Django'] };
+  const steps = [
+    { st: { compose: 'on' }, log: '<span class="c">$ docker compose up --build</span>', note: 'Compose читает <code>docker-compose.yml</code> и подставляет переменные из <code>.env</code> в корне. Ошибка в отступах YAML всплывёт прямо здесь.' },
+    { st: { compose: 'ok', images: 'on' }, log: '[+] Pulling db (postgres:17)… <span class="g">Pulled</span>\n[+] Pulling redis (redis:7)… <span class="g">Pulled</span>', note: 'Готовые образы скачиваются с Docker Hub. Только при первом запуске, дальше они уже лежат локально.' },
+    { st: { compose: 'ok', images: 'on' }, log: '[+] Building backend\n => [2/7] RUN useradd …            <span class="g">CACHED</span>\n => [4/7] RUN pip install -r …     <span class="g">CACHED</span>\n => [5/7] COPY --chown=app:app . . 0.8s', note: 'Собирается образ backend из <code>src/backend/Dockerfile</code>. Благодаря порядку строк пакеты взяты из кэша, заново копируется только код.' },
+    { st: { compose: 'ok', images: 'ok', network: 'on' }, log: '[+] Network doctor-appointment-system_default  <span class="g">Created</span>\n[+] Volume "doctor-appointment-system_pgdata"  <span class="g">Created</span>', note: 'Создаются сеть проекта (в ней работают имена <code>db</code> и <code>redis</code>) и volume для данных PostgreSQL. При повторном запуске они уже есть.' },
+    { st: { compose: 'ok', images: 'ok', network: 'ok', db: 'wait', redis: 'wait' }, log: '[+] Container doctor-appointment-system-db-1     <span class="y">Started</span>\n[+] Container doctor-appointment-system-redis-1  <span class="y">Started</span>\ndb-1  | initdb: creating database "appointments"…', note: 'Запускаются <code>db</code> и <code>redis</code>. Контейнер запущен, но PostgreSQL ещё инициализирует базу: статус <code>health: starting</code>. Backend пока ждёт.' },
+    { st: { compose: 'ok', images: 'ok', network: 'ok', db: 'ok', redis: 'ok', backend: 'wait' }, log: 'db-1  | database system is ready to accept connections\n[+] Container doctor-appointment-system-db-1     <span class="g">Healthy</span>\n[+] Container doctor-appointment-system-redis-1  <span class="g">Healthy</span>', note: '<code>pg_isready</code> и <code>redis-cli ping</code> ответили успешно, оба сервиса <b>healthy</b>. Только теперь выполняется условие <code>service_healthy</code> у backend.' },
+    { st: { compose: 'ok', images: 'ok', network: 'ok', db: 'ok', redis: 'ok', backend: 'on' }, log: 'backend-1  | Operations to perform: Apply all migrations…\nbackend-1  |   Applying appointments.000X_btree_gist… OK\nbackend-1  |   Applying appointments.000Y_appointment_no_overlap… OK', note: '<code>entrypoint.sh</code>: так как <code>RUN_MIGRATIONS=1</code>, выполняется <code>migrate</code>, включая расширение <code>btree_gist</code> и exclusion constraint из BE 10. Если миграция упадёт, <code>set -e</code> остановит контейнер.' },
+    { st: { compose: 'ok', images: 'ok', network: 'ok', db: 'ok', redis: 'ok', backend: 'ok' }, log: 'backend-1  | Starting development server at http://0.0.0.0:8000/\nbackend-1  | Quit the server with CONTROL-C.', note: '<code>exec "$@"</code> запускает <code>runserver</code> на <code>0.0.0.0:8000</code>. С Windows открывай <code>http://localhost:8000</code>. Проект поднят одной командой, требование NFR-M2 выполнено.' },
+  ];
+  Lab.stepper('#viz-up', steps.map((s, i) => ({
+    note: s.note,
+    render(stage) {
+      const logs = steps.slice(0, i + 1).map(x => x.log).join('\n');
+      stage.style.flexDirection = 'column';
+      stage.innerHTML = '<div class="flow">' + N.map((n, j) => `${j ? '<span class="arrow">→</span>' : ''}<div class="node ${s.st[n] || ''}">${LBL[n][0]}<small>${LBL[n][1]}</small></div>`).join('') + '</div>' +
+        `<div class="term">${logs}</div>`;
+    },
+  })), { title: 'Что происходит после Enter', sub: 'Синий — идёт сейчас, жёлтый — запущен, но ещё не готов, зелёный — готов.', interval: 1700 });
+})();
+/* ---- Теория: диагностика по шагам ---- */
+(function () {
+  const T = (cmd, out) => `<div class="term"><span class="y">$ ${Lab.esc(cmd)}</span>\n${out}</div>`;
+  const steps = [
+    { note: 'Запустил всё в фоне. Compose пишет, что контейнеры стартовали, но <code>http://localhost:8000</code> не открывается. Не перезапускай наугад: сначала узнай, кто жив.',
+      html: T('docker compose up -d --build', '<span class="g">✔ Container check-db-1       Healthy</span>\n<span class="g">✔ Container check-redis-1    Healthy</span>\n<span class="g">✔ Container check-backend-1  Started</span>') },
+    { note: 'Шаг 1. <code>ps -a</code> показывает и упавшие. <code>db</code> и <code>redis</code> здоровы, а <code>backend</code> завершился с кодом 1: процесс упал с ошибкой.',
+      html: T('docker compose ps -a', 'NAME              SERVICE   STATUS\ncheck-backend-1   backend   <span class="y">Exited (1) 5 seconds ago</span>\ncheck-db-1        db        Up 20 seconds (healthy)\ncheck-redis-1     redis     Up 20 seconds (healthy)') },
+    { note: 'Шаг 2. Логи читаем снизу вверх. Последняя строка — суть: Django стучится в базу по адресу <code>localhost</code>. Внутри контейнера это сам контейнер, базы там нет (раздел 7).',
+      html: T('docker compose logs --tail 20 backend', '<span class="c">Traceback (most recent call last):\n  ...\n  File "/app/manage.py", line 22, in &lt;module&gt;\n  ...</span>\ndjango.db.utils.OperationalError: connection to server at "localhost" (127.0.0.1), port 5432 failed: <span class="y">Connection refused</span>') },
+    { note: 'Шаг 3. <code>exec</code> не работает: контейнер мёртв. Запускаем одноразовый контейнер из того же образа и с тем же <code>.env</code>, но вместо <code>entrypoint.sh</code> — просто shell.',
+      html: T('docker compose exec backend sh', 'service "backend" is not running') + T('docker compose run --rm --entrypoint sh backend', '/app $ env | grep POSTGRES\nPOSTGRES_DB=appointments\nPOSTGRES_USER=appointments\n<span class="y">POSTGRES_HOST=localhost</span>\nPOSTGRES_PORT=5432') },
+    { note: 'Причина найдена: в <code>.env</code> осталось значение для запуска из venv. Исправляем на имя сервиса <code>db</code> (как в <code>.env.example</code>).',
+      html: T('grep POSTGRES_HOST .env', 'POSTGRES_HOST=localhost') + T('sed -i "s/^POSTGRES_HOST=.*/POSTGRES_HOST=db/" .env', '') },
+    { note: 'Шаг 4. <code>up -d</code> видит, что окружение сервиса изменилось, и пересоздаёт <code>backend</code>. Проверяем статус и ответ API.',
+      html: T('docker compose up -d', '<span class="g">✔ Container check-backend-1  Started</span>') + T('docker compose ps', 'check-backend-1   backend   <span class="g">Up 4 seconds</span>') + T('curl -s -o /dev/null -w "%{http_code}\\n" http://localhost:8000/api/v1/specialties', '<span class="g">200</span>') },
+  ];
+  Lab.stepper('#viz-diag', steps, { title: 'Бэкенд упал после запуска: ищем причину', sub: 'Четыре шага из списка выше на настоящем случае. Имена контейнеров — для папки <code>check</code>.', interval: 2600 });
+})();
+</script>
+</body>
+</html>

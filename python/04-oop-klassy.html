@@ -1,0 +1,1307 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Классы и объекты</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  /* только для этого урока */
+  .two { display: grid; grid-template-columns: minmax(260px, 1.15fr) minmax(220px, 1fr); gap: 20px; width: 100%; max-width: 800px; align-items: start; }
+  .two h4, .lk h4 { margin: 0 0 8px; font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .code { background: var(--code-bg); color: var(--code-text); border-radius: 10px; padding: 10px 0; font: 13px/1.6 var(--mono); overflow-x: auto; }
+  .code div { padding: 0 12px; white-space: pre; border-left: 3px solid transparent; }
+  .code div b { color: var(--code-com); font-weight: 400; display: inline-block; width: 22px; }
+  .code div.cur { background: rgba(130, 170, 255, .22); border-left-color: var(--code-fn); }
+  .dictbox { border: 2px solid var(--border); border-radius: 12px; padding: 8px 10px; background: var(--surface); font: 13px var(--mono); margin-bottom: 8px; transition: background .2s, border-color .2s; }
+  .dictbox .dn { font: 700 .85rem var(--font); display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+  .dictbox .kv { padding: 2px 6px; border-radius: 6px; }
+  .dictbox .kv.hit { background: var(--ok-soft); outline: 2px solid var(--ok); }
+  .dictbox .kv.newk { background: var(--accent-soft); }
+  .dictbox.seen { border-color: var(--warn); background: var(--warn-soft); }
+  .dictbox.hit { border-color: var(--ok); background: var(--ok-soft); }
+  .dictbox.miss { border-color: var(--bad); background: var(--bad-soft); }
+  .lk { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; gap: 10px; align-items: center; width: 100%; max-width: 860px; }
+  .lk .col { display: grid; gap: 4px; }
+  .lk .arrow { text-align: center; }
+  .exprs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .exprs .btn { font-family: var(--mono); font-size: .82rem; padding: 4px 10px; }
+  .exprs .btn.act { border-style: dashed; }
+  .exprs .lbl { font-size: .8rem; color: var(--muted); align-self: center; margin-right: 4px; }
+  .res-line { font: 600 14px var(--mono); text-align: center; margin-top: 4px; }
+  .prop-ctrl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .prop-ctrl input[type="text"] { width: 90px; font-family: var(--mono); }
+  .prop-ctrl label { font-size: .88rem; display: flex; gap: 6px; align-items: center; }
+  .chip { display: inline-block; font: 600 12px var(--mono); padding: 2px 8px; border-radius: 99px; border: 1px solid var(--accent); background: var(--accent-soft); }
+  .frame { border: 2px solid var(--border); border-radius: 10px; padding: 6px 10px; margin-bottom: 6px; background: var(--surface); font: 13px var(--mono); }
+  .frame.on { border-color: var(--accent); background: var(--accent-soft); }
+  @media (max-width: 720px) { .two { grid-template-columns: 1fr; } .lk { grid-template-columns: 1fr; } .lk .arrow { transform: rotate(90deg); } }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ============================ ЗАЧЕМ ============================ -->
+<section data-tab="why" data-title="Зачем">
+  <h2>Что ты получишь после этого урока</h2>
+  <p>ООП ты уже знаешь по Java: классы, объекты, инкапсуляция, <code>toString</code>, <code>equals</code> и <code>hashCode</code>. В Python всё это есть, но устроено проще и прозрачнее: объект — это по сути словарь атрибутов плюс ссылка на класс. Когда ты увидишь, как Python ищет атрибут, станут понятны и ловушки (общий список на уровне класса), и то, что делает Django, когда ты пишешь <code>class Doctor(models.Model)</code>.</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="mt0">Сможешь</h3>
+      <ul>
+        <li>писать классы с <code>__init__</code>, методами, <code>@classmethod</code> и <code>@staticmethod</code>;</li>
+        <li>отличать атрибуты класса от атрибутов экземпляра и объяснить, почему <code>obj.m()</code> — это <code>Class.m(obj)</code>;</li>
+        <li>делать объекты, которые печатаются, сравниваются, сортируются, кладутся в <code>set</code> и поддерживают <code>len</code>, <code>in</code>, <code>for</code>;</li>
+        <li>прятать проверку значения за <code>@property</code>, не меняя код, который этот атрибут использует.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="mt0">Сдашь</h3>
+      <ul>
+        <li>12 задач ACMP на моделирование и геометрию, решённых через свои классы (<code>Point</code>, <code>Clock</code>, <code>Date</code>…), минимум 9;</li>
+        <li>мини-проект: классы <code>TimeSlot</code> и <code>Doctor</code> с магическими методами и валидацией.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout diploma">
+    <span class="ct">Где это в дипломе</span>
+    <p>Все 13 сущностей из раздела 7 ТЗ (<code>Doctor</code>, <code>Appointment</code>, <code>Referral</code>…) — это Python-классы, модели Django. Их <code>__str__</code> показывается в Django admin (F17), <code>@property</code> удобно делать для вычисляемых полей вроде «направление истекло?» (F10), а проверку пересечения <code>overlaps()</code> из сегодняшнего проекта в базе потом сделает exclusion constraint из алгоритма 4.2. У сущности <code>Doctor</code> в ТЗ есть поле «длительность приёма (мин)» — ровно его ты сегодня защитишь валидацией.</p>
+  </div>
+
+  <h3>Как проходить урок</h3>
+  <ol>
+    <li><b>Визуально</b>: начни с поиска атрибута — понажимай все кнопки, особенно <code>d1.tags.append</code>.</li>
+    <li><b>Теория</b>: каждый пример перепиши руками и запусти. Сравнивай с тем, как это было в Java.</li>
+    <li><b>Практика</b>: в каждой задаче сначала заведи класс (<code>Point</code>, <code>Clock</code>…), а уже потом пиши решение через его методы. Да, для задачи на 10 строк это избыточно, но цель — набить руку.</li>
+    <li><b>Проект</b>: классы пиши по одному методу, после каждого — <code>assert</code> из критериев.</li>
+  </ol>
+</section>
+
+<!-- ============================ ВИЗУАЛЬНО ============================ -->
+<section data-tab="viz" data-title="Визуально">
+  <h2>Объект и класс в памяти: где ищется атрибут</h2>
+  <p>У каждого объекта есть свой словарь атрибутов <code>__dict__</code>. Когда ты пишешь <code>d1.clinic</code>, Python ищет имя сначала в <code>d1.__dict__</code>, потом в словаре класса <code>Doctor.__dict__</code>, потом в базовом классе <code>object</code>. Присваивание <code>d1.x = ...</code> же всегда пишет в словарь <b>самого объекта</b>.</p>
+  <div class="viz">
+    <div class="viz-title">d1 = Doctor("Иванов"), d2 = Doctor("Петрова")</div>
+    <div class="viz-sub">Сначала нажимай выражения для чтения, потом выполняй действия и читай снова. Жёлтым — где искали и не нашли, зелёным — где нашли.</div>
+    <div class="exprs" id="lk-read"><span class="lbl">прочитать:</span></div>
+    <div class="exprs" id="lk-act"><span class="lbl">выполнить:</span></div>
+    <div class="viz-stage" id="lk-stage"></div>
+    <div class="res-line" id="lk-res"></div>
+    <div class="viz-note" id="lk-note"></div>
+  </div>
+
+  <h2>Вызов метода: obj.m() — это Class.m(obj)</h2>
+  <p>В Java <code>this</code> передаётся неявно. В Python он тоже передаётся «сам», но виден явно: это первый параметр <code>self</code>. Посмотри, как <code>a.overlaps(b)</code> превращается в обычный вызов функции.</p>
+  <div id="viz-call"></div>
+
+  <h2>Что делает @property</h2>
+  <div class="viz">
+    <div class="viz-title">d.duration = значение</div>
+    <div class="viz-sub">Снаружи <code>duration</code> выглядит как обычный атрибут, но каждое присваивание проходит через метод-сеттер с проверкой: целое от 5 до 120 и кратное 5. Выключи галочку, чтобы увидеть, что было бы с обычным атрибутом.</div>
+    <div class="prop-ctrl">
+      <input type="text" id="pr-val" value="30" aria-label="значение">
+      <button class="btn primary" id="pr-set">d.duration = …</button>
+      <button class="btn" id="pr-get">print(d.duration)</button>
+      <button class="btn" id="pr-ro">d.slots_per_hour = 5</button>
+      <label><input type="checkbox" id="pr-on" checked> duration — это @property</label>
+    </div>
+    <div class="flow" id="pr-flow"></div>
+    <div class="res-line" id="pr-state"></div>
+    <div class="viz-note" id="pr-note"></div>
+  </div>
+
+  <h2>sorted() для своих объектов: кто вызывает __lt__</h2>
+  <p><code>sorted</code> ничего не знает про слоты. Он умеет только спрашивать «<code>a &lt; b</code>?», а Python превращает этот вопрос в вызов <code>a.__lt__(b)</code>. Ниже упрощённая сортировка вставками; Timsort на маленьких списках работает очень похоже.</p>
+  <div id="viz-sort"></div>
+</section>
+
+<!-- ============================ ТЕОРИЯ ============================ -->
+<section data-tab="theory" data-title="Теория">
+  <h2 id="t1">1. class, __init__, self</h2>
+  <p><code>__init__</code> — это не конструктор в смысле Java (объект к этому моменту уже создан), а <b>инициализатор</b>: он заполняет атрибуты. <code>self</code> — ссылка на сам объект, как <code>this</code>, только объявляется явно первым параметром каждого метода. Объект создаётся вызовом класса, без <code>new</code>.</p>
+<pre data-run>
+class Doctor:
+    def __init__(self, name, specialty, duration=20):
+        self.name = name              # атрибуты создаются присваиванием
+        self.specialty = specialty
+        self.duration = duration
+
+    def describe(self):
+        return f"{self.name} ({self.specialty}), приём {self.duration} мин"
+
+d = Doctor("Петрова А. С.", "терапевт")
+k = Doctor("Ким Л.", "лор", 15)
+print(d.describe())
+print(k.name, k.duration)
+print(type(d).__name__, isinstance(d, Doctor))
+print(d.__dict__)                     # объект — это словарь атрибутов
+d.room = "204"                        # атрибут можно добавить «на лету»...
+print(d.__dict__)                     # ...поэтому опечатка d.durtion = 5 не вызовет ошибку
+</pre>
+  <div class="compare">
+    <div><div class="lbl">Java</div>
+<pre data-lang="text">public class Doctor {
+    private String name;
+    private int duration;
+    public Doctor(String name, int duration) {
+        this.name = name;
+        this.duration = duration;
+    }
+}
+Doctor d = new Doctor("Ким", 15);</pre></div>
+    <div><div class="lbl">Python</div>
+<pre>class Doctor:
+    def __init__(self, name, duration=20):
+        self.name = name
+        self.duration = duration
+
+d = Doctor("Ким", 15)</pre></div>
+  </div>
+  <div class="callout java"><span class="ct">Чего нет в Python</span>
+    <p>Нет объявления полей заранее, нет <code>private</code>/<code>public</code>, нет перегрузки конструкторов. Вместо нескольких конструкторов — значения по умолчанию и <code>@classmethod</code> (раздел 4). Если забыть <code>self</code> в параметрах метода, получишь <code>TypeError: ... takes 0 positional arguments but 1 was given</code>.</p>
+  </div>
+
+  <h2 id="t2">2. Атрибуты класса и атрибуты экземпляра</h2>
+  <p>Переменная, объявленная прямо в теле класса, — атрибут <b>класса</b>: один на всех (как <code>static</code>-поле в Java). Атрибут, созданный через <code>self.x = ...</code>, — свой у каждого объекта.</p>
+<pre data-run>
+class Doctor:
+    clinic = "City Clinic"         # атрибут КЛАССА
+    count = 0
+
+    def __init__(self, name):
+        self.name = name           # атрибут ЭКЗЕМПЛЯРА
+        Doctor.count += 1          # меняем атрибут класса явно через имя класса
+
+a, b = Doctor("Иванов"), Doctor("Петрова")
+print(a.clinic, b.clinic, Doctor.count)
+Doctor.clinic = "Medical Park"     # поменяли у класса — видят все
+print(a.clinic, b.clinic)
+a.clinic = "Своя клиника"          # присваивание через объект создаёт СВОЙ атрибут
+print(a.clinic, "|", b.clinic, "|", a.__dict__)
+</pre>
+  <h3>Ловушка: изменяемый атрибут класса</h3>
+<pre data-run>
+class BadSchedule:
+    slots = []                     # один список на ВСЕ объекты
+    def add(self, s):
+        self.slots.append(s)       # это не присваивание: меняется список класса
+
+x, y = BadSchedule(), BadSchedule()
+x.add("09:00")
+print(y.slots)                     # ['09:00'] — у y тоже!
+
+class Schedule:
+    def __init__(self):
+        self.slots = []            # свой список у каждого объекта
+    def add(self, s):
+        self.slots.append(s)
+
+x, y = Schedule(), Schedule()
+x.add("09:00")
+print(x.slots, y.slots)
+</pre>
+  <div class="callout bug"><span class="ct">Та же ошибка, что с default-аргументом</span>
+    <p>Это родственник ловушки <code>def f(items=[])</code> из PY 3: изменяемый объект создаётся один раз и становится общим. Правило: в теле класса — только константы и неизменяемые значения, а списки и словари создавай в <code>__init__</code>.</p>
+  </div>
+
+  <h2 id="t3">3. Методы и self: obj.m() == Class.m(obj)</h2>
+  <p>Метод — это обычная функция, которая лежит в словаре класса. Когда ты берёшь её через объект, Python создаёт <b>привязанный метод</b> (bound method): функцию, у которой первый аргумент уже подставлен.</p>
+<pre data-run>
+class Counter:
+    def __init__(self):
+        self.n = 0
+    def inc(self, by=1):
+        self.n += by
+        return self.n
+
+c = Counter()
+print(c.inc())                 # 1
+print(Counter.inc(c, 5))       # 6: то же самое, self передан явно
+m = c.inc                      # привязанный метод: self уже запомнен
+print(m(), m.__self__ is c)    # 7 True
+print(type(Counter.inc).__name__, type(c.inc).__name__)   # function method
+</pre>
+
+  <h2 id="t4">4. @classmethod и @staticmethod</h2>
+  <ul>
+    <li><code>@classmethod</code> получает первым аргументом <b>класс</b> (<code>cls</code>). Главное применение — альтернативные конструкторы: <code>TimeSlot.from_string("09:20-09:40")</code>, как <code>datetime.fromisoformat</code> в стандартной библиотеке.</li>
+    <li><code>@staticmethod</code> не получает ни <code>self</code>, ни <code>cls</code>: это обычная функция, которая логически относится к классу.</li>
+  </ul>
+<pre data-run>
+class TimeSlot:
+    def __init__(self, start, end):       # минуты от полуночи
+        self.start, self.end = start, end
+
+    @classmethod
+    def from_string(cls, s):              # cls — это сам класс TimeSlot
+        a, b = s.split("-")
+        return cls(cls.to_minutes(a), cls.to_minutes(b))
+
+    @staticmethod
+    def to_minutes(t):                    # ни self, ни cls не нужны
+        h, m = t.split(":")
+        return int(h) * 60 + int(m)
+
+s = TimeSlot.from_string("09:20-09:40")
+print(s.start, s.end, TimeSlot.to_minutes("10:00"))
+</pre>
+  <div class="callout java"><span class="ct">Как это было в Java</span>
+    <p><code>static</code>-метод в Java — это <code>@staticmethod</code> в Python. А «статическая фабрика» <code>LocalDate.parse(...)</code> лучше ложится на <code>@classmethod</code>: он получает <code>cls</code>, поэтому при наследовании (PY 5) создаст объект нужного подкласса.</p>
+  </div>
+
+  <h2 id="t5">5. __str__ и __repr__ — это toString</h2>
+  <p>Методы с двойными подчёркиваниями (dunder, «магические») Python вызывает сам в определённых ситуациях. Без них объект печатается как <code>&lt;__main__.Doctor object at 0x...&gt;</code>.</p>
+  <ul>
+    <li><code>__str__</code> — «для человека»: вызывается в <code>print(obj)</code>, <code>str(obj)</code>, <code>f"{obj}"</code>;</li>
+    <li><code>__repr__</code> — «для программиста»: однозначное представление, по возможности как код создания объекта. Его показывают отладчик, консоль и <b>списки</b>.</li>
+  </ul>
+<pre data-run>
+class Doctor:
+    def __init__(self, name, specialty):
+        self.name, self.specialty = name, specialty
+    def __repr__(self):
+        return f"Doctor({self.name!r}, {self.specialty!r})"
+    def __str__(self):
+        return f"{self.name}, {self.specialty}"
+
+d = Doctor("Ким Л.", "лор")
+print(d)                  # __str__
+print(repr(d))            # __repr__
+print([d])                # внутри списка — __repr__!
+print(f"{d} | {d!r}")
+</pre>
+  <div class="callout tip"><span class="ct">Если пишешь только один</span>
+    <p>Пиши <code>__repr__</code>: если <code>__str__</code> нет, Python использует <code>__repr__</code> и для <code>print</code>. В Django-моделях, наоборот, обязательно пишут <code>__str__</code>: его показывает админка.</p>
+  </div>
+
+  <h2 id="t6">6. __eq__ и __hash__ — это equals и hashCode</h2>
+  <p>По умолчанию <code>==</code> для объектов сравнивает «тот же ли это объект» (как <code>==</code> для ссылок в Java). Чтобы сравнивать по значению, нужен <code>__eq__</code>. И как в Java: <b>равные объекты обязаны иметь равные хеши</b>, иначе <code>set</code> и <code>dict</code> работают неправильно.</p>
+<pre data-run>
+class Slot:
+    def __init__(self, start, end):
+        self.start, self.end = start, end
+
+a, b = Slot(540, 560), Slot(540, 560)
+print(a == b, a is b)        # False False: по умолчанию == это is
+
+class Slot:
+    def __init__(self, start, end):
+        self.start, self.end = start, end
+    def __eq__(self, other):
+        if not isinstance(other, Slot):
+            return NotImplemented          # «не умею сравнивать с этим типом»
+        return (self.start, self.end) == (other.start, other.end)
+    def __hash__(self):
+        return hash((self.start, self.end))   # хеш от тех же полей, что в __eq__
+
+a, b = Slot(540, 560), Slot(540, 560)
+print(a == b, a is b, len({a, b}))           # True False 1
+print(Slot(540, 560) in [Slot(1, 2), a])     # in для списка использует ==
+print(a == "09:00")                          # False, а не ошибка — благодаря NotImplemented
+
+class OnlyEq:
+    def __eq__(self, other):
+        return True
+try:
+    {OnlyEq()}
+except TypeError as e:
+    print("TypeError:", e)                   # __eq__ без __hash__ делает объект нехешируемым
+</pre>
+  <div class="callout bug"><span class="ct">Хеш и изменяемость</span>
+    <p>Если объект лежит в <code>set</code>, а ты поменял поле, от которого зависит хеш, объект «потеряется»: <code>in</code> будет искать его не в той корзине. Поэтому хешируемыми делают только объекты, которые после создания не меняются (как <code>TimeSlot</code> в проекте). В PY 5 это сделает за тебя <code>@dataclass(frozen=True)</code>.</p>
+  </div>
+
+  <h2 id="t7">7. __lt__ и сортировка объектов</h2>
+  <p>Чтобы работали <code>sorted</code>, <code>min</code>, <code>max</code> и <code>&lt;</code>, достаточно определить <code>__lt__</code>. Декоратор <code>functools.total_ordering</code> достроит <code>&lt;=</code>, <code>&gt;</code> и <code>&gt;=</code> из <code>__eq__</code> и <code>__lt__</code>.</p>
+<pre data-run>
+from functools import total_ordering
+
+@total_ordering
+class Slot:
+    def __init__(self, start, end):
+        self.start, self.end = start, end
+    def __eq__(self, other):
+        return (self.start, self.end) == (other.start, other.end)
+    def __lt__(self, other):
+        return (self.start, self.end) &lt; (other.start, other.end)   # сравнение кортежей
+    def __repr__(self):
+        return f"Slot({self.start}, {self.end})"
+
+slots = [Slot(600, 620), Slot(540, 560), Slot(540, 550)]
+print(sorted(slots))
+print(min(slots), Slot(1, 2) &gt;= Slot(1, 2))              # &gt;= достроил total_ordering
+print(sorted(slots, key=lambda s: s.end - s.start))     # другой порядок — через key
+</pre>
+  <div class="callout java"><span class="ct">Как это было в Java</span>
+    <p><code>__lt__</code> — это <code>Comparable.compareTo</code>, «естественный порядок» объекта. А <code>key=</code> — это <code>Comparator</code>: другой порядок, не трогая класс. Правило то же: естественный порядок один, для остальных — <code>key</code>.</p>
+  </div>
+
+  <h2 id="t8">8. len, in, for и операторы для своих объектов</h2>
+  <p>Почти любой синтаксис Python — это вызов магического метода. Определи его, и твой объект начнёт вести себя как встроенный тип.</p>
+  <table>
+    <tr><th>Пишешь</th><th>Python вызывает</th><th>Java</th></tr>
+    <tr><td><code>len(x)</code></td><td><code>x.__len__()</code></td><td><code>size()</code></td></tr>
+    <tr><td><code>v in x</code></td><td><code>x.__contains__(v)</code></td><td><code>contains(v)</code></td></tr>
+    <tr><td><code>for v in x</code></td><td><code>x.__iter__()</code></td><td><code>Iterable.iterator()</code></td></tr>
+    <tr><td><code>x[i]</code></td><td><code>x.__getitem__(i)</code></td><td><code>get(i)</code></td></tr>
+    <tr><td><code>a + b</code>, <code>a - b</code></td><td><code>a.__add__(b)</code>, <code>a.__sub__(b)</code></td><td>перегрузки операторов нет</td></tr>
+    <tr><td><code>if x:</code></td><td><code>x.__bool__()</code>, иначе <code>len(x) != 0</code></td><td>—</td></tr>
+  </table>
+<pre data-run>
+class DaySchedule:
+    def __init__(self, doctor, times):
+        self.doctor = doctor
+        self._times = sorted(times)
+    def __len__(self):
+        return len(self._times)
+    def __contains__(self, t):
+        return t in self._times
+    def __iter__(self):
+        yield from self._times          # генератор из PY 3
+    def __getitem__(self, i):
+        return self._times[i]
+
+day = DaySchedule("Ким Л.", ["10:00", "09:00", "09:20"])
+print(len(day), "09:20" in day, "13:00" in day)
+for t in day:
+    print(t, end=" ")
+print()
+print(day[0], day[-1], bool(DaySchedule("Ли", [])))   # пустой — ложь, благодаря __len__
+
+class Point:
+    def __init__(self, x, y):
+        self.x, self.y = x, y
+    def __add__(self, other):
+        return Point(self.x + other.x, self.y + other.y)
+    def __sub__(self, other):
+        return Point(self.x - other.x, self.y - other.y)
+    def __abs__(self):
+        return (self.x ** 2 + self.y ** 2) ** 0.5
+    def __repr__(self):
+        return f"Point({self.x}, {self.y})"
+
+a, b = Point(1, 1), Point(4, 5)
+print(b - a, a + b, abs(b - a))
+</pre>
+
+  <h2 id="t9">9. Инкапсуляция: _x и __x</h2>
+  <p>В Python нет <code>private</code>. Есть соглашения:</p>
+  <ul>
+    <li><code>_phone</code> — «внутреннее, снаружи не трогай». Технически доступно, но линтер и PyCharm предупредят;</li>
+    <li><code>__iin</code> — <b>name mangling</b>: внутри класса имя переименовывается в <code>_Patient__iin</code>. Это защита от случайного совпадения имён в подклассах, а не от доступа.</li>
+  </ul>
+<pre data-run>
+class Patient:
+    def __init__(self, name, iin):
+        self.name = name
+        self._phone = None              # соглашение: внутренний атрибут
+        self.__iin = iin                # превратится в _Patient__iin
+
+    def masked_iin(self):               # ТЗ: «ИИН маскируется в интерфейсе»
+        return self.__iin[:4] + "*" * 6 + self.__iin[-2:]
+
+p = Patient("Ахметова Д. Б.", "990101300123")
+print(p.masked_iin())
+try:
+    print(p.__iin)
+except AttributeError as e:
+    print("AttributeError:", e)
+print(list(p.__dict__))                 # видно, во что переименовалось
+print(p._Patient__iin)                  # «приватное» всё равно достаётся
+</pre>
+  <div class="callout java"><span class="ct">«Мы все тут взрослые»</span>
+    <p>В Java <code>private</code> проверяет компилятор. В Python инкапсуляция держится на договорённости: одно подчёркивание значит «это деталь реализации, может поменяться». На практике <code>__x</code> используют редко, а <code>_x</code> — постоянно, вместе с <code>@property</code>.</p>
+  </div>
+
+  <h2 id="t10">10. @property: геттер и сеттер без getX()/setX()</h2>
+  <p>В Java принято сразу писать <code>private int duration</code> и пару <code>getDuration()</code>/<code>setDuration()</code> «на всякий случай». В Python начинают с обычного атрибута. Когда понадобилась проверка, атрибут превращают в <code>@property</code>, и <b>код, который его использует, не меняется</b>: там как было <code>d.duration = 30</code>, так и осталось.</p>
+<pre data-run>
+class Doctor:
+    def __init__(self, name, duration=20):
+        self.name = name
+        self.duration = duration          # уже через сеттер: проверка работает и здесь
+
+    @property
+    def duration(self):                   # геттер: d.duration
+        return self._duration
+
+    @duration.setter
+    def duration(self, value):            # сеттер: d.duration = 30
+        if not isinstance(value, int) or not 5 &lt;= value &lt;= 120:
+            raise ValueError(f"длительность — целое от 5 до 120, получено {value!r}")
+        if value % 5 != 0:
+            raise ValueError(f"длительность должна быть кратна 5, получено {value}")
+        self._duration = value            # настоящее значение хранится под другим именем
+
+    @property
+    def slots_per_hour(self):             # вычисляемое свойство без сеттера — только чтение
+        return 60 // self._duration
+
+d = Doctor("Петрова А. С.")
+print(d.duration, d.slots_per_hour)
+d.duration = 30
+print(d.duration, d.slots_per_hour, d.__dict__)
+for bad in (7, 0, "20"):
+    try:
+        d.duration = bad
+    except ValueError as e:
+        print("ValueError:", e)
+try:
+    d.slots_per_hour = 5
+except AttributeError as e:
+    print("AttributeError:", e)
+</pre>
+  <div class="compare">
+    <div><div class="lbl">Java</div>
+<pre data-lang="text">private int duration;
+public int getDuration() { return duration; }
+public void setDuration(int v) {
+    if (v &lt; 5 || v &gt; 120) throw new IllegalArgumentException();
+    duration = v;
+}
+d.setDuration(30);</pre></div>
+    <div><div class="lbl">Python</div>
+<pre>@property
+def duration(self):
+    return self._duration
+
+@duration.setter
+def duration(self, v):
+    ...проверка...
+    self._duration = v
+
+d.duration = 30</pre></div>
+  </div>
+  <div class="callout bug"><span class="ct">Бесконечная рекурсия</span>
+    <p>Внутри сеттера пиши <code>self._duration = value</code>, а не <code>self.duration = value</code>. Второе снова вызовет сеттер, тот снова себя, и так до <code>RecursionError</code>.</p>
+  </div>
+
+  <h2 id="t11">11. Геометрия в целых числах: точка как вектор</h2>
+  <p><b>Зачем:</b> в задачах на плоскости координаты почти всегда целые. Пока ты складываешь, вычитаешь и умножаешь, ответ точный. Стоит взять корень или поделить, и появляется <code>float</code> с ошибкой в последних знаках. Тогда «точка на границе круга» вдруг оказывается «чуть снаружи».</p>
+<pre data-run>
+import math
+
+print(0.1 + 0.2 == 0.3)            # False: float хранит числа приблизительно
+print(0.1 + 0.2)                   # 0.30000000000000004
+print(math.sqrt(2) ** 2 == 2)      # False
+print(3 * 3 + 4 * 4 == 5 * 5)      # True: в целых числах ошибок нет
+</pre>
+  <p>Правило: <b>сравнивай квадраты</b>. Вместо «расстояние ≤ R» пиши «квадрат расстояния ≤ R²». Обе части целые, корень не нужен.</p>
+
+  <h3>Вектор и три операции</h3>
+  <p>Точку удобно считать вектором из начала координат. Разность двух точек <code>b - a</code> — это стрелка из <code>a</code> в <code>b</code>. С векторами нужны всего три операции, и все они дают целые числа:</p>
+  <table>
+    <tr><th>Операция</th><th>Формула</th><th>Что говорит</th></tr>
+    <tr><td>квадрат длины</td><td><code>x·x + y·y</code></td><td>расстояние без корня</td></tr>
+    <tr><td>скалярное <code>dot</code></td><td><code>x1·x2 + y1·y2</code></td><td>0 — векторы перпендикулярны; больше 0 — угол острый; меньше 0 — тупой</td></tr>
+    <tr><td>векторное <code>cross</code></td><td><code>x1·y2 − y1·x2</code></td><td>знак — куда поворот (влево +, вправо −, 0 — на одной прямой); модуль — удвоенная площадь треугольника</td></tr>
+  </table>
+<pre data-run>
+class Vec:
+    def __init__(self, x, y):
+        self.x, self.y = x, y
+    def __sub__(self, other):              # вектор из other в self
+        return Vec(self.x - other.x, self.y - other.y)
+    def __add__(self, other):
+        return Vec(self.x + other.x, self.y + other.y)
+    def len2(self):                        # квадрат длины: без sqrt
+        return self.x * self.x + self.y * self.y
+    def dot(self, other):                  # скалярное произведение
+        return self.x * other.x + self.y * other.y
+    def cross(self, other):                # векторное (псевдоскалярное)
+        return self.x * other.y - self.y * other.x
+    def __repr__(self):
+        return f"Vec({self.x}, {self.y})"
+
+# Аптеки на карте и пациент. Кто в радиусе 5?
+patient = Vec(2, 3)
+pharmacies = {"Аптека 1": Vec(6, 6), "Аптека 2": Vec(8, 3), "Аптека 3": Vec(-1, 7)}
+R = 5
+for name, p in pharmacies.items():
+    d2 = (p - patient).len2()
+    print(name, d2, "рядом" if d2 &lt;= R * R else "далеко")
+</pre>
+  <p>Аптеки 1 и 3 стоят <b>ровно</b> на расстоянии 5: квадрат 25. С корнями и float такую границу легко потерять, с целыми — нет. Знак <code>&lt;=</code> или <code>&lt;</code> решает, считается ли граница: перечитай условие.</p>
+
+  <h3>dot: прямой ли угол</h3>
+<pre data-run>
+class Vec:
+    def __init__(self, x, y):
+        self.x, self.y = x, y
+    def __sub__(self, other):
+        return Vec(self.x - other.x, self.y - other.y)
+    def dot(self, other):
+        return self.x * other.x + self.y * other.y
+    def cross(self, other):
+        return self.x * other.y - self.y * other.x
+
+def angle_kind(a, b, c):
+    """Какой угол при вершине b в треугольнике abc."""
+    d = (a - b).dot(c - b)              # два вектора ИЗ вершины b
+    if d == 0:
+        return "прямой"
+    return "острый" if d &gt; 0 else "тупой"
+
+a, b, c = Vec(0, 0), Vec(4, 0), Vec(4, 3)
+print(angle_kind(a, b, c), angle_kind(b, a, c), angle_kind(Vec(0, 0), Vec(2, 1), Vec(4, 0)))
+
+def side(a, b, p):
+    """С какой стороны от прямой a→b лежит точка p."""
+    cr = (b - a).cross(p - a)
+    if cr &gt; 0:
+        return "слева"
+    return "справа" if cr &lt; 0 else "на прямой"
+
+a, b = Vec(0, 0), Vec(4, 2)
+for p in (Vec(1, 3), Vec(3, 0), Vec(2, 1), Vec(6, 3)):
+    print(p.x, p.y, side(a, b, p))
+
+# |cross| = удвоенная площадь треугольника: всегда целое
+t1, t2, t3 = Vec(0, 0), Vec(4, 0), Vec(0, 3)
+s2 = abs((t2 - t1).cross(t3 - t1))
+print("удвоенная площадь:", s2, "площадь:", s2 / 2)
+</pre>
+  <p>Подвигай точку P и посмотри, как меняются знаки <code>cross</code> и <code>dot</code> для векторов <code>AB</code> и <code>AP</code>:</p>
+  <div class="viz" id="viz-cross">
+    <div class="viz-title">cross и dot: где точка P относительно A→B</div>
+    <div class="viz-sub">A = (−3, −2), B = (3, 1). Зелёная область — «слева» от направления A→B (cross &gt; 0), красная — «справа».</div>
+    <div class="prop-ctrl">
+      <label>P.x = <b id="cr-x-v"></b><input type="range" id="cr-x" min="-5" max="5" value="-1"></label>
+      <label>P.y = <b id="cr-y-v"></b><input type="range" id="cr-y" min="-4" max="4" value="2"></label>
+    </div>
+    <svg id="cr-svg" viewBox="0 0 330 270" style="width:100%;max-width:420px;display:block;margin:0 auto" role="img" aria-label="Векторы AB и AP на сетке"></svg>
+    <div class="res-line" id="cr-res"></div>
+    <div class="viz-note" id="cr-note"></div>
+  </div>
+  <div class="callout bug"><span class="ct">«На прямой» — ещё не «на отрезке»</span>
+    <p>Точка (6, 3) из примера лежит на прямой через (0, 0) и (4, 2), но <b>за</b> точкой (4, 2). <code>cross == 0</code> говорит только «на одной прямой». Чтобы точка была на отрезке, нужно ещё, чтобы она была между концами: например, <code>min(ax, bx) &lt;= px &lt;= max(ax, bx)</code> и так же по y. В задачах «на границе считается внутри» это частый пропущенный случай.</p>
+  </div>
+  <div class="callout tip"><span class="ct">Ещё три мелочи для задач</span>
+    <ul>
+      <li><b>Середина отрезка</b> <code>(a + b) / 2</code> бывает дробной. Если нужна только для сравнения, работай с удвоенной: <code>a + b</code>. Отражение точки x относительно c — это точка <code>2·c − x</code>: c — середина между ними.</li>
+      <li><b>НОД</b> из PY 1 работает с нулём и минусами: <code>math.gcd(12, 18) = 6</code>, <code>math.gcd(-4, 6) = 2</code>, <code>math.gcd(0, 7) = 7</code>, <code>math.gcd(0, 0) = 0</code>. Вектор <code>(dx, dy)</code>, делённый на <code>gcd(dx, dy)</code>, — самый короткий шаг с целыми координатами в том же направлении.</li>
+      <li><b>Где ещё:</b> «попал ли клик в кнопку», «пересекаются ли прямоугольники на карте», столкновения в играх. В ALG-треке эти же <code>dot</code> и <code>cross</code> дадут выпуклую оболочку.</li>
+    </ul>
+  </div>
+
+  <h2 id="t12">12. Время одним числом: минуты от полуночи и круг суток</h2>
+  <p><b>Зачем:</b> «22:40» — это два числа, и складывать их неудобно: 59 минут + 2 минуты переходят в следующий час, 23 часа + 2 часа — в следующие сутки. Перевод в <b>одно число</b> (минуты от полуночи) ты уже видел в <a href="../python/01-python-posle-java.html#theory:t13">PY 1, раздел 13</a>. Новое здесь — <b>круг суток</b>: промежуток через полночь и время «после 23:59» делает один остаток <code>% 1440</code>.</p>
+<pre data-run>
+DAY = 24 * 60                      # 1440 минут в сутках
+
+def to_min(s):                     # "22:40" -&gt; 1360
+    h, m = map(int, s.split(":"))
+    return h * 60 + m
+
+def to_str(total):                 # 1360 -&gt; "22:40"
+    h, m = divmod(total % DAY, 60)  # % DAY: 25:10 превращается в 01:10
+    return f"{h:02d}:{m:02d}"
+
+# Ночная смена медсестры: сколько она длится?
+start, end = to_min("22:40"), to_min("06:15")
+print(end - start)                 # -985: «конец раньше начала» по часам
+print((end - start) % DAY)         # 455 минут: % в Python всегда даёт неотрицательный остаток
+print(divmod((end - start) % DAY, 60))   # (7, 35) -&gt; 7 ч 35 мин
+print(to_str(start + 455))         # 06:15 — прибавили и вернулись по кругу
+print(to_str(to_min("23:59") + 1)) # 00:00
+</pre>
+<pre class="out" data-label="трассировка: как работает % DAY">
+выражение              значение   почему
+end - start            -985       06:15 «меньше» 22:40
+-985 % 1440            455        Python: остаток всегда от 0 до 1439
+1360 + 455             1815       уже больше суток
+1815 % 1440            375        375 = 6·60 + 15 → "06:15"
+</pre>
+  <div class="callout java"><span class="ct">Как это было в Java</span>
+    <p>В Java <code>-985 % 1440</code> даёт <code>-985</code>, и приходилось писать <code>((x % n) + n) % n</code>. В Python остаток берёт знак делителя, поэтому <code>x % 1440</code> сразу в диапазоне 0..1439 (вспомни визуализацию деления из PY 1).</p>
+  </div>
+  <div class="callout bug"><span class="ct">Частые ошибки</span>
+    <ul>
+      <li>Забыть, что промежуток может перейти через полночь: если конец «раньше» начала, это не ошибка ввода, а следующие сутки.</li>
+      <li>Печатать <code>f"{h}:{m}"</code> вместо <code>f"{h:02d}:{m:02d}"</code>: получится <code>6:5</code>, а не <code>06:05</code>.</li>
+      <li>Путать «включая конец» и «не включая». Слоты в проекте — полуинтервалы <code>[start, end)</code>; в задаче может быть иначе.</li>
+    </ul>
+  </div>
+
+  <h3>Тот же приём для дней: префиксные суммы</h3>
+  <p>Даты, дни недели, рабочие часы — та же идея: превратить «составной» момент в одно число «сколько единиц прошло от начала». Если единицы разной длины (в месяцах разное число дней, в днях разное число рабочих часов), заранее посчитай <b>префиксные суммы</b>: сколько набежало до начала каждого периода.</p>
+<pre data-run>
+# Часы работы кабинета по дням недели (пн..вс)
+hours = [8, 8, 8, 8, 6, 4, 0]
+
+# Сколько рабочих часов прошло к началу четверга (индекс 3)?
+print(sum(hours[:3]))              # 24: пн + вт + ср
+
+# Префиксные суммы: before[i] = сумма всех дней ДО i-го
+before = [0]
+for h in hours:
+    before.append(before[-1] + h)
+print(before)                      # [0, 8, 16, 24, 32, 38, 42, 42]
+
+# «Момент недели» одним числом: (день, час с начала смены)
+def moment(day, hour):
+    return before[day] + hour
+
+print(moment(4, 2) - moment(1, 5))   # от вт 5-го часа до пт 2-го часа: 21 рабочий час
+</pre>
+  <p>Когда моменты — числа, разность двух моментов — это просто вычитание. Для настоящих календарных дат в Python есть модуль <code>datetime</code> (он подробно в <a href="06-isklyucheniya-fayly-moduli.html#theory:t12">PY 6, раздел 12</a>). Но в задачах ACMP полезно уметь перевод руками: так ты понимаешь, что делает библиотека, и не зависишь от её ограничений.</p>
+  <div class="callout tip"><span class="ct">Где ещё</span>
+    <p>Слоты врача в проекте (минуты от полуночи), «сколько дней до конца направления», номер недели в году, время прибытия поезда. В PostgreSQL то же самое: момент хранится одним числом, а «дд.мм.гггг чч:мм» — только для показа.</p>
+  </div>
+
+  <h2 id="t13">13. Моделирование: объект-состояние и шаг</h2>
+  <p><b>Зачем:</b> много задач звучат как «что будет, если повторять действие»: часы тикают, игроки ходят по очереди, люди выбывают из круга. Формулу искать не обязательно: можно честно <b>прожить</b> процесс шаг за шагом. Класс здесь очень к месту: поля — это состояние, метод <code>step()</code> — правила одного шага.</p>
+  <p>Рецепт из четырёх вопросов:</p>
+  <ol>
+    <li><b>Что меняется?</b> Это поля объекта (температура, время, счёт игроков).</li>
+    <li><b>Что происходит за один шаг?</b> Это метод <code>step()</code> / <code>tick()</code>. Порядок действий внутри шага бери строго из условия.</li>
+    <li><b>Когда остановиться?</b> Это условие <code>while</code>.</li>
+    <li><b>Точно ли остановится?</b> Если за шаг состояние не приближается к цели, цикл вечный. Этот случай нужно поймать до цикла.</li>
+  </ol>
+<pre data-run>
+class Thermostat:
+    """Обогреватель в кабинете: греет на 3° в минуту, пока холодно, иначе комната остывает на 1°."""
+    def __init__(self, temp, target):
+        self.temp = temp
+        self.target = target
+        self.minute = 0
+
+    def step(self):                    # ОДИН шаг времени: все правила здесь
+        if self.temp &lt; self.target:
+            self.temp += 3
+        else:
+            self.temp -= 1
+        self.minute += 1
+
+    @property
+    def comfortable(self):             # условие, которое проверяем после шага
+        return abs(self.temp - self.target) &lt;= 1
+
+    def __repr__(self):
+        return f"мин {self.minute}: {self.temp}°"
+
+t = Thermostat(temp=14, target=20)
+print(t)
+while t.minute &lt; 6:                   # условие остановки
+    t.step()
+    print(t, "комфортно" if t.comfortable else "")
+</pre>
+  <p>Посмотри то же по шагам. Обрати внимание: решение «греть или остывать» принимается по температуре <b>до</b> шага.</p>
+  <div id="viz-thermo"></div>
+  <div class="callout bug"><span class="ct">Вечный цикл и порядок действий</span>
+    <p>Две ошибки в моделировании встречаются чаще всех. Первая — <b>порядок внутри шага</b>: «ударил, проверил, восстановился» и «ударил, восстановился, проверил» дают разные ответы. Перепиши шаг из условия по пунктам и только потом код. Вторая — <b>цикл, который не кончается</b>: если за шаг цель не становится ближе (воду наливают медленнее, чем она утекает), <code>while</code> будет крутиться вечно. Пока отлаживаешь, ставь страховку <code>if steps &gt; 10**6: break</code> и печатай состояние.</p>
+  </div>
+
+  <h3>Чей ход: i % 2</h3>
+  <p>Когда участники действуют по очереди, номер хода <code>i</code> сам говорит, чья очередь: <code>i % 2</code> — для двоих, <code>i % k</code> — для k участников.</p>
+
+  <h3>deque: снимать с обоих концов быстро</h3>
+  <p><code>list.pop(0)</code> сдвигает все остальные элементы, это O(n). На 10⁴ элементах в цикле получится 10⁸ сдвигов. У <code>collections.deque</code> (двусторонняя очередь, как <code>ArrayDeque</code> в Java) добавить и снять с <b>любого</b> конца стоит O(1).</p>
+<pre data-run>
+from collections import deque
+
+q = deque(["Алия", "Берик", "Вера", "Гани", "Дана"])
+q.append("Ерлан")          # в конец        — O(1)
+q.appendleft("Срочный")    # в начало       — O(1), у list это O(n)
+print(q.popleft(), q.pop(), q[0], q[-1], len(q))   # снять с начала и с конца — O(1)
+
+# Две медсестры по очереди берут пациента из начала очереди
+nurses = ["Медсестра 1", "Медсестра 2"]
+taken = {n: [] for n in nurses}
+i = 0
+while q:                   # пустой deque — ложь, как пустой список
+    who = nurses[i % 2]    # чётный ход — первая, нечётный — вторая
+    taken[who].append(q.popleft())
+    i += 1
+print(taken)
+
+# Палиндром через deque: сравниваем края и снимаем их
+def is_pal(word):
+    d = deque(word)
+    while len(d) &gt; 1:
+        if d.popleft() != d.pop():
+            return False
+    return True
+print(is_pal("потоп"), is_pal("поток"))
+</pre>
+
+  <h3>Круг: индекс по модулю и удаление из списка</h3>
+  <p>«По кругу» значит: после последнего снова первый. Это тот же остаток, что и у часов: <code>(idx + 1) % len(a)</code> — подробно с визуализацией в <a href="../python/02-stroki-i-kollekcii.html#theory:t14">PY 2, раздел 14</a>. Новое здесь — круг, который <b>меняется</b>: если кто-то уходит, <code>pop(idx)</code> сдвигает всех правее на одну позицию влево, и длина круга уменьшается.</p>
+<pre data-run>
+doctors = ["Ким", "Ли", "Ахметова", "Петров"]
+
+# Пациенты распределяются по кругу: 0, 1, 2, 3, 0, 1, ...
+for p in range(6):
+    print(p, "→", doctors[p % len(doctors)])
+
+# Идём по кругу индексом: после последнего — снова первый
+idx = 3
+idx = (idx + 1) % len(doctors)
+print(idx, doctors[idx])           # 0 Ким
+
+# pop(i) сдвигает всех правее на одну позицию влево
+idx = 1
+gone = doctors.pop(idx)            # «Ли» ушёл в отпуск
+print(gone, doctors, doctors[idx]) # на месте 1 теперь «Ахметова»: индекс сдвигать НЕ нужно
+idx = len(doctors) - 1
+doctors.pop(idx)                   # убрали последнего
+idx = idx % len(doctors)           # индекс «упал» за край — возвращаем на круг
+print(doctors, idx, doctors[idx])
+</pre>
+  <div class="callout tip"><span class="ct">Где ещё</span>
+    <p>Распределение нагрузки по серверам по кругу (round-robin), очередь задач Celery (BE 13), ротация дежурств врачей, кольцевые буферы логов. «Чей ход» и «по кругу» — один и тот же <code>%</code>.</p>
+  </div>
+
+  <h2 id="t14">14. Как это выглядит в Django</h2>
+  <p>Этот код не запускается здесь (нужен Django), но в нём ты уже узнаешь всё из урока: класс, атрибуты класса, вложенный класс <code>Meta</code>, <code>__str__</code> и <code>@property</code>. Поля модели — атрибуты <b>класса</b>, из которых Django строит таблицу, а у объектов-строк таблицы появляются атрибуты экземпляра с конкретными значениями.</p>
+<pre data-label="appointments/models.py (будет в BE-треке)">
+from django.db import models
+from django.utils import timezone
+
+
+class Referral(models.Model):
+    class Status(models.TextChoices):
+        ISSUED = "issued", "Выписано"
+        USED = "used", "Использовано"
+        CLOSED = "closed", "Закрыто"
+        EXPIRED = "expired", "Истекло"
+        CANCELLED = "cancelled", "Отменено"
+
+    patient = models.ForeignKey("PatientProfile", on_delete=models.CASCADE, related_name="referrals")
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.ISSUED)
+    expires_at = models.DateTimeField()
+
+    class Meta:
+        ordering = ["-expires_at"]
+
+    def __str__(self):
+        return f"Направление #{self.pk} ({self.get_status_display()})"
+
+    @property
+    def is_expired(self):
+        return timezone.now() &gt; self.expires_at
+</pre>
+  <div class="callout lecture"><span class="ct">Связь с лекциями</span>
+    <p>В Web2 ты описывал схемы в Mongoose/Sequelize как объекты JS. Django-модель — то же самое, но классом: одно описание даёт и таблицу в PostgreSQL, и Python-объекты для работы с ней. Статусы направления — из алгоритма 4.3 ТЗ.</p>
+  </div>
+
+  <h2>Песочница</h2>
+  <p>Добавь в <code>Point</code> метод <code>__eq__</code> и проверь, что <code>Point(1, 2) == Point(1, 2)</code>. Потом попробуй положить две такие точки в <code>set</code> — что пойдёт не так и как это исправить?</p>
+  <div class="sandbox">
+    <textarea class="code-edit">
+class Point:
+    def __init__(self, x, y):
+        self.x, self.y = x, y
+
+    def __repr__(self):
+        return f"Point({self.x}, {self.y})"
+
+a, b = Point(1, 2), Point(1, 2)
+print(a, b, a == b)
+    </textarea>
+  </div>
+</section>
+
+<!-- ============================ ПРАКТИКА ============================ -->
+<section data-tab="practice" data-title="Практика">
+  <h2>Задачи ACMP</h2>
+  <p>Правило урока: <b>сначала класс, потом решение</b>. В каждой задаче заведи маленький класс с <code>__init__</code>, <code>__repr__</code> и нужными методами, а основной код пусть читается почти как условие задачи. Код — в <code>practice/py-04/acmp_NNNN.py</code>.</p>
+  <div class="callout warn"><span class="ct">Правило</span>
+    <p>15 минут сам → первая подсказка → ещё 10 минут → вопрос ИИ <b>о подходе</b>. В геометрии почти всегда можно обойтись целыми числами: сравнивай <b>квадраты</b> расстояний и удвоенные площади, а не корни и дроби.</p>
+  </div>
+
+  <h3>Перед задачами</h3>
+  <p>Каждая задача опирается на раздел теории. Если застрял, сначала перечитай раздел и запусти его пример, потом открывай подсказку.</p>
+  <table>
+    <tr><th>Группа задач</th><th>Что перечитать</th><th>Главный приём</th></tr>
+    <tr><td>Геометрия: 26, 28, 182, 440, 102, 319</td><td><a href="#theory:t8">8</a> (операторы <code>+</code>, <code>-</code>, <code>in</code>), <a href="#theory:t11">11</a> (вектор, dot, cross)</td><td>всё в целых числах: квадраты расстояний, знак <code>cross</code>, <code>dot == 0</code></td></tr>
+    <tr><td>Время и даты: 253, 30, 490</td><td><a href="#theory:t4">4</a> (<code>from_string</code>), <a href="#theory:t5">5</a> (<code>__str__</code>), <a href="#theory:t6">раздел 6</a> (<code>__eq__</code>), <a href="#theory:t12">раздел 12</a>, <a href="#theory:t13">13</a></td><td>момент — одно число; шаг по кругу через <code>%</code></td></tr>
+    <tr><td>Симуляции: 94, 98, 118</td><td><a href="#theory:t10">раздел 10</a> (<code>@property</code>), <a href="#theory:t13">13</a></td><td>состояние + <code>step()</code>, проверка «закончится ли», <code>deque</code>, индекс по кругу</td></tr>
+  </table>
+
+  <h3>Геометрия: класс Point</h3>
+  <div class="tasks">
+    <div class="task" data-id="acmp-26">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=26" target="_blank" rel="noopener">ACMP 26 · Две окружности</a>
+      <span class="task-meta"><span class="lvl easy">17%</span></span>
+      <p>Есть ли у двух окружностей хотя бы одна общая точка?</p>
+      <p><a class="theory-link" href="#theory:t11">Теория: раздел 11</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Заведи <code>Circle(x, y, r)</code> с методом <code>has_common_point(other)</code>. Нарисуй случаи: далеко друг от друга, касаются снаружи, пересекаются, одна внутри другой, совпадают. Какие из них дают «YES»?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Пусть d — расстояние между центрами. Общая точка есть, когда <code>|r1 − r2| ≤ d ≤ r1 + r2</code>. Возведи всё в квадрат и сравнивай целые числа, тогда <code>sqrt</code> и погрешность не нужны.</div></details>
+    </div>
+    <div class="task" data-id="acmp-28">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=28" target="_blank" rel="noopener">ACMP 28 · Симметрия</a>
+      <span class="task-meta"><span class="lvl easy">19%</span></span>
+      <p>Отразить точку A относительно прямой, параллельной одной из осей.</p>
+      <p><a class="theory-link" href="#theory:t11">Теория: раздел 11 (середина и отражение)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Нарисуй пример 1 на клетчатой бумаге: прямая x = 0 и точка (10, 10). Какая координата точки при отражении не изменилась? Где лежит середина отрезка между точкой и её отражением?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Класс <code>Point</code> и метод <code>reflect(line)</code> или функция <code>reflect(a, p1, p2)</code>. Как понять по двум точкам, вертикальная прямая или горизонтальная? Какая координата у отражения не меняется, а какая становится <code>2·c − x</code>?</div></details>
+    </div>
+    <div class="task" data-id="acmp-182">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=182" target="_blank" rel="noopener">ACMP 182 · Прямоугольник - 2</a>
+      <span class="task-meta"><span class="lvl easy">27%</span></span>
+      <p>Даны три вершины прямоугольника в произвольном порядке — найти четвёртую.</p>
+      <p><a class="theory-link" href="#theory:t8">Теория: раздел 8</a> · <a class="theory-link" href="#theory:t11">раздел 11 (dot)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Одна из трёх точек — вершина прямого угла, и четвёртая лежит напротив неё. Как найти эту вершину? Подумай про скалярное произведение векторов.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Дай <code>Point</code> методы <code>__sub__</code>, <code>__add__</code> и <code>dot(other)</code>. Если A — вершина прямого угла, то <code>(B − A).dot(C − A) == 0</code>, а ответ <code>B + C − A</code>. Перебери, какая из трёх точек — A.</div></details>
+    </div>
+    <div class="task" data-id="acmp-440">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=440" target="_blank" rel="noopener">ACMP 440 · Биатлон</a>
+      <span class="task-meta"><span class="lvl easy">24%</span></span>
+      <p>Пять мишеней радиусом 10 с центрами (0, 0), (25, 0)… (100, 0) и пять попаданий. Сколько мишеней поражено?</p>
+      <p><a class="theory-link" href="#theory:t8">Теория: раздел 8 (__contains__)</a> · <a class="theory-link" href="#theory:t11">раздел 11</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Мишень поражена, если хотя бы одна пуля попала в круг. Как проверить «точка в круге» без корня (раздел 11)? И что делать, если в одну мишень попали три пули — как не посчитать её трижды?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Класс <code>Target</code> с методом <code>__contains__(point)</code>, чтобы писать <code>if shot in target</code>. Сравнивай квадрат расстояния с r² = 100, граница круга тоже считается. Две пули в одну мишень считаются один раз: какая коллекция подходит для номеров поражённых мишеней?</div></details>
+    </div>
+    <div class="task" data-id="acmp-102">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=102" target="_blank" rel="noopener">ACMP 102 · Треугольник и точка</a>
+      <span class="task-meta"><span class="lvl med">32%</span></span>
+      <p>Лежит ли точка внутри треугольника (граница считается «внутри»)?</p>
+      <p><a class="theory-link" href="#theory:t11">Теория: раздел 11 (cross и площадь)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Класс <code>Triangle</code> с <code>__contains__(p)</code>, чтобы основной код был <code>print("In" if p in tri else "Out")</code>. Как проверить принадлежность, не используя дроби?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Удвоенная площадь треугольника — модуль векторного произведения: <code>abs((B − A).cross(C − A))</code>, целое число. Точка внутри или на границе, если S(ABC) = S(PAB) + S(PBC) + S(PCA). Этот способ работает и для вырожденного треугольника.</div></details>
+    </div>
+    <div class="task" data-id="acmp-319">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=319" target="_blank" rel="noopener">ACMP 319 · Точки отрезка</a>
+      <span class="task-meta"><span class="lvl med">42%</span></span>
+      <p>Сколько точек с целыми координатами лежит на отрезке? Координаты до 10⁹.</p>
+      <p><a class="theory-link" href="#theory:t11">Теория: раздел 11 (НОД и шаг)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Перебор по x до 10⁹ не уложится по времени. Посчитай на бумаге для (0, 0)–(6, 4) и (0, 0)–(6, 0). С каким числом связан ответ?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Шаг между соседними целыми точками — вектор <code>(dx / g, dy / g)</code>, где <code>g = gcd(|dx|, |dy|)</code>. Оформи как метод <code>Segment.lattice_points()</code>. Не забудь отрезок, который вырожден в точку.</div></details>
+    </div>
+  </div>
+
+  <h3>Моделирование: класс-состояние</h3>
+  <div class="tasks">
+    <div class="task" data-id="acmp-94">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=94" target="_blank" rel="noopener">ACMP 94 · Принц и дракон</a>
+      <span class="task-meta"><span class="lvl easy">22%</span></span>
+      <p>Меч срубает N голов за удар, у дракона M голов, после каждого удара отрастает K. Сколько ударов нужно или «NO»?</p>
+      <p><a class="theory-link" href="#theory:t13">Теория: раздел 13</a> · <a class="theory-link" href="#theory:t10">раздел 10 (@property)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Класс <code>Dragon(heads, regen)</code> с методами <code>take_hit(n)</code> и <code>is_dead</code> (можно <code>@property</code>). Симуляция удар → проверка → регенерация. Порядок важен: если после удара голов не осталось, дракон уже не отрастит новые.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Когда симуляция никогда не закончится? Если N ≤ K и дракон не умирает с первого удара, цикл бесконечный — проверь этот случай до цикла.</div></details>
+    </div>
+    <div class="task" data-id="acmp-490">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=490" target="_blank" rel="noopener">ACMP 490 · Дни рождения</a>
+      <span class="task-meta"><span class="lvl easy">27%</span></span>
+      <p>Две даты вида <code>06.02.93</code> в 1993–1994 годах: на сколько дней Петя старше Васи?</p>
+      <p><a class="theory-link" href="#theory:t12">Теория: раздел 12 (префиксные суммы)</a> · <a class="theory-link" href="#theory:t4">раздел 4 (from_string)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Сколько дней от 1 января 1993 до 6 февраля 1993? А до 6 февраля 1994? Посчитай руками — и заметишь, какие числа складываешь: длины всех прошедших месяцев плюс день. Это префиксные суммы из раздела 12.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Класс <code>Date</code> с <code>@classmethod from_string(s)</code> и методом <code>day_number()</code> — номер дня от 1 января 1993 (список длин месяцев, годы не високосные). Тогда <code>__sub__</code> возвращает разность номеров, и ответ — <code>vasya - petya</code>. Модуль <code>datetime</code> тут тоже сработает, но смысл задачи — написать свой класс.</div></details>
+    </div>
+    <div class="task" data-id="acmp-253">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=253" target="_blank" rel="noopener">ACMP 253 · Часы с боем</a>
+      <span class="task-meta"><span class="lvl easy">25%</span></span>
+      <p>Часы бьют в начале часа столько раз, сколько часов (по 12-часовой шкале), и один раз в половине. Сколько ударов за промежуток меньше суток?</p>
+      <p><a class="theory-link" href="#theory:t12">Теория: раздел 12</a> · <a class="theory-link" href="#theory:t13">раздел 13</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Посмотри на второй пример: конец раньше начала по часам — значит, промежуток переходит через полночь.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Класс <code>Clock(h, m)</code> с методом <code>tick()</code> (плюс минута по кругу 24 часа), <code>__eq__</code> и методом <code>strikes()</code>: сколько ударов в эту минуту. Симулируй от начала до конца, это максимум 1440 шагов. Как перевести 0 и 13 часов в число ударов?</div></details>
+    </div>
+    <div class="task" data-id="acmp-30">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=30" target="_blank" rel="noopener">ACMP 30 · Часы</a>
+      <span class="task-meta"><span class="lvl med">30%</span></span>
+      <p>Сколько раз каждая цифра появится на электронных часах <code>hh:mm:ss</code> за промежуток времени (включая оба конца)?</p>
+      <p><a class="theory-link" href="#theory:t12">Теория: раздел 12</a> · <a class="theory-link" href="#theory:t13">раздел 13</a> · <a class="theory-link" href="#theory:t5">раздел 5 (__str__)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Сколько секунд в промежутке 23:59:58–23:59:59 из примера 1, если оба конца включаются? Сколько при этом показов часов и сколько цифр в каждом? Сверь с ответом примера.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Тот же <code>Clock</code>, но с секундами: <code>tick()</code>, <code>__eq__</code> и <code>__str__</code>, который печатает время с ведущими нулями. Тогда каждую секунду считай цифры строки <code>str(clock)</code> через <code>Counter</code> (двоеточия пропусти). За сутки 86 400 секунд, это быстро. Проверь, что конец промежутка тоже учтён.</div></details>
+    </div>
+    <div class="task" data-id="acmp-98">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=98" target="_blank" rel="noopener">ACMP 98 · Игра в числа</a>
+      <span class="task-meta"><span class="lvl med">23%</span></span>
+      <p>Игроки по очереди забирают большее из крайних чисел (при равенстве — первое). Вывести очки как <code>a:b</code>.</p>
+      <p><a class="theory-link" href="#theory:t13">Теория: раздел 13 (deque, чей ход)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>На каждом ходу смотришь только на два числа: первое и последнее из оставшихся. Какая структура данных позволяет снимать элементы с обоих концов за O(1)? А как по номеру хода понять, чей он?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Класс <code>Player</code> со счётом и методом <code>take(value)</code>, и <code>collections.deque</code> для массива: <code>popleft()</code> и <code>pop()</code> за O(1). Ход игрока определяется номером хода <code>i % 2</code>. Почему <code>list.pop(0)</code> на 10⁴ элементов — плохая идея?</div></details>
+    </div>
+    <div class="task" data-id="acmp-118">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=118" target="_blank" rel="noopener">ACMP 118 · Задача Иосифа Флавия</a>
+      <span class="task-meta"><span class="lvl med">29%</span></span>
+      <p>N человек в круге, каждый K-й выбывает. Кто останется?</p>
+      <p><a class="theory-link" href="#theory:t13">Теория: раздел 13 (круг и pop)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Класс <code>Circle</code> вокруг списка людей с <code>__len__</code> и методом <code>eliminate_next(k)</code>. Основной цикл: <code>while len(circle) &gt; 1</code>.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Храни индекс текущей позиции. Следующий выбывающий — <code>(idx + k − 1) % len(people)</code>, после <code>pop</code> счёт продолжается с того же индекса. Проверь на примере 10 3 → 4.</div></details>
+    </div>
+  </div>
+
+  <div class="callout tip"><span class="ct">Если хочется ещё</span>
+    <p>ACMP 285 «Костер» (подумай, какие длительности вообще достижимы), 213 «Подсчет баллов» (класс <code>Attempt</code>), 69 «N-угольное колесо» (свойства правильного многоугольника как <code>@property</code>).</p>
+  </div>
+</section>
+
+<!-- ============================ ПРОЕКТ ============================ -->
+<section data-tab="project" data-title="Проект">
+  <h2>Мини-проект: классы TimeSlot и Doctor</h2>
+  <div class="mission">
+    <div class="mission-head">Задание PY-04 <span class="pill">≈ 2 ч</span> <span class="pill">файл practice/py-04/clinic.py</span></div>
+    <div class="mission-body">
+      <p>Превращаем слоты и врачей из словарей и кортежей в настоящие классы. <code>TimeSlot</code> — неизменяемый полуинтервал <code>[start, end)</code> в минутах от полуночи, который умеет печататься, сравниваться, сортироваться, лежать в <code>set</code>, отвечать на <code>"09:10" in slot</code> и проверять пересечение. <code>Doctor</code> хранит имя, специальность, длительность приёма и языки, проверяет длительность через <code>@property</code> и нарезает свой день на <code>TimeSlot</code>-ы генератором из PY 3.</p>
+<pre data-label="скелет: practice/py-04/clinic.py">
+class TimeSlot:
+    def __init__(self, start: int, end: int): ...   # ValueError, если не 0 &lt;= start &lt; end &lt;= 1440
+    @classmethod
+    def from_string(cls, s: str) -&gt; "TimeSlot": ...  # "09:00-09:20"
+    @property
+    def duration(self) -&gt; int: ...                   # только чтение
+    def overlaps(self, other: "TimeSlot") -&gt; bool: ...
+    def __contains__(self, t) -&gt; bool: ...           # t — минуты (int) или "ЧЧ:ММ"
+    def __eq__(self, other): ...
+    def __hash__(self): ...
+    def __lt__(self, other): ...
+    def __str__(self): ...                           # "09:00-09:20"
+    def __repr__(self): ...                          # "TimeSlot(540, 560)"
+
+
+class Doctor:
+    MIN_DURATION = 5
+    MAX_DURATION = 120
+
+    def __init__(self, name: str, specialty: str, duration: int = 20, languages=("ru",)): ...
+    @property
+    def duration(self) -&gt; int: ...
+    @duration.setter
+    def duration(self, value): ...                   # целое, MIN..MAX, кратно 5, иначе ValueError
+    @property
+    def specialty(self) -&gt; str: ...
+    @specialty.setter
+    def specialty(self, value): ...                  # хранится в нижнем регистре, без пробелов по краям
+    def speaks(self, lang: str) -&gt; bool: ...
+    def slots(self, start: str, end: str, breaks=()) -&gt; list[TimeSlot]: ...
+    def __str__(self): ...                           # "Петрова А. С. (терапевт, 20 мин)"
+    def __repr__(self): ...
+</pre>
+      <h3>Критерии приёмки</h3>
+      <p>Все проверки ниже проходят (положи их в конец файла под <code>if __name__ == "__main__":</code>):</p>
+<pre data-label="проверки">
+a = TimeSlot.from_string("09:00-09:20")
+b = TimeSlot.from_string("09:10-09:30")
+c = TimeSlot.from_string("09:20-09:40")
+assert a.overlaps(b) and b.overlaps(a)
+assert not a.overlaps(c)                          # стык — не пересечение
+assert "09:10" in a and 545 in a and "09:20" not in a
+assert sorted([c, b, a]) == [a, b, c]
+assert len({a, TimeSlot(540, 560)}) == 1
+assert str(a) == "09:00-09:20" and repr(a) == "TimeSlot(540, 560)"
+assert a.duration == 20
+
+d = Doctor("Петрова А. С.", "  Терапевт ", 20, languages=["ru", "kz"])
+assert d.specialty == "терапевт" and d.speaks("kz") and not d.speaks("en")
+assert str(d) == "Петрова А. С. (терапевт, 20 мин)"
+d.duration = 30
+for bad in (7, 0, 200, "20"):
+    try:
+        d.duration = bad
+        assert False, f"{bad!r} не должно приниматься"
+    except ValueError:
+        pass
+assert d.duration == 30
+assert [str(s) for s in d.slots("09:00", "10:30")] == ["09:00-09:30", "09:30-10:00", "10:00-10:30"]
+print("Все проверки пройдены")
+</pre>
+      <ul class="accept">
+        <li>Все <code>assert</code> выше проходят, программа печатает <code>Все проверки пройдены</code>.</li>
+        <li><code>TimeSlot</code> не меняется после создания (нет методов, меняющих <code>start</code>/<code>end</code>), поэтому его можно хешировать. <code>__eq__</code> и <code>__hash__</code> используют одни и те же поля.</li>
+        <li>Пересечение проверяется одной формулой из PY 1: <code>a &lt; d and c &lt; b</code>.</li>
+        <li>В сеттере <code>duration</code> нет «магических чисел»: используются <code>Doctor.MIN_DURATION</code> и <code>Doctor.MAX_DURATION</code>. Проверка срабатывает и в <code>__init__</code>.</li>
+        <li><code>languages</code> хранится как <code>set</code>; изменяемых атрибутов на уровне класса нет.</li>
+        <li><code>Doctor.slots</code> использует <code>generate_slots</code> из PY 3 (скопируй или импортируй), а не дублирует нарезку.</li>
+      </ul>
+      <h3>Усложнение (по желанию)</h3>
+      <ul>
+        <li><code>TimeSlot.__and__</code>: <code>a &amp; b</code> возвращает пересечение двух слотов как новый <code>TimeSlot</code> или <code>None</code>.</li>
+        <li><code>Doctor.free_slots(start, end, busy)</code>: слоты дня минус занятые (<code>busy</code> — множество <code>TimeSlot</code>), с учётом не только точного совпадения, но и пересечения.</li>
+      </ul>
+      <details class="hint"><summary>С чего начать</summary><div>Начни с <code>TimeSlot.__init__</code>, <code>__repr__</code> и <code>from_string</code>: без <code>__repr__</code> сообщения упавших <code>assert</code> будут нечитаемыми. Потом <code>__eq__</code>/<code>__hash__</code>, потом <code>overlaps</code> и <code>__contains__</code>. <code>Doctor</code> — после того, как все проверки слотов проходят.</div></details>
+      <div class="task" data-id="project" style="margin-top:14px">
+        <span class="task-title">Проект сделан, ревью пройдено, замечания исправлены</span>
+        <p>Все проверки проходят, ИИ или одногруппник посмотрел код, замечания исправлены.</p>
+        <p><a class="theory-link" href="#theory:t4">Теория: раздел 4</a> · <a class="theory-link" href="#theory:t6">раздел 6</a> · <a class="theory-link" href="#theory:t7">раздел 7</a> · <a class="theory-link" href="#theory:t10">раздел 10</a> · <a class="theory-link" href="#theory:t12">раздел 12</a></p>
+      </div>
+      <p data-review="Классы TimeSlot и Doctor (practice/py-04/clinic.py)"></p>
+    </div>
+  </div>
+
+  <div class="callout diploma"><span class="ct">Что дальше</span>
+    <p>В PY 5 <code>TimeSlot</code> станет <code>@dataclass(frozen=True, order=True)</code>, и половина магических методов, которые ты сегодня написал руками, сгенерируется сама. Появятся <code>Clinic</code>, <code>Specialty</code>, <code>Appointment</code> и статусы через <code>Enum</code> — консольная модель клиники. А в BE-треке те же сущности станут Django-моделями из раздела 7 ТЗ.</p>
+  </div>
+</section>
+
+</main>
+
+<script src="../assets/registry.js"></script>
+<script src="../assets/lab.js"></script>
+<script>
+Lab.init({ id: 'py-04' });
+
+function codeBlock(lines, cur) {
+  return '<div class="code">' + lines.map((l, i) =>
+    `<div class="${i + 1 === cur ? 'cur' : ''}"><b>${i + 1}</b>${Lab.esc(l)}</div>`).join('') + '</div>';
+}
+
+/* ---- 1. Поиск атрибута ---- */
+(function () {
+  const $ = Lab.$;
+  let st;
+  function reset() {
+    st = {
+      d1: [['name', '"Иванов"']], d2: [['name', '"Петрова"']],
+      cls: [['clinic', '"City Clinic"'], ['tags', '[]'], ['__init__', 'функция'], ['describe', 'функция']],
+      obj: [['__str__', 'функция'], ['__eq__', 'функция'], ['__hash__', 'функция'], ['…', '']],
+      look: null, newk: null, res: '', note: 'Выбери выражение. Начни с <code>d1.name</code>, потом <code>d1.clinic</code>.',
+    };
+  }
+  const get = (arr, k) => arr.find(x => x[0] === k);
+  function lookup(who, attr) {
+    const chain = [[who, st[who]], ['cls', st.cls], ['obj', st.obj]];
+    const marks = {}; let found = null;
+    for (const [id, arr] of chain) {
+      if (found) break;
+      const kv = get(arr, attr);
+      if (kv) { found = [id, kv]; marks[id] = 'hit'; } else marks[id] = 'seen';
+    }
+    if (!found) Object.keys(marks).forEach(k => marks[k] = 'miss');
+    st.look = { marks, attr, who };
+    const where = { d1: 'd1.__dict__', d2: 'd2.__dict__', cls: 'Doctor.__dict__', obj: 'object.__dict__' };
+    if (!found) {
+      st.res = `AttributeError: 'Doctor' object has no attribute '${attr}'`;
+      st.note = `Имени <code>${attr}</code> нет ни у объекта, ни у класса, ни у <code>object</code>.`;
+    } else {
+      const [id, kv] = found;
+      const isFn = kv[1] === 'функция';
+      st.res = `${who}.${attr} → ${isFn ? (id === 'obj' ? `метод-обёртка ${attr} из object` : `привязанный метод (self = ${who})`) : kv[1]}`;
+      st.note = `Нашлось в <b>${where[id]}</b>.` +
+        (id === 'cls' && !isFn ? ` У самого <code>${who}</code> такого атрибута нет, поэтому значение берётся у класса и <b>общее для всех</b> объектов.` : '') +
+        (id === who ? ' Атрибут объекта <b>затеняет</b> атрибут класса с тем же именем, если такой есть.' : '') +
+        (isFn && id === 'cls' ? ' Методы живут в классе, а не в каждом объекте. Взятые через объект, они становятся привязанными: <code>self</code> подставится сам.' : '') +
+        (id === 'obj' ? ' Его ты не писал: все классы неявно наследуют <code>object</code> (подробно в PY 5).' : '');
+    }
+    draw();
+  }
+  const reads = [['d1.name', 'd1', 'name'], ['d1.clinic', 'd1', 'clinic'], ['d2.clinic', 'd2', 'clinic'], ['d2.tags', 'd2', 'tags'], ['d1.describe', 'd1', 'describe'], ['d1.__str__', 'd1', '__str__'], ['d1.salary', 'd1', 'salary']];
+  reads.forEach(([label, who, attr]) => $('#lk-read').append(Lab.h('button', { class: 'btn', onclick: () => lookup(who, attr) }, label)));
+  const acts = [
+    ['d1.clinic = "Своя"', () => { const kv = get(st.d1, 'clinic'); if (kv) kv[1] = '"Своя"'; else st.d1.push(['clinic', '"Своя"']); st.newk = ['d1', 'clinic']; st.look = null; st.res = 'присвоено'; st.note = 'Присваивание через объект <b>всегда</b> создаёт (или меняет) атрибут в <code>d1.__dict__</code>. Класс не тронут. Теперь прочитай <code>d1.clinic</code> и <code>d2.clinic</code>.'; draw(); }],
+    ['Doctor.clinic = "Medical Park"', () => { get(st.cls, 'clinic')[1] = '"Medical Park"'; st.newk = ['cls', 'clinic']; st.look = null; st.res = 'присвоено'; st.note = 'Поменяли атрибут класса. Все объекты, у которых нет <b>своего</b> <code>clinic</code>, увидят новое значение. Проверь <code>d2.clinic</code>.'; draw(); }],
+    ['d1.tags.append("vip")', () => { const kv = get(st.cls, 'tags'); kv[1] = kv[1] === '[]' ? '["vip"]' : kv[1].replace(']', ', "vip"]'); st.newk = ['cls', 'tags']; st.look = { marks: { d1: 'seen', cls: 'hit' }, attr: 'tags' }; st.res = 'список класса изменён'; st.note = 'Ловушка! <code>d1.tags</code> — это <b>чтение</b>: в <code>d1.__dict__</code> нет <code>tags</code>, нашёлся список класса, и <code>append</code> изменил его. Теперь <code>d2.tags</code> тоже содержит "vip". Списки создают в <code>__init__</code>: <code>self.tags = []</code>.'; draw(); }],
+    ['сбросить', () => { reset(); draw(); }],
+  ];
+  acts.forEach(([label, fn]) => $('#lk-act').append(Lab.h('button', { class: 'btn act', onclick: fn }, label)));
+  function box(id, title) {
+    const m = st.look && st.look.marks[id] || '';
+    const rows = st[id].map(([k, v]) => {
+      const hit = m === 'hit' && st.look.attr === k;
+      const nw = st.newk && st.newk[0] === id && st.newk[1] === k;
+      return `<div class="kv ${hit ? 'hit' : nw ? 'newk' : ''}">${Lab.esc(k)}${v ? ': ' + Lab.esc(v) : ''}</div>`;
+    }).join('');
+    const tag = m === 'hit' ? 'нашли' : m === 'seen' || m === 'miss' ? 'нет' : '';
+    return `<div class="dictbox ${m}"><div class="dn"><span>${title}</span><span>${tag}</span></div>${rows}</div>`;
+  }
+  function draw() {
+    $('#lk-stage').innerHTML = `<div class="lk">
+      <div class="col"><h4>объекты</h4>${box('d1', 'd1.__dict__')}${box('d2', 'd2.__dict__')}</div>
+      <div class="arrow">→</div>
+      <div class="col"><h4>класс</h4>${box('cls', 'Doctor.__dict__')}</div>
+      <div class="arrow">→</div>
+      <div class="col"><h4>базовый класс</h4>${box('obj', 'object.__dict__')}</div></div>`;
+    $('#lk-res').textContent = st.res;
+    $('#lk-note').innerHTML = st.note;
+  }
+  reset(); draw();
+})();
+
+/* ---- 2. Вызов метода ---- */
+(function () {
+  const code = [
+    'class TimeSlot:',
+    '    def __init__(self, start, end):',
+    '        self.start, self.end = start, end',
+    '',
+    '    def overlaps(self, other):',
+    '        return self.start < other.end and other.start < self.end',
+    '',
+    'a = TimeSlot(540, 560)',
+    'b = TimeSlot(550, 570)',
+    'print(a.overlaps(b))',
+  ];
+  const steps = [
+    { line: 8, hl: '', frame: '', note: 'Создаются два объекта. У каждого в <code>__dict__</code> свои <code>start</code> и <code>end</code>. Методов в словарях объектов нет.' },
+    { line: 10, hl: 'a', frame: '', note: 'Выражение <code>a.overlaps</code>: ищем имя <code>overlaps</code> в <code>a.__dict__</code> — там только <code>start</code> и <code>end</code>.' },
+    { line: 10, hl: 'cls', frame: '', note: 'Ищем в <code>TimeSlot.__dict__</code> — нашли обычную функцию <code>overlaps(self, other)</code> с двумя параметрами.' },
+    { line: 10, hl: 'bound', frame: '', note: 'Функция найдена <b>через объект</b>, поэтому Python создаёт привязанный метод: пару «функция + <code>self = a</code>». Это и есть <code>a.overlaps</code>.' },
+    { line: 5, hl: 'bound', frame: 'self → a (540, 560)\nother → b (550, 570)', note: 'Вызов <code>a.overlaps(b)</code> превращается в <code>TimeSlot.overlaps(a, b)</code>. В кадре функции <code>self</code> — это <code>a</code>, а <code>other</code> — это <code>b</code>.' },
+    { line: 6, hl: 'bound', frame: 'self.start < other.end → 540 < 570 → True\nother.start < self.end → 550 < 560 → True', note: 'Внутри метода к полям обращаются через <code>self.</code> явно. Просто <code>start</code> без <code>self</code> было бы поиском локальной/глобальной переменной (LEGB из PY 3) и дало бы <code>NameError</code>.' },
+    { line: 10, hl: '', frame: 'return True', note: 'Печатается <code>True</code>. Можно написать и <code>print(TimeSlot.overlaps(a, b))</code> — результат тот же. Разница с Java только в том, что <code>this</code> здесь назван явно.' },
+  ];
+  Lab.stepper('#viz-call', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      const db = (id, title, rows) => `<div class="dictbox ${s.hl === id ? (id === 'a' ? 'seen' : 'hit') : ''}"><div class="dn"><span>${title}</span><span>${s.hl === id ? (id === 'a' ? 'нет overlaps' : 'нашли') : ''}</span></div>${rows.map(r => `<div class="kv ${s.hl === 'cls' && r.startsWith('overlaps') ? 'hit' : ''}">${Lab.esc(r)}</div>`).join('')}</div>`;
+      const bound = s.hl === 'bound' ? '<div style="margin:6px 0 10px"><span class="chip">a.overlaps = (функция overlaps, self = a)</span></div>' : '';
+      stage.innerHTML = `<div class="two"><div><h4>Код</h4>${codeBlock(code, s.line)}</div>
+        <div><h4>Память</h4>${db('a', 'a.__dict__', ['start: 540', 'end: 560'])}${db('b', 'b.__dict__', ['start: 550', 'end: 570'])}${db('cls', 'TimeSlot.__dict__', ['__init__: функция', 'overlaps: функция'])}${bound}
+        ${s.frame ? `<h4 style="margin-top:8px">Кадр вызова overlaps</h4><div class="frame on">${Lab.esc(s.frame).replace(/\n/g, '<br>')}</div>` : ''}</div></div>`;
+    },
+  })), { title: 'a.overlaps(b) == TimeSlot.overlaps(a, b)', sub: 'Нажимай «Вперёд» и следи, где ищется имя метода и что попадает в self.' });
+})();
+
+/* ---- 3. @property ---- */
+(function () {
+  const $ = Lab.$;
+  let stored = 20, last = null;
+  function nodes(list) {
+    return list.map((n, i) => (i ? '<span class="arrow">→</span>' : '') + `<div class="node ${n[2] || ''}">${n[0]}<small>${n[1]}</small></div>`).join('');
+  }
+  function check(raw) {
+    const isInt = /^-?\d+$/.test(raw.trim());
+    if (!isInt) return [false, `ожидалось целое, получено ${JSON.stringify(raw)} (строка)`];
+    const v = +raw;
+    if (v < 5 || v > 120) return [false, `${v} вне диапазона 5..120`];
+    if (v % 5) return [false, `${v} не кратно 5`];
+    return [true, v];
+  }
+  function state() {
+    $('#pr-state').textContent = `d.__dict__ = {'name': 'Петрова А. С.', '${$('#pr-on').checked ? '_duration' : 'duration'}': ${stored}}`;
+  }
+  $('#pr-set').onclick = () => {
+    const raw = $('#pr-val').value;
+    if (!$('#pr-on').checked) {
+      const isInt = /^-?\d+$/.test(raw.trim());
+      stored = isInt ? +raw : JSON.stringify(raw);
+      $('#pr-flow').innerHTML = nodes([[`d.duration = ${Lab.esc(raw)}`, 'присваивание', 'on'], ['d.__dict__["duration"]', 'записано как есть', 'bad']]);
+      $('#pr-note').innerHTML = 'Без <code>@property</code> присваивание просто кладёт значение в словарь объекта. Никто не проверит, что <code>-7</code> или строка <code>"двадцать"</code> — бессмыслица. Ошибка всплывёт позже, когда генератор слотов зациклится или упадёт.';
+      state(); return;
+    }
+    const [ok, v] = check(raw);
+    if (ok) stored = v;
+    $('#pr-flow').innerHTML = nodes([
+      [`d.duration = ${Lab.esc(raw)}`, 'присваивание', 'on'],
+      ['Doctor.duration', 'в классе нашёлся property', 'on'],
+      ['setter(self, value)', 'вызов метода', 'on'],
+      ['проверки', ok ? 'int, 5..120, кратно 5' : Lab.esc(v), ok ? 'ok' : 'bad'],
+      ok ? ['self._duration = ' + v, 'значение сохранено', 'ok'] : ['raise ValueError', 'значение не сохранено', 'bad'],
+    ]);
+    $('#pr-note').innerHTML = ok
+      ? 'Python увидел, что <code>duration</code> в классе — это <code>property</code>, и вместо записи в словарь вызвал сеттер. Настоящее значение лежит в <code>_duration</code>.'
+      : `Сеттер бросил <code>ValueError</code>, и старое значение ${stored} осталось. Вызывающий код может поймать ошибку и показать её пользователю: так в DRF валидатор вернёт 400 с текстом ошибки.`;
+    state();
+  };
+  $('#pr-get').onclick = () => {
+    const on = $('#pr-on').checked;
+    $('#pr-flow').innerHTML = on
+      ? nodes([['d.duration', 'чтение', 'on'], ['Doctor.duration', 'property', 'on'], ['getter(self)', 'return self._duration', 'on'], [String(stored), 'результат', 'ok']])
+      : nodes([['d.duration', 'чтение', 'on'], ['d.__dict__["duration"]', 'обычный атрибут', 'on'], [String(stored), 'результат', 'ok']]);
+    $('#pr-note').innerHTML = on ? 'Чтение тоже идёт через метод-геттер, хотя снаружи выглядит как обычный атрибут: скобок нет.' : 'Обычный атрибут читается прямо из словаря объекта.';
+    state();
+  };
+  $('#pr-ro').onclick = () => {
+    $('#pr-flow').innerHTML = nodes([['d.slots_per_hour = 5', 'присваивание', 'on'], ['Doctor.slots_per_hour', 'property без setter', 'on'], ['AttributeError', "property has no setter", 'bad']]);
+    $('#pr-note').innerHTML = '<code>slots_per_hour</code> — вычисляемое свойство: <code>60 // self._duration</code>. Сеттера у него нет, поэтому оно только для чтения. Хранить его отдельно не нужно: оно всегда согласовано с <code>duration</code>.';
+    state();
+  };
+  $('#pr-on').onchange = () => { stored = 20; $('#pr-flow').innerHTML = ''; $('#pr-note').innerHTML = 'Режим сменился, значение сброшено на 20. Попробуй присвоить 7, -5, двадцать и 30.'; state(); };
+  $('#pr-flow').innerHTML = '';
+  $('#pr-note').innerHTML = 'Попробуй значения 30, 7, 0, 200 и строку <code>двадцать</code>.';
+  state();
+})();
+
+/* ---- 4. sorted() и __lt__ ---- */
+(function () {
+  const fmt = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  const init = [[600, 620], [540, 560], [580, 600], [540, 550]];
+  const lab = s => `${fmt(s[0])}-${fmt(s[1])}`;
+  const steps = [];
+  const a = init.map(x => x.slice());
+  steps.push({ arr: a.map(x => x.slice()), marks: {}, note: 'Список из четырёх <code>TimeSlot</code>. <code>__lt__</code> сравнивает кортежи <code>(start, end)</code>: сначала начало, при равенстве — конец.' });
+  for (let i = 1; i < a.length; i++) {
+    let j = i;
+    while (j > 0) {
+      const x = a[j], y = a[j - 1];
+      const lt = x[0] < y[0] || (x[0] === y[0] && x[1] < y[1]);
+      steps.push({ arr: a.map(v => v.slice()), marks: { [j]: 'hl', [j - 1]: 'warn' },
+        note: `<code>sorted</code> спрашивает: <code>${lab(x)} &lt; ${lab(y)}</code>? Python вызывает <code>x.__lt__(y)</code> → <code>(${x[0]}, ${x[1]}) &lt; (${y[0]}, ${y[1]})</code> → <b>${lt ? 'True' : 'False'}</b>.${lt ? ' Меняем местами.' : ' Элемент на месте.'}` });
+      if (!lt) break;
+      [a[j], a[j - 1]] = [a[j - 1], a[j]];
+      j--;
+    }
+  }
+  steps.push({ arr: a.map(v => v.slice()), marks: { 0: 'ok', 1: 'ok', 2: 'ok', 3: 'ok' }, note: 'Готово. Если бы в классе не было <code>__lt__</code>, первый же вопрос «меньше?» закончился бы <code>TypeError: \'&lt;\' not supported between instances of \'TimeSlot\' and \'TimeSlot\'</code>.' });
+  Lab.stepper('#viz-sort', steps.map(s => ({
+    note: s.note,
+    render(stage) { stage.innerHTML = Lab.cells(s.arr.map(lab), s.marks); },
+  })), { title: 'sorted(slots) → много вызовов __lt__', sub: 'Синий — элемент, который вставляем, жёлтый — с кем сравниваем.', interval: 1300 });
+})();
+
+/* ---- Теория 11: знак cross и dot ---- */
+(function () {
+  const $ = Lab.$;
+  const A = [-3, -2], B = [3, 1];
+  const S = 30, OX = 165, OY = 135;            // клетка 30px, начало координат в центре
+  const X = x => OX + x * S, Y = y => OY - y * S;
+  function arrow(x1, y1, x2, y2, color, id) {
+    return `<line x1="${X(x1)}" y1="${Y(y1)}" x2="${X(x2)}" y2="${Y(y2)}" stroke="${color}" stroke-width="3" marker-end="url(#${id})"/>`;
+  }
+  function upd() {
+    const px = +$('#cr-x').value, py = +$('#cr-y').value;
+    $('#cr-x-v').textContent = px; $('#cr-y-v').textContent = py;
+    const ab = [B[0] - A[0], B[1] - A[1]], ap = [px - A[0], py - A[1]];
+    const cross = ab[0] * ap[1] - ab[1] * ap[0];
+    const dot = ab[0] * ap[0] + ab[1] * ap[1];
+    let grid = '';
+    for (let i = -5; i <= 5; i++) grid += `<line x1="${X(i)}" y1="${Y(-4)}" x2="${X(i)}" y2="${Y(4)}" stroke="var(--border)" stroke-width="${i ? 1 : 2}"/>`;
+    for (let j = -4; j <= 4; j++) grid += `<line x1="${X(-5)}" y1="${Y(j)}" x2="${X(5)}" y2="${Y(j)}" stroke="var(--border)" stroke-width="${j ? 1 : 2}"/>`;
+    // полуплоскости: прямая через A и B, продлённая до краёв
+    const k = ab[1] / ab[0], yAt = x => A[1] + k * (x - A[0]);
+    const left = `<polygon points="${X(-5)},${Y(yAt(-5))} ${X(5)},${Y(yAt(5))} ${X(5)},${Y(4)} ${X(-5)},${Y(4)}" fill="var(--ok-soft)"/>`;
+    const right = `<polygon points="${X(-5)},${Y(yAt(-5))} ${X(5)},${Y(yAt(5))} ${X(5)},${Y(-4)} ${X(-5)},${Y(-4)}" fill="var(--bad-soft)"/>`;
+    const mk = (id, c) => `<marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${c}"/></marker>`;
+    const pt = (x, y, label, c) => `<circle cx="${X(x)}" cy="${Y(y)}" r="5" fill="${c}"/><text x="${X(x) + 7}" y="${Y(y) - 7}" fill="var(--text)" font-size="13" font-weight="700">${label}</text>`;
+    $('#cr-svg').innerHTML = `<defs>${mk('ar-ab', 'var(--accent)')}${mk('ar-ap', 'var(--warn)')}</defs>${left}${right}${grid}
+      ${arrow(A[0], A[1], B[0], B[1], 'var(--accent)', 'ar-ab')}
+      ${(px !== A[0] || py !== A[1]) ? arrow(A[0], A[1], px, py, 'var(--warn)', 'ar-ap') : ''}
+      ${pt(A[0], A[1], 'A', 'var(--text)')}${pt(B[0], B[1], 'B', 'var(--text)')}${pt(px, py, 'P', 'var(--warn)')}`;
+    const side = cross > 0 ? 'слева' : cross < 0 ? 'справа' : 'на прямой AB';
+    $('#cr-res').textContent = `AB = (${ab[0]}, ${ab[1]}), AP = (${ap[0]}, ${ap[1]}) → cross = ${cross}, dot = ${dot}`;
+    $('#cr-note').innerHTML = `<code>cross = ${ab[0]}·${ap[1]} − ${ab[1]}·${ap[0]} = ${cross}</code>: точка <b>${side}</b>. ` +
+      `Модуль ${Math.abs(cross)} — удвоенная площадь треугольника ABP. ` +
+      `<code>dot = ${dot}</code>: ${dot === 0 ? 'AP перпендикулярен AB' : dot > 0 ? 'угол между AB и AP острый (P «впереди» A)' : 'угол между AB и AP тупой (P «позади» A)'}.`;
+  }
+  $('#cr-x').addEventListener('input', upd);
+  $('#cr-y').addEventListener('input', upd);
+  upd();
+})();
+
+/* ---- Теория 13: моделирование по шагам ---- */
+(function () {
+  let temp = 14, minute = 0;
+  const target = 20, hist = [temp];
+  const steps = [{ note: 'Начальное состояние: <code>temp = 14</code>, <code>target = 20</code>, <code>minute = 0</code>. Ничего ещё не происходило.', hist: hist.slice(), cur: 0 }];
+  while (minute < 6) {
+    const before = temp;
+    const heat = temp < target;
+    temp += heat ? 3 : -1; minute += 1; hist.push(temp);
+    const comf = Math.abs(temp - target) <= 1;
+    steps.push({
+      hist: hist.slice(), cur: minute,
+      note: `Шаг ${minute}: до шага <code>temp = ${before}</code>. ` +
+        (heat ? `<code>${before} &lt; ${target}</code> — греем: <code>temp += 3</code> → ${temp}.` : `<code>${before} &lt; ${target}</code> ложно — остываем: <code>temp -= 1</code> → ${temp}.`) +
+        ` <code>minute</code> → ${minute}. ${comf ? '<b>Комфортно</b>: разница с целью не больше 1°.' : 'Пока не комфортно.'}`,
+    });
+  }
+  steps.push({ hist: hist.slice(), cur: -1, note: '<code>minute &lt; 6</code> стало ложным — цикл остановился. Температура колеблется около цели: 20, 19, 22, 21, 20. Именно так в задачах ведёт себя «процесс»: каждый шаг — одно и то же правило, применённое к текущему состоянию.' });
+  Lab.stepper('#viz-thermo', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      const marks = {};
+      s.hist.forEach((v, i) => { marks[i] = i === s.cur ? 'hl' : Math.abs(v - target) <= 1 ? 'ok' : ''; });
+      stage.innerHTML = '<div style="display:grid;gap:10px;justify-items:center;width:100%">' + Lab.bars(s.hist, marks) +
+        `<div class="cells">${s.hist.map((v, i) => `<div class="cell ${i === s.cur ? 'hl' : ''}" style="min-width:54px">${v}°<small>мин ${i}</small></div>`).join('')}</div></div>`;
+    },
+  })), { title: 'Thermostat: состояние после каждого step()', sub: 'Синий — шаг, который только что выполнился, зелёный — комфортная температура.', interval: 1400 });
+})();
+</script>
+</body>
+</html>

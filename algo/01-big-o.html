@@ -1,0 +1,1284 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Big-O</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  /* только для этого урока */
+  .ctrl-row { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; font-size: .9rem; }
+  .ctrl-row label { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); }
+  .ctrl-row input[type="range"] { width: 220px; }
+  .curve-tog { display: inline-flex; gap: 5px; align-items: center; padding: 2px 8px; border: 1px solid var(--border); border-radius: 99px; cursor: pointer; font: 600 12px var(--mono); }
+  .curve-tog i { width: 14px; height: 4px; border-radius: 2px; display: inline-block; }
+  .chart { width: 100%; max-width: 680px; display: block; margin: 0 auto; }
+  .chart text { font: 11px var(--mono); fill: var(--muted); }
+  .growth-table td, .growth-table th { font-family: var(--mono); font-size: .85rem; }
+  .growth-table td.slow { color: var(--bad); font-weight: 700; }
+  .growth-table td.ok { color: var(--ok); }
+  .pairs { display: grid; gap: 3px; margin-top: 26px; }
+  .pairs div { width: 26px; height: 26px; border-radius: 5px; border: 1px solid var(--border); font: 10px var(--mono); display: grid; place-items: center; color: var(--faint); }
+  .pairs div.done { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
+  .pairs div.cur { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 700; }
+  .pairs div.no { opacity: .25; }
+  .loop-wrap { display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start; justify-content: center; }
+  .counter { font: 700 15px var(--mono); padding: 6px 12px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); }
+  .bench-row { display: grid; grid-template-columns: 90px 1fr; gap: 8px; align-items: center; margin: 6px 0; font: 12px var(--mono); }
+  .bench-bar { height: 16px; border-radius: 4px; min-width: 2px; }
+  .bench-bars { display: grid; gap: 2px; }
+  .bench-bars span { display: flex; align-items: center; gap: 6px; }
+  .cap-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: center; }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ============================ ЗАЧЕМ ============================ -->
+<section data-tab="why" data-title="Зачем">
+  <h2>Что ты получишь после этого урока</h2>
+  <p>Код, который работает на десяти записях, может «лечь» на десяти тысячах. Big-O позволяет <b>до запуска</b> понять, как время работы растёт вместе с данными. На защите диплома тебя обязательно спросят: «А сколько это работает, если врачей будет тысяча?» Отвечать «ну, быстро» нельзя. Нужно сказать «O(n log n), и вот почему».</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="mt0">Сможешь</h3>
+      <ul>
+        <li>по виду кода назвать его сложность по времени и по памяти;</li>
+        <li>отличать O, Ω и Θ, лучший, средний и худший случай, амортизированную оценку;</li>
+        <li>выбирать между <code>list</code>, <code>set</code>, <code>dict</code> и <code>deque</code>, зная цену каждой операции;</li>
+        <li>по ограничениям задачи (n ≤ 10⁵) сразу понять, какой алгоритм нужен;</li>
+        <li>объяснить, почему поиск слота в дипломе уложится в 1 секунду.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="mt0">Сдашь</h3>
+      <ul>
+        <li>8 упражнений «оцени сложность» (ответы спрятаны под спойлером);</li>
+        <li>7 задач LeetCode, в которых сначала сдаёшь медленное решение, а потом быстрое, и сравниваешь время;</li>
+        <li>проект «Алгоритм в дипломе»: замер поиска занятых слотов через <code>list</code>, <code>set</code> и <code>bisect</code> на 100 врачах × 14 дней, с отчётом и тестами pytest.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout diploma">
+    <span class="ct">Где это в дипломе</span>
+    <p>В ТЗ (раздел 5, нефункциональные требования) записано: <b>«Поиск ближайшего слота — до 1 с при 100 врачах и горизонте 14 дней»</b>. Это требование F4, эндпоинт <code>GET /api/v1/slots/nearest</code>. Прикинем: рабочий день 09:00–17:00, приём 20 минут, значит 24 слота в день, а всего 100 × 14 × 24 = <b>33 600 слотов</b>. Если для каждого слота искать его в <code>list</code> из 10 000 занятых записей, получится 3,4·10⁸ сравнений. Python делает около 10⁷ простых операций в секунду, так что выйдет примерно полминуты. С <code>set</code> будет 33 600 проверок, это миллисекунды. Разница между «требование выполнено» и «провал» здесь в одной структуре данных.</p>
+  </div>
+
+  <h3>Как проходить урок</h3>
+  <ol>
+    <li><b>Визуально</b>: 15 минут. Подвигай ползунок графика и посмотри, где кривые расходятся. Запусти живой замер.</li>
+    <li><b>Теория</b>: читай с открытым редактором и запускай примеры. Таблицу сложностей операций Python держи открытой, пока решаешь задачи.</li>
+    <li><b>Практика</b>: сначала упражнения «оцени сложность» (ответ пиши на бумаге, потом открывай спойлер), потом LeetCode.</li>
+    <li><b>Проект</b>: напиши замер, получи цифры, напиши отчёт, попроси ревью.</li>
+  </ol>
+</section>
+
+<!-- ============================ ВИЗУАЛЬНО ============================ -->
+<section data-tab="viz" data-title="Визуально">
+  <h2>Как растут функции</h2>
+  <p>Двигай ползунок n и смотри, как расходятся кривые. На маленьких n разница незаметна, на больших она решает всё. Включи логарифмическую шкалу, чтобы увидеть все кривые сразу. В таблице под графиком показано, сколько займёт алгоритм, если Python делает 10⁷ простых операций в секунду.</p>
+  <div class="viz">
+    <div class="viz-title">Рост O(1), O(log n), O(n), O(n log n), O(n²), O(2ⁿ)</div>
+    <div class="viz-sub">По оси X размер входа от 1 до n, по оси Y число операций. Нажимай на кривые в легенде, чтобы скрыть их или показать.</div>
+    <div class="ctrl-row">
+      <label>n = <b id="g-n-v"></b><input type="range" id="g-n" min="1" max="6" step="0.05" value="1.3"></label>
+      <label><input type="checkbox" id="g-log"> логарифмическая шкала Y</label>
+    </div>
+    <div class="ctrl-row" id="g-legend"></div>
+    <svg class="chart" id="g-svg" viewBox="0 0 680 300" role="img" aria-label="График роста функций"></svg>
+    <div class="table-wrap"><table class="growth-table" id="g-table"></table></div>
+  </div>
+
+  <h2>Сколько операций делает двойной цикл</h2>
+  <p>Классический код «есть ли в массиве повторы»: каждую пару сравниваем один раз. Пройди по шагам и посчитай сравнения. Потом поменяй n: число сравнений растёт как n(n−1)/2, то есть как n².</p>
+  <div class="ctrl-row">
+    <label>n = <select id="loop-n"><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option></select></label>
+  </div>
+  <pre data-lang="text" data-notools>for i in range(n):
+    for j in range(i + 1, n):
+        count += 1                 # сравниваем a[i] и a[j]
+        if a[i] == a[j]: ...</pre>
+  <div id="viz-loop"></div>
+
+  <h2>Живой замер: <code>x in list</code> против <code>x in set</code></h2>
+  <p>Ниже настоящий замер в твоём браузере (на JavaScript: <code>Array.includes</code> против <code>Set.has</code>, устроены так же, как <code>list</code> и <code>set</code> в Python). Ищем элемент, которого нет: это худший случай для списка. Шкала времени логарифмическая.</p>
+  <div class="viz">
+    <div class="viz-title">Время одного поиска в зависимости от n</div>
+    <div class="viz-sub">Нажми «Замерить». Займёт пару секунд. Цифры у тебя будут свои, важна не скорость, а то, <b>как она меняется</b> при росте n в 10 раз.</div>
+    <div class="viz-ctrl" style="margin:0 0 10px"><button class="btn primary" id="bench-run">▶ Замерить</button><span class="muted small" id="bench-status"></span></div>
+    <div id="bench-out"></div>
+    <div class="viz-note" id="bench-note">Список проверяет элементы по одному, поэтому при росте n в 10 раз время растёт примерно в 10 раз. Множество сразу вычисляет хеш и идёт в нужную ячейку, поэтому время почти не меняется.</div>
+  </div>
+
+  <h2>Почему <code>append</code> работает за O(1), хотя иногда копирует весь список</h2>
+  <p>Список в Python — это массив с запасом. Когда запас кончается, выделяется новый массив побольше и все элементы копируются туда. Посмотри, как редко это происходит. Здесь упрощённая модель с удвоением ёмкости, как в учебниках. В CPython запас растёт примерно на 1/8, но идея та же.</p>
+  <div id="viz-append"></div>
+</section>
+
+<!-- ============================ ТЕОРИЯ ============================ -->
+<section data-tab="theory" data-title="Теория">
+  <div class="callout warn">
+    <span class="ct">Впервые решаешь на LeetCode?</span>
+    <p>Начни с <a href="#theory:t14">раздела 14 «Как устроена задача на LeetCode на Python»</a>: там шаблон <code>class Solution</code>, что значат <code>self</code> и <code>List[int]</code>, почему нужен <code>return</code>, а не <code>print</code>, и как проверить решение у себя до отправки. Потом прочитай <a href="#theory:t15">раздел 15</a> про ограничения задачи (n ≤ 10⁵ → нужен O(n log n) или быстрее). Остальные разделы читай по порядку.</p>
+  </div>
+  <h2 id="t1">1. Зачем оценивать, а не просто замерять</h2>
+  <p>Можно засечь время секундомером. Но результат зависит от компьютера, от версии Python, от того, что ещё запущено, и от конкретных входных данных. Секундомер отвечает на вопрос «сколько на этих данных на этой машине», а нам нужно знать, <b>как растёт время при росте данных</b>. Поэтому считаем не секунды, а <b>число элементарных операций как функцию от размера входа n</b>.</p>
+  <div class="callout lecture"><span class="ct">Лекции</span>
+    <p>Это ADS 2 «Asymptotic Analysis (Big-O)»: «Timers are inconsistent», поэтому переходим к подсчёту операций и порядку роста. Формальные определения O, Ω, Θ и доказательство корректности алгоритмов разбирались в DAA 3.</p>
+  </div>
+
+  <h2 id="t2">2. Подсчёт операций</h2>
+  <p>Элементарная операция — сравнение, присваивание, арифметика, обращение по индексу. Каждую считаем за 1. Посчитаем, сколько раз выполняется тело цикла в четырёх типичных шаблонах.</p>
+<pre data-run>
+def count_ops(n):
+    single = 0
+    for i in range(n):              # один цикл
+        single += 1
+
+    double = 0
+    for i in range(n):              # цикл в цикле
+        for j in range(n):
+            double += 1
+
+    pairs = 0
+    for i in range(n):              # каждая пара один раз
+        for j in range(i + 1, n):
+            pairs += 1
+
+    halving = 0
+    k = n
+    while k &gt; 1:                    # делим пополам
+        k //= 2
+        halving += 1
+    return single, double, pairs, halving
+
+print(f"{'n':&gt;6} {'n':&gt;6} {'n*n':&gt;9} {'n(n-1)/2':&gt;9} {'log2 n':&gt;7}")
+for n in [10, 100, 1000]:
+    s, d, p, h = count_ops(n)
+    print(f"{n:&gt;6} {s:&gt;6} {d:&gt;9} {p:&gt;9} {h:&gt;7}")
+</pre>
+  <p>Видно четыре разных закона роста. Если n вырастает в 10 раз, то один цикл выполняется в 10 раз дольше, двойной в 100 раз, а «деление пополам» добавляет всего 3 шага. Именно это и описывает Big-O.</p>
+
+  <h2 id="t3">3. O, Ω, Θ: что именно мы утверждаем</h2>
+  <table>
+    <tr><th>Обозначение</th><th>Смысл</th><th>Формально</th></tr>
+    <tr><td><b>O(g)</b></td><td>растёт <b>не быстрее</b> g (верхняя граница)</td><td>f(n) ≤ c·g(n) для всех n ≥ n₀</td></tr>
+    <tr><td><b>Ω(g)</b></td><td>растёт <b>не медленнее</b> g (нижняя граница)</td><td>f(n) ≥ c·g(n) для всех n ≥ n₀</td></tr>
+    <tr><td><b>Θ(g)</b></td><td>растёт <b>так же</b>, как g (точная оценка)</td><td>и O(g), и Ω(g) одновременно</td></tr>
+  </table>
+  <p>Пример: линейный поиск в худшем случае делает n сравнений, то есть Θ(n). При этом верно и «O(n²)», ведь n ≤ n², но такая оценка бесполезна. На собеседованиях и в документации «O» обычно говорят в смысле «точная оценка худшего случая». Так будем говорить и мы, но разницу нужно знать: на защите могут спросить.</p>
+
+  <h2 id="t4">4. Константы и младшие члены отбрасываем</h2>
+  <p>Если f(n) = 3n² + 10n + 100, то f(n) = O(n²). При больших n слагаемое n² забирает почти всё, а множитель 3 не меняет <b>закон роста</b>: удвоил n — время выросло в 4 раза при любой константе.</p>
+<pre data-run>
+for n in [10, 100, 10_000]:
+    f = 3 * n * n + 10 * n + 100
+    print(f"n={n:&gt;6}: f(n)={f:&gt;12,}   f(n)/n² = {f / n**2:.3f}")
+
+# а вот где константа всё-таки важна: 100·n против n²
+for n in [10, 50, 100, 200, 1000]:
+    winner = "n²" if n * n &lt; 100 * n else "100n" if n * n &gt; 100 * n else "поровну"
+    print(f"n={n:&lt;5} 100n={100 * n:&lt;7} n²={n * n:&lt;8} меньше операций: {winner}")
+</pre>
+  <div class="callout warn"><span class="ct">Константы важны на практике</span>
+    <p>Big-O описывает рост, а не скорость. Алгоритм O(n) на чистом Python может проиграть алгоритму O(n log n), который выполняется внутри C-кода (<code>sorted</code>, <code>sum</code>, <code>set</code>). Поэтому в Python правило такое: <b>сначала выбери правильную сложность, потом используй встроенные функции вместо ручных циклов</b>.</p>
+  </div>
+
+  <h2 id="t5">5. Правила сложения и умножения</h2>
+  <ul>
+    <li><b>Последовательные блоки складываются</b>, и остаётся старший: O(n) + O(n²) = O(n²).</li>
+    <li><b>Вложенные циклы умножаются</b>: цикл на n внутри цикла на m даёт O(n·m).</li>
+    <li><b>Разные входы — разные буквы</b>: проход по врачам (D) и по записям (A) даёт O(D + A), а не O(n). Писать O(n²) там, где на самом деле O(D·A), — частая ошибка на защите.</li>
+    <li><b>Деление пополам даёт логарифм</b>: если на каждом шаге задача уменьшается в 2 раза, шагов будет log₂ n.</li>
+  </ul>
+<pre>
+def example(doctors, appointments):
+    names = [d.name for d in doctors]           # O(D)
+    appointments.sort(key=lambda a: a.start)    # O(A log A)
+    for d in doctors:                           # O(D · A): вложенный проход
+        for a in appointments:
+            if a.doctor_id == d.id:
+                ...
+    # итого O(D + A log A + D·A) = O(A log A + D·A)
+</pre>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p>Правила те же, синтаксис другой. <code>for (int i = 1; i &lt; n; i *= 2)</code> на Java и <code>while i &lt; n: i *= 2</code> на Python — один и тот же O(log n). А вот <code>for i in range(n)</code> внутри Python-цикла часто прячет ещё один цикл: <code>x in lst</code>, <code>lst.index(x)</code>, <code>lst.count(x)</code>, <code>sum(lst)</code>, <code>s[a:b]</code>. В Java такие вызовы (<code>list.contains</code>) заметнее.</p>
+  </div>
+
+  <h2 id="t6">6. Классы сложности на примерах из бэкенда</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Класс</th><th>Название</th><th>Пример</th><th>n = 10⁶, Python ~10⁷ оп/с</th></tr>
+    <tr><td>O(1)</td><td>константа</td><td><code>d[key]</code>, <code>x in set</code>, <code>lst[i]</code>, <code>lst.append</code></td><td>мгновенно</td></tr>
+    <tr><td>O(log n)</td><td>логарифм</td><td>бинарный поиск, <code>bisect</code>, поиск по индексу БД (B-дерево)</td><td>~20 шагов</td></tr>
+    <tr><td>O(n)</td><td>линейная</td><td>один проход, <code>sum</code>, <code>max</code>, <code>x in list</code></td><td>~0,1 с</td></tr>
+    <tr><td>O(n log n)</td><td>линеарифмическая</td><td><code>sorted</code>, merge sort, heapq на n элементах</td><td>~2 с</td></tr>
+    <tr><td>O(n²)</td><td>квадратичная</td><td>все пары, вложенный цикл, <code>x in list</code> в цикле</td><td>~28 часов</td></tr>
+    <tr><td>O(2ⁿ)</td><td>экспоненциальная</td><td>перебор всех подмножеств, наивный Фибоначчи</td><td>никогда</td></tr>
+    <tr><td>O(n!)</td><td>факториал</td><td>перебор всех перестановок (маршрутов)</td><td>никогда</td></tr>
+  </table></div>
+
+  <h2 id="t7">7. Лучший, средний и худший случай</h2>
+  <p>Время зависит не только от n, но и от самих данных. Линейный поиск находит элемент на первом месте за 1 шаг (лучший случай Ω(1)), а если элемента нет, проходит все n (худший случай O(n)). В среднем, при равновероятной позиции, выходит около n/2, то есть тоже O(n).</p>
+<pre data-run>
+def linear_search(a, x):
+    steps = 0
+    for i, v in enumerate(a):
+        steps += 1
+        if v == x:
+            return i, steps
+    return -1, steps
+
+a = list(range(1, 1001))
+print("лучший:", linear_search(a, 1))       # (0, 1)
+print("средний:", linear_search(a, 500))    # (499, 500)
+print("худший:", linear_search(a, -5))      # (-1, 1000)
+</pre>
+  <p>Когда говорят просто «сложность», обычно имеют в виду худший случай: он даёт гарантию. Исключения — хеш-таблицы и quick sort: у них худший случай редкий, и пишут среднюю оценку с пометкой («O(1) в среднем»).</p>
+
+  <h2 id="t8">8. Амортизированная сложность: <code>list.append</code></h2>
+  <p>Амортизированная оценка — это среднее <b>по последовательности операций</b>, а не по случайным данным. Отдельный <code>append</code> иногда стоит O(n): массив переполнился, и всё копируется в новый, больший. Но ёмкость растёт в разы, поэтому дорогие копирования случаются всё реже. С удвоением на n добавлений приходится 1 + 2 + 4 + … + n &lt; 2n копирований, то есть в среднем O(1) на операцию. Посмотри на настоящие скачки памяти списка:</p>
+<pre data-run>
+import struct
+import sys
+
+ptr = struct.calcsize("P")   # размер указателя: 8 байт на обычном ПК, 4 в браузере
+a = []
+prev = sys.getsizeof(a)
+for i in range(70):
+    a.append(i)
+    size = sys.getsizeof(a)
+    if size != prev:
+        print(f"len={len(a):&lt;3} → ёмкость {(size - sys.getsizeof([])) // ptr}")
+        prev = size
+</pre>
+  <p>Перевыделений всего около десятка на 70 добавлений, и интервалы между ними растут. Точные числа зависят от версии Python.</p>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p><code>ArrayList</code> устроен так же: при переполнении ёмкость растёт в 1,5 раза (<code>old + (old &gt;&gt; 1)</code>), и <code>add</code> амортизированно O(1). В CPython множитель меньше, примерно 1,125, плюс небольшая константа. На оценку это не влияет: важно, что рост <b>геометрический</b>, а не «+10 мест».</p>
+  </div>
+
+  <h2 id="t9">9. Память</h2>
+  <p>Сложность по памяти считают так же, но учитывают только <b>дополнительную</b> память сверх входа. Где память тратится незаметно:</p>
+  <ul>
+    <li><b>Срезы копируют</b>: <code>a[1:]</code> создаёт новый список, это O(n) времени и памяти.</li>
+    <li><b>Рекурсия</b>: каждый вызов занимает кадр стека, глубина n даёт O(n) памяти. В Python предел глубины по умолчанию 1000.</li>
+    <li><b>Генератор против списка</b>: <code>sum(x * x for x in data)</code> занимает O(1) памяти, а <code>sum([x * x for x in data])</code> сначала строит список на n элементов.</li>
+  </ul>
+<pre data-run>
+import sys
+n = 100_000
+as_list = [x * x for x in range(n)]
+as_gen = (x * x for x in range(n))
+print("список:", sys.getsizeof(as_list), "байт (только массив ссылок!)")
+print("генератор:", sys.getsizeof(as_gen), "байт")
+print(sum(as_gen) == sum(as_list))   # True
+</pre>
+
+  <h2 id="t10">10. Сложность операций коллекций Python</h2>
+  <p>Эту таблицу полезно помнить наизусть. Источник: страница TimeComplexity в Python Wiki и документация CPython. «Ср.» означает в среднем: для хеш-таблиц худший случай O(n), но он практически не встречается.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Операция</th><th>list</th><th>deque</th><th>dict</th><th>set</th><th>str</th></tr>
+    <tr><td>длина <code>len(x)</code></td><td>O(1)</td><td>O(1)</td><td>O(1)</td><td>O(1)</td><td>O(1)</td></tr>
+    <tr><td>доступ по индексу/ключу</td><td><code>a[i]</code> O(1)</td><td>O(1) с краёв, O(n) в середине</td><td><code>d[k]</code> O(1) ср.</td><td>—</td><td><code>s[i]</code> O(1)</td></tr>
+    <tr><td>проверка <code>x in</code></td><td><b>O(n)</b></td><td>O(n)</td><td><b>O(1)</b> ср. (по ключам)</td><td><b>O(1)</b> ср.</td><td>O(n·m) в худшем, обычно близко к O(n)</td></tr>
+    <tr><td>добавить в конец</td><td><code>append</code> O(1) аморт.</td><td><code>append</code> O(1)</td><td><code>d[k] = v</code> O(1) ср.</td><td><code>add</code> O(1) ср.</td><td><code>s + t</code> O(n + m), новая строка</td></tr>
+    <tr><td>добавить в начало</td><td><code>insert(0, x)</code> <b>O(n)</b></td><td><code>appendleft</code> O(1)</td><td>—</td><td>—</td><td>O(n)</td></tr>
+    <tr><td>удалить с конца</td><td><code>pop()</code> O(1)</td><td><code>pop()</code> O(1)</td><td>—</td><td>—</td><td>—</td></tr>
+    <tr><td>удалить с начала</td><td><code>pop(0)</code> <b>O(n)</b></td><td><code>popleft()</code> O(1)</td><td>—</td><td>—</td><td>—</td></tr>
+    <tr><td>удалить по значению/ключу</td><td><code>remove(x)</code> O(n)</td><td>O(n)</td><td><code>del d[k]</code> O(1) ср.</td><td><code>remove</code> O(1) ср.</td><td>—</td></tr>
+    <tr><td>срез / копия</td><td><code>a[i:j]</code> O(j−i), <code>copy</code> O(n)</td><td><code>copy</code> O(n)</td><td><code>copy</code> O(n)</td><td><code>copy</code> O(n)</td><td><code>s[i:j]</code> O(j−i)</td></tr>
+    <tr><td>min / max / sum</td><td>O(n)</td><td>O(n)</td><td>O(n)</td><td>O(n)</td><td>O(n)</td></tr>
+    <tr><td>сортировка</td><td><code>sort</code> O(n log n)</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+    <tr><td>прочее</td><td><code>extend(k эл.)</code> O(k)</td><td><code>rotate(k)</code> O(k)</td><td>обход O(n)</td><td><code>s &amp; t</code> O(min), <code>s | t</code> O(n + m)</td><td><code>join</code> O(общей длины), <code>split</code>, <code>replace</code> O(n)</td></tr>
+  </table></div>
+  <div class="callout tip"><span class="ct">Как выбирать структуру</span>
+    <p>Нужна проверка «есть ли» — <code>set</code>. Нужно «значение по ключу» — <code>dict</code>. Нужна очередь (класть в конец, брать из начала) — <code>deque</code>. Нужен порядок и доступ по номеру — <code>list</code>. Нужны «k лучших» или «следующее по времени» — куча <code>heapq</code> (ALG 8).</p>
+  </div>
+<pre data-run>
+from collections import deque
+import timeit
+
+n = 10_000
+def drain_list():
+    q = list(range(n))
+    while q:
+        q.pop(0)          # каждый раз сдвигает все оставшиеся элементы
+
+def drain_deque():
+    q = deque(range(n))
+    while q:
+        q.popleft()       # O(1)
+
+t1 = timeit.timeit(drain_list, number=1)
+t2 = timeit.timeit(drain_deque, number=1)
+print(f"list.pop(0):     {t1:.4f} с")
+print(f"deque.popleft(): {t2:.4f} с")
+print("deque быстрее:", t2 &lt; t1)
+</pre>
+
+  <h2 id="t11">11. Почему <code>x in list</code> — O(n), а <code>x in set</code> — O(1)</h2>
+  <p>Список ничего не знает о том, где лежит x, поэтому сравнивает его с каждым элементом по очереди через <code>==</code>. Множество устроено как хеш-таблица: оно вычисляет <code>hash(x)</code>, по нему сразу находит ячейку и сравнивает x с одним-двумя элементами в ней. Время не зависит от размера. Как устроены хеш-таблицы, разберём в ALG 3, а пока замерь сам:</p>
+<pre data-run>
+import timeit
+
+for n in [1_000, 10_000, 100_000]:
+    as_list = list(range(n))
+    as_set = set(as_list)
+    t_list = timeit.timeit(lambda: -1 in as_list, number=200)
+    t_set = timeit.timeit(lambda: -1 in as_set, number=200)
+    print(f"n={n:&gt;7}: list {t_list * 1e3:8.3f} мс   set {t_set * 1e3:6.3f} мс")
+</pre>
+  <p>У списка время растёт в 10 раз вместе с n, у множества стоит на месте. Цена множества: построить его — это O(n), и памяти оно занимает больше списка. Поэтому <code>set(a)</code> строят <b>один раз</b> перед циклом, а не внутри него.</p>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p><code>for s in slots: if s not in busy_list: ...</code> выглядит как один цикл, а на деле это O(n·m), потому что <code>in</code> по списку — ещё один скрытый цикл. И наоборот: <code>if s not in set(busy_list)</code> внутри цикла строит множество заново на каждой итерации, и снова получается O(n·m). Правильно так: <code>busy = set(busy_list)</code> один раз до цикла.</p>
+  </div>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p>То же самое: <code>ArrayList.contains</code> — O(n), <code>HashSet.contains</code> — O(1) в среднем. Только в Java для этого нужно было объявить тип <code>Set&lt;Integer&gt; busy = new HashSet&lt;&gt;(list)</code>, а в Python достаточно <code>set(lst)</code>. Для своих объектов в обоих языках нужны согласованные <code>equals/hashCode</code> (в Python <code>__eq__/__hash__</code>, разберём в PY 4).</p>
+  </div>
+
+  <h2 id="t12">12. Ловушка: склеивание в цикле</h2>
+  <p>Строки и кортежи неизменяемы, поэтому <code>s = s + part</code> создаёт <b>новую</b> строку и копирует в неё всё старое содержимое. На n шагах это 1 + 2 + … + n = O(n²) копирований. То же происходит со списком, если писать <code>res = res + [x]</code> вместо <code>res.append(x)</code>:</p>
+<pre data-run>
+import timeit
+
+def by_concat(n):
+    res = []
+    for i in range(n):
+        res = res + [i]      # новый список каждый раз: копируем всё
+    return res
+
+def by_append(n):
+    res = []
+    for i in range(n):
+        res.append(i)        # O(1) амортизированно
+    return res
+
+for n in [1000, 2000, 4000]:
+    a = timeit.timeit(lambda: by_concat(n), number=3)
+    b = timeit.timeit(lambda: by_append(n), number=3)
+    print(f"n={n}: concat {a * 1000:7.2f} мс, append {b * 1000:5.2f} мс")
+</pre>
+  <p>При удвоении n вариант с <code>+</code> замедляется примерно в 4 раза (квадрат), а <code>append</code> примерно в 2 раза. Для строк правильный приём — собрать части в список и склеить один раз:</p>
+<pre data-run>
+slots = [f"{h:02d}:{m:02d}" for h in range(9, 12) for m in (0, 20, 40)]
+line = ", ".join(slots)        # O(общей длины), один проход
+print(line)
+</pre>
+  <div class="callout tip"><span class="ct">Тонкость CPython</span>
+    <p>CPython умеет иногда дописывать строку на месте при <code>s += part</code>, если на строку больше никто не ссылается, и тогда замер покажет почти линейное время. Это оптимизация конкретной реализации, она не гарантирована и отключается, как только появляется вторая ссылка. Не полагайся на неё: пиши <code>"".join(parts)</code>.</p>
+  </div>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p>В Java <code>String</code> тоже неизменяем, и <code>s += x</code> в цикле — та же ловушка. Там лечили через <code>StringBuilder.append</code>, в Python аналог — список частей и <code>"".join(parts)</code> (или <code>io.StringIO</code>).</p>
+  </div>
+
+  <h2 id="t13">13. Прикидка по ограничениям задачи</h2>
+  <p>Опорные числа: C++ и Java делают около <b>10⁸</b> простых операций в секунду, чистый Python — около <b>10⁷</b> (в циклах на Python бывает и 10⁶–10⁷). Подставь n из условия в сложность и сравни с этим числом.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Ограничение n</th><th>Допустимая сложность (C++)</th><th>В Python реально</th></tr>
+    <tr><td>n ≤ 10–12</td><td>O(n!), O(n·2ⁿ)</td><td>O(n!) при n ≤ 9–10</td></tr>
+    <tr><td>n ≤ 20–25</td><td>O(2ⁿ)</td><td>O(2ⁿ) при n ≤ 20</td></tr>
+    <tr><td>n ≤ 500</td><td>O(n³)</td><td>O(n³) при n ≤ 200</td></tr>
+    <tr><td>n ≤ 5 000–10⁴</td><td>O(n²)</td><td>O(n²) при n ≤ 3 000</td></tr>
+    <tr><td>n ≤ 10⁵–10⁶</td><td>O(n log n)</td><td>O(n log n), лучше встроенным <code>sorted</code></td></tr>
+    <tr><td>n ≤ 10⁸</td><td>O(n)</td><td>O(n) при n ≤ 10⁶–10⁷</td></tr>
+    <tr><td>n ≤ 10¹⁸</td><td>O(log n), O(1)</td><td>O(log n), O(1)</td></tr>
+  </table></div>
+  <p>Теперь прикидка для диплома:</p>
+<pre data-run>
+import math
+
+doctors, days = 100, 14
+day_minutes = (17 - 9) * 60          # рабочий день 09:00–17:00
+duration = 20                        # длительность приёма
+slots = doctors * days * (day_minutes // duration)
+busy = int(slots * 0.3)              # пусть 30 % слотов уже заняты
+
+print(f"слотов всего:          {slots:,}")
+print(f"занятых записей:       {busy:,}")
+print(f"проверка через list:   {slots * busy:,} сравнений ≈ {slots * busy / 1e7:.0f} с")
+print(f"проверка через set:    {slots:,} хеширований ≈ {slots / 1e7 * 1000:.1f} мс")
+print(f"сортировка по score:   {round(slots * math.log2(slots)):,} сравнений")
+</pre>
+  <p>Вывод для пояснительной записки: при n ≈ 3·10⁴ допустимы O(n) и O(n log n), а O(n·m) с <code>list</code> не допустим. Алгоритм «сгенерировать слоты → выкинуть занятые через <code>set</code> → оценить каждый слот → взять 5 лучших» работает за O(n log n) при сортировке и O(n log 5) с кучей (ALG 8). Это укладывается в 1 секунду с огромным запасом. Основное время уйдёт на запрос к базе, а не на Python.</p>
+
+  <h2 id="t14">14. Как устроена задача на LeetCode на Python</h2>
+  <p>На ACMP ты читал ввод через <code>input()</code> и печатал ответ через <code>print()</code>. На LeetCode всё иначе: ввода нет вообще. Тебе дают заготовку метода, LeetCode сам вызывает его со своими тестами и сравнивает то, что ты <b>вернул</b> через <code>return</code>.</p>
+  <p>Так выглядит заготовка (задача придумана для примера: сколько дней было теплее порога):</p>
+<pre data-notools>
+class Solution:
+    def countWarmDays(self, temps: List[int], limit: int) -&gt; int:
+
+</pre>
+  <ul>
+    <li><code>class Solution</code> — просто обёртка. LeetCode создаст объект <code>Solution()</code> и вызовет у него метод. Сам объект тебе не нужен.</li>
+    <li><code>self</code> — то же, что <code>this</code> в Java, только написан явно. Это первый параметр любого метода. При вызове его не передают: <code>Solution().countWarmDays([3, 12], 10)</code>.</li>
+    <li><code>temps: List[int]</code> — подсказка типа: «список целых». Python её <b>не проверяет</b>, это документация. <code>List</code> берётся из модуля <code>typing</code>. На LeetCode импорт уже сделан за тебя, а у себя в файле напиши первой строкой <code>from typing import List</code> (или пиши <code>list[int]</code>, это одно и то же, подробнее в PY 7).</li>
+    <li><code>-&gt; int</code> — что нужно вернуть.</li>
+  </ul>
+  <table>
+    <tr><th>В сигнатуре</th><th>Что это значит</th></tr>
+    <tr><td><code>nums: List[int]</code></td><td>список целых чисел</td></tr>
+    <tr><td><code>grid: List[List[int]]</code></td><td>список списков: матрица или список пар</td></tr>
+    <tr><td><code>s: str</code>, <code>k: int</code></td><td>строка, число</td></tr>
+    <tr><td><code>-&gt; bool</code></td><td>вернуть <code>True</code> или <code>False</code> (с большой буквы)</td></tr>
+    <tr><td><code>-&gt; List[int]</code></td><td>вернуть новый список</td></tr>
+    <tr><td><code>-&gt; None</code></td><td>ничего не возвращать, а <b>изменить входной список на месте</b> (ALG 2, раздел 12)</td></tr>
+    <tr><td><code>head: Optional[ListNode]</code></td><td>узел связного списка или <code>None</code> (ALG 4, раздел 12)</td></tr>
+  </table>
+  <p>Код решения пиши у себя в редакторе, в файле <code>practice/algo-01/lc_1480.py</code>, и там же проверяй его на примерах из условия. Внизу файла создай объект и вызови метод:</p>
+<pre data-run>
+from typing import List
+
+class Solution:
+    def countWarmDays(self, temps: List[int], limit: int) -&gt; int:
+        count = 0
+        for t in temps:
+            if t &gt; limit:
+                count += 1
+        return count          # return, а не print!
+
+# --- локальная проверка: так же сделает LeetCode ---
+s = Solution()
+print(s.countWarmDays([3, 12, 15, 8, 20], 10))   # 3
+assert s.countWarmDays([], 10) == 0              # пустой список
+assert s.countWarmDays([10, 10], 10) == 0        # граница: «больше», а не «не меньше»
+print("все проверки прошли")
+</pre>
+  <p><code>assert условие</code> молчит, если условие истинно, и падает с <code>AssertionError</code>, если ложно. Это самый короткий способ записать тест. Когда LeetCode покажет тест, на котором ты ошибся, добавь его сюда же ещё одним <code>assert</code>.</p>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+<pre data-lang="text">class Solution {
+    public int countWarmDays(int[] temps, int limit) { ... }
+}</pre>
+    <p>Структура та же. Отличия: <code>self</code> пишется явно, типы — только подсказки, массив — это <code>list</code>. Вспомогательную функцию можно сделать методом (<code>def helper(self, x)</code>, вызов <code>self.helper(x)</code>) или просто написать <code>def</code> прямо внутри метода решения.</p>
+  </div>
+  <div class="callout bug"><span class="ct">Четыре частые ошибки новичка на LeetCode</span>
+    <ul>
+      <li><code>print(answer)</code> вместо <code>return answer</code>. Метод вернёт <code>None</code>, будет Wrong Answer. Напечатанное LeetCode покажет отдельно, в поле Stdout, это удобно для отладки.</li>
+      <li>Забыл <code>self</code> в своём методе: <code>TypeError: ... takes 2 positional arguments but 3 were given</code>.</li>
+      <li>Вызвал свой метод без <code>self.</code>: <code>NameError: name 'helper' is not defined</code>.</li>
+      <li>Написал <code>input()</code>. Ввода нет, все данные уже пришли в параметрах.</li>
+    </ul>
+  </div>
+
+  <h3>Run, Submit и что значат статусы</h3>
+  <p><b>Run</b> запускает код на примерах из условия (их можно дописать своими). <b>Submit</b> запускает на всех скрытых тестах. Галочку в курсе ставишь только после Submit со статусом Accepted.</p>
+  <table>
+    <tr><th>Статус</th><th>Что случилось</th><th>Что делать</th></tr>
+    <tr><td>Accepted</td><td>все тесты прошли</td><td>посмотреть Runtime и сравнить со своей оценкой сложности</td></tr>
+    <tr><td>Wrong Answer</td><td>на каком-то тесте ответ другой; LeetCode покажет этот тест</td><td>скопировать тест в локальный <code>assert</code> и пройти по шагам (PY 1, раздел 9)</td></tr>
+    <tr><td>Time Limit Exceeded</td><td>решение слишком медленное</td><td>менять не константу, а класс сложности (раздел 13)</td></tr>
+    <tr><td>Runtime Error</td><td>исключение: <code>IndexError</code>, <code>KeyError</code>, <code>RecursionError</code></td><td>почти всегда крайний случай: пустой вход, один элемент, выход за границу</td></tr>
+  </table>
+  <div class="callout tip"><span class="ct">Проценты «Beats»</span>
+    <p>После Accepted LeetCode пишет «Beats 63%». Эта цифра скачет на ±20 % от запуска к запуску. Сравнивай не проценты, а классы сложности: если медленное решение O(n²) получило 900 мс, а быстрое O(n) — 60 мс, ты увидел Big-O своими глазами.</p>
+  </div>
+
+  <h3>Задачи-классы: «спроектируй структуру»</h3>
+  <p>В некоторых задачах (ALG 3: 380, ALG 4: 155, 232, 933) нужен не один метод, а свой класс с несколькими методами. Тест там записан двумя списками: какие операции вызвать и с какими аргументами.</p>
+<pre data-lang="text">["Tally", "add", "add", "total"]
+[[], [5], [7], []]
+Ожидается: [null, null, null, 12]</pre>
+  <p>Это значит: <code>obj = Tally()</code>, потом <code>obj.add(5)</code>, <code>obj.add(7)</code>, <code>obj.total()</code>. <code>null</code> — это <code>None</code>: методы, которые ничего не возвращают. Такой тест можно проиграть и у себя:</p>
+<pre data-run>
+class Tally:
+    def __init__(self):
+        self.items = []
+
+    def add(self, x: int) -&gt; None:
+        self.items.append(x)
+
+    def total(self) -&gt; int:
+        return sum(self.items)      # O(n) на вызов; в задачах-классах обычно просят O(1)
+
+ops = ["Tally", "add", "add", "total"]
+args = [[], [5], [7], []]
+
+obj = None
+out = []
+for op, a in zip(ops, args):
+    if obj is None:
+        obj = Tally(*a)                    # первая операция — создать объект
+        out.append(None)
+    else:
+        out.append(getattr(obj, op)(*a))   # вызвать метод по имени из строки
+print(out)   # [None, None, None, 12]
+</pre>
+  <p><code>getattr(obj, "add")</code> возвращает метод <code>obj.add</code> по его имени-строке, а <code>*a</code> раскладывает список аргументов в отдельные аргументы (PY 3). Подумай, как сделать <code>total</code> за O(1): какое поле можно обновлять прямо в <code>add</code>?</p>
+
+  <h2 id="t15">15. Читаем условие: ограничения, крайние случаи, follow-up</h2>
+  <p>Под примерами в каждой задаче есть блок Constraints. Его читают <b>до</b> того, как думать о решении: он подсказывает, какая сложность нужна и какие входы придут.</p>
+<pre data-lang="text">Constraints:
+  1 &lt;= temps.length &lt;= 10^5
+  -100 &lt;= temps[i] &lt;= 100
+Follow-up: Could you solve it in O(1) extra space?</pre>
+  <ol>
+    <li><b>Размер n.</b> 10⁵ в квадрате — это 10¹⁰ операций, так что O(n²) не пройдёт. Нужно O(n log n) или O(n). При n ≤ 10³ квадрат проходит спокойно. Таблица в разделе 13.</li>
+    <li><b>Диапазон значений.</b> Бывают ли отрицательные числа и нули? Это ломает некоторые приёмы (окно в ALG 2). Значения маленькие, например до 100? Тогда вместо словаря подойдёт массив счётчиков (раздел 18).</li>
+    <li><b>Гарантии в тексте.</b> Фразы «exactly one solution», «sorted», «all elements are unique», «each element appears twice except one» — это подсказки к приёму.</li>
+    <li><b>Минимальный размер.</b> <code>1 &lt;= length</code> значит, что пустой вход не придёт, а вот один элемент придёт. Проверь его.</li>
+    <li><b>Follow-up «O(1) extra space».</b> Память под ответ и под сам вход не считается. Нельзя заводить <code>set</code>, <code>dict</code> или копию размером n. Рекурсия глубины n — тоже O(n) памяти.</li>
+    <li><b>Формат ответа.</b> Индексы или значения? Индексы с 0 или с 1? «in any order» — порядок не важен.</li>
+  </ol>
+
+  <h3>Два решения и стресс-тест</h3>
+  <p>В задачах этого урока ты сдаёшь сначала медленное решение, потом быстрое. Медленное полезно и после этого: оно простое и почти наверняка верное, поэтому им можно проверять быстрое на сотнях случайных входов. Это называется стресс-тест. Пример на другой задаче: сколько пар дней (i &lt; j) с одинаковой температурой.</p>
+<pre data-run>
+import random
+from collections import Counter
+
+def pairs_slow(a):                       # O(n²): очевидно правильно
+    return sum(1 for i in range(len(a)) for j in range(i + 1, len(a)) if a[i] == a[j])
+
+def pairs_fast(a):                       # O(n): из c одинаковых можно составить c·(c−1)/2 пар
+    return sum(c * (c - 1) // 2 for c in Counter(a).values())
+
+rng = random.Random(1)                   # seed: при каждом запуске одни и те же «случайные» тесты
+for test in range(500):
+    a = [rng.randint(-3, 3) for _ in range(rng.randint(0, 8))]
+    if pairs_slow(a) != pairs_fast(a):
+        print("РАСХОЖДЕНИЕ на", a)
+        break
+else:
+    print("500 случайных тестов: ответы совпали")
+print(pairs_fast([5, 1, 5, 5, 1]))       # 4: три пары пятёрок и одна пара единиц
+</pre>
+  <div class="callout tip"><span class="ct">Почему тесты маленькие</span>
+    <p>Значения от −3 до 3 и длина до 8 — нарочно. Так часто бывают повторы, пустые списки и один элемент, а если ответы разойдутся, тест получится коротким и его легко пройти руками.</p>
+  </div>
+
+  <h2 id="t16">16. Битовые операции и XOR</h2>
+  <p>Зачем: в задачах вида «все числа встречаются парами, кроме одного» и «одно число пропало» есть решение без дополнительной памяти, и оно держится на операции XOR.</p>
+<pre data-run>
+a, b = 12, 10
+print(bin(a), bin(b))          # 0b1100 0b1010
+print(a &amp; b, bin(a &amp; b))       # 8 0b1000    И: единица там, где обе единицы
+print(a | b, bin(a | b))       # 14 0b1110   ИЛИ: единица, где хоть одна
+print(a ^ b, bin(a ^ b))       # 6 0b110     XOR: единица, где биты разные
+print(7 ^ 7, 7 ^ 0)            # 0 7
+print(3 ^ 5 ^ 3 == 5 ^ 3 ^ 3)  # True: порядок не важен
+</pre>
+  <p>Три свойства, которые нужно запомнить:</p>
+  <ul>
+    <li><code>x ^ x == 0</code>: число «гасит» само себя;</li>
+    <li><code>x ^ 0 == x</code>: ноль ничего не меняет;</li>
+    <li>порядок и группировка не важны: <code>a ^ b ^ c == c ^ a ^ b</code>.</li>
+  </ul>
+  <p>Трассировка: что происходит с переменной, если по очереди применять XOR.</p>
+<pre class="out" data-label="x = 0, потом x ^= 5, x ^= 9, x ^= 5">
+шаг      x в битах   x
+старт    0000        0
+^= 5     0101        5
+^= 9     1100        12
+^= 5     1001        9     ← пятёрки взаимно погасились, осталась девятка
+</pre>
+  <p>Ещё одна картинка того же свойства — выключатели. Каждое нажатие переключает лампу: <code>^= 1</code> превращает 0 в 1, а 1 в 0.</p>
+<pre data-run>
+presses = [2, 0, 2, 3, 0, 2]     # номера нажатых кнопок, ламп 5 штук
+state = [0] * 5
+for k in presses:
+    state[k] ^= 1                # переключить лампу k
+print(state)                     # [0, 0, 1, 1, 0]: горят те, что нажаты нечётное число раз
+</pre>
+  <div class="callout bug"><span class="ct">^ — это не степень</span>
+    <p><code>2 ^ 3 == 1</code>, а степень — <code>2 ** 3 == 8</code>. В Java <code>^</code> тоже XOR, так что ошибаются обычно те, кто пришёл из математики или Excel. И ставь скобки: в Python <code>a ^ b == c</code> значит <code>(a ^ b) == c</code>, а в Java наоборот, <code>a ^ (b == c)</code>.</p>
+  </div>
+  <div class="callout tip"><span class="ct">Где ещё встречается</span>
+    <p>Чётность: <code>x &amp; 1</code> равно 1 у нечётных. Битовые маски прав доступа: <code>READ | WRITE</code>, проверка <code>perms &amp; WRITE</code>. Контрольные суммы. В Django битовые маски почти не нужны, а в собеседованиях встречаются регулярно.</p>
+  </div>
+
+  <h2 id="t17">17. Формулы вместо циклов</h2>
+  <p>Некоторые суммы не нужно считать циклом: для них есть формула O(1). Главная из них — сумма 1 + 2 + … + n = n·(n + 1) / 2 (её, по легенде, придумал маленький Гаусс). Чуть общее: сумма арифметической прогрессии = (первый + последний) · количество / 2.</p>
+<pre data-run>
+n = 100
+print(sum(range(1, n + 1)), n * (n + 1) // 2)    # 5050 5050
+
+# начала слотов 09:00, 09:20, ..., 16:40 в минутах от полуночи
+first, step, count = 540, 20, 24
+last = first + step * (count - 1)
+print(last, (first + last) * count // 2, sum(range(first, last + 1, step)))   # 1000 18480 18480
+</pre>
+  <p>Тот же счёт ты уже видел в разделе 2: число пар из n элементов — n·(n − 1) / 2. Формула полезна и как проверка: если знаешь, какой должна быть сумма, то сравнение с фактической суммой сразу покажет расхождение.</p>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p><code>n * (n + 1) / 2</code> даёт <code>5050.0</code>: оператор <code>/</code> всегда возвращает float (PY 1, раздел 4). Пиши <code>//</code>. Деление здесь всегда нацело, потому что из двух соседних чисел одно чётное.</p>
+  </div>
+
+  <h2 id="t18">18. Значение как индекс: массив счётчиков и флажков</h2>
+  <p>Если значения — небольшие целые числа из известного диапазона (оценки 1..5, числа до 100, номера 1..n), словарь не нужен. Заведи список длины «максимум + 1» и используй <b>само значение как индекс</b>.</p>
+<pre data-run>
+marks = [5, 3, 4, 5, 2, 5, 4, 3, 5]      # оценки от 1 до 5
+cnt = [0] * 6                           # индексы 0..5, индекс 0 не используется
+for m in marks:
+    cnt[m] += 1
+print(cnt)                              # [0, 0, 1, 2, 2, 4]
+for m in range(5, 0, -1):               # от пятёрок к единицам
+    print(m, "#" * cnt[m])
+</pre>
+  <p>Время O(n + K), где K — размер диапазона, память O(K). Это подсчёт по корзинам (counting). Подумай: что ты узнаешь, если сложить <code>cnt[1] + cnt[2] + … + cnt[m − 1]</code>? Это пригодится в задаче 1365.</p>
+  <h3>Флажок в знаке числа</h3>
+  <p>Иногда нужно пометить элементы, но заводить второй список нельзя (follow-up «O(1) extra space»). Если все числа положительные, флажком может служить <b>знак</b>: отрицательное — помечено, а <code>abs(x)</code> возвращает исходное значение.</p>
+<pre data-run>
+dur = [20, 30, 15, 40, 20]           # длительности приёмов, все положительные
+online = [1, 3, 1]                   # индексы онлайн-приёмов (1 повторяется!)
+for i in online:
+    dur[i] = -abs(dur[i])            # пометить; abs — чтобы повтор не снял пометку
+print(dur)                           # [20, -30, 15, -40, 20]
+print([abs(d) for d in dur])         # [20, 30, 15, 40, 20]: данные не потерялись
+print([i for i, d in enumerate(dur) if d &lt; 0])   # [1, 3]
+</pre>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p><code>dur[i] = -dur[i]</code> вместо <code>-abs(dur[i])</code>. Если индекс попадётся дважды, второй раз снимет пометку. Вторая ошибка: использовать помеченное число как индекс, забыв <code>abs</code>. Отрицательный индекс в Python не упадёт, а молча возьмёт элемент с конца.</p>
+  </div>
+
+  <h2 id="t19">19. Сортировка и «первое появление»</h2>
+  <p><code>sorted(a)</code> возвращает новый отсортированный список, <code>a.sort()</code> сортирует на месте (PY 2, раздел 5). Обе — O(n log n). После сортировки у позиции элемента появляется смысл, а одинаковые значения встают рядом.</p>
+  <p>Второй частый приём — запомнить для каждого значения его <b>первое</b> появление. Для этого нужна проверка «уже записано?» перед записью в словарь:</p>
+<pre data-run>
+visits = ["Анна", "Борис", "Анна", "Вика", "Борис", "Анна"]   # кто пришёл в день 0, 1, 2...
+first_day = {}
+for day, name in enumerate(visits):
+    if name not in first_day:        # записываем только первый раз
+        first_day[name] = day
+print(first_day)                     # {'Анна': 0, 'Борис': 1, 'Вика': 3}
+
+last_day = {}
+for day, name in enumerate(visits):
+    last_day[name] = day             # без проверки каждое новое появление затирает старое
+print(last_day)                      # {'Анна': 5, 'Борис': 4, 'Вика': 3}
+</pre>
+  <div class="callout bug"><span class="ct">Скрытый цикл</span>
+    <p><code>sorted_list.index(x)</code> тоже ищет первое появление, но перебором, за O(n). Внутри цикла по n элементам это O(n²), ровно та ловушка из раздела 11. Посчитай позиции один раз в словарь, а потом бери их за O(1).</p>
+  </div>
+
+  <h2 id="t20">20. Два рекорда за один проход и бесконечность</h2>
+  <p>В PY 1 (раздел 8) ты искал один минимум, начиная с первого элемента. Бывает, что нужно держать сразу два «рекорда», например две самые низкие цены. Тогда удобнее начать с бесконечности: любое число меньше неё, и особый случай «ещё ничего не видели» пропадает.</p>
+<pre data-run>
+import math
+
+prices = [700, 450, 900, 300, 450, 800]
+first = second = math.inf            # то же, что float("inf")
+for p in prices:
+    if p &lt; first:
+        first, second = p, first     # новый минимум; старый минимум стал вторым
+    elif p &lt; second:
+        second = p                   # не минимум, но лучше второго
+print(first, second)                 # 300 450
+print(math.inf &gt; 10**100, -math.inf &lt; -10**100)   # True True
+</pre>
+  <div id="viz-two-min"></div>
+  <p>Время O(n), память O(1): две переменные вместо сортировки. Для максимумов начинают с <code>-math.inf</code>.</p>
+  <div class="callout bug"><span class="ct">Ловушка начального значения</span>
+    <p><code>first = second = 0</code> сломается на ценах, где все числа больше нуля: ответом станет несуществующий 0. <code>second = prices[1]</code> сломается, если <code>prices[1]</code> меньше <code>prices[0]</code>. Бесконечность убирает оба случая.</p>
+  </div>
+  <div class="callout tip"><span class="ct">Где ещё встречается</span>
+    <p>Два ближайших свободных слота, второй по загрузке врач, «рекорд до текущего дня» в ALG 2 (раздел 15). Порядок <code>if</code> / <code>elif</code> и то, что именно ты переносишь из одной переменной в другую, — главное, что меняется от задачи к задаче.</p>
+  </div>
+
+  <h2 id="t21">21. Инструменты для проекта ALG-01</h2>
+  <p>В проекте понадобятся пять вещей, которых ещё не было в курсе. Каждую — одной строкой.</p>
+<pre data-run>
+import random
+import timeit
+from bisect import bisect_left
+
+# 1. Кортежи сравниваются поэлементно: сначала первое поле, при равенстве — второе
+print((3, 1, 540) &lt; (3, 2, 500))                         # True
+print(sorted([(2, 0, 600), (1, 5, 540), (1, 0, 560)]))   # [(1, 0, 560), (1, 5, 540), (2, 0, 600)]
+
+# 2. Случайность с seed: одинаковый seed — одинаковая выборка
+print(random.Random(42).sample(range(100), 5) == random.Random(42).sample(range(100), 5))  # True
+
+# 3. bisect_left — позиция, куда встал бы x в отсортированном списке (бинарный поиск, ALG 5)
+rooms = [101, 104, 108, 115, 120]
+for x in (108, 110, 999):
+    i = bisect_left(rooms, x)
+    print(x, i, i &lt; len(rooms) and rooms[i] == x)   # есть ли x: проверить границу и элемент
+
+# 4. timeit — среднее время одного вызова
+t = timeit.timeit(lambda: sorted(range(10_000)), number=5) / 5
+print(f"одна сортировка ≈ {t * 1000:.2f} мс")
+</pre>
+  <p>Вывод <code>bisect_left</code>: для 108 получится <code>2 True</code>, для 110 — <code>3 False</code> (встал бы на место 3, но его нет), для 999 — <code>5 False</code>. Позиция 5 равна длине списка, поэтому без проверки <code>i &lt; len(rooms)</code> было бы <code>IndexError</code>.</p>
+  <p><b>5. pytest за две минуты.</b> Тесты — это функции с именем <code>test_…</code> в файле <code>test_….py</code>, внутри них <code>assert</code>. Запуск из корня репозитория практики:</p>
+<pre data-lang="sh">
+pip install pytest
+python -m pytest practice/algo-01 -q
+</pre>
+  <p>Красная буква <code>F</code> и строка <code>assert 33599 == 33600</code> показывают, какой тест упал и что получилось вместо ожидаемого. Подробно pytest разбирается в PY 7. Для этого проекта достаточно уметь запустить готовые тесты и читать, какой упал.</p>
+
+  <h2 id="t-sandbox">Песочница</h2>
+  <p>Напиши свою функцию и замерь её на n, 2n, 4n. Если время растёт вдвое, скорее всего, это O(n), если вчетверо — O(n²). Это самый быстрый способ проверить свою оценку.</p>
+  <div class="sandbox">
+    <textarea class="code-edit">
+import timeit
+
+def has_duplicates(a):
+    for i in range(len(a)):
+        for j in range(i + 1, len(a)):
+            if a[i] == a[j]:
+                return True
+    return False
+
+for n in [500, 1000, 2000]:
+    data = list(range(n))            # повторов нет: худший случай
+    t = timeit.timeit(lambda: has_duplicates(data), number=1)
+    print(n, f"{t * 1000:.1f} мс")
+# Перепиши has_duplicates через set и сравни рост.
+    </textarea>
+  </div>
+</section>
+
+<!-- ============================ ПРАКТИКА ============================ -->
+<section data-tab="practice" data-title="Практика">
+  <h2>Перед задачами</h2>
+  <p>Каждая задача опирается на раздел теории. Если застрял, сначала перечитай раздел, ссылка на него есть в карточке задачи.</p>
+  <table>
+    <tr><th>Задачи</th><th>Что перечитать</th><th>Главный приём</th></tr>
+    <tr><td>Упражнения 1–8</td><td><a href="#theory:t2">2</a>, <a href="#theory:t5">5</a>, <a href="#theory:t9">9</a>, <a href="#theory:t10">10</a>, <a href="#theory:t11">11</a></td><td>посчитать, сколько раз выполняется тело цикла; найти скрытые циклы (<code>in</code>, срез, <code>pop(0)</code>)</td></tr>
+    <tr><td>Все задачи LeetCode</td><td><a href="#theory:t14">14</a>, <a href="#theory:t15">15</a></td><td>шаблон <code>class Solution</code>, <code>return</code> вместо <code>print</code>, чтение ограничений, стресс-тест медленным решением</td></tr>
+    <tr><td>1365, 448</td><td><a href="#theory:t18">18</a>, <a href="#theory:t19">19</a>, <a href="#theory:t11">11</a></td><td>значение как индекс, корзины, флажок в знаке; сортировка</td></tr>
+    <tr><td>1480</td><td><a href="#theory:t12">12</a>, <a href="../python/01-python-posle-java.html#theory:t8">PY 1, раздел 8</a></td><td>считаем на ходу, без срезов в цикле</td></tr>
+    <tr><td>136, 268</td><td><a href="#theory:t16">16</a>, <a href="#theory:t17">17</a></td><td>XOR гасит пары; формула суммы прогрессии</td></tr>
+    <tr><td>169</td><td><a href="#theory:t19">19</a>, <a href="../python/02-stroki-i-kollekcii.html#theory:t7">PY 2, раздел 7</a></td><td>сортировка; подсчёт словарём; счётчик «кандидата»</td></tr>
+    <tr><td>334</td><td><a href="#theory:t20">20</a></td><td>два рекорда за один проход, старт с бесконечности</td></tr>
+    <tr><td>Проект</td><td><a href="#theory:t11">11</a>, <a href="#theory:t13">13</a>, <a href="#theory:t21">21</a></td><td><code>set</code> против <code>list</code>, <code>bisect_left</code>, <code>timeit</code>, pytest</td></tr>
+  </table>
+
+  <h2>Упражнения: оцени сложность</h2>
+  <p>Для каждого фрагмента напиши на бумаге сложность по времени (и по памяти, если спрошено) и <b>одну фразу, почему</b>. Только потом открывай ответ. Галочку ставь, если совпал и класс, и объяснение.</p>
+  <div class="tasks">
+    <div class="task" data-id="ex-1">
+      <span class="task-title">Упражнение 1 · Треугольный цикл</span>
+      <span class="task-meta"><span class="lvl easy">разминка</span></span>
+<pre data-notools>
+for i in range(n):
+    for j in range(i):
+        print(i, j)
+</pre>
+      <p><a class="theory-link" href="#theory:t2">Теория: раздел 2</a></p>
+      <details class="hint"><summary>Ответ</summary><div>O(n²). Внутренний цикл выполняется 0 + 1 + … + (n−1) = n(n−1)/2 раз. Половина от n² — это константа 1/2, её отбрасываем.</div></details>
+    </div>
+    <div class="task" data-id="ex-2">
+      <span class="task-title">Упражнение 2 · Удвоение</span>
+      <span class="task-meta"><span class="lvl easy">разминка</span></span>
+<pre data-notools>
+i = 1
+while i &lt; n:
+    print(i)
+    i *= 2
+</pre>
+      <p><a class="theory-link" href="#theory:t2">Теория: раздел 2</a> · <a class="theory-link" href="#theory:t5">Теория: раздел 5</a></p>
+      <details class="hint"><summary>Ответ</summary><div>O(log n). i принимает значения 1, 2, 4, …, и до n таких значений около log₂ n.</div></details>
+    </div>
+    <div class="task" data-id="ex-3">
+      <span class="task-title">Упражнение 3 · Свободные слоты</span>
+      <span class="task-meta"><span class="lvl easy">диплом</span></span>
+<pre data-notools>
+def free_slots(slots, busy):          # оба аргумента — списки
+    return [s for s in slots if s not in busy]
+</pre>
+      <p><a class="theory-link" href="#theory:t11">Теория: раздел 11</a></p>
+      <details class="hint"><summary>Ответ</summary><div>O(n·m), где n = len(slots), m = len(busy): <code>not in</code> по списку — скрытый цикл. Исправление: <code>busy = set(busy)</code> до генератора, тогда O(n + m).</div></details>
+    </div>
+    <div class="task" data-id="ex-4">
+      <span class="task-title">Упражнение 4 · Цикл на константу</span>
+      <span class="task-meta"><span class="lvl easy">разминка</span></span>
+<pre data-notools>
+for i in range(n):
+    for day in range(7):
+        total[day] += data[i][day]
+</pre>
+      <p><a class="theory-link" href="#theory:t5">Теория: раздел 5</a></p>
+      <details class="hint"><summary>Ответ</summary><div>O(n). Внутренний цикл всегда 7 шагов, это константа: 7n = O(n). Вложенность сама по себе не означает квадрат: смотри, от чего зависят границы циклов.</div></details>
+    </div>
+    <div class="task" data-id="ex-5">
+      <span class="task-title">Упражнение 5 · Очередь на списке</span>
+      <span class="task-meta"><span class="lvl med">ловушка</span></span>
+<pre data-notools>
+queue = list(patients)
+while queue:
+    p = queue.pop(0)
+    serve(p)                          # serve — O(1)
+</pre>
+      <p><a class="theory-link" href="#theory:t10">Теория: раздел 10</a></p>
+      <details class="hint"><summary>Ответ</summary><div>O(n²): каждый <code>pop(0)</code> сдвигает все оставшиеся элементы на одну позицию. Исправление: <code>collections.deque</code> и <code>popleft()</code>, тогда O(n).</div></details>
+    </div>
+    <div class="task" data-id="ex-6">
+      <span class="task-title">Упражнение 6 · Сортировка в цикле</span>
+      <span class="task-meta"><span class="lvl med">ловушка</span></span>
+<pre data-notools>
+best = []
+for slot in slots:
+    best.append(slot)
+    best = sorted(best, key=score)[:5]
+</pre>
+      <p><a class="theory-link" href="#theory:t4">Теория: раздел 4</a> · <a class="theory-link" href="#theory:t6">Теория: раздел 6</a></p>
+      <details class="hint"><summary>Ответ</summary><div>Список <code>best</code> никогда не длиннее 6, поэтому каждая сортировка — O(1), и всего O(n). Ловушка в обратную сторону: тот же код без <code>[:5]</code> был бы O(n² log n). Это, кстати, наивная версия топ-5 из ТЗ 4.1, правильную сделаем через кучу в ALG 8.</div></details>
+    </div>
+    <div class="task" data-id="ex-7">
+      <span class="task-title">Упражнение 7 · Рекурсия со срезом (время и память)</span>
+      <span class="task-meta"><span class="lvl med">память</span></span>
+<pre data-notools>
+def total(a):
+    if not a:
+        return 0
+    return a[0] + total(a[1:])
+</pre>
+      <p><a class="theory-link" href="#theory:t9">Теория: раздел 9</a></p>
+      <details class="hint"><summary>Ответ</summary><div>Время O(n²): срез <code>a[1:]</code> копирует n−1, n−2, … элементов. Память тоже O(n²) в пике: на стеке одновременно живут все срезы. Плюс при n больше ~1000 будет <code>RecursionError</code>. Исправление: передавать индекс <code>total(a, i)</code>, тогда время O(n), память O(n) на стек. А ещё лучше просто <code>sum(a)</code>.</div></details>
+    </div>
+    <div class="task" data-id="ex-8">
+      <span class="task-title">Упражнение 8 · Врачи и их слоты</span>
+      <span class="task-meta"><span class="lvl med">диплом</span></span>
+<pre data-notools>
+busy = set(booked)                                # B записей
+for doctor in doctors:                            # D врачей
+    for slot in generate_slots(doctor, days=14):  # S слотов на врача
+        if slot not in busy:
+            result.append((score(slot), slot))
+result.sort()
+</pre>
+      <p><a class="theory-link" href="#theory:t5">Теория: раздел 5</a> · <a class="theory-link" href="#theory:t6">Теория: раздел 6</a></p>
+      <details class="hint"><summary>Ответ</summary><div>O(B + D·S + N log N), где N = D·S — всего слотов. Два вложенных цикла здесь не дают «квадрат»: они вместе один раз проходят все N слотов. Узкое место — финальная сортировка, O(N log N). Если нужны только 5 лучших, <code>heapq.nsmallest(5, ...)</code> даст O(N log 5) = O(N).</div></details>
+    </div>
+  </div>
+
+  <h2>Задачи LeetCode</h2>
+  <p>Решай на Python 3. В каждой задаче сначала напиши в комментарии сложность своего решения, потом отправляй. После Accepted открой вкладку с распределением времени: если ты в хвосте, скорее всего, где-то затесался лишний O(n).</p>
+  <p>Первый раз на LeetCode? Прочитай <a class="theory-link" href="#theory:t14">Теория: раздел 14</a>: как устроена заготовка <code>class Solution</code>, почему нужен <code>return</code> и как проверять решение у себя. Перед каждой задачей прочитай Constraints по чек-листу из <a class="theory-link" href="#theory:t15">раздела 15</a>.</p>
+  <div class="callout warn"><span class="ct">Правило</span>
+    <p>15 минут сам, потом первая подсказка, потом ещё 10 минут. ИИ спрашивай о подходе, а не о коде. Задача, сданная с чужим кодом, не засчитывается.</p>
+  </div>
+  <div class="tasks">
+    <div class="task" data-id="lc-1365">
+      <a class="task-title" href="https://leetcode.com/problems/how-many-numbers-are-smaller-than-the-current-number/" target="_blank" rel="noopener">LeetCode 1365 · How Many Numbers Are Smaller Than the Current Number</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Для каждого элемента посчитать, сколько чисел массива меньше него. Сдай <b>два</b> решения: сначала перебором пар O(n²), потом быстрее. Сравни время в результатах. <a class="theory-link" href="#theory:t18">Теория: раздел 18</a> · <a class="theory-link" href="#theory:t19">Теория: раздел 19</a> · <a class="theory-link" href="#theory:t15">Теория: раздел 15</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Перебор — два цикла, как в визуализации «двойной цикл». Для ускорения: что говорит позиция числа в <i>отсортированном</i> массиве?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Сортировка + словарь «число → первая позиция в отсортированном» даёт O(n log n). Значения в задаче не больше 100: подсчёт по корзинам даёт O(n + 100).</div></details>
+      <details class="hint"><summary>Подсказка 3</summary><div>Для корзин: сначала <code>cnt[v]</code> — сколько раз встретилось v (раздел 18). Потом один проход по корзинам с накоплением суммы: сколько чисел строго меньше v? Осторожно с границей: «меньше», а не «не больше».</div></details>
+    </div>
+    <div class="task" data-id="lc-1480">
+      <a class="task-title" href="https://leetcode.com/problems/running-sum-of-1d-array/" target="_blank" rel="noopener">LeetCode 1480 · Running Sum of 1d Array</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Нарастающая сумма массива. Решение <code>[sum(nums[:i+1]) for i …]</code> верное, но какая у него сложность? Сдай O(n). <a class="theory-link" href="#theory:t12">Теория: раздел 12</a> · <a class="theory-link" href="../python/01-python-posle-java.html#theory:t8">PY 1: раздел 8</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Каждый срез <code>nums[:i+1]</code> копирует i+1 элементов, а <code>sum</code> их проходит: всего 1 + 2 + … + n. Чем отличается следующий ответ от предыдущего?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Ответ для позиции i — это ответ для i − 1 плюс <code>nums[i]</code>. Хватит одной переменной-накопителя, как в «считаем на ходу» из PY 1, и списка, в который кладёшь её значение на каждом шаге. Можно даже писать прямо в <code>nums</code>: LeetCode принимает возвращённый список.</div></details>
+    </div>
+    <div class="task" data-id="lc-136">
+      <a class="task-title" href="https://leetcode.com/problems/single-number/" target="_blank" rel="noopener">LeetCode 136 · Single Number</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Все числа встречаются дважды, одно — один раз. Найти его за O(n) времени и O(1) памяти. <a class="theory-link" href="#theory:t16">Теория: раздел 16</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Через <code>set</code> или <code>dict</code> выйдет O(n) памяти. Это тоже стоит сдать — и записать в комментарии, почему оно не подходит под условие.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Чему равны <code>a ^ a</code> и <code>a ^ 0</code>? Важен ли порядок операций XOR?</div></details>
+    </div>
+    <div class="task" data-id="lc-268">
+      <a class="task-title" href="https://leetcode.com/problems/missing-number/" target="_blank" rel="noopener">LeetCode 268 · Missing Number</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Из чисел 0..n пропало одно. Найти его за O(n) времени и O(1) памяти. <a class="theory-link" href="#theory:t17">Теория: раздел 17</a> · <a class="theory-link" href="#theory:t16">Теория: раздел 16</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Через <code>set</code> получится O(n) памяти. А что ты знаешь о сумме 0 + 1 + … + n?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Формула Гаусса минус фактическая сумма. Второй способ — XOR всех индексов и значений (как в 136).</div></details>
+    </div>
+    <div class="task" data-id="lc-169">
+      <a class="task-title" href="https://leetcode.com/problems/majority-element/" target="_blank" rel="noopener">LeetCode 169 · Majority Element</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Найти элемент, который встречается больше n/2 раз. Три способа: сортировка O(n log n), словарь O(n) времени и O(n) памяти, и O(n) времени при O(1) памяти. Сдай все три и подпиши сложность каждого. <a class="theory-link" href="#theory:t19">Теория: раздел 19</a> · <a class="theory-link" href="../python/02-stroki-i-kollekcii.html#theory:t7">PY 2: раздел 7</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>После сортировки где обязательно окажется такой элемент?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Для O(1) памяти: алгоритм голосования Бойера–Мура. Держи «кандидата» и счётчик: равное число голосов +1, другое число −1, на нуле меняй кандидата.</div></details>
+    </div>
+    <div class="task" data-id="lc-448">
+      <a class="task-title" href="https://leetcode.com/problems/find-all-numbers-disappeared-in-an-array/" target="_blank" rel="noopener">LeetCode 448 · Find All Numbers Disappeared in an Array</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Числа 1..n, некоторые повторяются, некоторых нет. Вернуть отсутствующие. Сначала через <code>set</code>, потом без дополнительной памяти. <a class="theory-link" href="#theory:t18">Теория: раздел 18</a> · <a class="theory-link" href="#theory:t11">Теория: раздел 11</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Почему <code>for x in range(1, n+1): if x not in nums</code> медленно, а <code>if x not in set(nums)</code> быстро? Сколько раз строится множество?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Без памяти: используй сам массив как набор флажков. Для каждого значения v помечай позицию v−1 (например, знаком минус).</div></details>
+    </div>
+    <div class="task" data-id="lc-334">
+      <a class="task-title" href="https://leetcode.com/problems/increasing-triplet-subsequence/" target="_blank" rel="noopener">LeetCode 334 · Increasing Triplet Subsequence</a>
+      <span class="task-meta"><span class="lvl med">Medium ★</span></span>
+      <p>Есть ли индексы i &lt; j &lt; k с nums[i] &lt; nums[j] &lt; nums[k]. Перебор троек — O(n³). Нужно O(n) времени и O(1) памяти. <a class="theory-link" href="#theory:t20">Теория: раздел 20</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Сначала напиши O(n³), потом подумай, как обойтись двумя переменными: «самое маленькое, что я видел» и «самый маленький второй элемент возрастающей пары».</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Иди слева направо: если x ≤ first — обнови first; иначе если x ≤ second — обнови second; иначе тройка найдена. Почему корректно, даже если first обновился «после» second?</div></details>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ ПРОЕКТ ============================ -->
+<section data-tab="project" data-title="Проект">
+  <h2>Алгоритм в дипломе: сколько стоит проверка «слот занят?»</h2>
+  <div class="mission">
+    <div class="mission-head">Задание ALG-01 <span class="pill">≈ 2 ч</span> <span class="pill">practice/algo-01/</span></div>
+    <div class="mission-body">
+      <p>Ты сгенерируешь все слоты 100 врачей на 14 дней, случайно «займёшь» 30 % из них и тремя способами отфильтруешь свободные: перебором по <code>list</code>, через <code>set</code> и бинарным поиском <code>bisect</code> по отсортированному списку. Потом замеришь всё через <code>timeit</code> и напишешь короткий отчёт. Эти цифры и выводы пойдут в главу диплома про производительность.</p>
+      <p>Слот — кортеж <code>(doctor_id, day, start_min)</code>, где <code>start_min</code> — минуты от полуночи. Кортежи сравниваются поэлементно, поэтому список слотов можно сортировать и искать в нём через <code>bisect</code>.</p>
+      <p>Что понадобится: <a class="theory-link" href="#theory:t21">Теория: раздел 21</a> (кортежи, <code>random.Random(seed)</code>, <code>bisect_left</code>, <code>timeit</code>, запуск pytest), <a class="theory-link" href="#theory:t11">раздел 11</a> (list против set), <a class="theory-link" href="#theory:t13">раздел 13</a> (прикидка по n).</p>
+<pre data-label="practice/algo-01/slot_search.py">
+"""ALG-01: проверка занятости слотов. Реализацию пишешь ты."""
+import random
+import timeit
+from bisect import bisect_left
+
+Slot = tuple[int, int, int]          # (doctor_id, day, start_min)
+
+
+def make_slots(doctors: int = 100, days: int = 14,
+               start: int = 9 * 60, end: int = 17 * 60, duration: int = 20) -&gt; list[Slot]:
+    """Все слоты всех врачей, отсортированные. Слот целиком внутри [start, end)."""
+    raise NotImplementedError
+
+
+def make_busy(slots: list[Slot], ratio: float = 0.3, seed: int = 42) -&gt; list[Slot]:
+    """Случайные занятые слоты: int(len(slots) * ratio) штук, без повторов, НЕ отсортированы.
+    Используй random.Random(seed), чтобы результат был воспроизводимым."""
+    raise NotImplementedError
+
+
+def free_by_list(slots: list[Slot], busy: list[Slot]) -&gt; list[Slot]:
+    """Свободные слоты, проверка `in` по списку."""
+    raise NotImplementedError
+
+
+def free_by_set(slots: list[Slot], busy: set[Slot]) -&gt; list[Slot]:
+    """Свободные слоты, проверка по множеству."""
+    raise NotImplementedError
+
+
+def free_by_bisect(slots: list[Slot], busy_sorted: list[Slot]) -&gt; list[Slot]:
+    """Свободные слоты, бинарный поиск по отсортированному списку занятых."""
+    raise NotImplementedError
+
+
+def bench() -&gt; None:
+    """Печатает таблицу: метод, число врачей, время (мс). См. критерии."""
+    raise NotImplementedError
+
+
+if __name__ == "__main__":
+    bench()
+</pre>
+<pre data-label="practice/algo-01/test_slot_search.py">
+import time
+
+import pytest
+
+from slot_search import (free_by_bisect, free_by_list, free_by_set,
+                         make_busy, make_slots)
+
+
+def test_slot_count_full_horizon():
+    assert len(make_slots()) == 100 * 14 * 24          # 33 600
+
+
+def test_slots_sorted_unique_and_fit_in_day():
+    slots = make_slots(doctors=3, days=2, start=600, end=670, duration=20)
+    assert slots == sorted(set(slots))
+    assert {s[2] for s in slots} == {600, 620, 640}      # 660–680 не помещается
+
+
+def test_busy_is_reproducible_subset():
+    slots = make_slots(doctors=10, days=3)
+    a = make_busy(slots, ratio=0.3, seed=7)
+    b = make_busy(slots, ratio=0.3, seed=7)
+    assert a == b
+    assert len(a) == int(len(slots) * 0.3) == len(set(a))
+    assert set(a) &lt;= set(slots)
+
+
+@pytest.mark.parametrize("doctors,days,ratio", [(1, 1, 0.0), (5, 2, 0.4), (7, 3, 1.0)])
+def test_three_methods_agree(doctors, days, ratio):
+    slots = make_slots(doctors=doctors, days=days)
+    busy = make_busy(slots, ratio=ratio, seed=1)
+    expected = [s for s in slots if s not in set(busy)]
+    assert free_by_list(slots, busy) == expected
+    assert free_by_set(slots, set(busy)) == expected
+    assert free_by_bisect(slots, sorted(busy)) == expected
+
+
+def test_set_version_is_fast_on_full_horizon():
+    slots = make_slots()
+    busy = set(make_busy(slots))
+    t0 = time.perf_counter()
+    free = free_by_set(slots, busy)
+    assert time.perf_counter() - t0 &lt; 0.2
+    assert len(free) == len(slots) - len(busy)
+</pre>
+      <h3>Критерии приёмки</h3>
+      <ul class="accept">
+        <li>Все тесты проходят: <code>pytest practice/algo-01 -q</code> (запускай из корня репозитория практики).</li>
+        <li><code>free_by_bisect</code> использует <code>bisect_left</code> и проверяет найденную позицию: индекс не вышел за границу и элемент на нём равен слоту.</li>
+        <li><code>bench()</code> замеряет все три метода через <code>timeit</code> для 5, 10, 20 и 40 врачей (14 дней), а <code>set</code> и <code>bisect</code> ещё и для 100 врачей. Построение множества и сортировку <code>busy</code> замеряй <b>отдельно</b>: это тоже часть цены.</li>
+        <li>Рядом лежит <code>REPORT.md</code>: таблица с результатами, сложность каждого метода в O-нотации с объяснением в одну строку и прогноз, сколько секунд заняла бы <code>list</code>-версия на 100 врачах (экстраполяция по твоим замерам: во сколько раз растёт время при удвоении врачей?).</li>
+        <li>В отчёте есть вывод для диплома: какой метод используем и почему требование «до 1 с при 100 врачах × 14 дней» выполняется.</li>
+      </ul>
+      <details class="hint"><summary>С чего начать</summary><div>Сначала <code>make_slots</code> тремя вложенными циклами (врач, день, время), и сразу запусти первый тест. Слоты будут отсортированы сами, если циклы идут в порядке «врач → день → время». <code>make_busy</code> делается одной строкой через <code>rng.sample</code>. Для <code>bench</code> удобно <code>timeit.timeit(lambda: free_by_set(slots, busy), number=5) / 5</code>. Не замеряй <code>list</code>-версию на 100 врачах, это будет долго: в этом и смысл экстраполяции.</div></details>
+      <details class="hint"><summary>Проверь себя</summary><div>Если удвоение врачей увеличивает время <code>list</code>-версии примерно в 4 раза, а <code>set</code>-версии примерно в 2 раза, всё сходится с теорией: O(N·B) против O(N), где B ∝ N. У <code>bisect</code> должно выйти чуть больше, чем у <code>set</code>: O(N log B).</div></details>
+      <div class="task" data-id="project" style="margin-top:14px">
+        <span class="task-title">Проект сделан, ревью пройдено, замечания исправлены</span>
+        <p>Отмечай, только когда тесты зелёные, отчёт написан и ИИ или одногруппник посмотрел код.</p>
+      </div>
+      <p data-review="Замер поиска занятых слотов: list, set, bisect (practice/algo-01/slot_search.py)"></p>
+    </div>
+  </div>
+
+  <div class="callout diploma"><span class="ct">Что дальше</span>
+    <p>В ALG 3 разберём, почему <code>set</code> даёт O(1) (хеш-таблицы), в ALG 5 напишем бинарный поиск руками, в ALG 6 научимся сортировать слоты по score и проверять пересечение записей, а в ALG 8 заменим полную сортировку на <code>heapq.nsmallest(5, ...)</code>. В BE 9 этот же замер повторим уже на настоящей базе.</p>
+  </div>
+</section>
+
+</main>
+
+<script src="../assets/registry.js"></script>
+<script src="../assets/lab.js"></script>
+<script>
+Lab.init({ id: 'algo-01' });
+
+/* ---- 1. График роста функций ---- */
+(function () {
+  const $ = Lab.$;
+  // каждая функция задана через log10(f(n)), чтобы не было переполнения у 2^n
+  const L2 = n => Math.log2(Math.max(n, 1));
+  const FN = [
+    { id: 'c', name: 'O(1)', color: 'var(--faint)', lg: n => 0, on: true },
+    { id: 'log', name: 'O(log n)', color: 'var(--ok)', lg: n => L2(n) > 0 ? Math.log10(L2(n)) : -Infinity, on: true },
+    { id: 'n', name: 'O(n)', color: 'var(--accent)', lg: n => Math.log10(n), on: true },
+    { id: 'nlog', name: 'O(n log n)', color: 'var(--algo)', lg: n => L2(n) > 0 ? Math.log10(n) + Math.log10(L2(n)) : -Infinity, on: true },
+    { id: 'n2', name: 'O(n²)', color: 'var(--warn)', lg: n => 2 * Math.log10(n), on: true },
+    { id: 'exp', name: 'O(2ⁿ)', color: 'var(--bad)', lg: n => n * Math.LOG10E * Math.LN2, on: false },
+  ];
+  const W = 680, H = 300, PL = 56, PR = 12, PT = 12, PB = 30;
+  const legend = $('#g-legend');
+  FN.forEach(f => {
+    const b = Lab.h('span', { class: 'curve-tog', role: 'button', tabindex: '0' }, Lab.h('i', { style: 'background:' + f.color }), f.name);
+    const toggle = () => { f.on = !f.on; b.style.opacity = f.on ? 1 : .35; draw(); };
+    b.addEventListener('click', toggle);
+    b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+    b.style.opacity = f.on ? 1 : .35;
+    legend.append(b);
+  });
+  const fmtNum = lg => {
+    if (lg === -Infinity) return '0';
+    if (lg < 15) { const v = Math.pow(10, lg); return v < 10 ? v.toFixed(v < 1.5 ? 0 : 1) : Math.round(v).toLocaleString('ru-RU'); }
+    return '≈ 10^' + Math.floor(lg).toLocaleString('ru-RU');
+  };
+  const fmtTime = lgOps => {
+    const lgS = lgOps - 7; // 10^7 операций в секунду
+    if (lgOps === -Infinity || lgS < -6) return ['меньше 1 мкс', 'ok'];
+    const s = Math.pow(10, lgS);
+    if (lgS < -3) return [(s * 1e6).toFixed(0) + ' мкс', 'ok'];
+    if (lgS < 0) return [(s * 1e3).toFixed(s < 0.01 ? 1 : 0) + ' мс', 'ok'];
+    if (s < 60) return [s.toFixed(1) + ' с', s > 1 ? 'slow' : 'ok'];
+    if (s < 3600) return [(s / 60).toFixed(0) + ' мин', 'slow'];
+    if (s < 86400) return [(s / 3600).toFixed(0) + ' ч', 'slow'];
+    if (s < 3.15e7) return [(s / 86400).toFixed(0) + ' сут', 'slow'];
+    const lgY = lgS - Math.log10(3.15e7);
+    if (lgY < 10.14) return [lgY < 6 ? Math.round(Math.pow(10, lgY)).toLocaleString('ru-RU') + ' лет' : '≈ 10^' + Math.floor(lgY) + ' лет', 'slow'];
+    return ['дольше возраста Вселенной', 'slow'];
+  };
+  function draw() {
+    const v = +$('#g-n').value;
+    const N = Math.max(2, Math.round(Math.pow(10, v)));
+    const logY = $('#g-log').checked;
+    $('#g-n-v').textContent = N.toLocaleString('ru-RU');
+    const vis = FN.filter(f => f.on);
+    // верх шкалы
+    let top;
+    const lgs = vis.map(f => f.lg(N)).filter(x => isFinite(x));
+    if (logY) top = Math.min(Math.max(1, ...lgs), 40);
+    else {
+      const noExp = vis.filter(f => f.id !== 'exp').map(f => f.lg(N)).filter(isFinite);
+      const lgTop = noExp.length ? Math.max(...noExp) : Math.min(Math.max(...lgs, 1), 300);
+      top = Math.max(1, Math.pow(10, lgTop));
+    }
+    const X = n => PL + (W - PL - PR) * (n - 1) / (N - 1);
+    const Y = val => PT + (H - PT - PB) * (1 - Math.min(val / top, 1.02));
+    let s = '';
+    // сетка и подписи
+    for (let k = 0; k <= 4; k++) {
+      const y = PT + (H - PT - PB) * k / 4;
+      const val = top * (1 - k / 4);
+      const lab = logY ? '10^' + (Math.round(val * 10) / 10) : (val >= 1e6 ? val.toExponential(1) : Math.round(val).toLocaleString('ru-RU'));
+      s += `<line x1="${PL}" x2="${W - PR}" y1="${y}" y2="${y}" style="stroke:var(--border)"/>`;
+      s += `<text x="${PL - 6}" y="${y + 4}" text-anchor="end">${lab}</text>`;
+    }
+    for (let k = 0; k <= 4; k++) {
+      const n = 1 + (N - 1) * k / 4;
+      s += `<text x="${X(n)}" y="${H - 10}" text-anchor="middle">${Math.round(n).toLocaleString('ru-RU')}</text>`;
+    }
+    // кривые
+    vis.forEach(f => {
+      let d = '';
+      const STEPS = 160;
+      for (let i = 0; i <= STEPS; i++) {
+        const n = 1 + (N - 1) * i / STEPS;
+        const lg = f.lg(n);
+        let val;
+        if (logY) val = lg === -Infinity ? 0 : Math.max(0, lg);
+        else val = lg === -Infinity ? 0 : (lg > 300 ? Infinity : Math.pow(10, lg));
+        const y = Y(isFinite(val) ? val : top * 2);
+        d += (i ? 'L' : 'M') + X(n).toFixed(1) + ' ' + y.toFixed(1);
+      }
+      s += `<path d="${d}" style="fill:none;stroke:${f.color};stroke-width:2.5"/>`;
+    });
+    s += `<rect x="${PL}" y="0" width="${W - PL - PR}" height="${PT}" style="fill:var(--surface)"/>`;
+    s += `<line x1="${PL}" x2="${PL}" y1="${PT}" y2="${H - PB}" style="stroke:var(--muted)"/>`;
+    s += `<line x1="${PL}" x2="${W - PR}" y1="${H - PB}" y2="${H - PB}" style="stroke:var(--muted)"/>`;
+    $('#g-svg').innerHTML = s;
+    // таблица
+    $('#g-table').innerHTML = '<tr><th>Класс</th><th>операций при n = ' + N.toLocaleString('ru-RU') + '</th><th>время на Python (10⁷ оп/с)</th></tr>' +
+      FN.map(f => { const lg = f.lg(N); const [t, cls] = fmtTime(lg); return `<tr><td>${f.name}</td><td>${fmtNum(lg)}</td><td class="${cls}">${t}</td></tr>`; }).join('');
+  }
+  $('#g-n').addEventListener('input', draw);
+  $('#g-log').addEventListener('change', draw);
+  draw();
+})();
+
+/* ---- 2. Двойной цикл по шагам ---- */
+(function () {
+  const $ = Lab.$;
+  const BASE = [4, 7, 1, 9, 7, 3, 2];
+  function build() {
+    const n = +$('#loop-n').value;
+    const a = BASE.slice(0, n);
+    const steps = [];
+    const done = new Set();
+    const render = (cur, count, note) => ({
+      note,
+      render(stage) {
+        const marks = {}, labels = {};
+        if (cur) { marks[cur[0]] = 'hl'; marks[cur[1]] = a[cur[0]] === a[cur[1]] ? 'bad' : 'warn'; labels[cur[0]] = 'i'; labels[cur[1]] = 'j'; }
+        let grid = `<div class="pairs" style="grid-template-columns:repeat(${n},26px)">`;
+        for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+          const key = i + ',' + j;
+          const cls = j <= i ? 'no' : (cur && cur[0] === i && cur[1] === j ? 'cur' : (done.has(key) ? 'done' : ''));
+          grid += `<div class="${cls}">${j > i ? i + ',' + j : ''}</div>`;
+        }
+        grid += '</div>';
+        stage.innerHTML = `<div class="loop-wrap"><div>${Lab.cells(a, marks, { labels })}<div style="margin-top:30px" class="counter">count = ${count}</div></div><div><div class="muted small">пары (i, j): строка i, столбец j</div>${grid}</div></div>`;
+      },
+    });
+    const snapshots = [];
+    let count = 0;
+    snapshots.push({ cur: null, count: 0, done: [], note: `Массив из n = ${n} элементов. Внешний цикл по i, внутренний по j от i + 1. Счётчик сравнений пока 0.` });
+    const doneList = [];
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        count++;
+        const eq = a[i] === a[j];
+        snapshots.push({ cur: [i, j], count, done: doneList.slice(), note: `i = ${i}, j = ${j}: сравниваем a[${i}] = ${a[i]} и a[${j}] = ${a[j]}${eq ? ' — <b>равны, нашли повтор</b> (но считаем дальше, чтобы увидеть худший случай)' : ''}. Сравнений: ${count}.` });
+        doneList.push(i + ',' + j);
+      }
+    }
+    snapshots.push({ cur: null, count, done: doneList.slice(), note: `Готово: ${count} сравнений = n(n−1)/2 = ${n}·${n - 1}/2. Это половина клеток квадрата n×n, то есть <b>O(n²)</b>. При n = 10⁵ было бы 5·10⁹ сравнений.` });
+    Lab.stepper('#viz-loop', snapshots.map(sn => ({
+      note: sn.note,
+      render(stage) { done.clear(); sn.done.forEach(k => done.add(k)); render(sn.cur, sn.count, sn.note).render(stage); },
+    })), { title: 'Подсчёт сравнений в двойном цикле', sub: 'Синяя клетка — i, жёлтая — j, красная — найден повтор. Справа отмечены уже сравнённые пары.', interval: 900 });
+  }
+  $('#loop-n').addEventListener('change', build);
+  build();
+})();
+
+/* ---- 3. Живой замер list против set ---- */
+(function () {
+  const $ = Lab.$;
+  const btn = $('#bench-run');
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    const sizes = [1e3, 1e4, 1e5, 1e6];
+    const res = [];
+    let sink = 0;
+    for (const n of sizes) {
+      $('#bench-status').textContent = 'n = ' + n.toLocaleString('ru-RU') + '…';
+      await new Promise(r => setTimeout(r, 30));
+      const arr = Array.from({ length: n }, (_, i) => i);
+      const set = new Set(arr);
+      const qa = Math.max(5, Math.floor(2e7 / n));
+      let t0 = performance.now();
+      for (let q = 0; q < qa; q++) sink += arr.includes(-1 - (q & 1)) ? 1 : 0;
+      const ta = (performance.now() - t0) / qa;
+      const qs = 300000;
+      t0 = performance.now();
+      for (let q = 0; q < qs; q++) sink += set.has(-1 - (q & 1)) ? 1 : 0;
+      const ts = (performance.now() - t0) / qs;
+      res.push({ n, ta: ta * 1e6, ts: Math.max(ts * 1e6, 0.1) }); // наносекунды
+    }
+    const lo = Math.log10(Math.min(...res.map(r => r.ts))) - 0.3;
+    const hi = Math.log10(Math.max(...res.map(r => r.ta)));
+    const w = ns => Math.max(1, 100 * (Math.log10(ns) - lo) / (hi - lo));
+    const fmt = ns => ns >= 1e6 ? (ns / 1e6).toFixed(2) + ' мс' : ns >= 1e3 ? (ns / 1e3).toFixed(1) + ' мкс' : ns.toFixed(0) + ' нс';
+    $('#bench-out').innerHTML = res.map(r => `<div class="bench-row"><b>n = ${r.n.toLocaleString('ru-RU')}</b><div class="bench-bars">
+      <span><i class="bench-bar" style="width:${w(r.ta)}%;background:var(--bad)"></i>list: ${fmt(r.ta)}</span>
+      <span><i class="bench-bar" style="width:${w(r.ts)}%;background:var(--ok)"></i>set: ${fmt(r.ts)}</span></div></div>`).join('');
+    const ratio = res[3].ta / res[0].ta;
+    $('#bench-note').innerHTML = `n вырос в 1000 раз: поиск в списке замедлился примерно в <b>${Math.round(ratio).toLocaleString('ru-RU')}</b> раз, поиск в множестве почти не изменился. На n = 10⁶ множество быстрее в <b>${Math.round(res[3].ta / res[3].ts).toLocaleString('ru-RU')}</b> раз. В Python абсолютные числа будут в 10–50 раз больше, а соотношение то же.`;
+    $('#bench-status').textContent = sink < 0 ? '' : 'готово';
+    btn.disabled = false; btn.textContent = '▶ Замерить ещё раз';
+  });
+})();
+
+/* ---- 4. append и запас памяти ---- */
+(function () {
+  const snaps = [];
+  let cap = 1, size = 0, copies = 0;
+  snaps.push({ cap, size, copied: false, copies, note: 'Пустой список с ёмкостью 1. Ёмкость — сколько мест выделено, длина — сколько занято.' });
+  for (let v = 1; v <= 9; v++) {
+    let copied = false, moved = 0;
+    if (size === cap) { moved = size; copies += size; cap *= 2; copied = true; }
+    size++;
+    snaps.push({ cap, size, copied, moved, copies, note: copied
+      ? `append(${v}): места кончились. Выделяем массив на ${cap} мест и <b>копируем ${moved}</b> старых элементов (жёлтые). Дорогая операция, O(n). Всего копирований: ${copies}.`
+      : `append(${v}): место есть, просто кладём элемент. O(1). Всего копирований: ${copies}.` });
+  }
+  snaps.push({ cap, size, copied: false, copies, note: `Итог: ${size} добавлений, ${copies} копирований (1 + 2 + 4 + 8). В среднем (${size} + ${copies}) / ${size} ≈ ${((size + copies) / size).toFixed(1)} операции на append. При любом n копирований меньше 2n, значит <b>амортизированно O(1)</b>.` });
+  Lab.stepper('#viz-append', snaps.map(s => ({
+    note: s.note,
+    render(stage) {
+      const arr = [], marks = {};
+      for (let i = 0; i < s.cap; i++) {
+        arr.push(i < s.size ? i + 1 : '·');
+        if (i >= s.size) marks[i] = 'dim';
+        else if (i === s.size - 1 && s.note.startsWith('append')) marks[i] = 'ok';
+        else if (s.copied && i < s.moved) marks[i] = 'warn';
+      }
+      stage.innerHTML = `<div style="display:grid;gap:26px;justify-items:center">${Lab.cells(arr, marks)}<div class="cap-row"><span class="counter">len = ${s.size}</span><span class="counter">ёмкость = ${s.cap}</span><span class="counter">копирований = ${s.copies}</span></div></div>`;
+    },
+  })), { title: 'list.append с удвоением ёмкости', sub: 'Зелёный — новый элемент, жёлтый — скопирован при расширении, бледный — свободное место.' });
+})();
+
+/* ---- Теория 20: два рекорда за один проход ---- */
+(function () {
+  const prices = [700, 450, 900, 300, 450, 800];
+  const show = v => (v === Infinity ? '∞' : String(v));
+  let first = Infinity, second = Infinity;
+  const steps = [{ i: -1, first, second, note: 'До цикла: <code>first = second = inf</code>. Ничего ещё не видели, и любое число окажется меньше бесконечности.' }];
+  prices.forEach((p, i) => {
+    let note;
+    if (p < first) {
+      note = `<code>${p} &lt; first</code> (${show(first)}): новый минимум. Старый минимум не выбрасываем, он становится вторым: <code>second = ${show(first)}</code>, <code>first = ${p}</code>.`;
+      second = first; first = p;
+    } else if (p < second) {
+      note = `<code>${p}</code> не меньше first (${show(first)}), но меньше second (${show(second)}): обновляем только <code>second = ${p}</code>.`;
+      second = p;
+    } else {
+      note = `<code>${p}</code> не меньше ни first (${show(first)}), ни second (${show(second)}). Ничего не меняем.`;
+    }
+    steps.push({ i, first, second, note });
+  });
+  steps.push({ i: prices.length, first, second, note: `Один проход, две переменные: ответ <b>${first}</b> и <b>${second}</b>. Время O(n), память O(1), сортировка не понадобилась.` });
+  Lab.stepper('#viz-two-min', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      const marks = {};
+      prices.forEach((p, k) => {
+        if (k === s.i) marks[k] = 'hl up';
+        else if (k > s.i) marks[k] = 'dim';
+      });
+      stage.innerHTML = '<div style="display:grid;gap:22px;justify-items:center;width:100%">' + Lab.cells(prices, marks) +
+        `<div class="cap-row"><span class="counter">first = ${show(s.first)}</span><span class="counter">second = ${show(s.second)}</span></div></div>`;
+    },
+  })), { title: 'Две самые низкие цены за один проход', sub: 'Синий — текущий элемент, бледные — ещё не просмотрены.', interval: 1400 });
+})();
+</script>
+</body>
+</html>

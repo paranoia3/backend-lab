@@ -1,0 +1,1648 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Слоты и подбор</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  /* только для этого урока */
+  .ctrl { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px 14px; margin-bottom: 10px; }
+  .ctrl label { font-size: .85rem; color: var(--muted); display: grid; gap: 4px; }
+  .ctrl label.chk { display: flex; align-items: center; gap: 8px; color: var(--text); }
+  .funnel { width: 100%; max-width: 640px; display: grid; gap: 8px; }
+  .funnel-row { display: grid; grid-template-columns: 230px 1fr 70px; gap: 10px; align-items: center; font-size: .9rem; }
+  .funnel-row .fb { height: 18px; border-radius: 5px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; }
+  .funnel-row .fb i { display: block; height: 100%; background: var(--faint); transition: width .3s; }
+  .funnel-row.on .fb i { background: var(--accent); }
+  .funnel-row.off { opacity: .3; }
+  .funnel-row b { font-family: var(--mono); text-align: right; }
+  .wk-wrap { overflow-x: auto; width: 100%; }
+  .wk { display: grid; grid-template-columns: 42px repeat(7, minmax(72px, 1fr)); gap: 6px; min-width: 640px; }
+  .wk-h { font: 600 12px var(--mono); text-align: center; color: var(--muted); height: 34px; }
+  .wk-h small { display: block; font-weight: 400; color: var(--faint); }
+  .wk-track { position: relative; background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; }
+  .wk-axis { position: relative; }
+  .wk-axis span { position: absolute; right: 4px; font: 10px var(--mono); color: var(--faint); transform: translateY(-50%); }
+  .wk-line { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--border); }
+  .sl { position: absolute; left: 3px; right: 12px; border-radius: 3px; border: 1px solid transparent; font: 9px/1 var(--mono); color: var(--text); overflow: hidden; padding-left: 2px; display: flex; align-items: center; }
+  .sl.free { background: var(--ok-soft); border-color: var(--ok); }
+  .sl.free.pen { background: repeating-linear-gradient(45deg, var(--ok-soft) 0 4px, var(--warn-soft) 4px 8px); border-color: var(--warn); }
+  .sl.busy { background: var(--bad-soft); border-color: var(--bad); }
+  .sl.brk { background: var(--warn-soft); border-color: var(--warn); }
+  .sl.vac, .sl.hol, .sl.past { background: var(--surface); border-color: var(--border); opacity: .55; }
+  .appt { position: absolute; right: 2px; width: 6px; border-radius: 2px; background: var(--bad); }
+  .wk-foot { font: 600 12px var(--mono); text-align: center; margin-top: 4px; }
+  .wk-off { position: absolute; inset: 0; display: grid; place-items: center; font-size: .75rem; color: var(--faint); text-align: center; padding: 4px; }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: .82rem; color: var(--muted); margin-top: 10px; }
+  .legend i { display: inline-block; width: 14px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; border: 1px solid var(--border); }
+  .sum-line { font-size: .92rem; margin-top: 8px; }
+  .map-grid { display: grid; grid-template-columns: minmax(280px, 1.1fr) minmax(280px, 1fr); gap: 14px; align-items: start; }
+  @media (max-width: 760px) { .map-grid { grid-template-columns: 1fr; } }
+  .map-svg { width: 100%; height: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); cursor: crosshair; display: block; }
+  .tbl-s td, .tbl-s th { font-family: var(--mono); font-size: .8rem; padding: 5px 6px; }
+  .tbl-s tr.base td { color: var(--muted); border-top: 2px solid var(--border); }
+  .cmp-bars { display: grid; gap: 12px; width: 100%; max-width: 640px; }
+  .cmp-metric { font-size: .88rem; }
+  .cmp-metric .row { display: grid; grid-template-columns: 110px 1fr 70px; gap: 8px; align-items: center; margin-top: 3px; }
+  .cmp-metric .row .b { height: 14px; border-radius: 4px; }
+  .cmp-metric .row .b.e { background: var(--faint); }
+  .cmp-metric .row .b.s { background: var(--accent); }
+  .cmp-metric .row span:last-child { font-family: var(--mono); text-align: right; }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ============================ ЗАЧЕМ ============================ -->
+<section data-tab="why" data-title="Зачем">
+  <h2>Что ты получишь после этого урока</h2>
+  <p>Это главный урок диплома. Название темы заканчивается словами «selection of the nearest free time», и на защите тебя спросят прежде всего про это: откуда берутся свободные слоты, почему система предложила пациенту именно эти пять и чем такой подбор лучше обычного «самого раннего свободного». К концу урока у тебя будет рабочий <code>GET /api/v1/slots/nearest</code>, тесты на все крайние случаи, замер времени и готовая схема эксперимента E1 для главы «Эксперименты».</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="mt0">Сможешь</h3>
+      <ul>
+        <li>сгенерировать слоты врача на 14 дней из <code>ScheduleTemplate</code> и вычесть перерывы, отпуска, больничные, праздники РК и занятые записи;</li>
+        <li>работать со временем правильно: aware <code>datetime</code>, UTC в базе, <code>Asia/Almaty</code> на входе и выходе;</li>
+        <li>посчитать расстояние по haversine и нормализовать T, D, P в [0, 1];</li>
+        <li>выбрать топ-5 через <code>heapq.nsmallest</code> и объяснить сложность;</li>
+        <li>поставить эксперимент «score против самого раннего слота» и оформить его в диплом.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="mt0">Сдашь</h3>
+      <ul>
+        <li>9 упражнений в репозитории и 3 задачи LeetCode на интервалы и топ-K;</li>
+        <li>задачу <b>DIP-N (F4)</b>: <code>appointments/services/slots.py</code> с функциями <code>generate_slots</code> и <code>rank_slots</code>, два эндпоинта, тесты на крайние случаи и замер времени на 100 врачах.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout diploma">
+    <span class="ct">Где это в дипломе</span>
+    <p><b>ТЗ 4.1</b> «Подбор ближайшего свободного слота» и требование <b>F4</b> (MVP). Критерии приёмки из <code>docs/06-requirements.md</code>: AC4.1 (не больше 5 слотов за 14 дней, по возрастанию score), AC4.2 (ни один слот не пересекается с записью, перерывом, отпуском, больничным, праздником), AC4.3 (с направлением — только клиники, где оно действует), AC4.4 (слоты вне желаемого времени суток получают штраф и опускаются ниже), AC4.5 (≤ 1 с при 100 врачах, это NFR-P1), AC4.6 (пустой результат — сообщение, а не ошибка).</p>
+    <p>Эндпоинты из раздела 8 ТЗ: <code>GET /api/v1/slots/nearest</code> и <code>GET /api/v1/doctors/{id}/slots</code>. Проверка в дипломе: эксперимент <b>E1</b> из <code>docs/09-evaluation-plan.md</code> и замер скорости <b>E3</b>.</p>
+  </div>
+
+  <h3>Как проходить урок</h3>
+  <ol>
+    <li><b>Визуально</b>: 20 минут. Включай и выключай перерыв, отпуск и праздник в генераторе, двигай пациента по карте и веса в калькуляторе. Запомни, как меняется топ-5.</li>
+    <li><b>Теория</b>: 15 разделов. Примеры на чистом Python запускай кнопкой, Django-код переписывай руками в свой проект.</li>
+    <li><b>Практика</b>: упражнения идут в том же порядке, в каком растёт <code>slots.py</code>. Каждое заканчивается командой проверки.</li>
+    <li><b>Проект</b>: собери всё в задачу DIP-N, открой PR, попроси Айгерим проверить формат ответа API: она будет рисовать по нему экран подбора.</li>
+  </ol>
+</section>
+
+<!-- ============================ ВИЗУАЛЬНО ============================ -->
+<section data-tab="viz" data-title="Визуально">
+  <h2>Воронка подбора: от 12 врачей до 5 слотов</h2>
+  <p>Алгоритм из ТЗ 4.1 по сути воронка. Сначала берём всех подходящих врачей, раскладываем их график на слоты, вычитаем всё, что занято или нерабочее, и только потом оцениваем то, что осталось. Пройди по шагам: числа взяты для одной специальности в городе с 5 клиниками.</p>
+  <div id="viz-funnel"></div>
+
+  <h2>Генератор слотов: неделя одного врача</h2>
+  <div class="viz">
+    <div class="viz-title">ScheduleTemplate → слоты → минус исключения, праздники и записи</div>
+    <div class="viz-sub">Шаблон врача: Пн–Пт 09:00–17:00 с перерывом 13:00–14:00, Сб 09:00–13:00, Вс выходной. 16 декабря праздник (День Независимости), на Чт–Пт оформлен отпуск (<code>ScheduleException</code>). Тонкие красные полоски справа обозначают существующие записи. Поменяй длительность приёма: записи, сделанные по старой сетке, начнут задевать сразу два новых слота.</div>
+    <div class="ctrl">
+      <label>Длительность приёма (Doctor.slot_minutes)
+        <select id="wk-dur"><option>15</option><option selected>20</option><option>30</option><option>40</option></select></label>
+      <label>Пожелание пациента (время суток)
+        <select id="wk-pref"><option value="">не важно</option><option value="m">утро 08–12</option><option value="a">день 12–17</option></select></label>
+      <label class="chk"><input type="checkbox" id="wk-brk" checked> перерыв 13:00–14:00</label>
+      <label class="chk"><input type="checkbox" id="wk-vac" checked> отпуск Чт–Пт</label>
+      <label class="chk"><input type="checkbox" id="wk-hol" checked> праздник 16.12</label>
+      <label class="chk"><input type="checkbox" id="wk-busy" checked> занятые записи</label>
+      <label class="chk"><input type="checkbox" id="wk-now" checked> «сейчас» = Пн 11:05</label>
+    </div>
+    <div class="wk-wrap"><div class="wk" id="wk"></div></div>
+    <div class="legend">
+      <span><i style="background:var(--ok-soft);border-color:var(--ok)"></i>свободен</span>
+      <span><i style="background:repeating-linear-gradient(45deg,var(--ok-soft) 0 3px,var(--warn-soft) 3px 6px);border-color:var(--warn)"></i>свободен, но со штрафом P</span>
+      <span><i style="background:var(--bad-soft);border-color:var(--bad)"></i>пересекается с записью</span>
+      <span><i style="background:var(--warn-soft);border-color:var(--warn)"></i>перерыв</span>
+      <span><i style="background:var(--surface)"></i>отпуск / праздник / уже прошёл</span>
+    </div>
+    <div class="sum-line" id="wk-sum"></div>
+  </div>
+
+  <h2>Калькулятор score: пациент на карте</h2>
+  <div class="viz">
+    <div class="viz-title">score = w1·T + w2·D + w3·P → топ-5</div>
+    <div class="viz-sub">Карта города 20 × 14 км, 5 клиник, по 2 врача нужной специальности в каждой; у всех свои свободные слоты на 14 дней вперёд. <b>Кликни по карте</b>, чтобы переселить пациента, и двигай веса. Меньший score лучше. Пунктиром показаны клиники из топ-5, цифра у клиники означает лучшее место её слота.</div>
+    <div class="ctrl">
+      <label>w1 (ожидание T) = <b id="sc-w1-v"></b><input type="range" id="sc-w1" min="0" max="1" step="0.05" value="0.6"></label>
+      <label>w2 (расстояние D) = <b id="sc-w2-v"></b><input type="range" id="sc-w2" min="0" max="1" step="0.05" value="0.3"></label>
+      <label>w3 (неудобное время P) = <b id="sc-w3-v"></b><input type="range" id="sc-w3" min="0" max="1" step="0.05" value="0.1"></label>
+      <label>Пожелание
+        <select id="sc-pref"><option value="">не важно</option><option value="m" selected>утро 08–12</option><option value="a">день 12–17</option><option value="e">вечер 17–20</option></select></label>
+    </div>
+    <div class="map-grid">
+      <svg class="map-svg" id="sc-map" viewBox="0 0 600 420" role="img" aria-label="Карта клиник"></svg>
+      <div>
+        <div class="table-wrap"><table class="tbl-s" id="sc-table"></table></div>
+        <p class="small muted" id="sc-note"></p>
+      </div>
+    </div>
+  </div>
+
+  <h2>«Самый ранний» против «по score» на одних данных</h2>
+  <div class="viz">
+    <div class="viz-title">Мини-версия эксперимента E1</div>
+    <div class="viz-sub">150 пациентов приходят по очереди, каждый забирает выбранный слот, и следующий выбирает из того, что осталось. Оба метода работают на <b>одних и тех же</b> слотах и пациентах. Посмотри, сколько ожидания мы «платим» за более близкую клинику и удобное время и как это зависит от загрузки и весов.</div>
+    <div class="ctrl">
+      <label>Загрузка врачей
+        <select id="e1-occ"><option value="0.4">40 %</option><option value="0.6" selected>60 %</option><option value="0.8">80 %</option></select></label>
+      <label>Веса w1 / w2 / w3
+        <select id="e1-w"><option value="0.6,0.3,0.1" selected>0.6 / 0.3 / 0.1 (старт из ТЗ)</option><option value="0.8,0.15,0.05">0.8 / 0.15 / 0.05</option><option value="0.4,0.5,0.1">0.4 / 0.5 / 0.1</option><option value="0.3,0.4,0.3">0.3 / 0.4 / 0.3</option></select></label>
+    </div>
+    <div class="viz-stage"><div class="cmp-bars" id="e1-out"></div></div>
+    <div class="viz-note" id="e1-note"></div>
+  </div>
+</section>
+
+<!-- ============================ ТЕОРИЯ ============================ -->
+<section data-tab="theory" data-title="Теория">
+  <h2 id="t1">1. Слоты не храним, а генерируем на лету</h2>
+  <p>Первое решение, которое нужно уметь защитить: в базе <b>нет таблицы слотов</b>. Это записано в <code>docs/07-architecture.md</code> («Slots are not stored»). Свободный слот получается вычислением:</p>
+  <pre data-lang="text">свободные слоты = сетка из ScheduleTemplate
+                  − перерывы
+                  − ScheduleException (отпуск, больничный, выходной)
+                  − праздники РК
+                  − активные Appointment (booked, in_progress)
+                  − прошедшее время и удержанные в Redis слоты (BE 10)</pre>
+  <div class="grid-2">
+    <div class="card"><h3 class="mt0">Почему не храним</h3>
+      <ul>
+        <li>100 врачей × 14 дней × 24 слота = 33 600 строк, которые надо пересоздавать при каждой правке графика, отпуска или длительности приёма;</li>
+        <li>две копии правды (шаблон и таблица слотов) рано или поздно разойдутся;</li>
+        <li>сменил врач длительность приёма с 20 на 30 минут, и все сохранённые слоты стали неверными.</li>
+      </ul></div>
+    <div class="card"><h3 class="mt0">Чем платим</h3>
+      <ul>
+        <li>каждый поиск вычисляет слоты заново, поэтому генерация должна быть быстрой (раздел 9);</li>
+        <li>защиту от двойной записи нельзя повесить на «строку слота», её нет. Поэтому в BE 10 используем exclusion constraint по <i>интервалу времени</i>;</li>
+        <li>для частых запросов нужен кэш (идея в разделе 9, реализация в BE 15).</li>
+      </ul></div>
+  </div>
+  <p>Слот в коде — маленький неизменяемый объект: врач, клиника, начало, конец.</p>
+<pre data-label="appointments/services/slots.py (начало)">
+from dataclasses import dataclass
+from datetime import datetime
+from uuid import UUID
+
+
+@dataclass(frozen=True, order=True)
+class Slot:
+    start: datetime      # aware, в UTC
+    end: datetime        # полуоткрытый интервал [start, end)
+    doctor_id: UUID      # ключи всех моделей — UUID (решение BE 5)
+    clinic_id: UUID
+</pre>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p><code>@dataclass(frozen=True)</code> — аналог Java <code>record Slot(Instant start, Instant end, long doctorId, long clinicId)</code>: поля только для чтения, <code>equals</code>/<code>hashCode</code> генерируются сами. <code>order=True</code> добавляет сравнение по полям в порядке объявления, как будто ты написал <code>compareTo</code> по start, потом по end и так далее.</p>
+  </div>
+
+  <h2 id="t2">2. Время: aware datetime, UTC в базе, Asia/Almaty снаружи</h2>
+  <p>Весь подбор слотов — это арифметика со временем. Поэтому сначала азбука модуля <code>datetime</code>, потом часовые пояса.</p>
+
+  <h3>Азбука: date, time, datetime, timedelta</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Тип</th><th>Что хранит</th><th>Пример</th></tr>
+    <tr><td><code>date</code></td><td>только дату</td><td><code>date(2026, 12, 5)</code></td></tr>
+    <tr><td><code>time</code></td><td>только время суток, без даты</td><td><code>time(19, 30)</code></td></tr>
+    <tr><td><code>datetime</code></td><td>дату и время (и, возможно, пояс)</td><td><code>datetime(2026, 12, 5, 19, 30)</code></td></tr>
+    <tr><td><code>timedelta</code></td><td>длительность, «сколько времени»</td><td><code>timedelta(hours=2, minutes=15)</code></td></tr>
+  </table></div>
+  <p>Правило одно: <b>момент ± длительность = момент</b>, <b>момент − момент = длительность</b>. Пример не из диплома, сеанс в кино:</p>
+<pre data-run>
+from datetime import date, time, datetime, timedelta
+
+session = datetime(2026, 12, 5, 19, 30)        # сеанс в кино: 5 декабря, 19:30
+film = timedelta(hours=2, minutes=15)          # длина фильма
+end = session + film                           # datetime + timedelta = datetime
+print("конец сеанса:", end.strftime("%d.%m %H:%M"))
+
+gap = datetime(2026, 12, 5, 22, 30) - end      # datetime - datetime = timedelta
+print("перерыв до следующего:", gap, "=", gap.total_seconds() / 60, "мин")
+
+print("дата:", session.date(), "| время:", session.time(), "| weekday:", session.weekday())
+print("через 3 дня:", session.date() + timedelta(days=3))
+print("начался раньше 20:00?", session &lt; datetime(2026, 12, 5, 20, 0))
+print("целых получасов в фильме:", film // timedelta(minutes=30))
+print("собрать из даты и времени:", datetime.combine(date(2026, 12, 6), time(11, 0)))
+</pre>
+<pre class="out" data-label="вывод">
+конец сеанса: 05.12 21:45
+перерыв до следующего: 0:45:00 = 45.0 мин
+дата: 2026-12-05 | время: 19:30:00 | weekday: 5
+через 3 дня: 2026-12-08
+начался раньше 20:00? True
+целых получасов в фильме: 4
+собрать из даты и времени: 2026-12-06 11:00:00
+</pre>
+  <ul>
+    <li><code>gap.total_seconds()</code> — длительность в секундах (float). Часы: <code>/ 3600</code>, минуты: <code>/ 60</code>. Не путай с <code>gap.seconds</code>: это только «хвост» без целых дней, на интервале 2 дня 3 часа он даст 3 часа.</li>
+    <li><code>weekday()</code>: понедельник = 0, воскресенье = 6. 5 декабря 2026 — суббота, поэтому 5.</li>
+    <li><code>timedelta // timedelta</code> — сколько целых шагов помещается. Так считают, сколько слотов влезет в рабочий день.</li>
+    <li>К <code>time</code> прибавить <code>timedelta</code> нельзя: у времени суток нет даты, и Python не знает, что делать при переходе через полночь. Сначала <code>datetime.combine(day, t)</code>, потом прибавляй.</li>
+  </ul>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p><code>date</code> — <code>LocalDate</code>, <code>time</code> — <code>LocalTime</code>, <code>timedelta</code> — <code>Duration</code>. <code>session.plus(Duration.ofMinutes(135))</code> на Python пишется просто <code>session + timedelta(minutes=135)</code>: операторы перегружены.</p>
+  </div>
+
+  <h3>Naive и aware</h3>
+  <p>Время в этом модуле — главный источник тихих багов. Правила проекта:</p>
+  <ul>
+    <li>в <code>config/settings.py</code>: <code>USE_TZ = True</code>, <code>TIME_ZONE = "Asia/Almaty"</code>;</li>
+    <li>все <code>datetime</code> в коде <b>aware</b>, то есть знают свой пояс. Naive (без пояса) не появляются нигде;</li>
+    <li>PostgreSQL хранит <code>timestamptz</code> и <code>tstzrange</code> в UTC, Django отдаёт их как aware UTC;</li>
+    <li>местное время нужно в трёх местах: когда раскладываешь шаблон «09:00–17:00» на даты, когда считаешь штраф P по часу суток и когда отдаёшь ответ API (DRF сам переводит в <code>TIME_ZONE</code>, получится <code>+05:00</code>).</li>
+  </ul>
+<pre data-run>
+from datetime import datetime, timedelta, timezone
+
+ALMATY = timezone(timedelta(hours=5))
+
+local = datetime(2026, 12, 3, 9, 0, tzinfo=ALMATY)   # aware: знает свой пояс
+print(local.isoformat())
+utc = local.astimezone(timezone.utc)                 # тот же момент в UTC
+print(utc.isoformat())
+print("один и тот же момент:", local == utc)
+
+naive = datetime(2026, 12, 3, 9, 0)                  # naive: пояса нет
+try:
+    print(naive &lt; local)
+except TypeError as e:
+    print("TypeError:", e)
+
+night = datetime(2026, 12, 3, 2, 30, tzinfo=ALMATY)   # ночь по Алматы
+print("дата в Алматы:", night.date(), "| дата в UTC:", night.astimezone(timezone.utc).date())
+</pre>
+<pre class="out" data-label="вывод">
+2026-12-03T09:00:00+05:00
+2026-12-03T04:00:00+00:00
+один и тот же момент: True
+TypeError: can't compare offset-naive and offset-aware datetimes
+дата в Алматы: 2026-12-03 | дата в UTC: 2026-12-02
+</pre>
+  <p>В примере пояс задан фиксированным смещением, чтобы код запускался в браузере. В проекте используй настоящую базу поясов:</p>
+<pre>
+from datetime import datetime, time
+from zoneinfo import ZoneInfo
+from django.utils import timezone
+
+ALMATY = ZoneInfo("Asia/Almaty")
+
+start = datetime.combine(day, time(9, 0), tzinfo=ALMATY)   # 09:00 этого дня по Алматы
+now = timezone.now()                                        # aware, UTC
+today = timezone.localdate()                                # дата по TIME_ZONE, а не по UTC
+local = timezone.localtime(appointment_start)               # UTC -> Asia/Almaty
+</pre>
+  <h3>Шпаргалка: какая функция что делает</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Функция</th><th>На входе</th><th>На выходе</th><th>Когда нужна</th></tr>
+    <tr><td><code>timezone.now()</code></td><td>—</td><td>aware, UTC</td><td>«сейчас» в любом коде Django</td></tr>
+    <tr><td><code>timezone.localdate()</code></td><td>—</td><td><code>date</code> по <code>TIME_ZONE</code></td><td>«сегодня» по Алматы</td></tr>
+    <tr><td><code>timezone.localtime(dt)</code></td><td>aware</td><td>aware в <code>TIME_ZONE</code></td><td>узнать местный час слота (штраф P), показать время</td></tr>
+    <tr><td><code>dt.astimezone(tz)</code></td><td>aware</td><td>тот же момент в поясе <code>tz</code></td><td>перевести в UTC: <code>dt.astimezone(timezone.utc)</code> (здесь <code>timezone</code> из модуля <code>datetime</code>)</td></tr>
+    <tr><td><code>timezone.make_aware(dt)</code></td><td>naive</td><td>aware в <code>TIME_ZONE</code></td><td>когда naive пришёл извне (CSV, старый скрипт). В своём коде лучше сразу <code>combine(..., tzinfo=tz)</code></td></tr>
+    <tr><td><code>timezone.is_aware(dt)</code></td><td>любой</td><td><code>True</code> / <code>False</code></td><td>в <code>assert</code> на входе своих функций</td></tr>
+    <tr><td><code>datetime.combine(day, t, tzinfo=tz)</code></td><td><code>date</code> + <code>time</code></td><td>aware в <code>tz</code></td><td>разложить шаблон «09:00» на конкретную дату</td></tr>
+  </table></div>
+  <div class="callout bug"><span class="ct">Два модуля с именем timezone</span>
+    <p><code>from datetime import timezone</code> даёт класс пояса (<code>timezone.utc</code>). <code>from django.utils import timezone</code> даёт модуль функций (<code>timezone.now()</code>). Если импортировать оба под одним именем, второй импорт затрёт первый, и получишь <code>AttributeError: module 'django.utils.timezone' has no attribute 'utc'</code>. Пиши <code>from datetime import timezone as dt_timezone</code> или бери UTC так: <code>from datetime import UTC</code> (Python 3.11+).</p>
+  </div>
+  <div class="callout warn"><span class="ct">Казахстан и база поясов</span>
+    <p>С 1 марта 2024 года весь Казахстан живёт по UTC+5, и <code>Asia/Almaty</code> в свежих версиях базы <code>tzdata</code> тоже +05:00. Летнего времени нет. На Windows своей базы поясов у Python нет, её даёт пакет <code>tzdata</code> (Django ставит его как зависимость именно на Windows). Если <code>ZoneInfo("Asia/Almaty")</code> падает с <code>ZoneInfoNotFoundError</code> или показывает +06:00, выполни <code>pip install -U tzdata</code>. В Docker-образе (BE 12) база поясов приходит вместе с пакетом <code>tzdata</code> из requirements.</p>
+  </div>
+  <div class="callout bug"><span class="ct">Три частые ошибки</span>
+    <ul>
+      <li><code>datetime.now()</code> вместо <code>timezone.now()</code>: получаешь naive-время, а потом <code>TypeError</code> при сравнении или предупреждение «received a naive datetime».</li>
+      <li><code>date.today()</code> вместо <code>timezone.localdate()</code>: в Docker часы контейнера идут по UTC, и с 00:00 до 05:00 по Алматы «сегодня» окажется вчерашним днём.</li>
+      <li>Следующий день получают как <code>start + timedelta(days=1)</code> от aware-времени. В поясах с переходом на летнее время это сдвигает приём на час. Правильно: прибавить день к <b>дате</b> и заново собрать <code>datetime.combine(day, time, tzinfo=tz)</code>.</li>
+    </ul>
+  </div>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p>Naive <code>datetime</code> — это <code>LocalDateTime</code>, aware — <code>ZonedDateTime</code>/<code>OffsetDateTime</code>, момент в UTC — <code>Instant</code>. Разница в том, что Java не даст сравнить <code>LocalDateTime</code> с <code>Instant</code> на этапе компиляции, а Python узнаёт об ошибке только при запуске.</p>
+  </div>
+
+  <h2 id="t3">3. Шаблон графика → сетка слотов</h2>
+  <p>Поля моделей, которые ты создал в BE 5. В <code>er.mmd</code> отпуск и запись были диапазонами (<code>daterange</code>, <code>tstzrange</code>), а в BE 5 мы решили хранить их двумя колонками начала и конца:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Модель</th><th>Поля, нужные подбору</th></tr>
+    <tr><td><code>Doctor</code></td><td><code>clinic</code>, <code>specialty</code>, <code>slot_minutes</code> (длительность приёма), <code>languages</code></td></tr>
+    <tr><td><code>ScheduleTemplate</code></td><td><code>doctor</code>, <code>weekday</code> (0 = понедельник), <code>start_time</code>, <code>end_time</code>, <code>break_start</code>, <code>break_end</code> (могут быть пустыми)</td></tr>
+    <tr><td><code>ScheduleException</code></td><td><code>doctor</code>, <code>start_date</code>, <code>end_date</code> (обе даты <b>включительно</b>), <code>kind</code>: <code>vacation</code>, <code>sick_leave</code>, <code>day_off</code></td></tr>
+    <tr><td><code>Appointment</code></td><td><code>doctor</code>, <code>start_at</code>, <code>end_at</code> (aware, UTC), <code>status</code>: активные — <code>booked</code>, <code>in_progress</code> (константа <code>ACTIVE_STATUSES</code> и менеджер <code>Appointment.objects.active()</code> из BE 5)</td></tr>
+    <tr><td><code>Clinic</code>, <code>PatientProfile</code></td><td><code>lat</code>, <code>lon</code></td></tr>
+  </table></div>
+  <p>Один день одного врача раскладывается так: берём начало работы, шагаем по <code>slot_minutes</code>, слот попадает в сетку, только если <b>целиком</b> помещается до конца дня и не задевает перерыв. Это та же нарезка, что в PY 1, только на aware <code>datetime</code>:</p>
+<pre data-run>
+from datetime import date, time, datetime, timedelta, timezone
+
+ALMATY = timezone(timedelta(hours=5))   # в проекте: ZoneInfo("Asia/Almaty")
+
+def day_slots(day, start, end, minutes, brk=None, tz=ALMATY):
+    """Слоты одного дня [начало, конец) с шагом minutes, кроме перерыва."""
+    cur = datetime.combine(day, start, tzinfo=tz)
+    stop = datetime.combine(day, end, tzinfo=tz)
+    step = timedelta(minutes=minutes)
+    while cur + step &lt;= stop:          # слот должен влезть целиком
+        nxt = cur + step
+        in_break = False
+        if brk:
+            b0 = datetime.combine(day, brk[0], tzinfo=tz)
+            b1 = datetime.combine(day, brk[1], tzinfo=tz)
+            in_break = cur &lt; b1 and b0 &lt; nxt   # [cur, nxt) пересекает [b0, b1)?
+        if not in_break:
+            yield cur, nxt
+        cur = nxt
+
+d = date(2026, 12, 3)
+slots = list(day_slots(d, time(9, 0), time(12, 10), 40, brk=(time(10, 30), time(11, 0))))
+for s, e in slots:
+    print(s.strftime("%H:%M"), "-", e.strftime("%H:%M"), s.utcoffset())
+print("слотов:", len(slots))
+</pre>
+<pre class="out" data-label="вывод">
+09:00 - 09:40 5:00:00
+09:40 - 10:20 5:00:00
+11:00 - 11:40 5:00:00
+слотов: 3
+</pre>
+  <p>Слот 10:20–11:00 выпал, потому что задевает перерыв, а 11:40–12:20 не влез до 12:10. Обрати внимание на минуты 10:20–10:30 перед перерывом: они пропали. Есть альтернатива: резать день на <b>рабочие отрезки</b> [начало, перерыв) и [конец перерыва, конец) и раскладывать каждый отдельно, тогда после перерыва сетка начинается ровно с <code>break_end</code>. Выбери вариант, запиши его в docstring и покрой тестом. На защите спросят, почему именно так.</p>
+  <div class="callout tip"><span class="ct">Формула пересечения, снова</span>
+    <p><code>a_start &lt; b_end and b_start &lt; a_end</code> — пересечение полуоткрытых интервалов [a_start, a_end) и [b_start, b_end). Ты встречал её в PY 1. Здесь она вычитает перерыв и занятые записи, в BE 10 её же проверяет PostgreSQL оператором <code>&amp;&amp;</code>. Слоты 10:00–10:20 и 10:20–10:40 <b>не</b> пересекаются, потому что конец в интервал не входит.</p>
+  </div>
+
+  <h3>Дни горизонта: date + timedelta(days=i) и weekday()</h3>
+  <p>Нарезка выше режет <b>один</b> день. Для горизонта нужно перебрать даты подряд и для каждой найти шаблон её дня недели. Пример не из диплома: барбершоп с разными часами по дням недели.</p>
+<pre data-run>
+from datetime import date, time, timedelta
+
+NAMES = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
+# барбершоп: день недели -&gt; (открытие, закрытие); в воскресенье (6) закрыто
+HOURS = {0: (time(10), time(20)), 1: (time(10), time(20)), 2: (time(10), time(20)),
+         3: (time(10), time(20)), 4: (time(10), time(21)), 5: (time(11), time(18))}
+
+start = date(2026, 12, 3)
+for i in range(6):                     # 6 дней, начиная с start
+    day = start + timedelta(days=i)
+    hours = HOURS.get(day.weekday())   # None, если в этот день закрыто
+    if hours is None:
+        print(day, NAMES[day.weekday()], "закрыто")
+    else:
+        print(day, NAMES[day.weekday()], hours[0].strftime("%H:%M"), "-", hours[1].strftime("%H:%M"))
+</pre>
+<pre class="out" data-label="вывод">
+2026-12-03 Чт 10:00 - 20:00
+2026-12-04 Пт 10:00 - 21:00
+2026-12-05 Сб 11:00 - 18:00
+2026-12-06 Вс закрыто
+2026-12-07 Пн 10:00 - 20:00
+2026-12-08 Вт 10:00 - 20:00
+</pre>
+<pre class="out" data-label="трассировка">
+i   day          weekday()   HOURS.get(...)
+0   2026-12-03   3           (10:00, 20:00)
+1   2026-12-04   4           (10:00, 21:00)
+2   2026-12-05   5           (11:00, 18:00)
+3   2026-12-06   6           None  -&gt; день пропускаем
+4   2026-12-07   0           (10:00, 20:00)   неделя пошла по кругу
+</pre>
+  <ul>
+    <li><code>range(6)</code> даёт <code>i</code> от 0 до 5, поэтому сегодняшний день входит, а седьмой нет. Сколько дней в горизонте и входит ли последний — реши заранее и проверь тестом <code>test_horizon_end</code>.</li>
+    <li><code>dict.get(key)</code> возвращает <code>None</code>, если ключа нет, вместо <code>KeyError</code>. Это и есть «в этот день не работаем».</li>
+    <li>Дату двигаем через <code>timedelta(days=i)</code> у <b>даты</b>, а время дня собираем заново через <code>combine</code> (см. ошибку про летнее время в разделе 2).</li>
+  </ul>
+  <div class="callout bug"><span class="ct">isoweekday() вместо weekday()</span>
+    <p>У даты есть ещё <code>isoweekday()</code>: там понедельник = 1, воскресенье = 7. Если в базе <code>weekday</code> хранится с 0, а в коде случайно <code>isoweekday()</code>, все шаблоны «съедут» на день: врач понедельника начнёт работать во вторник, а воскресный шаблон не найдётся никогда.</p>
+  </div>
+
+  <h2 id="t4">4. Вычитаем: исключения, праздники, занятые записи</h2>
+  <h3>Исключения и праздники вычитаются по дате</h3>
+  <p>У <code>ScheduleException</code> обе границы включительно: отпуск «с 17 по 18 декабря» хранится как <code>start_date = 2026-12-17</code>, <code>end_date = 2026-12-18</code> (в BE 5 стоит проверка <code>end_date &gt;= start_date</code>). Проверка «день попадает в исключение»: <code>exc.start_date &lt;= day &lt;= exc.end_date</code>. Заметь разницу с временем приёма, где конец не входит: у дат «по 18-е» значит «18-е тоже нерабочее». Удобно один раз собрать <b>множество</b> нерабочих дат врача и дальше проверять <code>day in off_days</code> за O(1).</p>
+  <p>Как развернуть диапазон дат «включительно» в множество, на примере не из диплома (отпуска мастера в салоне):</p>
+<pre data-run>
+from datetime import date, timedelta
+
+def days_between(first, last):
+    """Все даты от first до last включительно."""
+    d = first
+    while d &lt;= last:             # &lt;=, а не &lt;: последний день тоже нерабочий
+        yield d
+        d += timedelta(days=1)
+
+# отпуска мастера: обе границы включительно
+vacations = [(date(2026, 12, 24), date(2026, 12, 26)), (date(2026, 12, 31), date(2027, 1, 1))]
+closed = {date(2026, 12, 16)}          # общий выходной салона
+
+off = set(closed)
+for first, last in vacations:
+    off.update(days_between(first, last))
+
+print(sorted(d.strftime("%d.%m") for d in off))
+print("26.12 нерабочий?", date(2026, 12, 26) in off, "| 27.12?", date(2026, 12, 27) in off)
+</pre>
+<pre class="out" data-label="вывод">
+['01.01', '16.12', '24.12', '25.12', '26.12', '31.12']
+26.12 нерабочий? True | 27.12? False
+</pre>
+  <p><code>yield</code> делает функцию генератором (PY 3): даты выдаются по одной, а <code>set.update()</code> забирает их все. Сортировка строк «дд.мм» в выводе идёт по тексту, поэтому 01.01 оказался первым. Для настоящих дат сортируй сами <code>date</code>, а не строки.</p>
+  <p>Праздники РК не входят в 13 сущностей ТЗ, поэтому храним их списком в настройках. Если позже понадобится редактировать праздники из админки, можно завести отдельную таблицу, но тогда это нужно отразить в <code>docs/07-architecture.md</code>.</p>
+<pre data-label="config/settings.py">
+TIME_ZONE = "Asia/Almaty"
+USE_TZ = True
+
+SLOTS_HORIZON_DAYS = 14
+SLOTS_WEIGHTS = (0.6, 0.3, 0.1)      # w1, w2, w3 из ТЗ 4.1
+SLOTS_D_MAX_KM = 30.0                # дальше — D = 1
+SLOTS_TOP_K = 5
+
+# Праздничные дни РК (проверяй каждый год по постановлению правительства:
+# переносы рабочих дней и дата Курбан айта меняются)
+PUBLIC_HOLIDAYS = [
+    "2026-12-16",                                # День Независимости
+    "2027-01-01", "2027-01-02",                  # Новый год
+    "2027-01-07",                                # Рождество
+    "2027-03-08",                                # Международный женский день
+    "2027-03-21", "2027-03-22", "2027-03-23",    # Наурыз
+]
+</pre>
+  <h3>Записи вычитаются по пересечению интервалов</h3>
+  <p>Занятые интервалы врача берём из <code>Appointment</code> с активным статусом. Сравнивать нужно не по «началу слота», а по <b>пересечению</b>: запись 10:10–10:30, сделанная до смены длительности приёма, занимает сразу два слота новой сетки (в генераторе выше поменяй длительность на 30 и посмотри). Если отсортировать занятые интервалы по началу, их можно вычитать одним проходом двумя указателями (приём из ALG 2), получится O(S + A) вместо O(S · A).</p>
+<pre data-label="одна выборка на всех врачей сразу">
+# start_utc, end_utc — весь горизонт 14 дней; формула пересечения прямо в фильтре
+busy_rows = (Appointment.objects.active()
+             .filter(doctor_id__in=doctor_ids, start_at__lt=end_utc, end_at__gt=start_utc)
+             .values_list("doctor_id", "start_at", "end_at"))
+exc_rows = (ScheduleException.objects
+            .filter(doctor_id__in=doctor_ids, start_date__lte=date_to, end_date__gte=date_from)
+            .values_list("doctor_id", "start_date", "end_date"))
+# дальше: разложить по словарям {doctor_id: [...]} через defaultdict(list)
+</pre>
+  <div class="callout bug"><span class="ct">N+1 в генерации</span>
+    <p>Самая частая причина, по которой поиск не укладывается в секунду, — запрос к базе <b>внутри цикла по врачам</b>: <code>for d in doctors: d.scheduletemplate_set.all()</code>. На 100 врачах это 300+ запросов. Правильно: 4–5 запросов на весь поиск (врачи, шаблоны, исключения, записи), а дальше только словари в памяти. Тест с <code>django_assert_max_num_queries</code> (раздел 12) поймает регресс.</p>
+  </div>
+
+  <h3>Вычитание занятых интервалов по шагам</h3>
+  <p>Задача «из сетки слотов убрать те, что задевают занятые интервалы» встречается везде: переговорки, кинозалы, кресла в салоне. Сначала простой вариант: для каждого слота проверить <b>все</b> занятые интервалы. Пример не из диплома, переговорная комната:</p>
+<pre data-run>
+# Переговорка: сетка по 30 минут с 9:00 до 12:00. Время — минуты от полуночи.
+def hm(m):
+    return f"{m // 60:02d}:{m % 60:02d}"
+
+grid = [(s, s + 30) for s in range(9 * 60, 12 * 60, 30)]
+meetings = [(9 * 60 + 10, 9 * 60 + 50), (10 * 60 + 30, 11 * 60), (11 * 60, 11 * 60 + 20)]
+
+def overlaps(a, b):
+    return a[0] &lt; b[1] and b[0] &lt; a[1]
+
+free = [g for g in grid if not any(overlaps(g, m) for m in meetings)]
+print("свободно:", [hm(s) + "-" + hm(e) for s, e in free])
+print("сравнений в худшем случае:", len(grid) * len(meetings))
+</pre>
+<pre class="out" data-label="вывод">
+свободно: ['10:00-10:30', '11:30-12:00']
+сравнений в худшем случае: 18
+</pre>
+  <p>Это O(S · A): каждый слот против каждой встречи. На 6 слотах незаметно, на 33 600 слотах и 20 000 записях — сотни миллионов сравнений. Если <b>оба списка отсортированы по началу</b> и встречи между собой не пересекаются (у врача так и есть: это гарантирует ограничение из BE 10), хватит одного прохода двумя указателями: <code>i</code> по слотам, <code>j</code> по встречам. На каждом шаге одно из трёх:</p>
+  <ol>
+    <li><b>Встреча j закончилась не позже начала слота i</b> (<code>meet_end &lt;= slot_start</code>). Она в прошлом и для этого, и для всех следующих слотов: <code>j += 1</code>.</li>
+    <li><b>Встреча j начинается не раньше конца слота i</b> (<code>meet_start &gt;= slot_end</code>). Следующие встречи начинаются ещё позже, значит слот свободен: <code>i += 1</code>.</li>
+    <li><b>Иначе</b> они пересекаются: слот занят, <code>i += 1</code>. Указатель <code>j</code> не двигаем: длинная встреча может задеть и следующий слот.</li>
+  </ol>
+  <p>Когда встречи кончились, все оставшиеся слоты свободны. Пройди по шагам на тех же данных:</p>
+  <div id="viz-subtract"></div>
+  <p>9 шагов вместо 18 сравнений, и разница растёт с размером: O(S + A) против O(S · A). Код с двумя указателями напиши сам: это ровно то, что нужно в упражнении «Вычитание отпусков, праздников и записей», только на aware <code>datetime</code>. Тот же приём «два указателя по двум отсортированным спискам» разобран в <a href="../algo/02-dva-ukazatelya-okno.html#theory">ALG 2, раздел 4</a>.</p>
+  <div class="callout bug"><span class="ct">Забыл отсортировать</span>
+    <p>Два указателя работают только на отсортированных данных. <code>values_list(...)</code> без <code>order_by("start_at")</code> отдаёт строки в произвольном порядке, и указатель «проскочит» встречу, которая идёт в списке позже. Симптом: тест <code>test_partial_overlap_with_appointment</code> то проходит, то нет. Сортируй явно: <code>busy.sort()</code> или <code>order_by</code> в запросе.</p>
+  </div>
+
+  <h2 id="t5">5. Жёсткие фильтры и мягкие пожелания</h2>
+  <p>В ТЗ шаг 3 называется «отфильтровать по пожеланиям», но AC4.4 уточняет: слоты вне желаемого времени суток <b>получают штраф и опускаются ниже</b>, а не исчезают. Отсюда два вида условий:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Жёсткий фильтр (слот исчезает)</th><th>Мягкое пожелание (слот дорожает)</th></tr>
+    <tr><td>специальность врача; клиники, где действует направление (AC4.3); горизонт 14 дней; уже прошедшее время; удержанные в Redis слоты</td><td>время суток: утро 08–12, день 12–17, вечер 17–20 → штраф P</td></tr>
+  </table></div>
+  <p>Почему так: если пациент попросил «утро», а утренних слотов нет две недели, пустой ответ хуже, чем дневной слот завтра. Штраф даёт системе возможность предложить компромисс.</p>
+  <div class="callout warn"><span class="ct">Где действует направление (AC4.3)</span>
+    <p>В <code>er.mmd</code> у <code>Referral</code> есть специальность, но нет списка клиник. Реши вместе с Айгерим и руководителем, что значит «клиники, где направление действует»: (а) все клиники с этой специальностью, (б) только клиника выписавшего врача, (в) отдельное поле со списком клиник (пусто — значит все). Спрячь решение в одну функцию <code>allowed_clinic_ids(referral)</code>: тогда смена правила затронет одно место. Решение запиши в <code>docs/</code>.</p>
+  </div>
+
+  <h2 id="t6">6. Расстояние: haversine</h2>
+  <p>Координаты — это градусы на шаре, а не километры на плоскости. Формула гаверсинусов даёт расстояние по поверхности Земли (радиус ≈ 6371 км). Внутри одного города она почти совпадает с «плоской» формулой, переведённой в километры, но haversine корректна везде и считается за O(1).</p>
+<pre data-run>
+from math import radians, sin, cos, asin, sqrt
+
+R_EARTH_KM = 6371.0
+
+def haversine_km(lat1, lon1, lat2, lon2):
+    """Расстояние по дуге большого круга между двумя точками (градусы) в км."""
+    phi1, phi2 = radians(lat1), radians(lat2)
+    dphi = phi2 - phi1
+    dlmb = radians(lon2 - lon1)
+    a = sin(dphi / 2) ** 2 + cos(phi1) * cos(phi2) * sin(dlmb / 2) ** 2
+    return 2 * R_EARTH_KM * asin(sqrt(a))
+
+print(round(haversine_km(51.1283, 71.4305, 51.1323, 71.4036), 2), "км — Байтерек → Хан Шатыр")
+print(round(haversine_km(51.1694, 71.4491, 43.2389, 76.8897)), "км — Астана → Алматы")
+print(haversine_km(51.0, 71.0, 51.0, 71.0), "км — та же точка")
+
+# «Плоская» формула через градусы как через километры — грубая ошибка:
+print(round(sqrt((51.1323 - 51.1283) ** 2 + (71.4036 - 71.4305) ** 2), 4), "— это не километры")
+</pre>
+<pre class="out" data-label="вывод">
+1.93 км — Байтерек → Хан Шатыр
+972 км — Астана → Алматы
+0.0 км — та же точка
+0.0272 — это не километры
+</pre>
+  <h3>Формула по кусочкам</h3>
+  <p>Формулу не нужно выводить, но каждую строку нужно уметь прочитать. Те же две точки, с промежуточными значениями:</p>
+<pre data-run>
+from math import radians, sin, cos, asin, sqrt
+
+lat1, lon1 = 51.1283, 71.4305      # точка 1 (градусы)
+lat2, lon2 = 51.1323, 71.4036      # точка 2
+phi1, phi2 = radians(lat1), radians(lat2)
+dphi = phi2 - phi1                 # разница широт в радианах
+dlmb = radians(lon2 - lon1)        # разница долгот в радианах
+a = sin(dphi / 2) ** 2 + cos(phi1) * cos(phi2) * sin(dlmb / 2) ** 2
+c = 2 * asin(sqrt(a))              # угол между точками из центра Земли, радианы
+print(f"dphi = {dphi:.6f}, dlmb = {dlmb:.6f}")
+print(f"a = {a:.3e}, c = {c:.6f}")
+print(f"d = 6371 * c = {6371 * c:.2f} км")
+</pre>
+<pre class="out" data-label="вывод">
+dphi = 0.000070, dlmb = -0.000469
+a = 2.292e-08, c = 0.000303
+d = 6371 * c = 1.93 км
+</pre>
+  <div class="table-wrap"><table>
+    <tr><th>Кусок</th><th>Что значит</th></tr>
+    <tr><td><code>radians(...)</code></td><td><code>sin</code> и <code>cos</code> в Python принимают радианы, а координаты даны в градусах. Без перевода ответ будет бессмыслицей, но без ошибки</td></tr>
+    <tr><td><code>dphi</code>, <code>dlmb</code></td><td>насколько точки разошлись по широте и по долготе. Знак не важен: дальше всё возводится в квадрат</td></tr>
+    <tr><td><code>cos(phi1) * cos(phi2)</code></td><td>поправка: чем ближе к полюсу, тем «уже» градус долготы. В Астане (51° с. ш.) градус долготы ≈ 70 км, а на экваторе ≈ 111 км</td></tr>
+    <tr><td><code>c = 2 * asin(sqrt(a))</code></td><td>центральный угол между точками. Длина дуги = радиус × угол, отсюда <code>6371 * c</code></td></tr>
+  </table></div>
+  <p>Проверки, которые ловят почти все ошибки: та же точка даёт 0; расстояние A→B равно B→A; Астана → Алматы ≈ 972 км.</p>
+
+  <p>Расстояние считается от пациента до <b>клиники</b>, а не до каждого слота. У 100 врачей всего 5–10 клиник, поэтому посчитай расстояния один раз в словарь <code>{clinic_id: km}</code>.</p>
+  <div class="callout tip"><span class="ct">Расстояние по прямой ≠ дорога</span>
+    <p>Haversine меряет по прямой. Время в пути по дорогам дал бы 2GIS API, но это внешний сервис, задержка и лимиты. Для диплома честно напиши в «Ограничениях»: D — расстояние по прямой, и в городе с сеткой улиц оно монотонно связано с реальным временем в пути.</p>
+  </div>
+
+  <h2 id="t7">7. Нормализация T, D, P в [0, 1]</h2>
+  <p>Складывать часы с километрами нельзя: у них разные единицы и масштабы. Поэтому каждую величину переводим в [0, 1], где 0 — идеально, 1 — хуже некуда:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Компонент</th><th>Формула</th><th>Почему так</th></tr>
+    <tr><td>T — ожидание</td><td><code>min(1, часов_до_приёма / (14·24))</code></td><td>делим на весь горизонт: слот через 14 дней получает 1</td></tr>
+    <tr><td>D — расстояние</td><td><code>min(1, км / SLOTS_D_MAX_KM)</code></td><td>фиксированный порог (30 км для города); всё, что дальше, одинаково плохо</td></tr>
+    <tr><td>P — неудобное время</td><td><code>0</code> внутри окна или без пожелания, иначе <code>min(1, Δчасов / 3)</code></td><td>Δ — сколько часов до ближайшей границы окна; 3 часа мимо = полный штраф</td></tr>
+  </table></div>
+  <div class="callout warn"><span class="ct">Min-max нормализация здесь опасна</span>
+    <p>Соблазнительно нормализовать «по выборке»: <code>(x − min) / (max − min)</code> среди кандидатов. Но тогда score слота зависит от <i>других</i> слотов: добавили далёкую клинику, и у всех остальных D уменьшился. Ранжирование становится неустойчивым, а в эксперименте нельзя сравнивать score между запросами. Фиксированные знаменатели (горизонт, порог расстояния) этого недостатка не имеют. Это хороший абзац для главы «Реализация».</p>
+  </div>
+  <p>Веса берём из настроек: <code>w1 = 0.6, w2 = 0.3, w3 = 0.1</code>. Сумма равна 1, тогда score тоже лежит в [0, 1] и его легко читать. Веса подбираются в E1 (раздел 13).</p>
+
+  <h3>Нормализация и взвешенная сумма на маленьких числах</h3>
+  <p>Пример не из диплома: куда пойти стричься. Три варианта, у каждого ожидание в часах, расстояние в км и штраф за неудобное время.</p>
+<pre data-run>
+# Пример НЕ из диплома: куда пойти стричься. Меньше — лучше.
+HORIZON_H = 48         # смотрим на 2 дня вперёд
+D_MAX_KM = 10          # дальше 10 км — «одинаково далеко»
+w = (0.5, 0.4, 0.1)    # веса: ожидание, расстояние, неудобное время
+
+options = {            # имя: (ждать часов, км, штраф за время 0..1)
+    "Барбер у дома": (30, 0.8, 0.0),
+    "Салон в центре": (3, 6.0, 0.5),
+    "ТРЦ за городом": (1, 14.0, 0.0),
+}
+print(f"{'вариант':&lt;16}{'T':&gt;7}{'D':&gt;6}{'P':&gt;5}{'score':&gt;8}")
+for name, (hours, km, p) in options.items():
+    t = min(1, hours / HORIZON_H)
+    d = min(1, km / D_MAX_KM)
+    score = w[0] * t + w[1] * d + w[2] * p
+    print(f"{name:&lt;16}{t:&gt;7.4f}{d:&gt;6.2f}{p:&gt;5.1f}{score:&gt;8.4f}")
+</pre>
+<pre class="out" data-label="вывод">
+вариант               T     D    P   score
+Барбер у дома    0.6250  0.08  0.0  0.3445
+Салон в центре   0.0625  0.60  0.5  0.3212
+ТРЦ за городом   0.0208  1.00  0.0  0.4104
+</pre>
+<pre class="out" data-label="трассировка для «Салон в центре»">
+T = min(1, 3 / 48)   = 0.0625        3 часа из 48 возможных
+D = min(1, 6 / 10)   = 0.6           6 км из «порога» 10 км
+P = 0.5                              дано
+score = 0.5·0.0625 + 0.4·0.6 + 0.1·0.5
+      = 0.03125    + 0.24    + 0.05  = 0.32125   -&gt; лучший (самый маленький)
+</pre>
+  <ul>
+    <li>Без нормализации «3 часа + 6 км» = 9, а «30 часов + 0.8 км» = 30.8: часы задавили бы километры просто потому, что их числа больше. После нормализации обе величины говорят на одном языке: «какая доля от худшего».</li>
+    <li>У ТРЦ 14 км, но D = 1.00, а не 1.4: сработал <code>min(1, ...)</code>. Без него один далёкий вариант «перевесил» бы любые веса.</li>
+    <li>Поменяй веса на <code>(0.9, 0.05, 0.05)</code> и запусти: победит ТРЦ, потому что ждать там меньше всего. Веса — это решение «что важнее», его и проверяет E1.</li>
+  </ul>
+  <div class="callout bug"><span class="ct">Целочисленное деление и отрицательное ожидание</span>
+    <p><code>hours // HORIZON_H</code> вместо <code>/</code> даст 0 для любого слота в пределах горизонта, и T перестанет влиять на score. А если слот оказался в прошлом (забыл отбросить по <code>now</code>), часы ожидания отрицательные, T &lt; 0, и прошедший слот станет «лучшим». Тест «T, D, P всегда в [0, 1]» ловит оба случая.</p>
+  </div>
+
+  <h2 id="t8">8. Score и топ-5 через heapq</h2>
+  <p>Score считается для каждого свободного слота, а вернуть нужно только 5 лучших. Сортировать все 30 000 слотов незачем: <code>heapq.nsmallest(k, items, key=...)</code> держит кучу из k элементов и проходит по данным один раз (ALG 8).</p>
+<pre data-run>
+import heapq
+from datetime import datetime, timedelta
+
+NOW = datetime(2026, 12, 1, 8, 0)
+HORIZON_H = 14 * 24          # горизонт поиска в часах
+D_MAX_KM = 20.0              # дальше 20 км — уже «максимально далеко»
+MORNING = (8, 12)            # пациент хочет утром: [08:00, 12:00)
+
+# (врач, клиника, начало приёма, расстояние до клиники, км)
+slots = [
+    ("Д1", "A", NOW + timedelta(hours=2),           12.0),
+    ("Д1", "A", NOW + timedelta(days=1, hours=1),   12.0),
+    ("Д2", "B", NOW + timedelta(days=2, hours=1),    1.5),
+    ("Д2", "B", NOW + timedelta(days=6, hours=6),    1.5),
+    ("Д3", "C", NOW + timedelta(hours=7),           25.0),
+    ("Д4", "D", NOW + timedelta(days=4, hours=2),    4.0),
+    ("Д4", "D", NOW + timedelta(days=3, hours=9),    4.0),
+]
+
+def t_norm(start):
+    hours = (start - NOW).total_seconds() / 3600
+    return min(1.0, hours / HORIZON_H)
+
+def d_norm(km):
+    return min(1.0, km / D_MAX_KM)
+
+def p_pen(start, window=MORNING):
+    h = start.hour + start.minute / 60
+    lo, hi = window
+    gap = 0 if lo &lt;= h &lt; hi else min(abs(h - lo), abs(h - hi))
+    return min(1.0, gap / 3)      # 3 часа мимо окна = полный штраф
+
+def score(s, w=(0.6, 0.3, 0.1)):
+    _, _, start, km = s
+    return w[0] * t_norm(start) + w[1] * d_norm(km) + w[2] * p_pen(start)
+
+top = heapq.nsmallest(3, slots, key=score)
+for doc, clinic, start, km in top:
+    s = score((doc, clinic, start, km))
+    print(f"{doc} {clinic} {start:%d.%m %H:%M}  {km:&gt;4} км  score={s:.3f}")
+
+earliest = min(slots, key=lambda s: s[2])
+print("самый ранний:", earliest[0], f"{earliest[2]:%d.%m %H:%M}", earliest[3], "км")
+</pre>
+<pre class="out" data-label="вывод">
+Д2 B 03.12 09:00   1.5 км  score=0.110
+Д1 A 01.12 10:00  12.0 км  score=0.184
+Д1 A 02.12 09:00  12.0 км  score=0.225
+самый ранний: Д1 01.12 10:00 12.0 км
+</pre>
+  <p>Победил слот через двое суток, но в 1,5 км и утром. Самый ранний слот оказался вторым. Именно это различие и измеряет эксперимент E1.</p>
+  <div class="callout bug"><span class="ct">Одинаковый score</span>
+    <p>Если у двух слотов одинаковый score, порядок может меняться от запуска к запуску (зависит от порядка врачей в выборке), и тест станет «мигать». Делай ключ кортежем: <code>key=lambda s: (score(s), s.start, s.doctor_id)</code>. Порядок станет детерминированным: при равном score раньше идёт более ранний слот.</p>
+  </div>
+  <h3>nsmallest, key и ничьи на маленьком примере</h3>
+  <p>Пример не из диплома: три самых дешёвых места в кинозале.</p>
+<pre data-run>
+import heapq
+
+# места в кинозале: (ряд, место, цена). Нужны 3 самых дешёвых.
+seats = [(5, 7, 1500), (3, 2, 2000), (8, 1, 1500), (1, 9, 1200), (6, 6, 1500), (2, 4, 2500)]
+
+print(heapq.nsmallest(3, seats, key=lambda s: s[2]))
+print(sorted(seats, key=lambda s: s[2])[:3])                   # тот же ответ, но сортирует всё
+print(heapq.nsmallest(3, seats, key=lambda s: (s[2], s[0])))   # при равной цене — ближний ряд
+
+bad = [(0.3, {"seat": "5-7"})]
+try:
+    heapq.heappush(bad, (0.3, {"seat": "8-1"}))   # числа равны -&gt; Python сравнит словари
+except TypeError as e:
+    print("TypeError:", e)
+
+good = []
+for i, seat in enumerate(["5-7", "8-1"]):
+    heapq.heappush(good, (0.3, i, {"seat": seat}))   # счётчик i решает ничью
+print(heapq.heappop(good))
+</pre>
+<pre class="out" data-label="вывод">
+[(1, 9, 1200), (5, 7, 1500), (8, 1, 1500)]
+[(1, 9, 1200), (5, 7, 1500), (8, 1, 1500)]
+[(1, 9, 1200), (5, 7, 1500), (6, 6, 1500)]
+TypeError: '&lt;' not supported between instances of 'dict' and 'dict'
+(0.3, 0, {'seat': '5-7'})
+</pre>
+  <ul>
+    <li><code>key</code> — функция, которая из элемента делает «то, по чему сравнивать». Сам элемент в ответе остаётся целым.</li>
+    <li><code>nsmallest(k, data, key=f)</code> даёт тот же ответ, что <code>sorted(data, key=f)[:k]</code>, но не сортирует всё: держит кучу из k элементов, O(n log k).</li>
+    <li>Кортеж сравнивается слева направо: сначала цена, при равной цене ряд. Ровно так работает ключ <code>(score, start, doctor_id)</code>.</li>
+    <li>Если кладёшь в кучу кортежи сам (<code>heappush</code>), при равных первых элементах Python сравнит вторые. Словари и объекты без <code>&lt;</code> сравнивать нельзя, отсюда <code>TypeError</code>. Лечится счётчиком или уникальным полем на второй позиции. Подробно — <a href="../algo/08-kuchi-heapq.html#theory">ALG 8, разделы 5–6</a>.</li>
+  </ul>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p>На Java топ-k делают через <code>PriorityQueue</code> с компаратором «наоборот» (max-куча размера k): добавил элемент, и если размер стал k+1, выбросил худший. <code>heapq.nsmallest</code> делает ровно это внутри. Своя реализация на <code>heapq.heappush</code>/<code>heappushpop</code> — хорошее упражнение из ALG 8.</p>
+  </div>
+  <div class="callout lecture"><span class="ct">Связь с лекциями</span>
+    <p>Куча и её операции за O(log n) разобраны в ADS 4 и в ALG 8. Пересечение интервалов и слияние отсортированных списков — в ALG 2 и ALG 6 (сортировка интервалов).</p>
+  </div>
+
+  <h2 id="t9">9. Сложность и требование «≤ 1 с при 100 врачах»</h2>
+  <p>Оценим NFR-P1 заранее, на бумаге:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Этап</th><th>Объём</th><th>Сложность</th></tr>
+    <tr><td>Запросы к БД</td><td>4–5 запросов</td><td>зависит от индексов (BE 15)</td></tr>
+    <tr><td>Генерация сетки</td><td>V = 100 × 14 × 24 ≈ 33 600 слотов</td><td>O(V)</td></tr>
+    <tr><td>Вычитание исключений и праздников</td><td>множество дат</td><td>O(V) проверок по O(1)</td></tr>
+    <tr><td>Вычитание записей</td><td>A записей, отсортированы</td><td>O(V + A) двумя указателями</td></tr>
+    <tr><td>Score и топ-5</td><td>V′ свободных</td><td>O(V′ log 5) = O(V′)</td></tr>
+  </table></div>
+  <p>Итог O(V + A log A) и десятки тысяч простых операций, то есть десятки миллисекунд на Python. Значит, если поиск медленный, виноваты запросы к базе (N+1, нет индекса), а не алгоритм. Замер делай так:</p>
+<pre>
+import time
+
+t0 = time.perf_counter()
+result = find_nearest_slots(specialty_id=spec.id, lat=51.13, lon=71.43, now=now)
+elapsed = time.perf_counter() - t0
+print(f"{elapsed * 1000:.0f} мс, слотов в топе: {len(result)}")
+</pre>
+  <h3>Как мерить честно: повторы, худший случай, число запросов</h3>
+  <p>Один замер ничего не доказывает: первый вызов прогревает кэши, в фоне работает антивирус. Меряй несколько раз и смотри и среднее, и худшее. <code>time.perf_counter()</code> — самые точные часы для замеров (не путай с <code>time.time()</code>, который может прыгнуть при синхронизации часов).</p>
+<pre data-run>
+import heapq, random, time
+from statistics import mean
+
+rnd = random.Random(1)
+data = [rnd.random() for _ in range(200_000)]
+
+def measure(fn, repeats=5):
+    times = []
+    for _ in range(repeats):
+        t0 = time.perf_counter()
+        fn()
+        times.append(time.perf_counter() - t0)
+    return mean(times) * 1000, max(times) * 1000
+
+for name, fn in [("sorted()[:5]", lambda: sorted(data)[:5]),
+                 ("nsmallest(5)", lambda: heapq.nsmallest(5, data))]:
+    avg, worst = measure(fn)
+    print(f"{name:&lt;14} среднее {avg:6.1f} мс, худшее {worst:6.1f} мс")
+</pre>
+<pre class="out" data-label="пример вывода (числа зависят от машины и от браузера)">
+sorted()[:5]   среднее   45.0 мс, худшее   53.6 мс
+nsmallest(5)   среднее    3.6 мс, худшее    4.1 мс
+</pre>
+  <p>В Django время почти всегда уходит не на Python, а на базу. Поэтому вторая метрика — <b>число SQL-запросов</b>. Как их считать, ты видел в BE 5 (<code>CaptureQueriesContext</code>) и BE 8 (фикстуры pytest-django):</p>
+<pre data-label="python manage.py shell">
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+
+with CaptureQueriesContext(connection) as ctx:
+    result = find_nearest_slots(specialty_id=spec.id, lat=51.13, lon=71.43)
+print(len(ctx.captured_queries), "запросов")
+for q in ctx.captured_queries[:3]:
+    print(q["time"], q["sql"][:120])       # первые три запроса и их время, с
+</pre>
+<pre data-label="профилировщик: где именно тратится время">
+import cProfile
+cProfile.run("find_nearest_slots(specialty_id=spec.id, lat=51.13, lon=71.43)", sort="cumtime")
+# в таблице смотри колонку cumtime: функции сверху съели больше всего
+</pre>
+  <div class="callout tip"><span class="ct">Что писать в PR и в диплом</span>
+    <p>Число повторов, среднее и максимум, число SQL-запросов, объём данных (100 врачей, 14 дней, загрузка) и характеристики машины (процессор, ОЗУ, «ноутбук от сети»). Без этого «0,3 с» ничего не значит.</p>
+  </div>
+  <div class="callout tip"><span class="ct">Кэш: идея (реализация в BE 15)</span>
+    <p>Сетка из шаблона меняется редко, а запрашивается часто. Её можно кэшировать в Redis по ключу <code>grid:{doctor_id}:{date}</code> и сбрасывать при правке <code>ScheduleTemplate</code>/<code>ScheduleException</code>. Занятые записи <b>не</b> кэшируй вместе с сеткой: они меняются каждую минуту, и кэш покажет занятый слот как свободный. Сначала сделай правильно и измерь, кэш добавляй, только если замер этого требует.</p>
+  </div>
+
+  <h2 id="t10">10. Где живёт код: services, а не views</h2>
+  <p>Вся логика подбора лежит в <code>appointments/services/slots.py</code>. Вьюха только читает параметры, вызывает сервис и сериализует ответ. Причины:</p>
+  <ul>
+    <li><b>Тестируемость.</b> <code>generate_slots</code> и <code>rank_slots</code> — чистые функции: на вход списки, на выход список. Тесты на них идут без базы и HTTP, сотни штук за секунду.</li>
+    <li><b>Переиспользование.</b> Тот же подбор нужен Celery (BE 13: предложить слот из листа ожидания), Telegram-боту (BE 16: «запиши меня к ближайшему терапевту»), маршруту пациента (F11) и скрипту эксперимента E1. Логику во вьюхе ни один из них вызвать не сможет.</li>
+    <li><b>Читаемость на защите.</b> Открываешь один файл, и в нём алгоритм из ТЗ 4.1 по шагам.</li>
+  </ul>
+<pre data-label="appointments/services/slots.py — сигнатуры (тела пишешь сам)">
+from datetime import date, datetime
+from uuid import UUID
+from zoneinfo import ZoneInfo
+
+
+@dataclass(frozen=True)
+class ScoredSlot:
+    slot: Slot
+    score: float
+    t: float
+    d: float
+    p: float
+    distance_km: float
+
+
+def generate_slots(*, doctor_id: UUID, clinic_id: UUID, slot_minutes: int,
+                   templates: list, exceptions: list, busy: list, holidays: set[date],
+                   date_from: date, days: int, tz: ZoneInfo, now: datetime) -&gt; list[Slot]:
+    """Свободные слоты одного врача на [date_from, date_from + days).
+
+    Чистая функция: никакого ORM внутри, всё нужное приходит аргументами.
+    templates  — объекты с weekday, start_time, end_time, break_start, break_end
+    exceptions — объекты с start_date, end_date (обе даты включительно)
+    busy       — список (start_at, end_at) aware-интервалов активных записей
+    Возвращает слоты в UTC, отсортированные по start.
+    """
+    raise NotImplementedError
+
+
+def rank_slots(slots: list[Slot], *, clinic_km: dict[UUID, float], now: datetime,
+               tz: ZoneInfo, preferred: str | None = None,
+               weights: tuple[float, float, float] = (0.6, 0.3, 0.1),
+               k: int = 5) -&gt; list[ScoredSlot]:
+    """Топ-k слотов по score = w1*T + w2*D + w3*P (меньше — лучше)."""
+    raise NotImplementedError
+
+
+def find_nearest_slots(*, specialty_id: UUID, lat: float, lon: float,
+                       preferred: str | None = None, referral=None,
+                       now: datetime | None = None) -&gt; list[ScoredSlot]:
+    """Оркестратор ТЗ 4.1: врачи → bulk-загрузка → generate_slots → rank_slots."""
+    raise NotImplementedError
+</pre>
+  <div class="callout tip"><span class="ct">Почему now — аргумент</span>
+    <p>Если внутри функции вызывать <code>timezone.now()</code>, тест «прошедшие слоты не возвращаются» будет зависеть от того, когда его запустили. Если передавать <code>now</code> аргументом, тест пишет <code>now=datetime(2026, 12, 14, 11, 5, tzinfo=ALMATY)</code> и всегда даёт один результат. Время по умолчанию подставляет только оркестратор: <code>now = now or timezone.now()</code>.</p>
+  </div>
+
+  <h2 id="t11">11. Эндпоинты /slots/nearest и /doctors/{id}/slots</h2>
+  <p>Параметры запроса проверяем обычным <code>serializers.Serializer</code> (не <code>ModelSerializer</code>): широта от −90 до 90, долгота от −180 до 180, <code>part_of_day</code> из списка, специальность существует. Ошибка параметров даёт 400, пустой результат даёт 200 с пустым списком и сообщением (AC4.6).</p>
+<pre data-lang="text" data-label="HTTP">
+GET /api/v1/slots/nearest?specialty=3f6c2a90-1b7e-4d55-9a1c-2c8e5d7f0b14&amp;lat=51.1283&amp;lon=71.4305&amp;part_of_day=morning&amp;referral=c2d9e4b1-6a0f-4f3e-8b7d-91a5e0c3f6d2
+Authorization: Bearer &lt;access&gt;
+
+200 OK
+{
+  "results": [
+    {
+      "doctor": {"id": "7d1e0c2a-5b3f-4e9a-8c21-0f6b9d4a2e13", "full_name": "…", "clinic": {"id": "…", "name": "…", "lat": 51.13, "lon": 71.41}},
+      "start": "2026-12-15T09:00:00+05:00",
+      "end": "2026-12-15T09:20:00+05:00",
+      "score": 0.112,
+      "distance_km": 1.5,
+      "components": {"t": 0.07, "d": 0.05, "p": 0.0}
+    }
+  ],
+  "message": null
+}
+</pre>
+<pre data-lang="text" data-label="HTTP">
+GET /api/v1/doctors/7d1e0c2a-5b3f-4e9a-8c21-0f6b9d4a2e13/slots?date_from=2026-12-14&amp;date_to=2026-12-20
+
+200 OK
+{"doctor_id": "7d1e0c2a-5b3f-4e9a-8c21-0f6b9d4a2e13", "slots": [{"start": "2026-12-14T11:20:00+05:00", "end": "2026-12-14T11:40:00+05:00"}, …]}
+</pre>
+<pre data-label="appointments/views.py — скелет">
+from rest_framework import permissions, serializers
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from .services.slots import find_nearest_slots
+
+
+class NearestQuerySerializer(serializers.Serializer):
+    specialty = serializers.UUIDField()
+    lat = serializers.FloatField(min_value=-90, max_value=90)
+    lon = serializers.FloatField(min_value=-180, max_value=180)
+    part_of_day = serializers.ChoiceField(choices=["morning", "afternoon", "evening"], required=False)
+    referral = serializers.UUIDField(required=False)
+
+
+class NearestSlotsView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        q = NearestQuerySerializer(data=request.query_params)
+        q.is_valid(raise_exception=True)
+        # 1) направление — только своё (профили request.user), иначе 404
+        # 2) result = find_nearest_slots(...)
+        # 3) сериализовать ScoredSlot → JSON, при пустом результате — message (AC4.6)
+        ...
+</pre>
+  <div class="callout tip"><span class="ct">Swagger</span>
+    <p>Для <code>APIView</code> drf-spectacular не знает параметры запроса сам. Опиши их декоратором <code>@extend_schema(parameters=[NearestQuerySerializer], responses=...)</code>. Тогда Айгерим увидит контракт в Swagger и сможет сделать мок в MSW до того, как ты закончишь реализацию.</p>
+  </div>
+  <div class="callout bug"><span class="ct">Слеш в конце</span>
+    <p>В BE 6 договорились: пути без слеша, как в ТЗ (<code>DefaultRouter(trailing_slash=False)</code>). Для <code>APIView</code> это значит <code>path("slots/nearest", ...)</code>, а не <code>"slots/nearest/"</code>. Иначе фронт получит 404 на одном эндпоинте и 200 на соседнем.</p>
+  </div>
+
+  <h2 id="t12">12. Тесты: крайние случаи</h2>
+  <p>Тесты на <code>generate_slots</code> пишутся без базы: шаблоны и исключения можно передать как <code>types.SimpleNamespace</code>. Список случаев, которые обязательно должны быть (это и критерии приёмки DIP):</p>
+  <div class="table-wrap"><table>
+    <tr><th>Тест</th><th>Что проверяет</th></tr>
+    <tr><td><code>test_break_is_excluded</code></td><td>ни один слот не пересекает <code>[break_start, break_end)</code>; слот, начинающийся ровно в <code>break_end</code>, есть</td></tr>
+    <tr><td><code>test_slot_must_fit_before_end</code></td><td>конец дня 12:10, приём 20 мин → последнего слота 12:00–12:20 нет</td></tr>
+    <tr><td><code>test_day_boundary_in_utc</code></td><td>слот 02:30 по Алматы 3 декабря хранится как 21:30 UTC 2 декабря и относится к 3 декабря</td></tr>
+    <tr><td><code>test_vacation_bounds</code></td><td>первый и последний день отпуска пустые, день после отпуска рабочий</td></tr>
+    <tr><td><code>test_holiday_is_excluded</code></td><td>16.12 пустой даже при шаблоне на среду</td></tr>
+    <tr><td><code>test_horizon_end</code></td><td>14-й день (последний) есть, 15-го нет</td></tr>
+    <tr><td><code>test_past_slots_skipped</code></td><td><code>now</code> = 11:05 → первый слот сегодня 11:20</td></tr>
+    <tr><td><code>test_partial_overlap_with_appointment</code></td><td>запись 10:10–10:30 при сетке по 20 мин убирает два слота</td></tr>
+    <tr><td><code>test_dst_zone_keeps_local_time</code></td><td>для <code>ZoneInfo("Europe/Berlin")</code> через 28.03.2027 (переход на летнее время) приём остаётся в 09:00 по местному, а час в UTC меняется с 8 на 7</td></tr>
+    <tr><td><code>test_rank_top5_sorted</code>, <code>test_rank_tiebreak</code>, <code>test_preference_penalty</code></td><td>не больше 5, по возрастанию score, равные score упорядочены по времени, штраф опускает слот (AC4.4)</td></tr>
+  </table></div>
+<pre data-label="tests/appointments/test_slots_generate.py — пример формы теста">
+from datetime import date, datetime, time
+from types import SimpleNamespace
+from uuid import uuid4
+from zoneinfo import ZoneInfo
+
+from appointments.services.slots import generate_slots
+
+ALMATY = ZoneInfo("Asia/Almaty")
+MON = date(2026, 12, 14)
+
+
+def tpl(weekday, start, end, brk=None):
+    return SimpleNamespace(weekday=weekday, start_time=start, end_time=end,
+                           break_start=brk[0] if brk else None, break_end=brk[1] if brk else None)
+
+
+def test_break_is_excluded():
+    slots = generate_slots(doctor_id=uuid4(), clinic_id=uuid4(), slot_minutes=20,
+                           templates=[tpl(0, time(9), time(17), (time(13), time(14)))],
+                           exceptions=[], busy=[], holidays=set(),
+                           date_from=MON, days=1, tz=ALMATY,
+                           now=datetime(2026, 12, 14, 0, 0, tzinfo=ALMATY))
+    local = [s.start.astimezone(ALMATY).time() for s in slots]
+    assert time(12, 40) in local and time(14, 0) in local
+    assert all(not (time(13) &lt;= t &lt; time(14)) for t in local)
+</pre>
+<pre data-label="tests/appointments/test_slots_perf.py — замер и число запросов">
+import time
+import pytest
+
+
+@pytest.mark.django_db
+def test_nearest_100_doctors_under_1s(seed_100_doctors, django_assert_max_num_queries):
+    # seed_100_doctors — твоя фикстура на factory_boy: 5 клиник, 100 врачей,
+    # шаблоны, отпуска, ~60 % занятых слотов на 14 дней
+    t0 = time.perf_counter()
+    with django_assert_max_num_queries(6):
+        result = find_nearest_slots(specialty_id=seed_100_doctors.specialty_id, lat=51.13, lon=71.43)
+    assert time.perf_counter() - t0 &lt; 1.0
+    assert 0 &lt; len(result) &lt;= 5
+</pre>
+  <div class="callout warn"><span class="ct">Тест на время — не бенчмарк</span>
+    <p>Тест «&lt; 1 с» ловит грубые регрессии (N+1), но на медленном ноутбуке или в CI может иногда падать. Для диплома числа берутся из отдельного замера E3 (5+ повторов, среднее и 95-й перцентиль, характеристики машины). Этот тест держи как сторож, а не как доказательство.</p>
+  </div>
+
+  <h2 id="t13">13. Эксперимент E1: как поставить и оформить в диплом</h2>
+  <p>План уже написан в <code>docs/09-evaluation-plan.md</code>, раздел 9.3. Твоя задача — превратить его в воспроизводимый скрипт. Сначала посмотри идею на игрушечных данных: пациенты приходят по очереди, каждый занимает выбранный слот.</p>
+<pre data-run>
+import random
+from math import dist
+from statistics import mean
+
+rnd = random.Random(42)            # фиксированный seed: прогон воспроизводим
+HORIZON_H, D_MAX = 14 * 24, 20.0
+WINDOWS = {"утро": (8, 12), "день": (12, 17), None: None}
+
+clinics = [(rnd.uniform(0, 20), rnd.uniform(0, 14)) for _ in range(5)]   # км на карте
+FREE = [(day * 24 + hour - 8, c, hour)            # (часов ждать, клиника, час)
+        for c in range(5) for day in range(14) for hour in range(9, 18)
+        if rnd.random() &lt; 0.4]                     # загрузка 60 %
+requests = [((rnd.uniform(0, 20), rnd.uniform(0, 14)), rnd.choice(list(WINDOWS)))
+            for _ in range(120)]                   # 120 пациентов по очереди
+
+def penalty(hour, pref):
+    if pref is None:
+        return 0.0
+    lo, hi = WINDOWS[pref]
+    gap = 0 if lo &lt;= hour &lt; hi else min(abs(hour - lo), abs(hour - hi))
+    return min(1.0, gap / 3)
+
+def score(slot, home, pref, w=(0.6, 0.3, 0.1)):
+    wait, c, hour = slot
+    return (w[0] * wait / HORIZON_H + w[1] * min(1, dist(home, clinics[c]) / D_MAX)
+            + w[2] * penalty(hour, pref))
+
+def simulate(choose):
+    free, rows = set(FREE), []
+    for home, pref in requests:
+        wait, c, hour = slot = choose(free, home, pref)
+        free.remove(slot)                          # выбранный слот занят
+        rows.append((wait, dist(home, clinics[c]), penalty(hour, pref) == 0))
+    return rows
+
+methods = {
+    "самый ранний": lambda free, home, pref: min(free),
+    "по score": lambda free, home, pref: min(free, key=lambda s: score(s, home, pref)),
+}
+print(f"{'метод':&lt;14}{'ждать, ч':&gt;9}{'км':&gt;6}{'удобно, %':&gt;11}")
+for name, choose in methods.items():
+    rows = simulate(choose)
+    print(f"{name:&lt;14}{mean(r[0] for r in rows):&gt;9.1f}{mean(r[1] for r in rows):&gt;6.1f}"
+          f"{100 * mean(r[2] for r in rows):&gt;11.0f}")
+</pre>
+<pre class="out" data-label="вывод">
+метод          ждать, ч    км  удобно, %
+самый ранний       70.6   9.5         67
+по score           71.2   5.7         98
+</pre>
+  <p>На игрушечных данных ожидание почти не выросло (+0,6 ч), а расстояние упало на 40 %. Настоящий E1 устроен так же, только на реальных функциях и с честной статистикой.</p>
+  <h3>Постановка</h3>
+  <ol>
+    <li><b>Данные.</b> Генератор с фиксированным seed: 5 клиник, 30 врачей, 200 пациентов (как в 9.2 плана), загрузка 40 / 60 / 80 %. Пациенту задаются координаты и пожелание (утро / день / вечер / нет).</li>
+    <li><b>Методы.</b> Базовый — «самый ранний свободный слот» (<code>min</code> по <code>start</code>). Наш — <code>rank_slots(...)[0]</code>. Оба вызываются на <b>одном и том же</b> наборе свободных слотов для каждого запроса.</li>
+    <li><b>Запросы.</b> 500 запросов, пациенты занимают слоты по очереди (как в примере): так видно, как метод влияет на тех, кто пришёл позже.</li>
+    <li><b>Сетка весов.</b> Кроме 0.6/0.3/0.1 прогнать несколько наборов (например, w1 от 0.3 до 0.9 с шагом 0.1, остаток делится между w2 и w3 как 3:1) и построить график «ожидание против расстояния».</li>
+  </ol>
+  <h3>Метрики</h3>
+  <ul>
+    <li>среднее ожидание до приёма, ч (и медиана);</li>
+    <li>среднее расстояние до клиники, км;</li>
+    <li>доля слотов в желаемом времени суток, %;</li>
+    <li>средний score выбранного слота.</li>
+  </ul>
+  <p>Сравнение парное: на каждом запросе есть пара «ранний / наш». Подходит критерий Уилкоксона для связанных выборок (<code>scipy.stats.wilcoxon</code>, уровень значимости 0,05). Критерий успеха из плана: score ниже базового, а ожидание хуже не более чем на 10 %.</p>
+<pre data-lang="sh">
+# скрипт — management command: ему нужны generate_slots / rank_slots из бэкенда
+python manage.py experiment_e1 --requests 500 --occupancy 0.4 0.6 0.8 --seed 42 --out ../../docs/results/e1
+ls ../../docs/results/e1
+# raw_occ40.csv  raw_occ60.csv  raw_occ80.csv  summary.csv  weights.png
+</pre>
+  <h3>Как оформить в диплом</h3>
+  <ul>
+    <li><b>Таблица 1</b>: строки — загрузка 40/60/80 %, столбцы — ожидание (ранний / score / Δ %), расстояние (ранний / score / Δ %), доля удобных, p-value.</li>
+    <li><b>Рисунок</b>: точки «среднее ожидание — среднее расстояние» для разных весов, базовый метод отдельной точкой. Это компромисс: правее — дольше ждать, ниже — ближе.</li>
+    <li><b>Текст</b>: что сравнивали, на каких данных (seed, объёмы), результат цифрами, вывод о весах. Если какой-то критерий не выполнен, так и пиши: честный отрицательный результат лучше подогнанного.</li>
+    <li><b>Угрозы достоверности</b>: синтетические данные; расстояние по прямой; пациенты в симуляции всегда соглашаются на предложенный слот. Свяжи с интервью: гипотеза A2 (важность расстояния) интервью не подтвердилась, и E1 как раз проверяет её цифрами.</li>
+  </ul>
+  <div class="callout warn"><span class="ct">Не придумывай цифры</span>
+    <p>В диплом идут только числа из запуска скрипта, который лежит в репозитории, с seed и датой запуска. Цифры из примера выше игрушечные, их в текст не переноси.</p>
+  </div>
+
+  <h2 id="t14">14. События +1 / −1: сколько занято в каждый момент</h2>
+  <p>Иногда вопрос не «свободен ли слот», а «сколько ресурсов занято одновременно»: кресел в салоне, мест в машине, кабинетов в клинике. Приём: каждый интервал превращаем в два <b>события</b> — «+1 в начале» и «−1 в конце», сортируем события по времени и идём слева направо со счётчиком. Пример не из диплома: визиты в барбершоп.</p>
+<pre data-run>
+# Визиты в барбершоп: [начало, конец) в минутах от открытия
+visits = [(0, 40), (10, 30), (30, 60), (35, 50), (60, 90)]
+
+events = []
+for start, end in visits:
+    events.append((start, +1))    # клиент сел в кресло
+    events.append((end, -1))      # клиент встал
+events.sort()                     # по времени; при равном времени -1 раньше +1
+
+busy = 0
+for t, delta in events:
+    busy += delta
+    print(f"t={t:&gt;2}  {delta:+d}  занято кресел: {busy}")
+</pre>
+<pre class="out" data-label="вывод">
+t= 0  +1  занято кресел: 1
+t=10  +1  занято кресел: 2
+t=30  -1  занято кресел: 1
+t=30  +1  занято кресел: 2
+t=35  +1  занято кресел: 3
+t=40  -1  занято кресел: 2
+t=50  -1  занято кресел: 1
+t=60  -1  занято кресел: 0
+t=60  +1  занято кресел: 1
+t=90  -1  занято кресел: 0
+</pre>
+  <ul>
+    <li><b>Почему сортировка кортежей решает порядок при равном времени.</b> Кортежи сравниваются слева направо: <code>(30, -1) &lt; (30, 1)</code>, потому что −1 &lt; 1. Значит, в момент 30 клиент сначала встаёт, потом садится следующий. Для полуоткрытых интервалов <code>[начало, конец)</code> так и должно быть: визит 10–30 и визит 30–60 не пересекаются.</li>
+    <li>Если бы «+1» шёл раньше, в момент 30 счётчик на мгновение показал бы 3, и проверка «хватит ли кресел» ложно сказала бы «нет».</li>
+    <li>Максимум счётчика (здесь 3 в момент 35) — пиковая загрузка. Сложность O(n log n) из-за сортировки событий.</li>
+  </ul>
+  <div class="callout tip"><span class="ct">Где ещё этот приём</span>
+    <p>Проверка вместимости (LeetCode 1094 в практике: там у события не «±1», а «± число пассажиров»), загрузка врача по часам для отчёта администратора, «сколько записей идёт прямо сейчас» в BE 14. Тот же счёт можно вести разностным массивом, если время — небольшие целые числа: <a href="../algo/02-dva-ukazatelya-okno.html#theory">ALG 2, раздел 9</a>.</p>
+  </div>
+  <div class="callout lecture"><span class="ct">Остальные приёмы для LeetCode этого урока</span>
+    <p>Пересечение двух отсортированных списков интервалов (LC 986) — два указателя по двум спискам, <a href="../algo/02-dva-ukazatelya-okno.html#theory">ALG 2, раздел 4</a>, и формула пересечения из раздела 3 выше. Окно из k ближайших (LC 658) — бинарный поиск левой границы, <a href="../algo/05-rekursiya-binpoisk.html#theory">ALG 5, разделы 8–10</a>. Пересечение двух интервалов как отрезок: <code>[max(a_start, b_start), min(a_end, b_end))</code>, оно непустое, только если левый конец меньше правого.</p>
+  </div>
+
+  <h2 id="t15">15. Частые ошибки урока: текст ошибки → что значит → как исправить</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Текст ошибки</th><th>Что значит</th><th>Как исправить</th></tr>
+    <tr><td><code>TypeError: can't compare offset-naive and offset-aware datetimes</code> (или <code>can't subtract ...</code>)</td><td>одно время с поясом, другое без. Обычно это <code>datetime.now()</code>, <code>datetime(2026, 12, 1, 9)</code> в тесте или <code>combine</code> без <code>tzinfo</code></td><td>найди naive: <code>print(dt.tzinfo)</code> даст <code>None</code>. Замени на <code>timezone.now()</code> или добавь <code>tzinfo=ALMATY</code></td></tr>
+    <tr><td><code>RuntimeWarning: DateTimeField Appointment.start_at received a naive datetime (...) while time zone support is active.</code></td><td>в базу сохраняется naive-время. Django угадает пояс как <code>TIME_ZONE</code>, но это предупреждение о будущем баге</td><td>сохраняй только aware. В тестах помогает <code>-W error::RuntimeWarning</code>: предупреждение станет падением</td></tr>
+    <tr><td><code>ZoneInfoNotFoundError: 'No time zone found with key Asia/Almaty'</code></td><td>на Windows нет базы поясов или опечатка в имени</td><td><code>pip install -U tzdata</code>, проверь написание (<code>Asia/Almaty</code>)</td></tr>
+    <tr><td><code>TypeError: unsupported operand type(s) for +: 'datetime.time' and 'datetime.timedelta'</code></td><td>пытаешься прибавить минуты к времени суток</td><td>сначала <code>datetime.combine(day, t, tzinfo=tz)</code>, потом <code>+ timedelta</code> (раздел 2)</td></tr>
+    <tr><td><code>AttributeError: 'datetime.date' object has no attribute 'hour'</code></td><td>передал <code>date</code> туда, где ждали <code>datetime</code> (например, в штраф P)</td><td>проверь, откуда пришло значение: <code>DateField</code> даёт <code>date</code>, <code>DateTimeField</code> даёт <code>datetime</code></td></tr>
+    <tr><td><code>AttributeError: module 'django.utils.timezone' has no attribute 'utc'</code></td><td>в Django 5 <code>timezone.utc</code> убрали, а ещё легко перепутать два модуля <code>timezone</code></td><td><code>from datetime import UTC</code> или <code>from datetime import timezone as dt_timezone</code></td></tr>
+    <tr><td><code>ValueError: Invalid isoformat string: '01.01.2027'</code> или <code>month must be in 1..12</code></td><td><code>date.fromisoformat</code> понимает только <code>ГГГГ-ММ-ДД</code> и проверяет, что дата существует</td><td>исправь строку в <code>PUBLIC_HOLIDAYS</code>; поэтому разбирать список лучше при старте, а не при поиске</td></tr>
+    <tr><td><code>TypeError: '&lt;' not supported between instances of 'Slot' and 'dict'</code> (или <code>'dict' and 'dict'</code>)</td><td>куча или <code>sorted</code> дошли до сравнения элементов, которые сравнивать нельзя (раздел 8)</td><td>передай <code>key=</code> или добавь в кортеж уникальный второй элемент</td></tr>
+    <tr><td>pytest: <code>Expected to perform 6 queries or less but 305 were done</code></td><td><code>django_assert_max_num_queries</code> поймал N+1: запрос внутри цикла по врачам</td><td>запусти с <code>-v</code>, посмотри повторяющийся SQL; вынеси загрузку до цикла (раздел 4)</td></tr>
+    <tr><td>тест <code>test_past_slots_skipped</code> то проходит, то падает</td><td>внутри функции вызывается <code>timezone.now()</code>, результат зависит от времени запуска</td><td>передавай <code>now</code> аргументом (раздел 10)</td></tr>
+    <tr><td>слоты сдвинуты на 5 часов (врач «принимает» в 04:00)</td><td>местное время собрано с <code>tzinfo=UTC</code> или напечатано без перевода</td><td>шаблон раскладывай в <code>Asia/Almaty</code>, в UTC переводи готовый слот; для показа <code>timezone.localtime()</code></td></tr>
+  </table></div>
+</section>
+
+<!-- ============================ ПРАКТИКА ============================ -->
+<section data-tab="practice" data-title="Практика">
+  <h2>Упражнения в репозитории</h2>
+  <p>Работай в ветке задачи DIP (см. «Проект»). Каждое упражнение — один маленький коммит <code>DIP-N: ...</code>. Тесты гоняй командой <code>pytest -q</code> из <code>src/backend</code>.</p>
+  <div class="callout warn"><span class="ct">Правило</span>
+    <p>Сначала пиши тест, потом код. Для <code>generate_slots</code> это особенно выгодно: крайние случаи из раздела 12 теории готовые тест-кейсы.</p>
+  </div>
+
+  <h3>Перед заданиями</h3>
+  <p>Что перечитать перед каждой группой. Если задание кажется непонятным, почти всегда не хватает одного из этих разделов.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Группа</th><th>Разделы теории</th><th>Главное</th></tr>
+    <tr><td>Время и данные</td><td><a href="#theory:t2">2</a>, <a href="#theory:t4">4</a>, <a href="#theory:t15">15</a></td><td>aware против naive, <code>timezone.now()</code> и <code>localdate()</code>, <code>date.fromisoformat</code>, разбор настроек при старте</td></tr>
+    <tr><td>Генерация</td><td><a href="#theory:t2">2</a>, <a href="#theory:t3">3</a>, <a href="#theory:t4">4</a>, <a href="#theory:t9">9</a></td><td><code>timedelta</code>, <code>combine</code>, дни горизонта через <code>weekday()</code>, множество нерабочих дат, вычитание двумя указателями, загрузка без N+1</td></tr>
+    <tr><td>Оценка и API</td><td><a href="#theory:t6">6</a>, <a href="#theory:t7">7</a>, <a href="#theory:t8">8</a>, <a href="#theory:t9">9</a>, <a href="#theory:t11">11</a>, <a href="#theory:t12">12</a>, <a href="#theory:t13">13</a></td><td>haversine, нормализация в [0, 1], ключ-кортеж в <code>nsmallest</code>, замер с повторами и подсчёт запросов, эксперимент с seed</td></tr>
+    <tr><td>LeetCode</td><td><a href="#theory:t3">3</a>, <a href="#theory:t14">14</a></td><td>формула пересечения, события +1/−1, два указателя по двум спискам, бинарный поиск окна</td></tr>
+  </table></div>
+
+  <h3>Время и данные</h3>
+  <div class="tasks">
+    <div class="task" data-id="be9-tz">
+      <span class="task-title">Часовой пояс проекта</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Выставь <code>TIME_ZONE = "Asia/Almaty"</code> и <code>USE_TZ = True</code>. Проверь в <code>python manage.py shell</code>: <code>timezone.now()</code> печатается с <code>+00:00</code>, <code>timezone.localtime()</code> с <code>+05:00</code>, <code>ZoneInfo("Asia/Almaty").utcoffset(datetime(2026, 12, 1))</code> равен 5 часам.</p>
+      <p class="small"><a class="theory-link" href="#theory:t2">Теория: раздел 2</a> <a class="theory-link" href="#theory:t15">Теория: раздел 15</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Если смещение +06:00 или <code>ZoneInfoNotFoundError</code>, у тебя старая или отсутствующая база поясов: <code>pip install -U tzdata</code> и добавь её в requirements.</div></details>
+    </div>
+    <div class="task" data-id="be9-holidays">
+      <span class="task-title">Праздники и параметры подбора в настройках</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Добавь в настройки <code>PUBLIC_HOLIDAYS</code>, <code>SLOTS_HORIZON_DAYS</code>, <code>SLOTS_WEIGHTS</code>, <code>SLOTS_D_MAX_KM</code>, <code>SLOTS_TOP_K</code> и функцию <code>holiday_dates() -&gt; set[date]</code>, которая разбирает строки в даты. Тест: неверная дата в списке даёт понятную ошибку при старте, а не в момент поиска.</p>
+      <p class="small"><a class="theory-link" href="#theory:t4">Теория: раздел 4</a> <a class="theory-link" href="#theory:t15">Теория: раздел 15</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div><code>date.fromisoformat("2026-12-16")</code>. Подумай, где удобнее упасть: при импорте настроек или при первом вызове. Почему?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Тест на «понятную ошибку»: подмени список через <code>settings</code>-фикстуру pytest-django (<code>settings.PUBLIC_HOLIDAYS = ["2026-13-01"]</code>) и проверь <code>with pytest.raises(ValueError, match="2026-13-01"):</code>. Чтобы в сообщении было видно плохую строку, лови <code>ValueError</code> при разборе и бросай новый, с текстом, где есть эта строка (<code>raise ValueError(...) from e</code>, PY 6).</div></details>
+    </div>
+  </div>
+
+  <h3>Генерация</h3>
+  <div class="tasks">
+    <div class="task" data-id="be9-grid">
+      <span class="task-title">generate_slots: сетка из шаблона с перерывом</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Реализуй часть <code>generate_slots</code> без исключений и записей: шаблоны по дням недели, перерыв, «слот влезает целиком», горизонт <code>days</code>, прошедшие слоты отброшены. Проверка: <code>test_break_is_excluded</code>, <code>test_slot_must_fit_before_end</code>, <code>test_horizon_end</code>, <code>test_past_slots_skipped</code> зелёные.</p>
+      <p class="small"><a class="theory-link" href="#theory:t2">Теория: раздел 2</a> <a class="theory-link" href="#theory:t3">Теория: раздел 3</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Сложи шаблоны в словарь <code>{weekday: шаблон}</code>: в BE 5 стоит уникальность (doctor, weekday), так что на день недели шаблон один. День недели даты: <code>day.weekday()</code>, понедельник = 0, как в <code>ScheduleTemplate.weekday</code>.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Собирай время через <code>datetime.combine(day, t, tzinfo=tz)</code>, а в UTC переводи только готовый слот: <code>.astimezone(timezone.utc)</code>.</div></details>
+      <details class="hint"><summary>Подсказка 3</summary><div>Разбей на две функции: внешний цикл по датам горизонта (как барбершоп в разделе 3) и нарезка одного дня (как <code>day_slots</code>). Фильтр «прошедшие» — одно сравнение <code>slot.start &gt;= now</code> на готовом aware-слоте. Если тест на <code>now</code> падает с <code>TypeError</code>, в тесте naive <code>now</code> (раздел 15).</div></details>
+    </div>
+    <div class="task" data-id="be9-exclude">
+      <span class="task-title">Вычитание отпусков, праздников и записей</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Добавь в <code>generate_slots</code> исключения (диапазоны дат), праздники (множество дат) и занятые интервалы. Проверка: <code>test_vacation_bounds</code>, <code>test_holiday_is_excluded</code>, <code>test_partial_overlap_with_appointment</code>, <code>test_day_boundary_in_utc</code>, <code>test_dst_zone_keeps_local_time</code>.</p>
+      <p class="small"><a class="theory-link" href="#theory:t3">Теория: раздел 3</a> <a class="theory-link" href="#theory:t4">Теория: раздел 4</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Нерабочие даты → одно множество (как отпуска мастера в разделе 4). Какую дату слота проверять: по UTC или по Алматы? Вспомни тест <code>test_day_boundary_in_utc</code>.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Занятые интервалы отсортируй по началу и иди по ним указателем вместе со слотами (слоты тоже идут по возрастанию). Три случая на каждом шаге — в визуализации «Вычитание по шагам» раздела 4. Сначала можно написать простой вариант через <code>any(...)</code>, получить зелёные тесты, а потом заменить его двумя указателями: тесты подтвердят, что ничего не сломалось.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Сетка O(V), проверка даты O(1) на слот, вычитание записей двумя указателями O(V + A) после сортировки O(A log A). Вложенный цикл «каждый слот × каждая запись» даёт O(V·A); на 33 600 слотах и 20 000 записях это сотни миллионов сравнений.</div></details>
+    </div>
+    <div class="task" data-id="be9-bulk">
+      <span class="task-title">Загрузка данных без N+1</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Напиши в оркестраторе <code>find_nearest_slots</code> загрузку: врачи специальности (с <code>select_related("clinic")</code>), их шаблоны, исключения и активные записи на горизонт, разложенные по словарям <code>{doctor_id: [...]}</code>. Проверка: тест с <code>django_assert_max_num_queries(6)</code> на 20 врачах проходит.</p>
+      <p class="small"><a class="theory-link" href="#theory:t4">Теория: раздел 4</a> <a class="theory-link" href="#theory:t9">Теория: раздел 9</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div><code>collections.defaultdict(list)</code> и один проход по <code>values_list(...)</code> (группировка из <a href="../algo/03-hesh-tablicy.html#theory">ALG 3</a>). Для записей <code>Appointment.objects.active()</code> и формула пересечения прямо в фильтре: <code>start_at__lt=конец_горизонта, end_at__gt=начало_горизонта</code>.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Прежде чем писать тест, посчитай запросы руками в <code>shell</code> через <code>CaptureQueriesContext</code> (раздел 9). Если их больше 6, распечатай <code>ctx.captured_queries</code>: повторяющийся SQL с разными id и есть N+1.</div></details>
+    </div>
+  </div>
+
+  <h3>Оценка и API</h3>
+  <div class="tasks">
+    <div class="task" data-id="be9-geo">
+      <span class="task-title">haversine и нормализация T, D, P</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>В <code>appointments/services/geo.py</code> напиши <code>haversine_km</code>, в <code>slots.py</code> — <code>t_norm</code>, <code>d_norm</code>, <code>p_penalty</code>. Параметризованные тесты: та же точка → 0; Астана → Алматы ≈ 972 км (<code>pytest.approx(972, abs=2)</code>); T, D, P всегда в [0, 1], включая слот за горизонтом и клинику в 100 км.</p>
+      <p class="small"><a class="theory-link" href="#theory:t6">Теория: раздел 6</a> <a class="theory-link" href="#theory:t7">Теория: раздел 7</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Для P удобно перевести время слота в местное и взять <code>hour + minute / 60</code>. Без пожелания P = 0 для любого слота.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Прежде чем писать тесты, посчитай 3–4 случая руками, как «Салон в центре» в разделе 7: слот ровно на границе окна, на час раньше, на 4 часа раньше, клиника в 100 км. Эти числа и станут ожиданиями в <code>@pytest.mark.parametrize</code>. Для float сравнивай через <code>pytest.approx</code>.</div></details>
+    </div>
+    <div class="task" data-id="be9-rank">
+      <span class="task-title">rank_slots: топ-5 через heapq</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Реализуй <code>rank_slots</code> через <code>heapq.nsmallest</code> с ключом-кортежем. Проверка: <code>test_rank_top5_sorted</code>, <code>test_rank_tiebreak</code>, <code>test_preference_penalty</code>; при весах (1, 0, 0) результат совпадает с «самым ранним».</p>
+      <p class="small"><a class="theory-link" href="#theory:t7">Теория: раздел 7</a> <a class="theory-link" href="#theory:t8">Теория: раздел 8</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Что вернуть: в ответе нужен не только слот, но и t, d, p, score. Посчитай их один раз для каждого слота и собери <code>ScoredSlot</code>, а <code>nsmallest</code> выбирай по ключу из полей готового объекта (раздел 8, пример с кинозалом).</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Последний тест — отличная проверка формулы: если он падает, ошибка в T или в ключе сортировки.</div></details>
+    </div>
+    <div class="task" data-id="be9-api">
+      <span class="task-title">Эндпоинты /slots/nearest и /doctors/{id}/slots</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Вьюхи, сериализатор параметров, <code>@extend_schema</code>, маршруты в <code>config/urls.py</code>. Проверка curl'ом и в Swagger: неверная широта → 400, пустой результат → 200 с <code>message</code>, чужое направление → 404, время в ответе с <code>+05:00</code>.</p>
+      <p class="small"><a class="theory-link" href="#theory:t11">Теория: раздел 11</a></p>
+<pre data-lang="sh">
+SPEC=3f6c2a90-1b7e-4d55-9a1c-2c8e5d7f0b14     # id специальности из GET /api/v1/specialties
+curl -s -H "Authorization: Bearer $TOKEN" \
+  "http://localhost:8000/api/v1/slots/nearest?specialty=$SPEC&amp;lat=51.1283&amp;lon=71.4305&amp;part_of_day=morning" | python -m json.tool
+</pre>
+      <details class="hint"><summary>Подсказка</summary><div>Для <code>/doctors/{id}/slots</code> ограничь период: <code>date_to - date_from</code> не больше 14 дней, иначе 400. Иначе кто-нибудь запросит год и положит сервер.</div></details>
+    </div>
+    <div class="task" data-id="be9-perf">
+      <span class="task-title">Замер на 100 врачах</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Фикстура <code>seed_100_doctors</code> на factory_boy (5 клиник, 100 врачей, шаблоны, отпуска, ~60 % занятых слотов) и тест &lt; 1 с. Отдельно замерь 5 раз в <code>shell</code> и запиши среднее и максимум в описание PR вместе с характеристиками ноутбука.</p>
+      <p class="small"><a class="theory-link" href="#theory:t9">Теория: раздел 9</a> <a class="theory-link" href="#theory:t12">Теория: раздел 12</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Записи для 60 % занятости создавай через <code>bulk_create</code>, иначе фикстура будет собираться минуту. Если поиск медленный, сначала посмотри число запросов, потом профилируй: <code>python -m cProfile -s cumtime</code>.</div></details>
+    </div>
+    <div class="task" data-id="be9-e1">
+      <span class="task-title">Каркас эксперимента E1</span>
+      <span class="task-meta"><span class="lvl hard">Hard</span></span>
+      <p>Management command <code>experiment_e1</code>: генератор данных с seed, оба метода на одних слотах, очередь пациентов, CSV с сырыми результатами и сводка (среднее, медиана, Δ %). Проверка: два запуска с одинаковым seed дают побайтно одинаковый <code>summary.csv</code>.</p>
+      <p class="small"><a class="theory-link" href="#theory:t13">Теория: раздел 13</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Для генерации используй свой <code>random.Random(seed)</code>, а не глобальный <code>random</code>: тогда случайность не зависит от того, что ещё вызывалось раньше. Сохраняй seed и параметры первой строкой отчёта.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Скелет команды — как <code>seed</code> из BE 5 (<code>BaseCommand</code>, <code>add_arguments</code>, <code>handle</code>). Раздели на три функции: «сгенерировать данные», «прогнать один метод», «записать CSV». CSV пиши модулем <code>csv</code> (<code>csv.writer(f).writerow([...])</code>), файл открывай с <code>newline=""</code>, иначе на Windows появятся пустые строки. Побайтная одинаковость ломается от <code>datetime.now()</code> и неотсортированных словарей в отчёте.</div></details>
+    </div>
+  </div>
+
+  <h2>LeetCode: интервалы и топ-K</h2>
+  <p>Три задачи ровно про приёмы этого урока. Перед ними перерешай без подсказок LC 56 и 57 из ALG 6 и LC 973 из ALG 8: это те же склейка интервалов и топ-K, которые ты сейчас пишешь в <code>generate_slots</code> и <code>rank_slots</code>.</p>
+  <div class="tasks">
+    <div class="task" data-id="lc-1094">
+      <a class="task-title" href="https://leetcode.com/problems/car-pooling/" target="_blank" rel="noopener">LeetCode 1094 · Car Pooling</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Хватит ли мест в машине на все поездки. Та же задача, что «не превышает ли число пациентов в момент времени вместимость кабинета/врача».</p>
+      <p class="small"><a class="theory-link" href="#theory:t14">Теория: раздел 14</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Превращай интервалы в события «+n в начале, −n в конце», сортируй события по времени и иди слева направо со счётчиком. Что должно идти раньше при равном времени — выход или посадка?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>В разделе 14 событие хранит «±1». Здесь вместо единицы число пассажиров, а вопрос не «какой пик», а «превысил ли счётчик вместимость хоть раз». Проверь, как в условии заданы границы поездки: высадка в точке <code>to</code> и посадка в той же точке одновременно допустимы?</div></details>
+    </div>
+    <div class="task" data-id="lc-986">
+      <a class="task-title" href="https://leetcode.com/problems/interval-list-intersections/" target="_blank" rel="noopener">LeetCode 986 · Interval List Intersections</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Пересечение двух отсортированных списков интервалов: «рабочие отрезки врача» ∩ «удобные пациенту окна».</p>
+      <p class="small"><a class="theory-link" href="#theory:t3">Теория: раздел 3</a> <a class="theory-link" href="#theory:t14">Теория: раздел 14</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Нарисуй два списка на одной оси, как в визуализации «Вычитание по шагам» (раздел 4). Какой интервал больше не может пересечься ни с чем дальше?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Два указателя. Пересечение — <code>[max(начал), min(концов)]</code>, если оно непустое. Двигай указатель того интервала, который кончается раньше. Внимание: здесь интервалы <b>закрытые</b>, <code>[1, 3]</code> и <code>[3, 5]</code> пересекаются в точке 3.</div></details>
+    </div>
+    <div class="task" data-id="lc-658">
+      <a class="task-title" href="https://leetcode.com/problems/find-k-closest-elements/" target="_blank" rel="noopener">LeetCode 658 · Find K Closest Elements</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>k ближайших к x чисел в отсортированном массиве. Это «5 слотов, ближайших к желаемому времени пациента», когда слоты уже отсортированы.</p>
+      <p class="small"><a class="theory-link" href="#theory:t8">Теория: раздел 8</a> <a class="theory-link" href="#theory:t14">Теория: раздел 14</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Сначала реши «в лоб» через <code>heapq.nsmallest(k, arr, key=...)</code> с ключом-кортежем (раздел 8): что должно быть в ключе, чтобы при равном расстоянии выигрывало меньшее число? Не забудь, что ответ нужен отсортированным.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Куча здесь сработает, но массив уже отсортирован. Бинарным поиском найди левую границу окна длины k (или сужай окно двумя указателями с краёв). Цель — O(log n + k). Бинарный поиск по границе — <a href="../algo/05-rekursiya-binpoisk.html#theory">ALG 5, раздел 9</a>.</div></details>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ ПРОЕКТ ============================ -->
+<section data-tab="project" data-title="Проект">
+  <h2>DIP-N: подбор ближайшего свободного слота (F4)</h2>
+  <div class="mission">
+    <div class="mission-head">Задача DIP-N · F4 <span class="pill">≈ 12–15 ч</span> <span class="pill">ветка DIP-N-nearest-slot</span></div>
+    <div class="mission-body">
+      <p>Реализуй подбор слота из ТЗ 4.1 как сервисный модуль и два эндпоинта. Заведи задачу в YouTrack с критериями приёмки ниже (скопируй их), ветку <code>DIP-N-nearest-slot</code> от свежего <code>main</code>, коммиты <code>DIP-N: ...</code>, PR с ревью Айгерим.</p>
+      <h3>Файлы</h3>
+<pre data-lang="text">
+src/backend/
+├── config/settings.py                 # TIME_ZONE, USE_TZ, PUBLIC_HOLIDAYS, SLOTS_*
+├── config/urls.py                     # маршруты двух эндпоинтов
+└── appointments/
+    ├── services/
+    │   ├── __init__.py
+    │   ├── geo.py                     # haversine_km
+    │   └── slots.py                   # Slot, ScoredSlot, generate_slots, rank_slots, find_nearest_slots
+    ├── serializers.py                 # NearestQuerySerializer, ответы
+    ├── views.py                       # NearestSlotsView, DoctorSlotsView
+    └── management/commands/experiment_e1.py   # каркас E1 (по желанию в этой задаче)
+tests/ (или src/backend/appointments/tests/)
+    ├── test_slots_generate.py         # крайние случаи генерации
+    ├── test_slots_rank.py             # score, топ-5, штраф, tie-break
+    ├── test_slots_api.py              # 200 / 400 / 404, формат ответа
+    └── test_slots_perf.py             # 100 врачей &lt; 1 с, число запросов
+</pre>
+      <h3>Критерии приёмки</h3>
+      <ul class="accept">
+        <li>AC4.1: <code>GET /api/v1/slots/nearest</code> возвращает не больше 5 слотов в пределах 14 дней, отсортированных по score по возрастанию; в ответе есть компоненты t, d, p и <code>distance_km</code>. <a class="theory-link" href="#theory:t7">Теория: раздел 7</a> <a class="theory-link" href="#theory:t8">Теория: раздел 8</a> <a class="theory-link" href="#theory:t11">Теория: раздел 11</a></li>
+        <li>AC4.2: ни один слот не пересекает активную запись, перерыв, отпуск, больничный, выходной или праздник из <code>PUBLIC_HOLIDAYS</code> (тесты из раздела 12). <a class="theory-link" href="#theory:t3">Теория: раздел 3</a> <a class="theory-link" href="#theory:t4">Теория: раздел 4</a> <a class="theory-link" href="#theory:t12">Теория: раздел 12</a></li>
+        <li>AC4.3: с параметром <code>referral</code> возвращаются только клиники из <code>allowed_clinic_ids(referral)</code>; чужое направление → 404. <a class="theory-link" href="#theory:t5">Теория: раздел 5</a> <a class="theory-link" href="#theory:t11">Теория: раздел 11</a></li>
+        <li>AC4.4: при <code>part_of_day</code> слоты вне окна получают P &gt; 0 и опускаются ниже (тест). <a class="theory-link" href="#theory:t5">Теория: раздел 5</a> <a class="theory-link" href="#theory:t7">Теория: раздел 7</a></li>
+        <li>AC4.5: тест на 100 врачей проходит быстрее 1 с, не больше 6 SQL-запросов; замер (5 повторов) в описании PR. <a class="theory-link" href="#theory:t9">Теория: раздел 9</a> <a class="theory-link" href="#theory:t12">Теория: раздел 12</a></li>
+        <li>AC4.6: пустой результат → 200 с <code>results: []</code> и <code>message</code>. <a class="theory-link" href="#theory:t11">Теория: раздел 11</a></li>
+        <li><code>generate_slots</code> и <code>rank_slots</code> — чистые функции без ORM, с docstring; <code>now</code> передаётся аргументом; все <code>datetime</code> aware. <a class="theory-link" href="#theory:t2">Теория: раздел 2</a> <a class="theory-link" href="#theory:t10">Теория: раздел 10</a></li>
+        <li><code>GET /api/v1/doctors/{id}/slots</code> отдаёт свободные слоты врача на период не длиннее 14 дней.</li>
+        <li>Оба эндпоинта описаны в Swagger (<code>/api/schema/swagger-ui/</code> или ваш путь), Айгерим подтвердила формат в ревью.</li>
+        <li>Покрытие <code>appointments/services/slots.py</code> не ниже 90 %: <code>pytest --cov=appointments.services --cov-report=term-missing</code>.</li>
+      </ul>
+      <h3>Команды проверки</h3>
+<pre data-lang="sh">
+cd src/backend
+source .venv/Scripts/activate
+pytest -q tests/test_slots_generate.py tests/test_slots_rank.py
+pytest -q --cov=appointments.services --cov-report=term-missing
+python manage.py runserver
+# в другом окне Git Bash (SPEC — UUID специальности из /api/v1/specialties):
+curl -s -H "Authorization: Bearer $TOKEN" "http://localhost:8000/api/v1/slots/nearest?specialty=$SPEC&amp;lat=51.1283&amp;lon=71.4305" | python -m json.tool
+</pre>
+      <details class="hint"><summary>С чего начать</summary><div>Не с вьюхи. Первый коммит — <code>Slot</code> и один тест <code>test_break_is_excluded</code>, который падает. Второй — минимальный <code>generate_slots</code>, чтобы он прошёл. Дальше по одному крайнему случаю из таблицы раздела 12. Эндпоинт пиши последним, когда сервис уже покрыт тестами: тогда вьюха займёт 20 строк.</div></details>
+      <div class="task" data-id="project" style="margin-top:14px">
+        <span class="task-title">Проект сделан, ревью пройдено, замечания исправлены</span>
+        <p>Отмечай, когда PR смержен после одобрения Айгерим, а в задаче YouTrack есть ссылка на PR и замер времени.</p>
+      </div>
+      <p data-review="Подбор ближайшего слота F4 (src/backend/appointments/services/slots.py)"></p>
+    </div>
+  </div>
+
+  <div class="callout diploma"><span class="ct">Что дальше</span>
+    <p>В BE 10 выбранный пациентом слот надо <b>удержать</b> на 5 минут в Redis и записать так, чтобы двое не заняли его одновременно. Тогда <code>find_nearest_slots</code> научится пропускать удержанные слоты. В BE 11 параметр <code>referral</code> получит настоящую проверку статуса. В BE 13 тот же сервис будет подбирать слот для листа ожидания из Celery, а в BE 15 появятся кэш сетки и нагрузочный замер E3 через Locust.</p>
+  </div>
+</section>
+
+</main>
+
+<script src="../assets/registry.js"></script>
+<script src="../assets/lab.js"></script>
+<script>
+Lab.init({ id: 'back-09' });
+
+/* детерминированный генератор случайных чисел (одинаковые данные при каждом открытии) */
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+/* ---- 1. Воронка ---- */
+(function () {
+  const rows = [
+    ['Врачи специальности', 12, 12, 'Берём всех врачей нужной специальности (например, кардиологов) во всех клиниках города: <b>12 врачей</b> в 5 клиниках. Один запрос к БД.'],
+    ['Клиники по направлению', 7, 12, 'Если у пациента есть направление, оставляем только клиники, где оно действует (AC4.3): осталось <b>7 врачей</b> в 3 клиниках. Это жёсткий фильтр.'],
+    ['Сетка из шаблонов, 14 дней', 1680, 1680, 'Каждый шаблон раскладываем на слоты по <code>slot_minutes</code>, перерывы сразу пропускаем: 7 врачей × 10 рабочих дней × 24 слота = <b>1 680</b>.'],
+    ['− отпуска и больничные', 1560, 1680, 'Вычитаем <code>ScheduleException</code>: у одного врача отпуск на 5 рабочих дней, минус 120 слотов.'],
+    ['− праздник 16.12', 1392, 1680, 'Вычитаем праздничные даты из настроек: 16 декабря никто не принимает, минус 168.'],
+    ['− занятые записи', 557, 1680, 'Вычитаем активные <code>Appointment</code> (booked, in_progress) по <b>пересечению интервалов</b>: врачи загружены на 60 %, осталось 557.'],
+    ['− прошедшее и удержанное', 540, 1680, 'Слоты раньше «сейчас» и удержанные другими пациентами в Redis (BE 10) тоже не предлагаем: <b>540</b> кандидатов.'],
+    ['Score для всех, топ-5', 5, 1680, 'Пожелание «утро» ничего не вычитает, оно только добавляет штраф P. Считаем score для 540 слотов и берём 5 лучших через <code>heapq.nsmallest</code> за O(n log 5).'],
+  ];
+  Lab.stepper('#viz-funnel', rows.map((r, i) => ({
+    note: r[3],
+    render(stage) {
+      stage.innerHTML = '<div class="funnel">' + rows.map((x, j) =>
+        `<div class="funnel-row ${j === i ? 'on' : j > i ? 'off' : ''}"><span>${x[0]}</span><span class="fb"><i style="width:${Math.max(1, 100 * x[1] / x[2])}%"></i></span><b>${x[1].toLocaleString('ru-RU')}</b></div>`).join('') + '</div>';
+    },
+  })), { title: 'ТЗ 4.1 по шагам', sub: 'Сверху врачи, ниже слоты. Обрати внимание, где отсев самый сильный.', interval: 1500 });
+})();
+
+/* ---- 2. Генератор слотов на неделю ---- */
+(function () {
+  const $ = Lab.$;
+  const DAYS = [
+    { n: 'Пн', d: '14.12', tpl: [540, 1020] },
+    { n: 'Вт', d: '15.12', tpl: [540, 1020] },
+    { n: 'Ср', d: '16.12', tpl: [540, 1020], hol: true },
+    { n: 'Чт', d: '17.12', tpl: [540, 1020], vac: true },
+    { n: 'Пт', d: '18.12', tpl: [540, 1020], vac: true },
+    { n: 'Сб', d: '19.12', tpl: [540, 780], noBreak: true },
+    { n: 'Вс', d: '20.12', tpl: null },
+  ];
+  const BREAK = [780, 840];
+  const BUSY = { 0: [[540, 560], [560, 580], [610, 630], [840, 860], [930, 960]], 1: [[580, 600], [670, 690], [700, 720], [920, 940], [980, 1000]], 5: [[600, 630], [720, 740]] };
+  const NOW = { day: 0, min: 665 };
+  const T0 = 510, T1 = 1035, PX = 0.62;
+  const WIN = { m: [480, 720], a: [720, 1020] };
+  const ov = (a, b, c, d) => a < d && c < b;
+  const hm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  const y = m => (m - T0) * PX;
+
+  function draw() {
+    const dur = +$('#wk-dur').value, pref = $('#wk-pref').value;
+    const on = id => $(id).checked;
+    const cnt = { free: 0, pen: 0, busy: 0, brk: 0, vac: 0, hol: 0, past: 0 };
+    const H = (T1 - T0) * PX;
+    let html = '<div></div>' + DAYS.map(d => `<div class="wk-h">${d.n}<small>${d.d}</small></div>`).join('');
+    let axis = '<div class="wk-axis" style="height:' + H + 'px">';
+    for (let h = 9; h <= 17; h++) axis += `<span style="top:${y(h * 60)}px">${h}:00</span>`;
+    html += axis + '</div>';
+    const foots = [];
+    DAYS.forEach((d, di) => {
+      let col = `<div class="wk-track" style="height:${H}px">`;
+      for (let h = 9; h <= 17; h++) col += `<div class="wk-line" style="top:${y(h * 60)}px"></div>`;
+      let free = 0;
+      if (!d.tpl) col += '<div class="wk-off">выходной<br>по шаблону</div>';
+      else {
+        for (let s = d.tpl[0]; s + dur <= d.tpl[1]; s += dur) {
+          const e = s + dur;
+          let st = 'free', why = 'свободен';
+          if (on('#wk-brk') && !d.noBreak && ov(s, e, BREAK[0], BREAK[1])) { st = 'brk'; why = 'перерыв'; }
+          else if (d.hol && on('#wk-hol')) { st = 'hol'; why = 'праздник'; }
+          else if (d.vac && on('#wk-vac')) { st = 'vac'; why = 'отпуск'; }
+          else if (on('#wk-now') && (di < NOW.day || (di === NOW.day && s < NOW.min))) { st = 'past'; why = 'уже прошёл'; }
+          else if (on('#wk-busy') && (BUSY[di] || []).some(b => ov(s, e, b[0], b[1]))) { st = 'busy'; why = 'пересекается с записью'; }
+          let pen = '';
+          if (st === 'free') {
+            free++; cnt.free++;
+            if (pref && !(s >= WIN[pref][0] && s < WIN[pref][1])) { pen = ' pen'; cnt.pen++; why = 'свободен, штраф P > 0'; }
+          } else cnt[st]++;
+          const hgt = Math.max(3, dur * PX - 2);
+          col += `<div class="sl ${st}${pen}" style="top:${y(s) + 1}px;height:${hgt}px" title="${hm(s)}–${hm(e)}: ${why}">${hgt >= 11 ? hm(s) : ''}</div>`;
+        }
+        if (on('#wk-busy')) (BUSY[di] || []).forEach(b => { col += `<div class="appt" style="top:${y(b[0])}px;height:${(b[1] - b[0]) * PX}px" title="запись ${hm(b[0])}–${hm(b[1])}"></div>`; });
+        if (d.hol && on('#wk-hol')) col += '<div class="wk-off" style="background:color-mix(in srgb, var(--surface) 55%, transparent)">праздник</div>';
+        else if (d.vac && on('#wk-vac')) col += '<div class="wk-off" style="background:color-mix(in srgb, var(--surface) 55%, transparent)">отпуск<br>(ScheduleException)</div>';
+      }
+      col += '</div>';
+      html += col;
+      foots.push(d.tpl ? free : '—');
+    });
+    html += '<div></div>' + foots.map(f => `<div class="wk-foot">${f}</div>`).join('');
+    $('#wk').innerHTML = html;
+    $('#wk-sum').innerHTML = `Свободно <b>${cnt.free}</b> слотов` + (pref ? ` (из них со штрафом P: ${cnt.pen})` : '') +
+      `. Отсеяно: перерыв ${cnt.brk}, праздник ${cnt.hol}, отпуск ${cnt.vac}, прошедшие ${cnt.past}, записи ${cnt.busy}.`;
+  }
+  ['#wk-dur', '#wk-pref', '#wk-brk', '#wk-vac', '#wk-hol', '#wk-busy', '#wk-now'].forEach(s => $(s).addEventListener('input', draw));
+  draw();
+})();
+
+/* ---- общие данные для калькулятора и E1 ---- */
+const CITY = (function () {
+  const clinics = [
+    { id: 'A', x: 3, y: 3 }, { id: 'B', x: 16, y: 2.5 }, { id: 'C', x: 10, y: 7 },
+    { id: 'D', x: 4.5, y: 11 }, { id: 'E', x: 17, y: 11.5 },
+  ];
+  const OCC = [0.85, 0.6, 0.92, 0.5, 0.7];   // клиника C в центре самая загруженная
+  const DOW = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+  // слоты: день 0 = понедельник 14.12, сейчас 08:00; врачи работают 9–17, перерыв 13–14, по 20 минут
+  function slots(seed, occScale) {
+    const r = mulberry32(seed), out = [];
+    clinics.forEach((c, ci) => {
+      for (let doc = 1; doc <= 2; doc++) {
+        for (let day = 0; day < 14; day++) {
+          if (day % 7 === 6 || day === 2) continue;           // воскресенье и праздник 16.12
+          for (let m = 540; m + 20 <= 1020; m += 20) {
+            if (m >= 780 && m < 840) continue;
+            const occ = occScale == null ? OCC[ci] : occScale;
+            if (r() >= occ) out.push({ c: ci, doc: c.id + doc, day, m, wait: day * 24 + (m - 480) / 60 });
+          }
+        }
+      }
+    });
+    return out;
+  }
+  const label = s => `${DOW[s.day % 7]} ${String(14 + s.day).padStart(2, '0')}.12 ${String(Math.floor(s.m / 60)).padStart(2, '0')}:${String(s.m % 60).padStart(2, '0')}`;
+  return { clinics, slots, label };
+})();
+const WIN = { m: [8, 12], a: [12, 17], e: [17, 20] };
+function penP(m, pref) {
+  if (!pref) return 0;
+  const h = m / 60, [lo, hi] = WIN[pref];
+  const gap = (h >= lo && h < hi) ? 0 : Math.min(Math.abs(h - lo), Math.abs(h - hi));
+  return Math.min(1, gap / 3);
+}
+
+/* ---- 3. Калькулятор score ---- */
+(function () {
+  const $ = Lab.$;
+  const K = 30;                      // пикселей на км
+  const SL = CITY.slots(7);
+  let pat = { x: 9, y: 9.5 };
+  const svg = $('#sc-map');
+  const NS = 'http://www.w3.org/2000/svg';
+
+  function draw() {
+    const w = [+$('#sc-w1').value, +$('#sc-w2').value, +$('#sc-w3').value];
+    $('#sc-w1-v').textContent = w[0].toFixed(2); $('#sc-w2-v').textContent = w[1].toFixed(2); $('#sc-w3-v').textContent = w[2].toFixed(2);
+    const pref = $('#sc-pref').value;
+    const km = CITY.clinics.map(c => Math.hypot(c.x - pat.x, c.y - pat.y));
+    const scored = SL.map(s => {
+      const T = Math.min(1, s.wait / 336), D = Math.min(1, km[s.c] / 20), P = penP(s.m, pref);
+      return { s, T, D, P, score: w[0] * T + w[1] * D + w[2] * P };
+    });
+    scored.sort((a, b) => a.score - b.score || a.s.wait - b.s.wait);
+    const top = scored.slice(0, 5);
+    const earliest = scored.reduce((b, x) => (x.s.wait < b.s.wait ? x : b));
+    const rankOf = {};
+    top.forEach((t, i) => { if (!(t.s.c in rankOf)) rankOf[t.s.c] = i + 1; });
+
+    let g = '';
+    for (let x = 0; x <= 20; x += 2) g += `<line x1="${x * K}" y1="0" x2="${x * K}" y2="420" stroke="var(--border)" stroke-width="1"/>`;
+    for (let yy = 0; yy <= 14; yy += 2) g += `<line x1="0" y1="${yy * K}" x2="600" y2="${yy * K}" stroke="var(--border)" stroke-width="1"/>`;
+    g += `<text x="6" y="414" font-size="11" fill="var(--faint)">сетка 2 км</text>`;
+    CITY.clinics.forEach((c, ci) => {
+      if (ci in rankOf) g += `<line x1="${pat.x * K}" y1="${pat.y * K}" x2="${c.x * K}" y2="${c.y * K}" stroke="var(--accent)" stroke-width="2" stroke-dasharray="6 5"/>`;
+    });
+    CITY.clinics.forEach((c, ci) => {
+      const inTop = ci in rankOf;
+      g += `<g><rect x="${c.x * K - 15}" y="${c.y * K - 15}" width="30" height="30" rx="7" fill="${inTop ? 'var(--accent-soft)' : 'var(--surface)'}" stroke="${inTop ? 'var(--accent)' : 'var(--faint)'}" stroke-width="2"/>
+        <text x="${c.x * K}" y="${c.y * K + 5}" text-anchor="middle" font-size="14" font-weight="700" fill="var(--text)">${c.id}</text>
+        <text x="${c.x * K}" y="${c.y * K + 32}" text-anchor="middle" font-size="11" fill="var(--muted)">${km[ci].toFixed(1)} км</text>
+        ${inTop ? `<circle cx="${c.x * K + 16}" cy="${c.y * K - 16}" r="10" fill="var(--accent)"/><text x="${c.x * K + 16}" y="${c.y * K - 12}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--surface)">${rankOf[ci]}</text>` : ''}</g>`;
+    });
+    g += `<circle cx="${pat.x * K}" cy="${pat.y * K}" r="9" fill="var(--dip)" stroke="var(--surface)" stroke-width="3"/><text x="${pat.x * K}" y="${pat.y * K - 14}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--dip)">пациент</text>`;
+    svg.innerHTML = g;
+
+    const row = (t, i, cls) => `<tr class="${cls || ''}"><td>${i}</td><td>${t.s.doc}</td><td>${CITY.label(t.s)}</td><td>${t.T.toFixed(2)}</td><td>${t.D.toFixed(2)}</td><td>${t.P.toFixed(2)}</td><td><b>${t.score.toFixed(3)}</b></td></tr>`;
+    $('#sc-table').innerHTML = '<tr><th>#</th><th>врач</th><th>когда</th><th>T</th><th>D</th><th>P</th><th>score</th></tr>' +
+      top.map((t, i) => row(t, i + 1)).join('') + row(earliest, 'ранний', 'base');
+    const sum = w[0] + w[1] + w[2];
+    $('#sc-note').innerHTML = `Сумма весов: <b>${sum.toFixed(2)}</b>${Math.abs(sum - 1) > 1e-9 ? ' (удобнее держать 1: тогда score тоже в [0, 1])' : ''}. Последняя строка — самый ранний слот вообще, без учёта расстояния и пожелания. «Сейчас» = Пн 14.12 08:00, 16.12 праздник.`;
+  }
+  svg.addEventListener('click', e => {
+    const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+    const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+    pat = { x: Math.max(0.3, Math.min(19.7, p.x / K)), y: Math.max(0.5, Math.min(13.5, p.y / K)) };
+    draw();
+  });
+  ['#sc-w1', '#sc-w2', '#sc-w3', '#sc-pref'].forEach(s => $(s).addEventListener('input', draw));
+  draw();
+})();
+
+/* ---- 4. Мини-E1 ---- */
+(function () {
+  const $ = Lab.$;
+  function run() {
+    const occ = +$('#e1-occ').value;
+    const w = $('#e1-w').value.split(',').map(Number);
+    const base = CITY.slots(100 + Math.round(occ * 10), occ);
+    const r = mulberry32(2026);
+    const prefs = ['', 'm', 'a', 'e'];
+    const reqs = Array.from({ length: 150 }, () => ({ x: r() * 20, y: r() * 14, pref: prefs[Math.floor(r() * 4)] }));
+    function simulate(useScore) {
+      const taken = new Uint8Array(base.length);
+      const res = { wait: 0, km: 0, ok: 0, n: 0 };
+      for (const q of reqs) {
+        const km = CITY.clinics.map(c => Math.hypot(c.x - q.x, c.y - q.y));
+        let best = -1, bestV = Infinity;
+        for (let i = 0; i < base.length; i++) {
+          if (taken[i]) continue;
+          const s = base[i];
+          const v = useScore ? w[0] * Math.min(1, s.wait / 336) + w[1] * Math.min(1, km[s.c] / 20) + w[2] * penP(s.m, q.pref) : s.wait;
+          if (v < bestV) { bestV = v; best = i; }
+        }
+        if (best < 0) break;
+        taken[best] = 1;
+        const s = base[best];
+        res.wait += s.wait; res.km += km[s.c]; res.ok += penP(s.m, q.pref) === 0 ? 1 : 0; res.n++;
+      }
+      return { wait: res.wait / res.n, km: res.km / res.n, ok: 100 * res.ok / res.n, n: res.n };
+    }
+    const e = simulate(false), s = simulate(true);
+    const metric = (title, a, b, unit, better) => {
+      const mx = Math.max(a, b, 1e-9);
+      const d = a ? (100 * (b - a) / a) : 0;
+      const good = better === 'low' ? b <= a : b >= a;
+      return `<div class="cmp-metric"><b>${title}</b> <span class="${good ? '' : 'muted'}" style="color:${good ? 'var(--ok)' : 'var(--bad)'}">${d >= 0 ? '+' : ''}${d.toFixed(0)} %</span>
+        <div class="row"><span>самый ранний</span><span class="b e" style="width:${100 * a / mx}%"></span><span>${a.toFixed(1)} ${unit}</span></div>
+        <div class="row"><span>по score</span><span class="b s" style="width:${100 * b / mx}%"></span><span>${b.toFixed(1)} ${unit}</span></div></div>`;
+    };
+    $('#e1-out').innerHTML = metric('Среднее ожидание', e.wait, s.wait, 'ч', 'low') + metric('Среднее расстояние', e.km, s.km, 'км', 'low') + metric('В удобное время суток', e.ok, s.ok, '%', 'high');
+    $('#e1-note').innerHTML = `Свободных слотов в начале: <b>${base.length}</b>, обслужено пациентов: ${s.n}. Критерий успеха E1: ожидание хуже не более чем на 10 %. ` +
+      (s.wait <= e.wait * 1.1 ? 'Здесь он <b>выполнен</b>.' : 'Здесь он <b>не выполнен</b>: веса слишком мало ценят время. Именно поэтому в E1 есть сетка весов.') +
+      ' Попробуй загрузку 80 %: при дефиците слотов выбор у метода меньше, и разница сжимается.';
+  }
+  ['#e1-occ', '#e1-w'].forEach(s => Lab.$(s).addEventListener('input', run));
+  run();
+})();
+/* ---- Теория: вычитание занятых интервалов двумя указателями ---- */
+(function () {
+  const hm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  const grid = [540, 570, 600, 630, 660, 690].map(s => [s, s + 30]);
+  const meet = [[550, 590], [630, 660], [660, 680]];
+  const steps = [];
+  const state = grid.map(() => '');            // '' | 'ok' | 'bad'
+  let i = 0, j = 0;
+  const snap = (note) => steps.push({ i, j, st: state.slice(), note });
+  snap('Старт: <code>i = 0</code> (первый слот), <code>j = 0</code> (первая встреча). Оба списка отсортированы по началу.');
+  while (i < grid.length) {
+    const [s0, s1] = grid[i];
+    if (j >= meet.length) {
+      state[i] = 'ok';
+      snap(`Встречи кончились: слот ${hm(s0)}–${hm(s1)} свободен. <code>i += 1</code>.`);
+      i++; continue;
+    }
+    const [m0, m1] = meet[j];
+    if (m1 <= s0) {
+      snap(`Встреча ${hm(m0)}–${hm(m1)} закончилась не позже начала слота ${hm(s0)}: она в прошлом. <code>j += 1</code>.`);
+      j++;
+    } else if (m0 >= s1) {
+      state[i] = 'ok';
+      snap(`Встреча ${hm(m0)}–${hm(m1)} начинается не раньше конца слота ${hm(s1)}: слот ${hm(s0)}–${hm(s1)} свободен. <code>i += 1</code>.`);
+      i++;
+    } else {
+      state[i] = 'bad';
+      snap(`Слот ${hm(s0)}–${hm(s1)} и встреча ${hm(m0)}–${hm(m1)} пересекаются: слот занят. <code>i += 1</code>, а <code>j</code> не двигаем: встреча может задеть и следующий слот.`);
+      i++;
+    }
+  }
+  steps.push({ i: -1, j: -1, st: state.slice(), note: 'Готово: свободны 10:00–10:30 и 11:30–12:00, как в примере с <code>any()</code>. Каждый указатель прошёл свой список один раз: O(S + A).' });
+  Lab.stepper('#viz-subtract', steps.map(x => ({
+    note: x.note,
+    render(stage) {
+      const gm = {}, mm = {};
+      x.st.forEach((v, k) => { if (v) gm[k] = v; });
+      if (x.i >= 0 && x.i < grid.length) gm[x.i] = (gm[x.i] ? gm[x.i] + ' ' : '') + 'hl';
+      meet.forEach((_, k) => { if (k < x.j) mm[k] = 'dim'; });
+      if (x.j >= 0 && x.j < meet.length) mm[x.j] = 'hl';
+      stage.innerHTML =
+        '<div style="width:100%"><div class="small muted" style="margin-bottom:4px">слоты сетки (указатель i)</div>' +
+        Lab.cells(grid.map(g => hm(g[0]) + '–' + hm(g[1])), gm, { labels: Object.fromEntries(grid.map((_, k) => [k, k === x.i ? 'i' : ''])) }) +
+        '<div class="small muted" style="margin:26px 0 4px">встречи (указатель j)</div>' +
+        Lab.cells(meet.map(m => hm(m[0]) + '–' + hm(m[1])), mm, { labels: Object.fromEntries(meet.map((_, k) => [k, k === x.j ? 'j' : ''])) }) +
+        '</div>';
+    },
+  })), { title: 'Вычитание по шагам: два указателя', sub: 'Синий — куда смотрят указатели, зелёный — слот свободен, красный — занят, бледный — встреча уже позади.', interval: 1800 });
+})();
+</script>
+</body>
+</html>

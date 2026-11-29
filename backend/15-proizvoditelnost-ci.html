@@ -1,0 +1,1304 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Производительность и CI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  /* только для этого урока */
+  p code, li code, td code, .task code { overflow-wrap: anywhere; }
+  .wf-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: .85rem; color: var(--muted); justify-content: center; margin-top: 6px; }
+  .wf-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; }
+  .badges { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 8px; width: 100%; }
+  .badge { font: 600 13px var(--mono); padding: 3px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); }
+  .badge.ok { color: var(--ok); border-color: var(--ok); }
+  .badge.bad { color: var(--bad); border-color: var(--bad); }
+  .cache-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; width: 100%; max-width: 700px; }
+  @media (max-width: 640px) { .cache-grid { grid-template-columns: 1fr; } }
+  .cbox { border: 2px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--surface); min-height: 110px; }
+  .cbox h4 { margin: 0 0 6px; font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .cbox.on { border-color: var(--accent); background: var(--accent-soft); }
+  .cbox.hit { border-color: var(--ok); background: var(--ok-soft); }
+  .cbox.miss { border-color: var(--warn); background: var(--warn-soft); }
+  .cbox.del { border-color: var(--bad); background: var(--bad-soft); }
+  .cbox code { font-size: .8rem; }
+  .ttl { height: 8px; background: var(--surface-2); border-radius: 99px; overflow: hidden; margin-top: 6px; border: 1px solid var(--border); }
+  .ttl i { display: block; height: 100%; background: var(--accent); }
+  .pc-ctrl { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 8px; align-items: end; }
+  .pc-ctrl label { font-size: .85rem; color: var(--muted); display: grid; gap: 4px; }
+  .pc-ctrl label.chk { display: flex; gap: 8px; align-items: center; color: var(--text); }
+  .pct td, .pct th { font-family: var(--mono); font-size: .88rem; padding: 6px 8px; }
+  .pct td.good { color: var(--ok); font-weight: 700; }
+  .pct td.badv { color: var(--bad); font-weight: 700; }
+  /* ссылки «Теория: раздел N» в заданиях */
+  .theory-link { display: inline-block; margin: 6px 6px 0 0; padding: 1px 8px; font-size: .82rem; font-weight: 600; border: 1px solid var(--border); border-radius: 6px; text-decoration: none; background: var(--surface); }
+  .theory-link:hover { border-color: var(--accent); }
+  .before-tasks td, .before-tasks th, .err-table td, .err-table th { font-size: .88rem; vertical-align: top; }
+  .err-table td:first-child code { white-space: normal; }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ============================ ЗАЧЕМ ============================ -->
+<section data-tab="why" data-title="Зачем">
+  <h2>Что ты получишь после этого урока</h2>
+  <p>Функции диплома почти готовы. Теперь ТЗ спрашивает другое: <b>насколько быстро</b> они работают, <b>не ломаются ли</b> от следующего PR и <b>что будет</b>, если в 3 часа ночи что-то упадёт. На эти вопросы отвечают цифрами, а не словами «у меня быстро работает». Этот урок про то, как эти цифры получить: найти медленное место, ускорить его, доказать нагрузочным тестом, закрепить в CI и следить за ошибками в проде.</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="mt0">Сможешь</h3>
+      <ul>
+        <li>найти, куда уходит время запроса: SQL, Python или сериализация;</li>
+        <li>ловить N+1 тестом, читать <code>EXPLAIN ANALYZE</code> и ставить составной индекс;</li>
+        <li>кэшировать слоты врача в Redis и правильно сбрасывать кэш при записи;</li>
+        <li>написать locustfile, провести эксперимент и оформить его таблицей и графиком для диплома;</li>
+        <li>настроить GitHub Actions с PostgreSQL и Redis, Sentry без персональных данных и ежедневный бэкап.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="mt0">Сдашь</h3>
+      <ul>
+        <li>12 упражнений: от первого отчёта silk до восстановления БД из бэкапа;</li>
+        <li>задачу <b>DIP-N</b> из четырёх PR: CI, оптимизация и кэш, нагрузочные эксперименты E2 и E3 с отчётом в <code>docs/results/</code>, Sentry, логирование и бэкап.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout diploma">
+    <span class="ct">Где это в дипломе</span>
+    <p>Раздел 5 ТЗ — нефункциональные требования, которые «проверяем в главе тестирования»:</p>
+    <ul>
+      <li><b>NFR-P1</b>: поиск ближайшего слота — до 1 с при 100 врачах и горизонте 14 дней.</li>
+      <li><b>NFR-P2</b>: 95 % запросов к API — до 500 мс при 200 пользователях одновременно.</li>
+      <li><b>NFR-D1</b> и раздел 4.2: 100 одновременных запросов на один слот → ровно 1 запись (эксперимент <b>E2</b> из <code>docs/09-evaluation-plan.md</code>).</li>
+      <li><b>NFR-M1</b>: покрытие бэкенда ≥ 70 %, отчёт pytest-cov в CI. <b>E4</b>: «PR мержится, только когда тесты прошли».</li>
+      <li><b>NFR-R1</b>: ежедневная резервная копия БД и логирование ошибок (Sentry).</li>
+    </ul>
+    <p>В плане оценки (<code>docs/09</code>, раздел 9.5) прямо сказано: если цель не достигнута, медленные эндпоинты профилируются, тест повторяется, и в диплом идут <b>оба</b> результата, до и после. Этот урок ровно про такой цикл.</p>
+  </div>
+
+  <h3>Как проходить урок</h3>
+  <ol>
+    <li><b>Визуально</b>: водопад запроса до и после, кэш по шагам, перцентили под нагрузкой.</li>
+    <li><b>Теория</b>: 12 разделов. Примеры на интернет-магазине и кинотеатре, а цифры и требования — из ТЗ.</li>
+    <li><b>Практика</b>: на данных из сид-команды с 100 врачами. Без данных измерять нечего.</li>
+    <li><b>Проект</b>: сначала CI (он защитит всё остальное), потом оптимизация, потом эксперименты.</li>
+  </ol>
+</section>
+
+<!-- ============================ ВИЗУАЛЬНО ============================ -->
+<section data-tab="viz" data-title="Визуально">
+  <h2>Водопад запроса: до и после оптимизации</h2>
+  <p>Врач открывает расписание на неделю: <code>GET /api/v1/appointments?from=…&amp;to=…</code>, 100 записей. Каждая полоса — время одного шага. Нажимай «Вперёд»: каждое изменение отвечает на вопрос «куда уходит время».</p>
+  <div id="viz-waterfall"></div>
+
+  <h2>Кэш слотов: hit, miss, TTL и инвалидация</h2>
+  <p>Свободные слоты врача на день считаются дорого: шаблон графика, исключения, существующие записи. Читают их часто, а меняются они только при записи и отмене. Это хороший кандидат для кэша.</p>
+  <div id="viz-cache"></div>
+
+  <h2>Перцентили под нагрузкой</h2>
+  <div class="viz">
+    <div class="viz-title">Симуляция нагрузочного теста: p50, p95, p99 в зависимости от числа пользователей</div>
+    <div class="viz-sub">Каждый виртуальный пользователь делает запрос раз в ~2 секунды. Пока сервер справляется, время ответа почти не растёт. Когда нагрузка приближается к пределу, запросы начинают ждать в очереди, и <b>хвост (p95, p99) взлетает раньше медианы</b>. Красная линия — 500 мс из NFR-P2. Это игрушечная модель очереди: настоящие цифры даст Locust, но форма кривых будет такой же.</div>
+    <div class="pc-ctrl">
+      <label>пользователей = <b id="pc-u-v"></b><input type="range" id="pc-u" min="10" max="300" step="10" value="200"></label>
+      <label class="chk"><input type="checkbox" id="pc-opt"> после оптимизации (кэш, индексы, без N+1)</label>
+    </div>
+    <svg id="pc-svg" viewBox="0 0 640 300" width="100%" role="img" aria-label="График перцентилей"></svg>
+    <div class="table-wrap"><table class="pct" id="pc-tab"></table></div>
+  </div>
+</section>
+
+<!-- ============================ ТЕОРИЯ ============================ -->
+<section data-tab="theory" data-title="Теория">
+  <h2 id="t1">1. Сначала измерь, потом ускоряй</h2>
+  <p>Главное правило оптимизации: <b>не угадывай</b>. Медленное место почти никогда не там, где кажется. Цикл всегда один:</p>
+  <ol>
+    <li><b>Измерь</b> исходное состояние: время ответа, число SQL-запросов, перцентили под нагрузкой.</li>
+    <li><b>Найди</b>, куда уходит время: SQL, Python-код, сериализация, сеть.</li>
+    <li><b>Измени одну вещь</b> и измерь снова. Изменил три вещи сразу — не узнаешь, что помогло.</li>
+    <li><b>Закрепи тестом</b>, чтобы следующий PR не вернул проблему (раздел 3).</li>
+  </ol>
+  <p>Время запроса к API складывается из четырёх частей:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Часть</th><th>Что там</th><th>Чем лечить</th></tr>
+    <tr><td>SQL</td><td>число запросов × время каждого</td><td>убрать N+1, индексы, выбирать только нужные поля</td></tr>
+    <tr><td>Python</td><td>создание объектов моделей, циклы, твой алгоритм</td><td>меньше объектов (<code>values()</code>), правильная сложность алгоритма (ALG 1)</td></tr>
+    <tr><td>Сериализация</td><td>DRF-сериализатор на каждый объект</td><td>меньше полей, без запросов внутри <code>SerializerMethodField</code>, пагинация</td></tr>
+    <tr><td>Сеть и очередь</td><td>ожидание свободного worker'а сервера</td><td>всё перечисленное выше плюс кэш, а уже потом «больше серверов»</td></tr>
+  </table></div>
+
+  <h2 id="t2">2. Профилировщики: debug-toolbar и silk</h2>
+  <p><b>django-debug-toolbar</b> — панель поверх HTML-страниц: SQL-запросы с дублями и временем, шаблоны, кэш. Для DRF работает на страницах browsable API (откройте эндпоинт в браузере). <b>django-silk</b> записывает <b>каждый</b> запрос, включая JSON-запросы от React, и показывает список с временем и числом SQL-запросов. Для API удобнее silk.</p>
+<pre data-lang="sh">
+pip install django-silk          # только в requirements-dev.txt, не в прод
+</pre>
+<pre data-label="config/settings.py (только при DEBUG)">
+if DEBUG and env.bool("PROFILE", default=False):
+    INSTALLED_APPS += ["silk"]
+    MIDDLEWARE.insert(0, "silk.middleware.SilkyMiddleware")   # первым, чтобы мерить всё
+</pre>
+<pre data-label="config/urls.py">
+if settings.DEBUG and "silk" in settings.INSTALLED_APPS:
+    urlpatterns += [path("silk/", include("silk.urls", namespace="silk"))]
+</pre>
+<pre data-lang="sh">
+python manage.py migrate          # silk хранит записи в своих таблицах
+# открыть http://localhost:8000/silk/ → Requests → отсортировать по Num. queries
+</pre>
+  <div class="callout warn"><span class="ct">Профилировщик тоже стоит времени</span>
+    <p>silk и debug-toolbar сами замедляют запросы и пишут в БД. Включай их флагом <code>PROFILE=1</code> только во время поиска проблемы и <b>никогда</b> во время нагрузочного теста и в проде: цифры будут неправдой, а в таблицах silk окажутся тела запросов с персональными данными.</p>
+  </div>
+
+  <h2 id="t3">3. Логирование SQL и подсчёт запросов в тестах</h2>
+  <p>Самый простой профилировщик — вывести все SQL-запросы в консоль. Логгер <code>django.db.backends</code> пишет их только при <code>DEBUG = True</code>:</p>
+<pre data-label="config/settings.py (фрагмент LOGGING, раздел 11)">
+"loggers": {
+    "django.db.backends": {
+        "level": env("SQL_LOG_LEVEL", default="WARNING"),   # DEBUG — печатать каждый запрос
+        "handlers": ["console"],
+        "propagate": False,
+    },
+},
+</pre>
+  <p>В тестах число запросов можно <b>утверждать</b>. Это лучшая защита от N+1: тест падает, если кто-то добавит в сериализатор поле, которое делает запрос на каждый объект.</p>
+<pre data-label="tests/test_shop_perf.py (пример)">
+def test_product_list_query_count(api_client, product_factory, django_assert_num_queries):
+    product_factory.create_batch(30)
+    with django_assert_num_queries(2):          # 1 — COUNT для пагинации, 1 — сами товары
+        resp = api_client.get("/api/v1/products/")
+    assert resp.status_code == 200
+
+
+def test_product_list_does_not_grow(api_client, product_factory, django_assert_max_num_queries):
+    product_factory.create_batch(5)
+    with django_assert_max_num_queries(5):      # «не больше» — мягче, но не зависит от мелочей
+        api_client.get("/api/v1/products/")
+</pre>
+  <p>Если тест упал, pytest-django покажет все выполненные запросы. Сразу видно, какой из них повторяется 30 раз. Вне тестов то же самое делает <code>django.test.utils.CaptureQueriesContext(connection)</code>.</p>
+  <div class="callout tip"><span class="ct">Хороший приём</span>
+    <p>Тест «число запросов не зависит от числа объектов»: создай 5 объектов и посчитай запросы, затем 50 и посчитай снова. Числа должны совпасть. Тогда не придётся переписывать тест при добавлении одного легального запроса.</p>
+  </div>
+
+  <h3>Посчитать запросы руками</h3>
+  <p>Тест с <code>django_assert_num_queries</code> скажет «запросов 32, а ждали 2». Чтобы понять, какие именно, собери их в список. В <code>manage.py shell</code> (пример для магазина):</p>
+<pre data-label="python manage.py shell">
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from rest_framework.test import APIClient
+
+client = APIClient()
+with CaptureQueriesContext(connection) as ctx:
+    client.get("/api/v1/products/")
+
+print(len(ctx.captured_queries))             # сколько запросов
+for q in ctx.captured_queries[:5]:
+    print(q["time"], q["sql"][:120])         # время в секундах и начало SQL
+</pre>
+  <p><code>captured_queries</code> — список словарей с ключами <code>sql</code> и <code>time</code>. В обычном коде при <code>DEBUG = True</code> тот же список лежит в <code>connection.queries</code>. Дальше остаётся найти запросы, которые отличаются только числами. Этот приём можно автоматизировать:</p>
+<pre data-run>
+import re
+from collections import Counter
+
+# Так выглядит список SQL после GET /api/v1/products/ (магазин, запросы упрощены)
+queries = [
+    'SELECT COUNT(*) FROM shop_product',
+    'SELECT id, name, brand_id FROM shop_product LIMIT 20',
+    'SELECT id, name FROM shop_brand WHERE id = 3',
+    'SELECT id, name FROM shop_brand WHERE id = 5',
+    'SELECT id, name FROM shop_brand WHERE id = 3',
+    'SELECT COUNT(*) FROM shop_review WHERE product_id = 1',
+    'SELECT COUNT(*) FROM shop_review WHERE product_id = 2',
+    'SELECT COUNT(*) FROM shop_review WHERE product_id = 3',
+]
+
+def shape(sql):
+    """Убрать конкретные числа и строки: остаётся «форма» запроса."""
+    sql = re.sub(r"'[^']*'", "?", sql)
+    return re.sub(r"\b\d+\b", "?", sql)
+
+print("всего запросов:", len(queries))
+for sql, n in Counter(map(shape, queries)).most_common():
+    flag = "   &lt;-- повторяется: N+1?" if n &gt; 1 else ""
+    print(f"{n} x {sql}{flag}")
+</pre>
+  <p>Два запроса повторились по три раза, и у каждого меняется только id. Это признак N+1: бренд читается отдельно для каждого товара, отзывы считаются отдельно для каждого. На 20 товарах было бы по 20. Как это лечится — раздел 4.</p>
+
+  <h2 id="t4">4. N+1 ещё раз</h2>
+  <p>Ты видел N+1 в BE 5. Под нагрузкой он становится главной проблемой: 100 записей — это 201 запрос, и каждый идёт по сети к PostgreSQL. Пример с магазином:</p>
+  <div class="compare">
+    <div><div class="lbl">N+1</div>
+<pre>
+class ProductViewSet(ModelViewSet):
+    queryset = Product.objects.all()
+    # сериализатор берёт product.brand.name
+    # и product.reviews.count() — по 2 запроса
+    # на каждый товар
+</pre></div>
+    <div><div class="lbl">2–3 запроса на любую страницу</div>
+<pre>
+class ProductViewSet(ModelViewSet):
+    queryset = (
+        Product.objects
+        .select_related("brand")              # FK → JOIN
+        .annotate(review_count=Count("reviews"))  # COUNT в том же запросе
+        .order_by("id")
+    )
+</pre></div>
+  </div>
+  <ul>
+    <li><code>select_related</code> — для ForeignKey и OneToOne: один JOIN.</li>
+    <li><code>prefetch_related</code> — для обратных связей и ManyToMany: второй запрос с <code>IN (...)</code>. С <code>Prefetch("reviews", queryset=Review.objects.filter(approved=True))</code> можно отфильтровать подгружаемое.</li>
+    <li><code>annotate(Count(...))</code> вместо <code>obj.related.count()</code> в сериализаторе.</li>
+    <li><code>only("id", "name", ...)</code> — если у модели тяжёлые поля, которые в ответе не нужны.</li>
+  </ul>
+  <div class="callout bug"><span class="ct">Где прячется N+1 в DRF</span>
+    <p><code>SerializerMethodField</code>, внутри которого запрос; вложенный сериализатор без <code>select_related</code> во view; <code>@property</code> модели, который ходит в БД; <code>__str__</code> модели с FK, который вызывается в админке в <code>list_display</code>. Последнее чинится через <code>list_select_related</code> в админке.</p>
+  </div>
+
+  <h2 id="t5">5. Индексы и EXPLAIN ANALYZE</h2>
+  <p>Индекс в PostgreSQL — отсортированная структура (B-tree, как дерево поиска из ALG 7), по которой база находит строки без полного перебора таблицы. <code>EXPLAIN ANALYZE</code> выполняет запрос и показывает, как именно база его выполнила.</p>
+<pre>
+qs = Showtime.objects.filter(cinema_id=3, hall=2, starts_at__gte=today).order_by("starts_at")
+print(qs.explain(analyze=True))      # PostgreSQL: выполнить и показать реальный план
+</pre>
+<pre class="out" data-label="до индекса (пример, цифры условные)">
+Sort  (cost=2045.10..2045.35 rows=98 width=40) (actual time=18.912..18.920 rows=96 loops=1)
+  Sort Key: starts_at
+  -&gt;  Seq Scan on cinema_showtime  (cost=0.00..2041.86 rows=98 width=40) (actual time=0.031..18.851 rows=96 loops=1)
+        Filter: ((starts_at &gt;= '2026-12-01') AND (cinema_id = 3) AND (hall = 2))
+        Rows Removed by Filter: 79904
+Planning Time: 0.210 ms
+Execution Time: 18.967 ms
+</pre>
+<pre class="out" data-label="после индекса (cinema_id, hall, starts_at)">
+Index Scan using showtime_cinema_hall_start_idx on cinema_showtime  (cost=0.42..12.10 rows=98 width=40) (actual time=0.025..0.119 rows=96 loops=1)
+  Index Cond: ((cinema_id = 3) AND (hall = 2) AND (starts_at &gt;= '2026-12-01'))
+Planning Time: 0.180 ms
+Execution Time: 0.141 ms
+</pre>
+  <p>Как читать: <code>Seq Scan</code> — полный перебор таблицы, <code>Rows Removed by Filter: 79904</code> — столько строк прочитано зря. <code>Index Scan</code> идёт сразу к нужным. <code>actual time</code> — реальные миллисекунды. После индекса пропал и <code>Sort</code>: индекс уже отсортирован по <code>starts_at</code>.</p>
+<pre data-label="cinema/models.py (пример)">
+class Showtime(models.Model):
+    ...
+    class Meta:
+        indexes = [
+            # порядок полей важен: сначала равенства (cinema_id, hall), потом диапазон (starts_at)
+            models.Index(fields=["cinema", "hall", "starts_at"], name="showtime_cinema_hall_start_idx"),
+            # частичный индекс: только по активным сеансам
+            models.Index(fields=["starts_at"], name="showtime_active_idx", condition=Q(cancelled=False)),
+        ]
+</pre>
+  <p><b>Правило составного индекса:</b> сначала поля, которые сравниваются на равенство, потом одно поле с диапазоном или сортировкой. Индекс <code>(cinema, hall, starts_at)</code> помогает запросам по <code>cinema</code>, по <code>cinema + hall</code> и по всем трём, но не помогает запросу только по <code>hall</code>.</p>
+  <div class="callout diploma"><span class="ct">Что индексировать в дипломе</span>
+    <p>Посмотри на запросы поиска слотов из BE 9: какие фильтры в них. Скорее всего: врачи по <code>specialty</code> (FK, у Django уже есть индекс), шаблоны графика по <code>(doctor, weekday)</code>, исключения по <code>doctor</code> и периоду, записи по <code>doctor</code>, статусу и пересечению <code>time_range</code>. Для последнего уже есть GiST-индекс, который PostgreSQL построил под exclusion constraint <code>(doctor_id WITH =, time_range WITH &amp;&amp;)</code>. Проверь <code>EXPLAIN</code>, использует ли его твой запрос. Каждый новый индекс замедляет запись, поэтому ставь только те, что подтверждены планом.</p>
+  </div>
+
+  <h3>Как читать план: пять вопросов</h3>
+  <p>План — это дерево. Каждая строка со стрелкой <code>-&gt;</code> — узел (шаг выполнения), отступ показывает вложенность. Выполняются сначала самые вложенные узлы, их результат поднимается к родителю. Читай <b>снизу вверх и изнутри наружу</b>.</p>
+  <ol>
+    <li><b>Какой узел самый дорогой?</b> Смотри на <code>actual time=начало..конец</code> в миллисекундах. Время родителя включает время детей.</li>
+    <li><b>Как читается таблица?</b> <code>Seq Scan</code> — вся таблица подряд. <code>Index Scan</code> — по индексу к нужным строкам. <code>Index Only Scan</code> — всё нужное есть в самом индексе, в таблицу не ходим. <code>Bitmap Index Scan</code> + <code>Bitmap Heap Scan</code> — сначала собрать адреса строк по индексу, потом прочитать их пачкой: так бывает, когда строк много.</li>
+    <li><b>Сколько прочитано зря?</b> <code>Rows Removed by Filter</code>. Большое число при маленьком <code>rows</code> — кандидат на индекс.</li>
+    <li><b>Угадал ли планировщик?</b> Сравни <code>rows=98</code> в скобках <code>cost</code> (оценка) и <code>rows=96</code> в скобках <code>actual</code> (факт). Ошибка в 100 раз — устаревшая статистика, выполни <code>ANALYZE имя_таблицы</code>.</li>
+    <li><b>Сколько раз выполнился узел?</b> <code>loops=30</code> значит «30 раз», и время надо умножить. Внутри <code>Nested Loop</code> это обычное дело: на каждую строку внешней таблицы — поиск во внутренней. С индексом это быстро, без индекса — 30 полных проходов.</li>
+  </ol>
+  <div class="table-wrap"><table>
+    <tr><th>Узел</th><th>Что делает</th><th>Когда плохо</th></tr>
+    <tr><td><code>Seq Scan</code></td><td>читает всю таблицу</td><td>таблица большая, а нужно мало строк</td></tr>
+    <tr><td><code>Index Scan</code>, <code>Index Only Scan</code></td><td>идёт по индексу</td><td>почти никогда; на маленькой таблице планировщик может честно выбрать Seq Scan</td></tr>
+    <tr><td><code>Nested Loop</code></td><td>для каждой строки слева ищет пару справа</td><td>большой <code>loops</code> и <code>Seq Scan</code> внутри</td></tr>
+    <tr><td><code>Hash Join</code></td><td>строит хеш-таблицу по одной стороне (как <code>dict</code>) и проходит по другой</td><td>обычно хорошо для больших объединений</td></tr>
+    <tr><td><code>Sort</code></td><td>сортирует</td><td><code>Sort Method: external merge Disk</code> — не влезло в память</td></tr>
+    <tr><td><code>Limit</code></td><td>берёт первые N</td><td>вместе с большим <code>OFFSET</code> всё равно читает пропущенные строки (раздел 7)</td></tr>
+  </table></div>
+  <p>Почему индекс выигрывает так сильно, видно на модели: Seq Scan проверяет каждую строку, а индекс — отсортированная структура, к нужному месту в ней прыгают бинарным поиском (ALG 5) и читают только подходящие строки:</p>
+<pre data-run>
+import bisect
+import random
+
+rnd = random.Random(5)
+# 80 000 сеансов кинотеатра: (зал, минута начала). В таблице они лежат вперемешку
+rows = [(rnd.randint(1, 8), rnd.randint(0, 20_000)) for _ in range(80_000)]
+
+def seq_scan(rows, hall, start_from):
+    """Seq Scan: читаем каждую строку и проверяем условие."""
+    found, read = [], 0
+    for r in rows:
+        read += 1
+        if r[0] == hall and r[1] &gt;= start_from:
+            found.append(r)
+    return found, read
+
+index = sorted(rows)                       # «B-tree» по (зал, начало): отсортированная копия
+
+def index_scan(index, hall, start_from):
+    """Index Scan: бинарным поиском прыгаем к первой подходящей строке и читаем подряд."""
+    i = bisect.bisect_left(index, (hall, start_from))
+    found, read = [], 0
+    while i &lt; len(index) and index[i][0] == hall:
+        read += 1
+        found.append(index[i])
+        i += 1
+    return found, read
+
+a, read_a = seq_scan(rows, 2, 19_900)
+b, read_b = index_scan(index, 2, 19_900)
+print("найдено:", len(a), "и", len(b))
+print(f"Seq Scan прочитал строк:   {read_a} (Rows Removed by Filter: {read_a - len(a)})")
+print(f"Index Scan прочитал строк: {read_b} + около {len(index).bit_length()} шагов бинарного поиска")
+</pre>
+  <p>Нашли одни и те же 51 строку. Полный перебор прочитал 80 000 строк и 79 949 выбросил: это ровно <code>Rows Removed by Filter</code> из плана выше. Индекс — 17 шагов поиска и 51 строку. Отсюда и правило составного индекса: в отсортированном по <code>(зал, начало)</code> списке строки одного зала лежат рядом, а строки «с 19 900 минуты во всех залах» разбросаны.</p>
+  <h3>EXPLAIN прямо в PostgreSQL</h3>
+  <p>Иногда удобнее работать с SQL без Django: менять запрос и сразу смотреть план. Возьми SQL из QuerySet и выполни его в <code>psql</code>:</p>
+<pre data-lang="sh">
+# в shell: print(qs.query) — SQL запроса (параметры подставлены без кавычек, проверь их руками)
+docker compose exec db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"
+</pre>
+<pre data-lang="text" data-label="psql">
+EXPLAIN ANALYZE SELECT * FROM cinema_showtime WHERE cinema_id = 3 AND hall = 2 ORDER BY starts_at;
+\di cinema_*          -- список индексов таблиц cinema_
+ANALYZE cinema_showtime;   -- обновить статистику для планировщика
+\q
+</pre>
+  <div class="callout warn"><span class="ct">ANALYZE в EXPLAIN выполняет запрос по-настоящему</span>
+    <p><code>EXPLAIN ANALYZE DELETE ...</code> действительно удалит строки. Для изменяющих запросов оборачивай в транзакцию: <code>BEGIN; EXPLAIN ANALYZE UPDATE ...; ROLLBACK;</code>. Для SELECT это не важно.</p>
+  </div>
+
+  <h2 id="t6">6. Кэширование в Redis</h2>
+  <p>Кэш хранит результат дорогого вычисления, чтобы не считать его заново. Подходит для данных, которые <b>часто читают, редко меняют</b> и которые <b>можно показать чуть устаревшими</b>. В Django есть встроенный cache framework и встроенный Redis-backend:</p>
+<pre data-label="config/settings.py">
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": f"{REDIS_URL}/2",      # база 2: 0 — Celery, 1 — Channels, 2 — кэш
+        "TIMEOUT": 60,                     # TTL по умолчанию, секунды
+        "KEY_PREFIX": "da",
+    }
+}
+</pre>
+<pre data-label="cinema/services.py (пример)">
+from django.core.cache import cache
+
+SEATS_TTL = 60
+
+def seats_key(show_id: int) -&gt; str:
+    return f"seats:v1:{show_id}"          # v1 — версия формата: поменял структуру → v2
+
+def free_seats(show_id: int) -&gt; list[str]:
+    key = seats_key(show_id)
+    seats = cache.get(key)
+    if seats is None:                     # промах (miss)
+        seats = compute_free_seats(show_id)   # дорогой расчёт с запросами в БД
+        cache.set(key, seats, timeout=SEATS_TTL)
+    return seats
+
+def buy_seat(show_id: int, seat: str, user) -&gt; Ticket:
+    with transaction.atomic():
+        ticket = ...                      # покупка с защитой от гонок, как в BE 10
+        transaction.on_commit(lambda: cache.delete(seats_key(show_id)))
+    return ticket
+</pre>
+  <p>Та же логика в миниатюре. Запусти и посчитай, сколько раз сходили в «базу»:</p>
+<pre data-run>
+class TTLCache:
+    """Игрушечный кэш с временем жизни ключей, как Redis с EXPIRE."""
+    def __init__(self):
+        self.data = {}                       # ключ -&gt; (значение, момент истечения)
+
+    def get(self, key, now):
+        item = self.data.get(key)
+        if item is None or item[1] &lt;= now:   # нет ключа или TTL вышел
+            self.data.pop(key, None)
+            return None
+        return item[0]
+
+    def set(self, key, value, ttl, now):
+        self.data[key] = (value, now + ttl)
+
+    def delete(self, key):
+        self.data.pop(key, None)
+
+db_calls = 0
+seats = {"A1", "A2", "B7"}                   # «база»: свободные места на сеанс 42
+
+def free_seats_from_db():
+    global db_calls
+    db_calls += 1
+    return sorted(seats)
+
+cache = TTLCache()
+
+def get_free_seats(show_id, now):
+    key = f"seats:{show_id}"
+    value = cache.get(key, now)
+    if value is None:
+        value = free_seats_from_db()
+        cache.set(key, value, ttl=60, now=now)
+        print(f"t={now:&gt;3}: MISS -&gt; БД, {value}")
+    else:
+        print(f"t={now:&gt;3}: HIT       {value}")
+    return value
+
+def buy_seat(show_id, seat, now):
+    seats.discard(seat)
+    cache.delete(f"seats:{show_id}")         # инвалидация после изменения
+    print(f"t={now:&gt;3}: купили {seat}, ключ удалён")
+
+for t in (0, 5, 20):
+    get_free_seats(42, t)
+buy_seat(42, "A2", 30)
+get_free_seats(42, 31)
+get_free_seats(42, 50)
+get_free_seats(42, 95)                       # 31 + 60 = 91: TTL истёк
+print("запросов к БД:", db_calls, "из 6 чтений")
+</pre>
+  <p>Три обращения к базе на шесть чтений. Под нагрузкой, когда одни и те же слоты смотрят сотни раз в минуту, экономия гораздо больше.</p>
+  <h3>API кэша Django: шпаргалка</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Вызов</th><th>Что делает</th></tr>
+    <tr><td><code>cache.get(key)</code></td><td>значение или <code>None</code>, если ключа нет или TTL вышел</td></tr>
+    <tr><td><code>cache.get(key, default)</code></td><td>то же, но вместо <code>None</code> — <code>default</code>. Нужно, если <code>None</code> — законное закэшированное значение</td></tr>
+    <tr><td><code>cache.set(key, value, timeout=60)</code></td><td>записать на 60 секунд. <code>timeout=None</code> — навсегда, <code>0</code> — не кэшировать</td></tr>
+    <tr><td><code>cache.add(key, value, timeout)</code></td><td>записать, только если ключа ещё нет; вернёт <code>True</code> или <code>False</code></td></tr>
+    <tr><td><code>cache.get_or_set(key, func, timeout)</code></td><td>промах — вызвать <code>func()</code>, записать и вернуть. Короткая запись шаблона «get → если None, посчитать и set»</td></tr>
+    <tr><td><code>cache.delete(key)</code>, <code>cache.delete_many([k1, k2])</code></td><td>удалить один или несколько ключей (инвалидация)</td></tr>
+    <tr><td><code>cache.clear()</code></td><td>удалить всё. Только в тестах: в проде сотрёт и чужие ключи в этой базе Redis</td></tr>
+  </table></div>
+  <p>В кэш попадает то, что умеет <code>pickle</code>: списки, словари, даты, объекты моделей. Но кладём <b>простые структуры</b> (список словарей), а не QuerySet: QuerySet ленивый, и в кэш может уйти не результат, а сам «запрос».</p>
+  <h3>Кэш в тестах</h3>
+  <p>Тестам не нужен Redis. Подмени backend на память процесса и очищай его перед каждым тестом, иначе тесты начнут зависеть от порядка запуска:</p>
+<pre data-label="tests/conftest.py (добавить)">
+import pytest
+from django.core.cache import cache
+
+
+@pytest.fixture(autouse=True)
+def locmem_cache(settings):
+    settings.CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+    cache.clear()
+    yield
+    cache.clear()
+</pre>
+  <p>Проверка «второе чтение без SQL» строится из двух инструментов, которые ты уже знаешь: первое чтение кладёт значение в кэш, второе оборачиваешь в <code>django_assert_num_queries(0)</code> (раздел 3). Проверка инвалидации: прочитал, изменил данные через сервис внутри <code>django_capture_on_commit_callbacks(execute=True)</code> (BE 13, раздел 10), прочитал снова и сравнил.</p>
+  <h3>Две трудности кэша</h3>
+  <ul>
+    <li><b>Инвалидация.</b> Изменил данные — удали ключ, и только после коммита (BE 13). Ключ проектируй так, чтобы при изменении было понятно, какие ключи удалять: запись к врачу 7 на 3 декабря → удалить <code>slots:v1:7:2026-12-03</code>. TTL — страховка на случай, если удаление где-то забыли.</li>
+    <li><b>Что кэш не заменяет.</b> Кэш показывает слот свободным, а его заняли секунду назад. Это нормально, потому что от двойной записи защищают hold, блокировка и constraint из BE 10, а не кэш. Пациент получит 409 «выберите другое время». Кэш ускоряет <b>чтение</b>, а правильность <b>записи</b> обеспечивает БД.</li>
+  </ul>
+  <div class="callout bug"><span class="ct">Не клади в общий кэш личное</span>
+    <p>Ключ <code>"my_appointments"</code> без id пользователя — и первый пациент увидит записи второго. Для персональных данных в ключ всегда входит id владельца, а лучше вообще не кэшируй их: персональные списки читаются редко, и выгоды от кэша почти нет.</p>
+  </div>
+  <div class="callout tip"><span class="ct">Удержанные слоты и кэш</span>
+    <p>Удержания (hold) в Redis живут 5 минут и меняются часто. Не смешивай их с кэшем слотов: кэшируй слоты, посчитанные из БД, а удержания вычитай уже после чтения из кэша. Тогда hold не будет сбрасывать кэш, и кэш не будет показывать устаревшие удержания.</p>
+  </div>
+
+  <h2 id="t7">7. Пагинация больших списков</h2>
+  <p>Расписание врача за месяц, все записи клиники, журнал аудита — такие списки нельзя отдавать целиком. В BE 6 ты включил пагинацию. Теперь о цене разных видов:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Класс DRF</th><th>Запрос</th><th>Цена</th><th>Когда</th></tr>
+    <tr><td><code>PageNumberPagination</code></td><td><code>?page=3</code></td><td>OFFSET + COUNT(*) на каждую страницу</td><td>обычные списки, нужен номер страницы</td></tr>
+    <tr><td><code>LimitOffsetPagination</code></td><td><code>?limit=20&amp;offset=40</code></td><td>то же</td><td>фронтенду удобнее смещение</td></tr>
+    <tr><td><code>CursorPagination</code></td><td><code>?cursor=cD0yMDI2…</code></td><td>без COUNT и без OFFSET: «после такой-то записи»</td><td>большие журналы (AuditLog), бесконечная лента</td></tr>
+  </table></div>
+<pre data-label="пример: журнал на курсорной пагинации">
+class AuditCursorPagination(CursorPagination):
+    page_size = 50
+    ordering = "-created_at"      # поле должно быть (почти) уникальным и с индексом
+</pre>
+  <p>Задай и <code>max_page_size</code>: без ограничения кто-нибудь запросит <code>?page_size=100000</code>, и одна страница положит сервер.</p>
+
+  <h2 id="t8">8. Нагрузочное тестирование: Locust</h2>
+  <p>Locust запускает много виртуальных пользователей. Каждый — объект класса на Python, который выполняет задачи с паузами, как живой человек. Locust собирает время ответов и строит перцентили.</p>
+<pre data-lang="sh">
+pip install locust       # в requirements-dev.txt
+</pre>
+<pre data-label="tests/load/locustfile.py (пример для магазина)">
+from locust import HttpUser, between, task
+
+
+class Shopper(HttpUser):
+    wait_time = between(1, 3)            # пауза между действиями: 1–3 с, как у человека
+
+    def on_start(self):                  # один раз на пользователя: логин
+        resp = self.client.post("/api/v1/auth/login", json={"phone": ..., "password": ...})
+        self.client.headers["Authorization"] = f"Bearer {resp.json()['access']}"
+
+    @task(5)                             # вес 5: самое частое действие
+    def browse(self):
+        self.client.get("/api/v1/products/", params={"category": 3})
+
+    @task(3)
+    def product(self):
+        # name группирует разные id в одну строку отчёта
+        self.client.get(f"/api/v1/products/{self.random_product_id()}/", name="/products/[id]")
+
+    @task(1)
+    def add_to_cart(self):
+        with self.client.post("/api/v1/cart/", json={...}, catch_response=True) as resp:
+            if resp.status_code == 409:  # «нет в наличии» — ожидаемый ответ, а не ошибка
+                resp.success()
+</pre>
+<pre data-lang="sh">
+# с веб-интерфейсом: http://localhost:8089, там вводишь число пользователей и скорость
+locust -f tests/load/locustfile.py --host http://localhost:8000
+
+# без интерфейса, для отчёта: 200 пользователей, +10 в секунду, 10 минут
+locust -f tests/load/locustfile.py --host http://localhost:8000 \
+  --headless -u 200 -r 10 -t 10m \
+  --csv tests/load/results/e3_mixed --html tests/load/results/e3_mixed.html
+</pre>
+  <ul>
+    <li><code>-u</code> — сколько пользователей, <code>-r</code> — сколько добавлять в секунду (плавный разгон), <code>-t</code> — длительность.</li>
+    <li><code>--csv</code> создаёт несколько файлов: <code>..._stats.csv</code> (итог по каждому эндпоинту с колонками перцентилей) и <code>..._stats_history.csv</code> (как менялись цифры по времени). <code>--html</code> — готовый отчёт с графиками.</li>
+    <li>Locust тоже ест процессор. Если он работает на той же машине, что и Docker, запиши это в условия эксперимента (угроза достоверности из <code>docs/09</code>, раздел 9.10).</li>
+  </ul>
+  <div class="callout bug"><span class="ct">Тест, который ничего не измеряет</span>
+    <p>Все 200 пользователей логинятся одним аккаунтом и смотрят один и тот же товар. После первого запроса всё лежит в кэше, и тест показывает фантастические цифры. Пользователи должны быть разными (из сид-данных), а параметры — случайными в реалистичных пределах.</p>
+  </div>
+
+  <h3>locustfile построчно</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Строка</th><th>Зачем</th></tr>
+    <tr><td><code>class Shopper(HttpUser)</code></td><td>тип виртуального пользователя. Классов может быть несколько (например, пациент и врач), Locust смешает их</td></tr>
+    <tr><td><code>wait_time = between(1, 3)</code></td><td>пауза после каждой задачи, случайная от 1 до 3 с. Без неё пользователь превращается в бесконечный цикл запросов</td></tr>
+    <tr><td><code>def on_start(self)</code></td><td>выполняется один раз, когда пользователь «родился»: логин, выбор тестового аккаунта</td></tr>
+    <tr><td><code>self.client</code></td><td>HTTP-клиент с интерфейсом <code>requests</code>; адрес сервера берётся из <code>--host</code>, поэтому в путях только <code>/api/v1/...</code></td></tr>
+    <tr><td><code>self.client.headers[...] = ...</code></td><td>заголовок для всех следующих запросов этого пользователя: так JWT из <code>on_start</code> попадает в каждый запрос</td></tr>
+    <tr><td><code>@task(5)</code></td><td>задача с весом 5: при весах 5 : 3 : 1 первая выбирается в 5 случаях из 9</td></tr>
+    <tr><td><code>name="/products/[id]"</code></td><td>одна строка отчёта для всех id, иначе будет 500 строк по одному запросу</td></tr>
+    <tr><td><code>catch_response=True</code> + <code>resp.success()</code> / <code>resp.failure("...")</code></td><td>ты сам решаешь, ошибка ли этот ответ. По умолчанию любой код 4xx и 5xx считается ошибкой</td></tr>
+  </table></div>
+  <div class="callout bug"><span class="ct">Логин молча не удался</span>
+    <p>Если в <code>on_start</code> логин вернул 401, строка <code>resp.json()['access']</code> упадёт с <code>KeyError</code>, а все дальнейшие запросы пойдут без токена и дадут 401. Проверяй ответ: <code>if resp.status_code != 200: raise RuntimeError(...)</code> или <code>resp.raise_for_status()</code>. Ошибка будет видна сразу на вкладке Exceptions.</p>
+  </div>
+  <h3>Как читать отчёт Locust</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Колонка (вкладка Statistics / файл <code>_stats.csv</code>)</th><th>Что значит</th></tr>
+    <tr><td><code># Requests</code> / <code>Request Count</code></td><td>сколько запросов к этому эндпоинту за прогон</td></tr>
+    <tr><td><code># Fails</code> / <code>Failure Count</code></td><td>сколько из них ошибки; подробности — вкладка <b>Failures</b> (текст ошибки и сколько раз)</td></tr>
+    <tr><td><code>Median</code>, <code>95%ile</code>, <code>99%ile</code> / колонки <code>50%</code>, <code>95%</code>, <code>99%</code></td><td>перцентили времени ответа в мс — главные цифры для NFR-P1 и NFR-P2</td></tr>
+    <tr><td><code>Average</code>, <code>Min</code>, <code>Max</code></td><td>среднее и крайние значения; в диплом идут перцентили, не среднее (раздел 9)</td></tr>
+    <tr><td><code>Current RPS</code> / <code>Requests/s</code></td><td>запросов в секунду — сколько сервер реально обработал</td></tr>
+    <tr><td>строка <code>Aggregated</code></td><td>итог по всем эндпоинтам</td></tr>
+  </table></div>
+  <p>На вкладке <b>Charts</b> три графика: RPS, время ответа и число пользователей. Типичная картина перегрузки: пользователей становится больше, а RPS <b>перестаёт расти</b>, зато время ответа резко идёт вверх. Это значит, что сервер упёрся в предел, и новые запросы стоят в очереди. Модель такого сервера: 4 процесса, запрос занимает в среднем 50 мс, значит предел около 4 / 0,05 = 80 запросов в секунду:</p>
+<pre data-run>
+import heapq
+import math
+import random
+
+def simulate(users, workers=4, service_ms=50, think=(1.0, 3.0), seconds=120, seed=1):
+    """Закрытая модель нагрузки, как в Locust: пользователь шлёт запрос, ждёт ответ,
+    «думает» 1–3 с и шлёт следующий. У сервера workers процессов, запрос занимает ~service_ms."""
+    rnd = random.Random(seed)
+    events = [(rnd.uniform(*think), u) for u in range(users)]   # (когда придёт запрос, кто)
+    heapq.heapify(events)
+    free_at = [0.0] * workers                                    # когда освободится каждый процесс
+    latencies = []
+    while events:
+        arrive, user = heapq.heappop(events)
+        if arrive &gt; seconds:
+            continue
+        w = min(range(workers), key=free_at.__getitem__)          # первый свободный процесс
+        start = max(arrive, free_at[w])                           # занят — запрос ждёт в очереди
+        done = start + rnd.expovariate(1000 / service_ms)
+        free_at[w] = done
+        latencies.append((done - arrive) * 1000)
+        heapq.heappush(events, (done + rnd.uniform(*think), user))
+    latencies.sort()
+    p = lambda q: latencies[math.ceil(q / 100 * len(latencies)) - 1]
+    return len(latencies) / seconds, p(50), p(95)
+
+print("польз.   RPS    p50, мс   p95, мс")
+for users in (40, 80, 120, 150, 170, 200):
+    rps, p50, p95 = simulate(users)
+    print(f"{users:&gt;5} {rps:&gt;6.1f} {p50:&gt;9.0f} {p95:&gt;9.0f}")
+</pre>
+  <p>До 120 пользователей RPS растёт вместе с нагрузкой, а p95 почти не меняется. Дальше RPS подходит к пределу 80, и p95 растёт в разы: при 200 пользователях медиана больше 500 мс, хотя сам запрос по-прежнему 50 мс. Всё остальное время — ожидание в очереди. Это «колено» графика ты и будешь искать в E3. Ускорить запрос (разделы 3–6) — значит отодвинуть колено вправо.</p>
+
+  <h2 id="t9">9. Эксперименты из ТЗ и как их оформить</h2>
+  <h3>Перцентили, а не среднее</h3>
+  <p>Требование звучит как «95 % запросов — до 500 мс», то есть это <b>p95</b>. Среднее прячет медленный хвост:</p>
+<pre data-run>
+import math
+import random
+import statistics
+
+rnd = random.Random(42)
+# 1000 «нормальных» ответов около 80 мс и 30 медленных (запрос попал на тяжёлый поиск слотов)
+latencies = [rnd.lognormvariate(math.log(80), 0.5) for _ in range(1000)]
+latencies += [rnd.uniform(600, 1500) for _ in range(30)]
+
+def percentile(values, p):
+    """Метод ближайшего ранга: p % значений не больше результата."""
+    ordered = sorted(values)
+    k = math.ceil(p / 100 * len(ordered)) - 1
+    return ordered[max(k, 0)]
+
+print(f"среднее: {statistics.mean(latencies):6.0f} мс")
+for p in (50, 95, 99):
+    print(f"p{p}:     {percentile(latencies, p):6.0f} мс")
+share = sum(x &lt;= 500 for x in latencies) / len(latencies)
+print(f"доля запросов ≤ 500 мс: {share:.1%}")
+</pre>
+  <p>Среднее около 119 мс выглядит прекрасно, p95 = 226 мс укладывается в требование, а p99 больше секунды: каждый сотый пациент ждёт. В диплом пиши p50, p95 и p99 вместе.</p>
+
+  <h3>E3: два теста производительности</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Тест</th><th>Нагрузка</th><th>Метрика</th><th>Цель</th></tr>
+    <tr><td>Поиск ближайшего слота (NFR-P1)</td><td>100 врачей, горизонт 14 дней, от 1 до 50 пользователей, 5 минут, только <code>GET /slots/nearest</code></td><td>p95 времени ответа</td><td>≤ 1 с</td></tr>
+    <tr><td>Смешанная нагрузка (NFR-P2)</td><td>разгон до 200 пользователей, 10 минут: поиск 50 %, просмотр записей 30 %, запись или отмена 20 % (веса <code>@task</code> 5 : 3 : 2)</td><td>p95 и доля ошибок</td><td>≤ 500 мс, ошибок &lt; 1 %</td></tr>
+  </table></div>
+  <p>Условия, которые надо записать рядом с цифрами: процессор, память, ОС, версия Docker, число записей в таблицах, сид генератора данных, где работал Locust. Каждый замер повторяется не менее 5 раз (<code>docs/09</code>, раздел 9.2): в таблицу — среднее и разброс по прогонам.</p>
+
+  <h3>E2: 100 одновременных записей на один слот</h3>
+  <p>Locust разгоняет пользователей постепенно, а здесь нужен <b>одновременный</b> залп. Проще и честнее сделать это скриптом с барьером: 100 потоков ждут друг друга и стартуют в один момент. В тексте диплома так и напиши: план (<code>docs/09</code>, раздел 9.4) упоминал Locust, но для одновременного старта выбран барьер, и объясни почему.</p>
+<pre data-label="tests/load/e2_double_booking.py (скелет)">
+"""E2: 100 пациентов одновременно пытаются записаться на один слот."""
+import threading
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+
+API = "http://localhost:8000/api/v1"
+N = 100
+
+
+def attempt(token: str, slot: dict, barrier: threading.Barrier) -&gt; int:
+    barrier.wait()                      # все N потоков отпускаются одновременно
+    # TODO: POST /slots/hold, затем POST /appointments — тем же путём, что фронтенд
+    # TODO: вернуть HTTP-код последнего шага (201, 409, ...), сетевую ошибку — как 0
+    ...
+
+
+def run_once(tokens: list[str], slot: dict) -&gt; Counter:
+    barrier = threading.Barrier(N)
+    with ThreadPoolExecutor(max_workers=N) as pool:
+        codes = list(pool.map(lambda t: attempt(t, slot, barrier), tokens))
+    return Counter(codes)
+
+
+if __name__ == "__main__":
+    # TODO: токены 100 разных пациентов из сид-данных, свободный слот
+    # TODO: 10 прогонов; после каждого — число записей на этот слот прямым запросом в БД
+    ...
+</pre>
+  <p>Абляция (раздел 9.4 плана): тот же тест с отключёнными уровнями защиты. Для этого сервис записи читает флаги из настроек, например <code>BOOKING_USE_HOLD</code> и <code>BOOKING_USE_ROW_LOCK</code>. По умолчанию оба <code>True</code>, отключаются только переменными окружения в прогоне эксперимента. Exclusion constraint отключается отдельной миграцией в отдельной тестовой базе, в основной ветке он всегда включён.</p>
+
+  <h3>Таблица и график для диплома</h3>
+<pre data-lang="text" data-label="docs/results/e2.md (шаблон)">
+| Конфигурация                    | Прогонов | Записей на слот (каждый прогон) | 201 | 409 | 5xx | p95, мс |
+|---------------------------------|----------|---------------------------------|-----|-----|-----|---------|
+| Hold + блокировка + constraint  | 10       | 1 во всех                       |     |     |     |         |
+| Без hold                        | 10       |                                 |     |     |     |         |
+| Без hold и блокировки           | 10       |                                 |     |     |     |         |
+| Без защиты                      | 10       |                                 |     |     |     |         |
+
+Условия: CPU …, RAM …, Windows 11 + Docker Desktop …, PostgreSQL 17, данные: сид 42, 100 врачей.
+</pre>
+<pre data-label="tests/load/plot_e3.py (скелет графика по CSV Locust)">
+import pandas as pd
+import matplotlib.pyplot as plt
+
+hist = pd.read_csv("tests/load/results/e3_mixed_stats_history.csv")
+total = hist[hist["Name"] == "Aggregated"]          # строка-итог по всем эндпоинтам
+# TODO: проверь названия колонок в своём CSV (у Locust: "User Count", "50%", "95%", "99%")
+fig, ax = plt.subplots(figsize=(8, 4))
+for col in ("50%", "95%", "99%"):
+    ax.plot(total["User Count"], total[col], label=f"p{col[:-1]}")
+ax.axhline(500, color="red", linestyle="--", label="NFR-P2: 500 мс")
+ax.set_xlabel("пользователей")
+ax.set_ylabel("время ответа, мс")
+ax.legend()
+fig.savefig("docs/results/e3_percentiles.png", dpi=200, bbox_inches="tight")
+</pre>
+  <div class="callout warn"><span class="ct">Только настоящие цифры</span>
+    <p>Если цель не достигнута, так и пиши: «p95 = 740 мс при 200 пользователях; после оптимизации X — 310 мс». Это сильнее, чем подогнанная красивая цифра, и это требование самого плана оценки. Придумывать результаты экспериментов нельзя, правило из контекста диплома.</p>
+  </div>
+
+  <h2 id="t10">10. CI: GitHub Actions с PostgreSQL и Redis</h2>
+  <p>CI запускает линтер и тесты на каждый PR на чистой машине. Если тесты упали, PR мержить нельзя (E4). Тесты используют настоящие PostgreSQL (exclusion constraint, <code>btree_gist</code>) и Redis, поэтому поднимаем их как <b>services</b> рядом с job'ом.</p>
+<pre data-lang="text" data-label=".github/workflows/backend.yml">
+name: backend
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/backend          # все run-команды — из папки бэкенда
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: app
+        ports: ["5432:5432"]
+        options: &gt;-
+          --health-cmd "pg_isready -U app"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+        options: &gt;-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
+    env:                                       # имена — как в твоём .env.example
+      SECRET_KEY: ci-not-a-secret
+      DEBUG: "False"
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: app
+      REDIS_URL: redis://localhost:6379
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: src/backend/requirements*.txt
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: pytest --cov --cov-report=xml --cov-report=term-missing --cov-fail-under=70
+      - uses: actions/upload-artifact@v4
+        if: always()                           # отчёт нужен и когда тесты упали
+        with:
+          name: coverage-xml
+          path: src/backend/coverage.xml
+</pre>
+  <p>Построчно о главном:</p>
+  <ul>
+    <li><code>on</code> — запуск на каждый PR и на каждый push в <code>main</code>.</li>
+    <li><code>services</code> — контейнеры рядом с job'ом. Порты проброшены на <code>localhost</code> раннера, поэтому хост БД — <code>localhost</code>, а не <code>db</code>, как в compose. <code>--health-cmd</code> заставляет job ждать, пока PostgreSQL примет подключения.</li>
+    <li>Расширение <code>btree_gist</code> в образе postgres есть, а создаёт его твоя миграция с <code>BtreeGistExtension()</code> из BE 10. Пользователю <code>app</code> в CI хватает прав, потому что он владелец базы.</li>
+    <li><code>--cov-fail-under=70</code> — job падает, если покрытие меньше 70 % (NFR-M1). <code>coverage.xml</code> сохраняется как артефакт: его можно скачать со страницы запуска и приложить к диплому.</li>
+    <li><code>working-directory</code> действует только на <code>run</code>, но не на <code>uses</code>. Поэтому в <code>upload-artifact</code> путь указан от корня репозитория.</li>
+  </ul>
+  <p>Последний шаг делается не в YAML: <b>Settings → Branches → правило для main → Require status checks to pass</b> и выбрать job <code>test</code>. Тогда GitHub не даст смержить красный PR. Скриншот этой настройки и зелёной галочки в PR — доказательство для E4.</p>
+
+  <h3>YAML за пять минут</h3>
+  <p>Workflow GitHub Actions — файл YAML. В нём всего три конструкции, и смысл задают <b>отступы</b> (только пробелы, табы запрещены):</p>
+<pre data-lang="text" data-label="YAML: три конструкции">
+name: backend            # словарь: ключ: значение
+on:
+  pull_request:          # вложенный словарь — отступ 2 пробела
+  push:
+    branches: [main]     # список в одну строку
+
+steps:                   # список в столбик: каждый элемент начинается с «- »
+  - uses: actions/checkout@v4
+  - run: pytest          # элемент списка может быть словарём
+    working-directory: src/backend   # и это тот же элемент: отступ как у run
+
+options: &gt;-             # многострочная строка: склеится в одну через пробелы
+  --health-cmd "pg_isready -U app"
+  --health-interval 5s
+DEBUG: "False"           # кавычки: без них False станет логическим значением, а не строкой
+</pre>
+  <p>Теперь workflow выше читается по строкам:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Строка</th><th>Что значит</th></tr>
+    <tr><td><code>name: backend</code></td><td>имя workflow на вкладке Actions</td></tr>
+    <tr><td><code>on:</code></td><td>события-триггеры: каждый PR и каждый push в <code>main</code></td></tr>
+    <tr><td><code>jobs: test:</code></td><td>одна работа с именем <code>test</code>; это имя потом выбираешь в правиле защиты ветки</td></tr>
+    <tr><td><code>runs-on: ubuntu-latest</code></td><td>чистая виртуальная машина Linux, создаётся на каждый запуск и удаляется после</td></tr>
+    <tr><td><code>defaults: run: working-directory</code></td><td>из какой папки выполняются <code>run</code>-команды</td></tr>
+    <tr><td><code>services:</code></td><td>контейнеры PostgreSQL и Redis рядом с машиной; <code>ports</code> пробрасывает их на её <code>localhost</code></td></tr>
+    <tr><td><code>options: &gt;- --health-cmd ...</code></td><td>флаги <code>docker run</code>: job ждёт, пока сервис ответит на проверку здоровья</td></tr>
+    <tr><td><code>env:</code></td><td>переменные окружения для всех шагов — то, что локально лежит в <code>.env</code></td></tr>
+    <tr><td><code>- uses: actions/checkout@v4</code></td><td>готовое действие: скачать код репозитория на машину. <code>@v4</code> — версия действия</td></tr>
+    <tr><td><code>- uses: actions/setup-python@v5</code> + <code>with:</code></td><td>поставить Python 3.12; <code>with</code> — параметры действия; <code>cache: pip</code> кэширует пакеты между запусками</td></tr>
+    <tr><td><code>- run: ...</code></td><td>обычная команда терминала; упала (код выхода не 0) — job красный, следующие шаги не выполняются</td></tr>
+    <tr><td><code>if: always()</code></td><td>выполнить этот шаг даже после упавшего: отчёт о покрытии нужен как раз тогда</td></tr>
+  </table></div>
+  <div id="viz-ci"></div>
+  <h3>CI красный: где смотреть</h3>
+  <ol>
+    <li>В PR внизу у проверки <code>test</code> нажми <b>Details</b>. Откроется запуск: слева job, справа его шаги.</li>
+    <li>Красный крестик у шага — разверни его. Ошибка почти всегда в последних 20 строках, Traceback читай снизу вверх.</li>
+    <li>Из терминала то же самое: <code>gh run list</code> — последние запуски, <code>gh run view --log-failed</code> — лог только упавших шагов.</li>
+    <li>Повтори команду шага у себя: <code>ruff check .</code>, <code>pytest</code>. Если локально зелёно, а в CI красно, ищи разницу в окружении (подсказка к упражнению 10).</li>
+  </ol>
+
+  <h2 id="t11">11. Sentry и логирование</h2>
+  <p>В проде ты не видишь консоль. Ошибку, которая случилась у пациента ночью, нужно получить со стеком и контекстом. Это делает Sentry (NFR-R1).</p>
+<pre data-lang="sh">
+pip install "sentry-sdk[django]==2.*"
+</pre>
+<pre data-label="config/settings.py">
+import sentry_sdk
+
+SENTRY_DSN = env("SENTRY_DSN", default="")         # пусто — Sentry выключен (локально и в CI)
+if SENTRY_DSN:
+    sentry_sdk.init(
+        dsn=SENTRY_DSN,
+        environment=env("SENTRY_ENVIRONMENT", default="dev"),
+        send_default_pii=False,                     # без IP, cookie и данных пользователя
+        max_request_body_size="never",              # тела запросов не отправлять: там ИИН и телефоны
+        traces_sample_rate=0.1,                     # 10 % запросов — с замером времени
+        before_send=scrub_event,                    # последняя проверка перед отправкой
+    )
+</pre>
+<pre data-label="config/sentry_scrub.py (скелет)">
+IIN_RE = re.compile(r"\b\d{12}\b")      # ИИН — 12 цифр
+
+def scrub_event(event, hint):
+    """Маскирует ИИН в тексте сообщения и исключения. Вернуть None — не отправлять событие вовсе."""
+    # TODO: пройти по event["message"] и event["exception"]["values"][i]["value"], заменить ИИН на ****
+    return event
+</pre>
+  <ul>
+    <li>Интеграции Django и Celery включаются сами, если пакеты установлены. Ошибки worker'а после всех повторов из BE 13 тоже попадут в Sentry.</li>
+    <li>DSN — секрет: только в <code>.env</code>, в <code>.env.example</code> — пустое значение.</li>
+    <li>Медицинские данные и закон РК о персональных данных (NFR-S4) — причина, по которой <code>send_default_pii=False</code> и <code>max_request_body_size="never"</code> не обсуждаются. Если какие-то параметры в твоей версии sentry-sdk называются иначе, сверь их с документацией sentry-sdk 2.x, но смысл должен остаться тем же.</li>
+  </ul>
+<pre data-label="config/settings.py: LOGGING">
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,                 # не глушить логгеры Django и Celery
+    "formatters": {
+        "plain": {"format": "{asctime} {levelname} {name}: {message}", "style": "{"},
+    },
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "formatter": "plain"},   # в Docker логи — это stdout
+    },
+    "root": {"handlers": ["console"], "level": env("LOG_LEVEL", default="INFO")},
+    "loggers": {
+        "django.db.backends": {"level": env("SQL_LOG_LEVEL", default="WARNING"),
+                               "handlers": ["console"], "propagate": False},
+    },
+}
+</pre>
+  <div class="table-wrap"><table>
+    <tr><th>Уровень</th><th>Когда</th><th>Пример</th></tr>
+    <tr><td><code>DEBUG</code></td><td>подробности для отладки, в проде выключен</td><td>«слотов-кандидатов: 312»</td></tr>
+    <tr><td><code>INFO</code></td><td>нормальные бизнес-события</td><td>«запись 8f2c… создана», «направлений истекло: 3»</td></tr>
+    <tr><td><code>WARNING</code></td><td>странно, но работаем</td><td>«удержание слота не найдено, запись отклонена 409»</td></tr>
+    <tr><td><code>ERROR</code></td><td>операция не удалась</td><td>«письмо не отправлено после 5 повторов»</td></tr>
+  </table></div>
+  <p>В коде: <code>log = logging.getLogger(__name__)</code> в начале модуля и <code>log.info("запись %s создана", appointment.id)</code>. Через <code>%s</code>, а не f-строкой: строка соберётся, только если уровень включён. И снова: id, а не ФИО и ИИН.</p>
+
+  <h2 id="t12">12. Ежедневный бэкап БД</h2>
+  <p>NFR-R1 требует ежедневную резервную копию. Минимальный рабочий вариант для диплома:</p>
+<pre data-lang="sh">
+# копия в «custom»-формате (сжатый, восстанавливается выборочно)
+docker compose exec -T db pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB" &gt; backups/db_$(date +%F).dump
+
+# проверка, что копия восстанавливается: в отдельную пустую базу
+docker compose exec -T db createdb -U "$POSTGRES_USER" restore_check
+docker compose exec -T db pg_restore -U "$POSTGRES_USER" -d restore_check &lt; backups/db_2026-12-01.dump
+</pre>
+  <ul>
+    <li>По расписанию: на сервере — <code>cron</code> (<code>0 3 * * *</code>), на Windows — Планировщик заданий, или отдельный сервис в compose на образе <code>postgres:17</code> с циклом «сделать дамп, удалить старше 7 дней, уснуть на сутки».</li>
+    <li>Папка <code>backups/</code> — в <code>.gitignore</code>: в дампе персональные данные пациентов.</li>
+    <li>Бэкап, который ни разу не восстанавливали, — не бэкап. Проверку восстановления сделай хотя бы раз и опиши в дипломе.</li>
+  </ul>
+
+  <h2 id="t13">13. Частые ошибки: текст → что значит → как исправить</h2>
+  <div class="table-wrap"><table class="err-table">
+    <tr><th>Что видишь</th><th>Что это значит</th><th>Что сделать</th></tr>
+    <tr><td><code>Failed: Expected to perform 2 queries but 32 were done (add -v option to show queries)</code></td><td>тест на число запросов поймал N+1 или лишний запрос</td><td><code>pytest -v</code> покажет все запросы; найди повторяющийся (раздел 3), лечи по разделу 4</td></tr>
+    <tr><td>индекс создан, а в плане всё равно <code>Seq Scan</code></td><td>таблица маленькая или статистика устарела; либо условие не подходит к порядку полей индекса</td><td>больше данных (сид), <code>ANALYZE</code>, сверь порядок полей с правилом «равенства, потом диапазон»</td></tr>
+    <tr><td><code>redis.exceptions.ConnectionError: Error 10061 connecting to localhost:6379.</code> на <code>cache.get</code></td><td>кэш смотрит в Redis, а он не запущен</td><td><code>docker compose up -d redis</code>; в тестах — LocMemCache (раздел 6)</td></tr>
+    <tr><td>тест кэша проходит один, а в общем прогоне падает</td><td>кэш не очищается между тестами</td><td>фикстура с <code>cache.clear()</code> (раздел 6)</td></tr>
+    <tr><td>в Locust все запросы 401</td><td>логин в <code>on_start</code> не удался, токен не поставлен</td><td>проверяй ответ логина (раздел 8, «Логин молча не удался»)</td></tr>
+    <tr><td>в Locust на вкладке Failures <code>ConnectionRefusedError(10061, ...)</code></td><td>неверный <code>--host</code> или backend лежит</td><td>открой <code>--host</code> в браузере; <code>docker compose ps</code></td></tr>
+    <tr><td>в Locust ошибки <code>409 Client Error: Conflict</code></td><td>ожидаемый ответ «слот занят» Locust считает ошибкой</td><td><code>catch_response=True</code> и <code>resp.success()</code> для 409</td></tr>
+    <tr><td>в CI <code>OperationalError: connection to server at "localhost" ..., port 5432 failed: Connection refused</code></td><td>сервис postgres не готов или настройки берут хост <code>db</code></td><td>healthcheck в <code>options</code>, <code>POSTGRES_HOST: localhost</code> в <code>env</code></td></tr>
+    <tr><td><code>FAIL Required test coverage of 70% not reached. Total coverage: 63.20%</code></td><td>сработал <code>--cov-fail-under=70</code></td><td><code>--cov-report=term-missing</code> покажет непокрытые строки; допиши тесты на них</td></tr>
+    <tr><td><code>Would reformat: appointments/services/slots.py</code></td><td><code>ruff format --check</code> нашёл неотформатированный файл</td><td><code>ruff format .</code> локально и коммит</td></tr>
+    <tr><td><code>Invalid workflow file</code>, <code>You have an error in your yaml syntax on line 12</code></td><td>отступ или таб в YAML</td><td>сверь отступы с примером (раздел 10); только пробелы</td></tr>
+    <tr><td>в CI <code>ModuleNotFoundError: No module named 'silk'</code></td><td>silk подключён в <code>INSTALLED_APPS</code> всегда, а установлен только в dev</td><td>подключай под флагом <code>PROFILE</code> (раздел 2)</td></tr>
+  </table></div>
+</section>
+
+<!-- ============================ ПРАКТИКА ============================ -->
+<section data-tab="practice" data-title="Практика">
+  <h2>Упражнения</h2>
+  <p>Перед началом заполни базу: 100 врачей, 200 пациентов, записи на 14 дней (сид-команда из прошлых уроков; если её нет — напиши <code>python manage.py seed --doctors 100 --patients 200 --seed 42</code>, она нужна для всех экспериментов). Цифры «до» записывай в заметки: они понадобятся в главе диплома.</p>
+
+  <h3>Перед заданиями</h3>
+  <div class="table-wrap"><table class="before-tasks">
+    <tr><th>Задания</th><th>Перечитай</th><th>Главное</th></tr>
+    <tr><td>1–3. Найти</td><td><a href="#theory:t1">1</a>, <a href="#theory:t2">2</a>, <a href="#theory:t3">3</a></td><td>сначала измерить; список SQL одного запроса; тест «5 и 50 объектов → одно число запросов»</td></tr>
+    <tr><td>4. N+1</td><td><a href="#theory:t4">4</a>, BE 5</td><td><code>select_related</code> для FK, <code>prefetch_related</code> для обратных связей, <code>annotate</code> вместо <code>.count()</code></td></tr>
+    <tr><td>5. EXPLAIN</td><td><a href="#theory:t5">5</a></td><td>читать план снизу вверх; <code>Seq Scan</code> + большой <code>Rows Removed by Filter</code> → индекс</td></tr>
+    <tr><td>6. Кэш</td><td><a href="#theory:t6">6</a></td><td><code>get</code> → промах → <code>set</code>; <code>delete</code> после коммита; LocMemCache в тестах</td></tr>
+    <tr><td>7. Пагинация</td><td><a href="#theory:t7">7</a></td><td><code>max_page_size</code>, курсор для журнала</td></tr>
+    <tr><td>8–9. Locust, E2</td><td><a href="#theory:t8">8</a>, <a href="#theory:t9">9</a></td><td>структура locustfile; перцентили, а не среднее; «колено» RPS; барьер для одновременного старта</td></tr>
+    <tr><td>10. CI</td><td><a href="#theory:t10">10</a>, <a href="#theory:t13">13</a></td><td>YAML по строкам; services + healthcheck; где смотреть красный запуск</td></tr>
+    <tr><td>11–12. Sentry, бэкап</td><td><a href="#theory:t11">11</a>, <a href="#theory:t12">12</a></td><td>никаких персональных данных наружу; бэкап проверен восстановлением</td></tr>
+  </table></div>
+
+  <h3>Найти</h3>
+  <div class="tasks">
+    <div class="task" data-id="be15-silk">
+      <span class="task-title">1. Профиль API в silk</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Подключи silk под флагом <code>PROFILE</code>, пройди в Swagger основные эндпоинты (каталог, слоты, мои записи, расписание врача). Проверка: на <code>/silk/</code> отсортируй по числу запросов и выпиши три эндпоинта с наибольшим числом SQL-запросов и временем.</p>
+      <div><a class="theory-link" href="#theory:t1">Теория: раздел 1</a><a class="theory-link" href="#theory:t2">Теория: раздел 2</a></div>
+      <details class="hint"><summary>Подсказка</summary><div>Страница <code>/silk/</code> пустая — запросы шли до того, как ты включил <code>PROFILE=1</code>, или забыта миграция silk. Сортировка: в списке Requests есть колонки с числом запросов и временем, нажми на заголовок.</div></details>
+    </div>
+    <div class="task" data-id="be15-sql-log">
+      <span class="task-title">2. Все SQL одного запроса</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Включи <code>SQL_LOG_LEVEL=DEBUG</code>, выполни <code>curl</code> к самому «тяжёлому» эндпоинту из упражнения 1. Проверка: в логе видно, какой запрос повторяется много раз и с какими параметрами меняется. Это и есть кандидат на N+1.</p>
+      <div><a class="theory-link" href="#theory:t3">Теория: раздел 3</a><a class="theory-link" href="#theory:t11">Теория: раздел 11</a></div>
+      <details class="hint"><summary>Подсказка</summary><div>Логгер <code>django.db.backends</code> пишет только при <code>DEBUG = True</code>. Запросов сотни и глаза разбегаются — скопируй их в список и прогони через функцию <code>shape</code> из раздела 3: повторы всплывут сами.</div></details>
+    </div>
+    <div class="task" data-id="be15-assert-queries">
+      <span class="task-title">3. Тест на число запросов</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Для <code>GET /appointments</code> (пациент и врач), <code>GET /doctors</code> и <code>GET /referrals</code> напиши тесты «число запросов не зависит от числа объектов» (5 и 50 объектов → одно и то же число). Проверка: хотя бы один тест <b>сейчас красный</b>, иначе N+1 нет или тест плохой.</p>
+      <div><a class="theory-link" href="#theory:t3">Теория: раздел 3</a><a class="theory-link" href="08-testirovanie.html#theory:t8">BE 8: parametrize</a></div>
+      <details class="hint"><summary>Подсказка</summary><div>Один тест на два размера — <code>parametrize</code> по <code>n</code> из BE 8. Но сравнить между собой два запуска параметризованного теста нельзя. Проще внутри одного теста: создать 5 объектов, посчитать запросы через <code>CaptureQueriesContext</code>, досоздать до 50, посчитать снова, сравнить два числа.</div></details>
+    </div>
+    <div class="task" data-id="be15-nplus1">
+      <span class="task-title">4. Убрать N+1</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Почини красные тесты из упражнения 3 через <code>select_related</code>, <code>prefetch_related</code>, <code>annotate</code>. Проверка: тесты зелёные, а в silk число запросов и время до и после записаны в таблицу (эндпоинт, запросов до/после, мс до/после).</p>
+      <div><a class="theory-link" href="#theory:t3">Теория: раздел 3</a><a class="theory-link" href="#theory:t4">Теория: раздел 4</a><a class="theory-link" href="05-orm-migracii-admin.html#theory:t9">BE 5: N+1</a></div>
+      <details class="hint"><summary>Подсказка</summary><div>Посмотри на сериализатор записи: какие поля в нём лежат через связь (<code>doctor.clinic.name</code>, <code>patient.full_name</code>, <code>referral.status</code>)? Каждая точка через FK — кандидат в <code>select_related</code> во view.</div></details>
+    </div>
+    <div class="task" data-id="be15-explain">
+      <span class="task-title">5. EXPLAIN поиска слотов и индекс</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Возьми запросы из функции подбора слотов BE 9 (записи врачей за 14 дней, шаблоны, исключения) и выведи <code>.explain(analyze=True)</code> на сид-данных. Найди <code>Seq Scan</code> с большим <code>Rows Removed by Filter</code>, добавь составной индекс миграцией. Проверка: в плане <code>Index Scan</code> или <code>Bitmap Index Scan</code>, а <code>Execution Time</code> уменьшился. Оба плана сохрани в <code>docs/results/explain/</code>.</p>
+      <div><a class="theory-link" href="#theory:t5">Теория: раздел 5</a></div>
+      <details class="hint"><summary>Подсказка</summary><div>Если индекс есть, а планировщик его не берёт, сначала выполни <code>ANALYZE</code> (обновить статистику) и проверь, что строк в таблице достаточно. На 100 строках полный перебор действительно быстрее индекса.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Как получить запрос: возьми QuerySet из функции подбора и сделай <code>print(qs.explain(analyze=True))</code> в shell. Читай план по пяти вопросам из раздела 5: самый дорогой узел, способ чтения таблицы, <code>Rows Removed by Filter</code>, оценка против факта, <code>loops</code>.</div></details>
+    </div>
+  </div>
+
+  <h3>Ускорить</h3>
+  <div class="tasks">
+    <div class="task" data-id="be15-cache">
+      <span class="task-title">6. Кэш слотов врача с инвалидацией</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Закэшируй свободные слоты врача на день (ключ с id врача и датой, TTL 60 с) и сбрасывай ключ в <code>on_commit</code> при создании, отмене и переносе записи. Проверка: тест «прочитал → записался → прочитал снова — слота нет» и тест «два чтения подряд — второе без SQL-запросов слотов» (<code>django_assert_num_queries</code>).</p>
+      <div><a class="theory-link" href="#theory:t6">Теория: раздел 6</a><a class="theory-link" href="13-celery-redis.html#theory:t10">BE 13: on_commit в тестах</a></div>
+      <details class="hint"><summary>Подсказка</summary><div>Перенос меняет <b>два</b> дня: старый и новый. А если перенос к другому врачу — то и два врача. Значит, сброс — список ключей, <code>cache.delete_many(keys)</code>.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Для тестов подмени кэш на LocMemCache и очищай его (раздел 6, «Кэш в тестах»). Тест «второе чтение без SQL»: первое чтение вне <code>django_assert_num_queries</code>, второе — внутри с нулём.</div></details>
+    </div>
+    <div class="task" data-id="be15-pagination">
+      <span class="task-title">7. Пагинация и предел страницы</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Проверь, что все списочные эндпоинты пагинированы и у них есть <code>max_page_size</code>. Для журнала аудита сделай <code>CursorPagination</code>. Проверка: <code>?page_size=100000</code> возвращает не больше максимума, ответ журнала содержит <code>next</code> с курсором.</p>
+      <div><a class="theory-link" href="#theory:t7">Теория: раздел 7</a><a class="theory-link" href="06-drf-api.html#theory:t8">BE 6: пагинация</a></div>
+      <details class="hint"><summary>Подсказка</summary><div><code>max_page_size</code> работает только вместе с <code>page_size_query_param</code>: без параметра клиент вообще не может менять размер страницы. Курсорной пагинации нужно поле сортировки с индексом (раздел 7).</div></details>
+    </div>
+  </div>
+
+  <h3>Доказать и закрепить</h3>
+  <div class="tasks">
+    <div class="task" data-id="be15-locust">
+      <span class="task-title">8. Первый прогон Locust</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Напиши <code>tests/load/locustfile.py</code> с пациентом (логин в <code>on_start</code>, поиск 5, мои записи 3, запись/отмена 2) и запусти 20 пользователей на 2 минуты с веб-интерфейсом. Проверка: на вкладке Statistics нет ошибок, кроме ожидаемых 409, а на Charts видны графики RPS и времени ответа.</p>
+      <div><a class="theory-link" href="#theory:t8">Теория: раздел 8</a><a class="theory-link" href="#theory:t9">Теория: раздел 9</a></div>
+      <details class="hint"><summary>Подсказка</summary><div>Где взять 200 разных логинов? Сид-команда может создавать пациентов с предсказуемыми телефонами и одним тестовым паролем, а locustfile выбирает случайного. Пароль — только тестовый, из сид-файла.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Сначала 1 пользователь и 30 секунд: убедись, что на вкладке Failures пусто. Все 401 — логин в <code>on_start</code> не сработал (раздел 8, «Логин молча не удался»). Все 409 — ожидаемые конфликты надо пометить через <code>catch_response</code>.</div></details>
+    </div>
+    <div class="task" data-id="be15-e2">
+      <span class="task-title">9. Эксперимент E2</span>
+      <span class="task-meta"><span class="lvl hard">Hard</span></span>
+      <p>Допиши <code>tests/load/e2_double_booking.py</code> и проведи 10 прогонов с полной защитой. Проверка: в каждом прогоне ровно одна запись на слот (по SQL-запросу к БД, а не по кодам ответов), коды ответов сложены в таблицу <code>docs/results/e2.md</code>.</p>
+      <div><a class="theory-link" href="#theory:t9">Теория: раздел 9</a><a class="theory-link" href="10-zapis-bez-dvoynoy-broni.html#theory:t11">BE 10: тест E2</a></div>
+      <details class="hint"><summary>Подсказка</summary><div>Перед каждым прогоном слот должен быть снова свободен: удали созданную запись или бери новый слот. Иначе со второго прогона все 100 получат 409, и тест ничего не покажет.</div></details>
+    </div>
+    <div class="task" data-id="be15-ci">
+      <span class="task-title">10. GitHub Actions</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Добавь <code>.github/workflows/backend.yml</code> и включи правило для <code>main</code> «Require status checks». Проверка: в PR зелёная галочка <code>test</code>, в запуске есть артефакт <code>coverage-xml</code>. Сломай один тест в ветке — кнопка Merge должна стать недоступной.</p>
+      <div><a class="theory-link" href="#theory:t10">Теория: раздел 10</a><a class="theory-link" href="#theory:t13">Теория: раздел 13</a></div>
+      <details class="hint"><summary>Подсказка</summary><div>Тесты падают в CI, а локально проходят? Почти всегда это переменная окружения (хост БД <code>localhost</code>, а не <code>db</code>), отсутствующий пакет в <code>requirements</code> или тест, который зависит от порядка запуска или от текущего времени.</div></details>
+    </div>
+    <div class="task" data-id="be15-sentry">
+      <span class="task-title">11. Sentry без персональных данных</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Заведи бесплатный проект в Sentry, DSN положи в <code>.env</code>. Сделай временный эндпоинт, который бросает исключение с ИИН в тексте (<code>raise ValueError("iin 990101300123")</code>), вызови его. Проверка: событие пришло в Sentry, в нём нет тела запроса и IP, а ИИН замаскирован твоим <code>scrub_event</code>. Временный эндпоинт удали.</p>
+      <div><a class="theory-link" href="#theory:t11">Теория: раздел 11</a></div>
+      <details class="hint"><summary>Подсказка</summary><div><code>scrub_event</code> получает словарь события. Сначала в нём просто напечатай <code>event.keys()</code> и найди, где лежит текст исключения. Регулярка для ИИН уже есть в скелете, замена — <code>IIN_RE.sub("****", text)</code>.</div></details>
+    </div>
+    <div class="task" data-id="be15-backup">
+      <span class="task-title">12. Бэкап и восстановление</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Сделай дамп командой из раздела 12, восстанови его в базу <code>restore_check</code>. Проверка: <code>SELECT count(*) FROM appointments_appointment</code> в обеих базах совпадает. Запиши в <code>docs/</code> (или в README раздела развёртывания), как бэкап запускается по расписанию.</p>
+      <div><a class="theory-link" href="#theory:t12">Теория: раздел 12</a></div>
+      <details class="hint"><summary>Подсказка</summary><div><code>pg_restore</code> пишет ошибки, но не останавливается: прочитай вывод целиком. Если база <code>restore_check</code> уже есть, сначала удали её (<code>dropdb</code>) или создай с другим именем.</div></details>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ ПРОЕКТ ============================ -->
+<section data-tab="project" data-title="Проект">
+  <h2>DIP-N: производительность, эксперименты, CI и надёжность</h2>
+  <div class="mission">
+    <div class="mission-head">Задача DIP-N <span class="pill">≈ 14–16 ч</span> <span class="pill">4 PR</span> <span class="pill">NFR-P1 · NFR-P2 · NFR-D1 · NFR-M1 · NFR-R1</span></div>
+    <div class="mission-body">
+      <p>Объём большой, поэтому заведи в YouTrack четыре задачи и делай их по порядку отдельными PR. Каждый PR проверяется CI из первого.</p>
+
+      <div class="table-wrap"><table>
+        <tr><th>PR</th><th>Ветка</th><th>Что внутри</th></tr>
+        <tr><td>1</td><td><code>DIP-N-ci</code></td><td><code>.github/workflows/backend.yml</code>, <code>requirements-dev.txt</code>, правило защиты <code>main</code></td></tr>
+        <tr><td>2</td><td><code>DIP-N-perf-cache</code></td><td>тесты на число запросов, исправление N+1, миграция с индексами, кэш слотов с инвалидацией, пагинация</td></tr>
+        <tr><td>3</td><td><code>DIP-N-load-tests</code></td><td><code>tests/load/locustfile.py</code>, <code>e2_double_booking.py</code>, <code>plot_e3.py</code>, отчёты в <code>docs/results/</code></td></tr>
+        <tr><td>4</td><td><code>DIP-N-sentry-logging</code></td><td>Sentry с <code>scrub_event</code>, <code>LOGGING</code>, бэкап по расписанию и инструкция восстановления</td></tr>
+      </table></div>
+
+      <h3>Файлы</h3>
+      <div class="tl"><a class="theory-link" href="#theory:t6">Теория: раздел 6</a><a class="theory-link" href="#theory:t8">Теория: раздел 8</a><a class="theory-link" href="#theory:t10">Теория: раздел 10</a><a class="theory-link" href="#theory:t11">Теория: раздел 11</a></div>
+<pre data-lang="text">
+.github/workflows/backend.yml
+src/backend/requirements-dev.txt          # pytest-*, ruff, locust, django-silk
+src/backend/config/settings.py            # CACHES, LOGGING, Sentry, silk под флагом PROFILE
+src/backend/config/sentry_scrub.py        # scrub_event
+src/backend/appointments/migrations/00XX_perf_indexes.py
+src/backend/appointments/services/slots.py # кэш слотов + инвалидация в on_commit
+src/backend/tests/test_query_counts.py
+src/backend/tests/test_slots_cache.py
+tests/load/locustfile.py                  # E3: SlotSearchUser (NFR-P1) и MixedUser (NFR-P2)
+tests/load/e2_double_booking.py           # E2
+tests/load/plot_e3.py
+docs/results/e2.md, docs/results/e3.md, docs/results/e3_percentiles.png, docs/results/explain/
+.gitignore                                # tests/load/results/*.csv по желанию, backups/
+</pre>
+
+      <h3>Тесты-критерии</h3>
+      <div class="tl"><a class="theory-link" href="#theory:t3">Теория: раздел 3</a><a class="theory-link" href="#theory:t6">Теория: раздел 6</a></div>
+<pre data-label="tests/test_query_counts.py, test_slots_cache.py (скелет)">
+@pytest.mark.parametrize("n", [5, 50])
+def test_doctor_schedule_constant_queries(n, ...): ...     # одно и то же число для 5 и 50
+
+def test_nearest_slots_query_budget(..., django_assert_max_num_queries): ...   # ≤ K запросов на 100 врачей
+
+def test_slots_cached_second_read_no_sql(...): ...
+def test_booking_invalidates_day_cache(...): ...
+def test_cancel_invalidates_day_cache(...): ...
+def test_reschedule_invalidates_both_days(...): ...
+def test_cache_does_not_break_double_booking_protection(...): ...   # кэш «свободно» → 409, а не вторая запись
+</pre>
+
+      <h3>Критерии приёмки</h3>
+      <div class="tl"><a class="theory-link" href="#theory:t5">Теория: раздел 5</a><a class="theory-link" href="#theory:t9">Теория: раздел 9</a><a class="theory-link" href="#theory:t10">Теория: раздел 10</a><a class="theory-link" href="#theory:t11">Теория: раздел 11</a></div>
+      <ul class="accept">
+        <li><b>NFR-M1 / E4</b>: workflow запускает <code>ruff check</code>, <code>ruff format --check</code> и <code>pytest</code> с PostgreSQL 17 и Redis 7 на каждый PR; при покрытии ниже 70 % job падает; <code>coverage.xml</code> сохраняется артефактом; <code>main</code> защищена правилом «status checks must pass».</li>
+        <li>Для всех списочных эндпоинтов есть тесты, что число SQL-запросов не зависит от размера списка.</li>
+        <li>Индексы добавлены миграцией, и каждый подтверждён планом <code>EXPLAIN ANALYZE</code> до и после в <code>docs/results/explain/</code>.</li>
+        <li>Кэш слотов: TTL, ключ с версией, инвалидация после коммита при записи, отмене и переносе; кэш не участвует в проверке при бронировании.</li>
+        <li><b>NFR-P1</b>: в <code>docs/results/e3.md</code> есть p50/p95/p99 поиска слота при 100 врачах и 1–50 пользователях. Цель — p95 ≤ 1 с; если не достигнута, это записано честно, с результатом после оптимизации.</li>
+        <li><b>NFR-P2</b>: смешанная нагрузка до 200 пользователей, 10 минут, не меньше 5 прогонов, p95 и доля ошибок в таблице и на графике <code>e3_percentiles.png</code>, условия эксперимента указаны.</li>
+        <li><b>NFR-D1 / E2</b>: 10 прогонов по 100 одновременных попыток — ровно одна запись в каждом прогоне при полной защите; абляция по таблице из <code>docs/09</code>, раздел 9.4.</li>
+        <li><b>NFR-R1</b>: Sentry включается переменной <code>SENTRY_DSN</code>, <code>send_default_pii=False</code>, тела запросов не отправляются, ИИН маскируется; ежедневный бэкап описан и восстановление проверено.</li>
+        <li>Никаких DSN, паролей и дампов в репозитории.</li>
+      </ul>
+
+      <h3>Команды проверки</h3>
+      <div class="tl"><a class="theory-link" href="#theory:t8">Теория: раздел 8</a><a class="theory-link" href="#theory:t10">Теория: раздел 10</a><a class="theory-link" href="#theory:t13">Теория: раздел 13</a></div>
+<pre data-lang="sh">
+docker compose exec backend pytest tests/test_query_counts.py tests/test_slots_cache.py -v
+docker compose exec backend pytest --cov --cov-fail-under=70
+locust -f tests/load/locustfile.py --host http://localhost:8000 --headless -u 200 -r 10 -t 10m \
+  --csv tests/load/results/e3_mixed --html tests/load/results/e3_mixed.html
+python tests/load/e2_double_booking.py
+python tests/load/plot_e3.py
+gh pr checks                       # статус CI для текущего PR
+</pre>
+      <details class="hint"><summary>С чего начать</summary><div>CI первым: всё остальное будет проверяться им. Потом зафиксируй цифры «до»: один прогон Locust и silk на текущем коде. Без них в главе не с чем будет сравнивать. Дальше оптимизация по одной вещи за раз, после каждой — тот же замер.</div></details>
+      <div class="task" data-id="project" style="margin-top:14px">
+        <span class="task-title">Проект сделан, ревью пройдено, замечания исправлены</span>
+        <p>Все четыре PR смержены, в <code>docs/results/</code> лежат таблицы и графики E2 и E3 с условиями эксперимента.</p>
+      </div>
+      <p data-review="Оптимизация, кэш слотов, нагрузочные тесты и CI (appointments/services/slots.py, tests/test_query_counts.py, tests/load/locustfile.py, tests/load/e2_double_booking.py, .github/workflows/backend.yml)"></p>
+    </div>
+  </div>
+
+  <div class="callout diploma"><span class="ct">Что дальше</span>
+    <p>В BE 16 ты сделаешь одну-две функции v2. Для каждой понадобится свой эксперимент (E6 для маршрута, E7 для модели неявки), и оформлять его ты будешь так же, как E2 и E3 здесь: условия, повторы, таблица, график, честные цифры. CI из этого урока будет проверять и код v2.</p>
+  </div>
+</section>
+
+</main>
+
+<script src="../assets/registry.js"></script>
+<script src="../assets/lab.js"></script>
+<script>
+Lab.init({ id: 'back-15' });
+
+/* ---- теория, раздел 10: как проходит запуск CI ---- */
+(function () {
+  const nodes = [['push', 'git push', 'ветка DIP-N'], ['gh', 'GitHub', 'событие pull_request'], ['vm', 'Runner', 'ubuntu-latest'],
+    ['svc', 'services', 'postgres, redis'], ['steps', 'steps', 'checkout → … → pytest'], ['pr', 'PR', 'кнопка Merge']];
+  const steps = [
+    { on: ['push'], ok: [], log: '$ git push origin DIP-N-perf-cache', note: 'Ты отправил ветку и открыл PR. Больше ничего делать не нужно: дальше всё по файлу <code>.github/workflows/backend.yml</code>.' },
+    { on: ['gh'], ok: ['push'], log: 'on: pull_request → workflow "backend" подходит', note: 'GitHub смотрит в <code>on:</code> каждого workflow. Событие <code>pull_request</code> подходит — запуск поставлен в очередь.' },
+    { on: ['vm'], ok: ['push', 'gh'], log: 'runs-on: ubuntu-latest → новая чистая машина', note: 'Под job <code>test</code> создаётся чистая виртуальная машина. На ней нет ни твоего кода, ни пакетов, ни <code>.env</code>: всё, что нужно, должно быть описано в YAML.' },
+    { on: ['svc'], ok: ['push', 'gh', 'vm'], log: 'docker run postgres:17 ... --health-cmd "pg_isready -U app"\nwaiting for health ... healthy', note: 'Поднимаются <code>services</code>. Job ждёт, пока <code>--health-cmd</code> не скажет «здоров». Без healthcheck тесты начались бы раньше, чем PostgreSQL принимает подключения.' },
+    { on: ['steps'], ok: ['push', 'gh', 'vm', 'svc'], log: '✓ actions/checkout@v4\n✓ actions/setup-python@v5\n✓ pip install -r requirements.txt -r requirements-dev.txt\n✓ ruff check .\n✓ ruff format --check .\n… pytest --cov ...', note: 'Шаги идут по порядку. Каждый <code>run</code> — команда терминала; если её код выхода не 0, шаг красный и следующие не запускаются (кроме шагов с <code>if: always()</code>).' },
+    { on: ['steps'], bad: ['steps'], ok: ['push', 'gh', 'vm', 'svc'], log: '✗ pytest --cov ... --cov-fail-under=70\nFAIL Required test coverage of 70% not reached. Total coverage: 63.20%\n✓ upload-artifact (if: always())', note: 'Пример неудачи: тесты прошли, но покрытие ниже 70 %. Шаг красный. Отчёт <code>coverage.xml</code> всё равно сохранён благодаря <code>if: always()</code>.' },
+    { on: ['pr'], bad: ['pr'], ok: ['push', 'gh', 'vm', 'svc'], log: 'Some checks were not successful\nMerging is blocked', note: 'В PR красный крестик у <code>test</code>. Правило защиты <code>main</code> («Require status checks to pass») блокирует Merge. Исправил, сделал push — всё начинается с первого шага.' },
+    { on: [], ok: ['push', 'gh', 'vm', 'svc', 'steps', 'pr'], log: 'All checks have passed\n✓ test', note: 'Зелёная галочка: Merge доступен, ревью Айгерим можно начинать. Машина удалена, следующий запуск снова начнётся с чистой.' },
+  ];
+  Lab.stepper('#viz-ci', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      stage.innerHTML = '<div class="flow">' + nodes.map(([id, name, sub], i) =>
+        `${i ? '<span class="arrow">→</span>' : ''}<div class="node ${(s.bad || []).includes(id) ? 'bad' : s.on.includes(id) ? 'on' : s.ok.includes(id) ? 'ok' : ''}">${name}<small>${sub}</small></div>`).join('') + '</div>' +
+        `<pre class="out" style="width:100%;max-width:640px;margin:12px auto 0">${Lab.esc(s.log)}</pre>`;
+    },
+  })), { title: 'Один запуск GitHub Actions от push до кнопки Merge', sub: 'Синее — что происходит сейчас, зелёное — сделано, красное — проблема.', interval: 2000 });
+})();
+
+/* ---- 1. Водопад ---- */
+(function () {
+  const C = { sql: 'var(--accent)', n1: 'var(--bad)', py: 'var(--warn)', ser: 'var(--algo)', net: 'var(--faint)' };
+  const stages = [
+    { title: 'Исходно: N+1 и полный перебор', queries: 202, rows: [
+      ['auth: SELECT user', 'sql', 1], ['SELECT appointments (Seq Scan)', 'sql', 25],
+      ['100 × SELECT patientprofile', 'n1', 140], ['100 × SELECT referral', 'n1', 130],
+      ['Python: 300 объектов моделей', 'py', 90], ['сериализация 100 записей', 'ser', 160]],
+      note: 'Один запрос списка и по два запроса на каждую из 100 записей: профиль пациента и направление. Сами запросы быстрые (~1,4 мс), но их 200, и каждый идёт по сети в PostgreSQL. Итог больше 500 мс уже на одном пользователе.' },
+    { title: 'select_related("patient", "referral")', queries: 2, rows: [
+      ['auth: SELECT user', 'sql', 1], ['SELECT appointments JOIN … (Seq Scan)', 'sql', 38],
+      ['Python: 300 объектов моделей', 'py', 60], ['сериализация 100 записей', 'ser', 150]],
+      note: '200 запросов превратились в один JOIN. SQL с 296 мс упал до 39 мс. Тест <code>django_assert_num_queries(2)</code> теперь защищает это место. Но запрос всё ещё перебирает всю таблицу записей.' },
+    { title: '+ индекс (doctor, status) и план с Index Scan', queries: 2, rows: [
+      ['auth: SELECT user', 'sql', 1], ['SELECT appointments JOIN … (Index Scan)', 'sql', 6],
+      ['Python: 300 объектов моделей', 'py', 60], ['сериализация 100 записей', 'ser', 150]],
+      note: '<code>EXPLAIN ANALYZE</code> показал <code>Seq Scan</code> с десятками тысяч отброшенных строк. Составной индекс — и запрос 6 мс. Теперь основное время в Python и сериализации, и в SQL больше нечего выжимать.' },
+    { title: '+ пагинация 20 и лёгкий сериализатор', queries: 3, rows: [
+      ['auth: SELECT user', 'sql', 1], ['SELECT COUNT(*) (Index Only Scan)', 'sql', 2], ['SELECT appointments … LIMIT 20', 'sql', 3],
+      ['Python: 60 объектов', 'py', 12], ['сериализация 20 записей', 'ser', 25]],
+      note: 'Врач видит 20 записей на страницу, а не 100. Из сериализатора убраны вычисляемые поля, которые не нужны экрану. 43 мс против 546 мс в начале, и каждый шаг подтверждён замером.' },
+  ];
+  const total = st => st.rows.reduce((a, r) => a + r[2], 0);
+  const MAX = Math.max(...stages.map(total));
+  Lab.stepper('#viz-waterfall', stages.map(st => ({
+    note: st.note,
+    render(stage) {
+      const W = 640, L = 250, R = 620, H = 26;
+      const x = ms => L + (R - L) * ms / MAX;
+      let t = 0;
+      let s = `<svg viewBox="0 0 ${W} ${st.rows.length * H + 40}" width="100%" style="max-width:${W}px" role="img" aria-label="Водопад запроса">`;
+      [0, 100, 200, 300, 400, 500].filter(v => v <= MAX).forEach(v => {
+        s += `<line x1="${x(v)}" y1="4" x2="${x(v)}" y2="${st.rows.length * H + 8}" stroke="var(--border)" stroke-dasharray="${v === 500 ? '0' : '2 4'}" ${v === 500 ? 'stroke-width="2" stroke="var(--bad)"' : ''}/>`;
+        s += `<text x="${x(v)}" y="${st.rows.length * H + 24}" font-size="10" text-anchor="middle" fill="var(--faint)" font-family="var(--mono)">${v} мс</text>`;
+      });
+      st.rows.forEach((r, i) => {
+        const y = 8 + i * H;
+        s += `<text x="${L - 8}" y="${y + 13}" font-size="11.5" text-anchor="end" fill="var(--text)">${r[0]}</text>`;
+        s += `<rect x="${x(t)}" y="${y + 2}" width="${Math.max(2, x(t + r[2]) - x(t))}" height="${H - 10}" rx="3" fill="${C[r[1]]}" opacity="${r[1] === 'n1' ? .85 : .9}"/>`;
+        s += `<text x="${x(t + r[2]) + 4}" y="${y + 13}" font-size="10.5" fill="var(--muted)" font-family="var(--mono)">${r[2]}</text>`;
+        t += r[2];
+      });
+      s += '</svg>';
+      const tt = total(st);
+      stage.innerHTML = `<div style="width:100%;text-align:center;font-weight:700">${st.title}</div>` + s +
+        `<div class="wf-legend"><span><i style="background:${C.sql}"></i>SQL</span><span><i style="background:${C.n1}"></i>N+1</span><span><i style="background:${C.py}"></i>Python</span><span><i style="background:${C.ser}"></i>сериализация</span></div>` +
+        `<div class="badges"><span class="badge">SQL-запросов: ${st.queries}</span><span class="badge ${tt > 500 ? 'bad' : 'ok'}">итого: ${tt} мс</span></div>`;
+    },
+  })), { title: 'GET /api/v1/appointments?from=…&to=… (расписание врача на неделю)', sub: 'Цифры условные, но пропорции типичные. Красная вертикаль — 500 мс.', interval: 2600 });
+})();
+
+/* ---- 2. Кэш ---- */
+(function () {
+  const KEY = 'slots:v1:7:2026-12-03';
+  const S = (t, req, cls, key, ttl, db, slots, note) => ({ t, req, cls, key, ttl, db, slots, note });
+  const all = ['09:00', '09:20', '09:40', '10:00'];
+  const steps = [
+    S(0, 'GET /doctors/7/slots?date=2026-12-03', 'miss', false, 0, 1, all, '<b>Промах.</b> Ключа нет. Сервис считает слоты: шаблон графика, исключения, записи. 4 SQL-запроса, 180 мс. Результат — в Redis с TTL 60 с.'),
+    S(5, 'GET /doctors/7/slots?date=2026-12-03', 'hit', true, 55, 1, all, '<b>Попадание.</b> Другой пациент смотрит того же врача. Ответ из Redis за 3 мс, к PostgreSQL не обращались.'),
+    S(20, 'GET /doctors/7/slots?date=2026-12-03', 'hit', true, 40, 1, all, '<b>Попадание.</b> Каждое чтение в течение минуты обходится без БД. Под нагрузкой это сотни сэкономленных запросов.'),
+    S(30, 'POST /appointments (09:20)', 'del', false, 0, 1, ['09:00', '09:40', '10:00'], '<b>Инвалидация.</b> Запись на 09:20 создана с защитой BE 10. После коммита: <code>cache.delete("slots:v1:7:2026-12-03")</code>. Удаляется ключ только этого врача и этого дня.'),
+    S(31, 'GET /doctors/7/slots?date=2026-12-03', 'miss', true, 60, 2, ['09:00', '09:40', '10:00'], '<b>Промах</b> после инвалидации. Слоты пересчитаны, 09:20 больше нет. Новый ключ с TTL 60 с.'),
+    S(50, 'GET /doctors/7/slots?date=2026-12-03', 'hit', true, 41, 2, ['09:00', '09:40', '10:00'], '<b>Попадание.</b> Снова из кэша, но уже актуальные данные.'),
+    S(95, 'GET /doctors/7/slots?date=2026-12-03', 'miss', true, 60, 3, ['09:00', '09:40', '10:00'], '<b>Промах по TTL.</b> Прошло больше 60 с с момента записи в кэш (31 + 60 = 91), Redis сам удалил ключ. TTL — страховка: если где-то забыли инвалидацию, устаревшие данные проживут не больше минуты.'),
+    S(96, 'без инвалидации было бы так', 'del', true, 0, 1, all, 'Если бы на шаге 4 ключ не удалили: следующие 60 с пациенты видели бы 09:20 свободным, выбирали его и получали <b>409</b> при записи. Двойной записи не будет (её не допускает БД), но это плохой опыт. Поэтому инвалидация обязательна, а TTL — только страховка.'),
+  ];
+  Lab.stepper('#viz-cache', steps.map(st => ({
+    note: st.note,
+    render(stage) {
+      const label = { hit: 'HIT', miss: 'MISS', del: 'DELETE' }[st.cls];
+      stage.innerHTML = `<div class="cache-grid">
+        <div class="cbox on"><h4>Запрос, t = ${st.t} с</h4><code>${Lab.esc(st.req)}</code><div style="margin-top:8px"><span class="badge ${st.cls === 'hit' ? 'ok' : st.cls === 'del' ? 'bad' : ''}">${label}</span></div></div>
+        <div class="cbox ${st.cls}"><h4>Redis (кэш, база 2)</h4>${st.key ? `<code>${KEY}</code><div class="small muted">TTL: ${st.ttl} с</div><div class="ttl"><i style="width:${100 * st.ttl / 60}%"></i></div>` : '<span class="muted">ключа нет</span>'}</div>
+        <div class="cbox ${st.cls === 'miss' ? 'miss' : ''}"><h4>PostgreSQL</h4><div>расчётов слотов: <b>${st.db}</b></div><div class="small muted">свободно: ${st.slots.join(', ')}</div></div>
+      </div>`;
+    },
+  })), { title: 'Кэш слотов врача 7 на 3 декабря', sub: 'Слева — запрос, в центре — что в Redis, справа — сколько раз пришлось считать по-честному.', interval: 2400 });
+})();
+
+/* ---- 3. Перцентили ---- */
+(function () {
+  const $ = Lab.$;
+  function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function normal(r) { return Math.sqrt(-2 * Math.log(r() || 1e-9)) * Math.cos(2 * Math.PI * r()); }
+  function run(users, opt) {
+    const r = rng(users * 7 + (opt ? 1 : 0));
+    const cap = opt ? 260 : 120, med = opt ? 45 : 90, rps = users / 2;
+    const rho = rps / cap;
+    const lat = []; let err = 0;
+    for (let i = 0; i < 3000; i++) {
+      const service = med * Math.exp(0.45 * normal(r));
+      let wait = 0;
+      if (rho < 1) wait = -Math.log(r() || 1e-9) * med * rho / (1 - rho);
+      else wait = 1500 + (rho - 1) * 60000 * r();   // перегрузка: очередь растёт, часть запросов упирается в таймаут
+      let v = service + wait;
+      if (v > 10000) { err++; v = 10000; }
+      lat.push(v);
+    }
+    lat.sort((a, b) => a - b);
+    const p = q => lat[Math.ceil(q / 100 * lat.length) - 1];
+    return { rps, p50: p(50), p95: p(95), p99: p(99), err: err / lat.length, rho };
+  }
+  const US = []; for (let u = 10; u <= 300; u += 10) US.push(u);
+  const cacheRes = { false: US.map(u => run(u, false)), true: US.map(u => run(u, true)) };
+  function draw() {
+    const u = +$('#pc-u').value, opt = $('#pc-opt').checked;
+    $('#pc-u-v').textContent = u;
+    const data = cacheRes[opt];
+    const W = 640, H = 300, L = 54, R = 620, T = 16, B = 260, YMAX = 2000;
+    const x = v => L + (R - L) * (v - 10) / 290;
+    const y = ms => B - (B - T) * Math.min(ms, YMAX) / YMAX;
+    let s = '';
+    [0, 250, 500, 1000, 1500, 2000].forEach(v => {
+      s += `<line x1="${L}" y1="${y(v)}" x2="${R}" y2="${y(v)}" stroke="${v === 500 ? 'var(--bad)' : 'var(--border)'}" stroke-width="${v === 500 ? 2 : 1}" ${v === 500 ? '' : 'stroke-dasharray="2 4"'}/>`;
+      s += `<text x="${L - 6}" y="${y(v) + 4}" font-size="10" text-anchor="end" fill="var(--faint)" font-family="var(--mono)">${v}</text>`;
+    });
+    [10, 50, 100, 150, 200, 250, 300].forEach(v => { s += `<text x="${x(v)}" y="${B + 16}" font-size="10" text-anchor="middle" fill="var(--faint)" font-family="var(--mono)">${v}</text>`; });
+    s += `<text x="${(L + R) / 2}" y="${H - 6}" font-size="11" text-anchor="middle" fill="var(--muted)">пользователей</text>`;
+    s += `<text x="12" y="${(T + B) / 2}" font-size="11" text-anchor="middle" fill="var(--muted)" transform="rotate(-90 12 ${(T + B) / 2})">мс</text>`;
+    s += `<text x="${R - 4}" y="${y(500) - 5}" font-size="10.5" text-anchor="end" fill="var(--bad)">NFR-P2: p95 ≤ 500 мс</text>`;
+    [['p50', 'var(--ok)'], ['p95', 'var(--warn)'], ['p99', 'var(--bad)']].forEach(([k, c], j) => {
+      s += `<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${data.map((d, i) => `${x(US[i])},${y(d[k])}`).join(' ')}"/>`;
+      s += `<rect x="${L + 10 + j * 70}" y="${T + 2}" width="12" height="4" fill="${c}"/><text x="${L + 26 + j * 70}" y="${T + 8}" font-size="11" fill="var(--text)">${k}</text>`;
+    });
+    s += `<line x1="${x(u)}" y1="${T}" x2="${x(u)}" y2="${B}" stroke="var(--accent)" stroke-width="2"/>`;
+    $('#pc-svg').innerHTML = s;
+    const d = data[US.indexOf(u)];
+    const ok = d.p95 <= 500 && d.err < 0.01;
+    $('#pc-tab').innerHTML = '<tr><th>пользователей</th><th>запросов/с</th><th>загрузка</th><th>p50</th><th>p95</th><th>p99</th><th>ошибок (таймаут 10 с)</th><th>NFR-P2</th></tr>' +
+      `<tr><td>${u}</td><td>${d.rps.toFixed(0)}</td><td>${Math.min(999, Math.round(d.rho * 100))} %</td><td>${Math.round(d.p50)} мс</td><td class="${d.p95 <= 500 ? 'good' : 'badv'}">${d.p95 >= 10000 ? '≥ 10 000' : Math.round(d.p95)} мс</td><td>${d.p99 >= 10000 ? '≥ 10 000' : Math.round(d.p99)} мс</td><td>${(d.err * 100).toFixed(1)} %</td><td class="${ok ? 'good' : 'badv'}">${ok ? 'выполнено' : 'не выполнено'}</td></tr>`;
+  }
+  ['#pc-u', '#pc-opt'].forEach(id => $(id).addEventListener('input', draw));
+  draw();
+})();
+</script>
+</body>
+</html>

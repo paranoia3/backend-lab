@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Как учиться</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/course.css">
+</head>
+<body>
+<main class="wrap narrow">
+  <div class="hero">
+    <h1>Как учиться по этому курсу</h1>
+    <p>Главное правило: <b>«прочитал» ≠ «умею»</b>. Тема пройдена, только когда задачи сданы на ACMP или LeetCode, а проект прошёл ревью.</p>
+  </div>
+
+  <h2>1. Один день</h2>
+  <table>
+    <tr><th>Время</th><th>Что</th></tr>
+    <tr><td>1–1,5 ч</td><td>Утро: урок PY или ALG — вкладки «Визуально» и «Теория», затем 2–4 задачи.</td></tr>
+    <tr><td>2–3 ч</td><td>Основное время: урок BE и задание в проекте (с BE 5 это задачи DIP в репозитории диплома).</td></tr>
+    <tr><td>15 мин</td><td>Конец дня: коммит, отметка задач в уроке, одна строка в <code>practice/JOURNAL.md</code>: что понял, что непонятно.</td></tr>
+  </table>
+  <p>Воскресенье — без нового материала. Перерешай одну задачу недели без подсказок и перечитай свой журнал.</p>
+
+  <div class="callout tip"><span class="ct">Как открывать курс, чтобы прогресс не терялся</span>
+    <p>Всегда запускай курс через <b>«Запустить курс.bat»</b> в папке курса. Отметки задач сохраняются в файл <code>progress.json</code> рядом с уроками и переживают перезагрузку ноутбука и очистку браузера. Значок справа вверху должен быть зелёным: «● Прогресс в файле».</p>
+  </div>
+
+  <h2>2. Подготовь инструменты (один раз, ≈ 1 ч)</h2>
+  <ul>
+    <li><b>Python 3.12</b> уже стоит (<code>python --version</code> показывает 3.12.10). Если команда <code>python</code> открывает Microsoft Store, отключи «Псевдонимы выполнения приложений» в параметрах Windows.</li>
+    <li><b>PyCharm Community</b> или <b>VS Code</b> с расширением Python. В PyCharm включи Ruff (Settings → Tools).</li>
+    <li><b>Git Bash</b> — основной терминал курса. Все команды в уроках даны для него.</li>
+    <li><b>Docker Desktop</b> у тебя уже есть: он понадобится с BE 3 (PostgreSQL) и в BE 12 (весь проект).</li>
+    <li>Аккаунты: <a href="https://acmp.ru" target="_blank" rel="noopener">acmp.ru</a>, <a href="https://leetcode.com" target="_blank" rel="noopener">leetcode.com</a> (решай на Python 3).</li>
+  </ul>
+
+  <h2>3. Папка практики</h2>
+  <p>Создай отдельный git-репозиторий <code>practice</code>. Туда идут все задачи и мини-проекты PY и ALG. Твоя старая папка <code>SelfStudy</code> пусть остаётся архивом.</p>
+<pre data-lang="sh">
+mkdir -p ~/practice && cd ~/practice
+git init
+python -m venv .venv
+source .venv/Scripts/activate      # в Git Bash на Windows
+pip install pytest ruff
+mkdir py-01 algo-01
+echo ".venv/" > .gitignore
+</pre>
+<pre data-lang="text" data-notools>
+practice/
+├── CLAUDE.md          ← правила ментора (из папки mentor/ этого курса)
+├── JOURNAL.md         ← одна строка в день
+├── py-01/
+│   ├── acmp_0001.py
+│   ├── acmp_0033.py
+│   └── slots.py       ← мини-проект урока
+├── algo-01/
+│   └── lc_0001_two_sum.py
+└── ...
+</pre>
+  <p>Каждый решённый файл — отдельный коммит: <code>git commit -m "py-01: acmp 33 два бандита"</code>. К маю история коммитов покажет, как ты рос, и это тоже аргумент на защите.</p>
+
+  <h2>4. Как использовать ИИ, чтобы он не учился вместо тебя</h2>
+  <div class="callout warn"><span class="ct">Самое важное в курсе</span>
+    <p>Положи файл <a href="mentor/CLAUDE.md"><code>mentor/CLAUDE.md</code></a> в корень <code>practice/</code>, а в репозиторий диплома — как <code>CLAUDE.local.md</code>: он не попадёт в git, и Айгерим его не увидит. Claude Code прочитает этот файл и будет работать как ментор: подсказки лестницей, ревью без переписывания, вопросы как на защите.</p>
+  </div>
+  <table>
+    <tr><th>Хорошо просить</th><th>Плохо просить</th></tr>
+    <tr><td>«Вот моё решение, найди, где оно упадёт»</td><td>«Реши задачу ACMP 43»</td></tr>
+    <tr><td>«Объясни, зачем select_for_update, на примере не из моего проекта»</td><td>«Напиши мне views.py для записи»</td></tr>
+    <tr><td>«Я застрял: вот что я пробовал, дай одну подсказку»</td><td>«Почини»</td></tr>
+    <tr><td>«Задай мне 5 вопросов по моему models.py, как на защите»</td><td>«Сгенерируй тесты на весь проект»</td></tr>
+    <tr><td>«Какая команда создаёт миграцию?»</td><td>—</td></tr>
+  </table>
+  <p>На каждом проектном задании есть кнопка <b>«Скопировать запрос на ревью для ИИ»</b>: она копирует готовый текст, к которому остаётся добавить свой код.</p>
+
+  <h2>5. Правило 15 минут</h2>
+  <ol>
+    <li>15 минут сам. Нарисуй пример на бумаге, это почти всегда помогает.</li>
+    <li>Открой первую подсказку в уроке.</li>
+    <li>Ещё 10 минут сам.</li>
+    <li>Спроси ИИ о <b>подходе</b>, не о коде.</li>
+    <li>Если смотрел решение — галочку не ставь, вернись к задаче через 2 дня.</li>
+  </ol>
+
+  <h2>6. Как устроен урок</h2>
+  <table>
+    <tr><th>Вкладка</th><th>Что там</th></tr>
+    <tr><td>Зачем</td><td>Что сможешь после урока и где это в дипломе.</td></tr>
+    <tr><td>Визуально</td><td>Пошаговые анимации и интерактивные схемы. Нажимай «Вперёд» и предсказывай следующий шаг до того, как увидишь его.</td></tr>
+    <tr><td>Теория</td><td>Коротко, с примерами. Многие примеры запускаются прямо в странице (▶ Запустить). Сравнения с Java/JS там, где Python ведёт себя иначе.</td></tr>
+    <tr><td>Практика</td><td>Задачи ACMP / LeetCode с отметками. Галочки сохраняются в браузере.</td></tr>
+    <tr><td>Проект</td><td>Мини-проект (PY, ALG) или задача DIP в репозитории диплома (BE) с критериями приёмки.</td></tr>
+  </table>
+
+  <h2>7. Откуда содержание</h2>
+  <p>Темы и порядок взяты из твоих лекций: ADS (рекурсия, Big-O, структуры, сортировки, поиск, графы), DaaLectures (рекуррентности, хеширование, деревья, DSU/MST, SCC/топосорт, строковые алгоритмы), Web Lectures (вёрстка, JS — это зона Айгерим, здесь только то, что нужно бэкендеру), Web2 (сервер, API, БД, NoSQL, git, REST, аутентификация). Всё переведено на Python и Django и привязано к ТЗ диплома.</p>
+</main>
+<script src="assets/registry.js"></script>
+<script src="assets/lab.js"></script>
+<script>Lab.topbar('guide'); Lab.enhanceCode(document);</script>
+</body>
+</html>

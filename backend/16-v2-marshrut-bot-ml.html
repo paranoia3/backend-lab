@@ -1,0 +1,1471 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Версия v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  /* только для этого урока */
+  p code, li code, td code, .task code { overflow-wrap: anywhere; }
+  .pick td, .pick th { font-size: .9rem; }
+  .chat-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: 100%; max-width: 820px; align-items: start; }
+  @media (max-width: 720px) { .chat-wrap { grid-template-columns: 1fr; } }
+  .chat { border: 2px solid var(--border); border-radius: 16px; padding: 10px; background: var(--surface-2); min-height: 260px; display: flex; flex-direction: column; gap: 6px; }
+  .chat h4, .api-log h4 { margin: 0 0 4px; font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .bubble { max-width: 88%; padding: 7px 11px; border-radius: 12px; font-size: .9rem; line-height: 1.4; white-space: pre-wrap; }
+  .bubble.me { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
+  .bubble.bot { align-self: flex-start; background: var(--surface); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+  .bubble.new { outline: 2px solid var(--dip); }
+  .kb { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .kb span { font-size: .8rem; border: 1px solid var(--accent); color: var(--accent); border-radius: 8px; padding: 2px 8px; background: var(--surface); }
+  .kb span.pressed { background: var(--accent); color: #fff; }
+  .api-log { border: 2px solid var(--border); border-radius: 12px; padding: 10px; background: var(--surface); min-height: 260px; }
+  .api-line { font: 12px/1.45 var(--mono); padding: 4px 6px; border-radius: 6px; margin-bottom: 4px; white-space: pre-wrap; }
+  .api-line.new { background: var(--accent-soft); }
+  .api-line .who { color: var(--muted); }
+  .roc-ctrl { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 8px; }
+  .roc-ctrl label { font-size: .85rem; color: var(--muted); display: grid; gap: 4px; }
+  .roc-wrap { display: grid; grid-template-columns: 360px 1fr; gap: 18px; align-items: start; }
+  @media (max-width: 720px) { .roc-wrap { grid-template-columns: 1fr; } }
+  .cm { border-collapse: separate; border-spacing: 4px; width: auto; margin: 0; }
+  .cm td, .cm th { text-align: center; padding: 8px 10px; border: 0; font-size: .85rem; }
+  .cm td.cell { font: 700 1.1rem var(--mono); border-radius: 8px; min-width: 90px; }
+  .cm td.tp { background: var(--ok-soft); color: var(--ok); }
+  .cm td.tn { background: var(--ok-soft); color: var(--ok); }
+  .cm td.fp { background: var(--warn-soft); color: var(--warn); }
+  .cm td.fn { background: var(--bad-soft); color: var(--bad); }
+  .cm td.cell small { display: block; font: 400 .72rem var(--font); }
+  .metrics { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .metric { border: 1px solid var(--border); border-radius: 8px; padding: 4px 10px; font: 600 13px var(--mono); background: var(--surface); }
+  /* ссылки «Теория: раздел N» в заданиях */
+  .theory-link { display: inline-block; margin: 6px 6px 0 0; padding: 1px 8px; font-size: .82rem; font-weight: 600; border: 1px solid var(--border); border-radius: 6px; text-decoration: none; background: var(--surface); }
+  .theory-link:hover { border-color: var(--accent); }
+  .before-tasks td, .before-tasks th, .err-table td, .err-table th { font-size: .88rem; vertical-align: top; }
+  .err-table td:first-child code { white-space: normal; }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ============================ ЗАЧЕМ ============================ -->
+<section data-tab="why" data-title="Зачем">
+  <h2>Что ты получишь после этого урока</h2>
+  <p>MVP и v1 закрывают обязательную часть. Версия v2 — это то, что делает защиту запоминающейся и даёт сильную главу «реализация и эксперименты». В ТЗ три кандидата, и <b>все три делать не нужно</b>: ТЗ прямо говорит, что v2 «делается, если хватает времени», а вопрос «какие фишки v2 обязательны» стоит в списке открытых вопросов к руководителю. Этот урок даёт по каждой фиче теорию и план, а ты вместе с руководителем выбираешь одну, максимум две.</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="mt0">Сможешь</h3>
+      <ul>
+        <li><b>Маршрут</b>: построить расписание шагов по направлению топологической сортировкой с временем готовности результата и записать на все шаги одной транзакцией;</li>
+        <li><b>Бот</b>: сделать Telegram-бота на aiogram 3, который работает через тот же REST API, а не через базу;</li>
+        <li><b>ML</b>: подготовить датасет в pandas, сравнить три модели по ROC-AUC, Recall и F1, выбрать порог и встроить модель в Django;</li>
+        <li>для выбранной фичи — поставить эксперимент и оформить его для главы диплома.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="mt0">Сдашь</h3>
+      <ul>
+        <li>решение руководителя о составе v2, записанное в <code>docs/11-supervisor-feedback.md</code>;</li>
+        <li>упражнения своего блока (маршрут, бот или ML);</li>
+        <li>задачу <b>DIP-N</b>: выбранную фичу с тестами и эксперимент (E6 для маршрута, E7 для ML, сценарный тест для бота) с результатами в <code>docs/results/</code>.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout diploma">
+    <span class="ct">Где это в дипломе</span>
+    <ul>
+      <li><b>F11</b>, ТЗ 4.4: «для каждого шага найти самый ранний слот не раньше, чем конец предыдущего шага + время готовности результата; по возможности объединять шаги в одной клинике в один день; записать на все шаги одной кнопкой». API: <code>POST /referrals/{id}/route</code>. Сущность <code>ReferralStep</code>: порядковый номер, услуга, время готовности результата (ч). Эксперимент <b>E6</b>: число визитов и общий срок по сравнению с ручной записью.</li>
+      <li><b>F16</b>: «через бота пациент получает напоминания, подтверждает запись и записывается <b>через тот же API, что и веб-приложение</b>». Архитектура: бот — второй клиент REST API, а worker отправляет сообщения через Telegram Bot API.</li>
+      <li><b>F20</b>, ТЗ 4.5: датасет Kaggle «Medical Appointment No Shows» (~110 тыс.), признаки, модели LR / Random Forest / XGBoost, метрики ROC-AUC, Recall, F1, поле <code>no_show_risk</code> у <code>Appointment</code>. При высоком риске — дополнительное напоминание с просьбой подтвердить, без подтверждения слот предлагается листу ожидания. Эксперимент <b>E7</b>.</li>
+    </ul>
+  </div>
+
+  <h3>Как выбрать</h3>
+  <div class="table-wrap"><table class="pick">
+    <tr><th></th><th>F11 Маршрут</th><th>F16 Бот</th><th>F20 Прогноз неявки</th></tr>
+    <tr><td>Объём</td><td>≈ 20–25 ч</td><td>≈ 15–20 ч</td><td>≈ 25–30 ч (с экспериментом)</td></tr>
+    <tr><td>Сила главы диплома</td><td>высокая: алгоритм на графе и эксперимент E6</td><td>средняя: интеграция, мало «науки»</td><td>высокая: ML-эксперимент E7 с тремя моделями</td></tr>
+    <tr><td>На что опирается</td><td>BE 9 (слоты), BE 10 (запись), BE 11 (направления), ALG 10 (топосорт)</td><td>твой BotQueue, BE 7 (аутентификация), BE 13 (напоминания)</td><td>BE 13 (Celery), F7 (лист ожидания), pandas</td></tr>
+    <tr><td>Риск</td><td>много крайних случаев в подборе слотов</td><td>внешний сервис Telegram, токены</td><td>ответ руководителя «можно ли Kaggle»; датасет из другой страны</td></tr>
+    <tr><td>Эффект на демо</td><td>«одна кнопка — три записи»</td><td>самый наглядный: живой бот на телефоне</td><td>график ROC и риск в карточке записи</td></tr>
+  </table></div>
+  <p>По ТЗ (раздел 9) у бэкендера своя сильная глава — <b>алгоритмы и ML</b>. Поэтому разумная пара: маршрут <b>или</b> ML как основная фича, а бот — если останется время, так как он ближе всего к тому, что ты уже умеешь.</p>
+
+  <h3>Как проходить урок</h3>
+  <ol>
+    <li><b>Визуально</b>: все три визуализации, даже если делаешь одну фичу: на защите могут спросить «почему не сделали бота».</li>
+    <li><b>Теория</b>: раздел 1 обязателен, дальше — блок своей фичи (A, B или C).</li>
+    <li><b>Практика</b>: упражнение 1 и упражнения своего блока. Чужие блоки можно не отмечать.</li>
+    <li><b>Проект</b>: вариант своей фичи + эксперимент.</li>
+  </ol>
+</section>
+
+<!-- ============================ ВИЗУАЛЬНО ============================ -->
+<section data-tab="viz" data-title="Визуально">
+  <h2>Маршрут пациента на таймлайне</h2>
+  <p>Направление к эндокринологу с двумя подготовительными шагами: анализ крови (результат через 24 часа) и УЗИ щитовидной железы (результат сразу). Анализ и УЗИ делают в клинике А, эндокринолог принимает в клинике Б.</p>
+  <div id="viz-route"></div>
+
+  <h2>Бот: диалог и запросы к API за кадром</h2>
+  <p>Слева — то, что видит пациент в Telegram. Справа — что в это время происходит между ботом, бэкендом и Telegram. Обрати внимание: бот <b>ни разу</b> не ходит в PostgreSQL, только в REST API.</p>
+  <div id="viz-bot"></div>
+
+  <h2>ROC-кривая, порог и матрица ошибок</h2>
+  <div class="viz">
+    <div class="viz-title">Модель неявки: что меняет порог</div>
+    <div class="viz-sub">Синтетические данные: 2000 записей, 20 % неявок. Модель выдаёт каждой записи риск от 0 до 1. Порог решает, кому слать дополнительное напоминание. Двигай порог и смотри, как меняются матрица ошибок и метрики. Ползунок «разделимость» — насколько хорошо модель отличает неявки. ROC-AUC от порога <b>не зависит</b>: это качество модели в целом, а порог — решение бизнеса.</div>
+    <div class="roc-ctrl">
+      <label>порог = <b id="roc-thr-v"></b><input type="range" id="roc-thr" min="0" max="100" value="50"></label>
+      <label>разделимость модели = <b id="roc-sep-v"></b><input type="range" id="roc-sep" min="0" max="40" value="20"></label>
+    </div>
+    <div class="roc-wrap">
+      <svg id="roc-svg" viewBox="0 0 340 340" width="100%" style="max-width:360px" role="img" aria-label="ROC-кривая"></svg>
+      <div>
+        <table class="cm" id="roc-cm"></table>
+        <div class="metrics" id="roc-metrics"></div>
+        <p class="small muted" id="roc-text"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ ТЕОРИЯ ============================ -->
+<section data-tab="theory" data-title="Теория">
+  <h2 id="t1">1. Как взять v2 и не сорвать MVP</h2>
+  <ul>
+    <li><b>Сначала спроси руководителя.</b> В ТЗ (раздел 11) два вопроса как раз про это: «какие фишки v2 руководитель считает обязательными» и «можно ли обучать ML-модель на открытом датасете Kaggle». Ответ запиши в <code>docs/11-supervisor-feedback.md</code> отдельным PR: это требование вуза про трассировку решений.</li>
+    <li><b>v2 не трогает MVP.</b> Новая фича — новые модули и эндпоинты, а не переписывание записи и слотов. Если для маршрута нужна функция поиска слота с параметром «не раньше чем», добавь параметр с безопасным значением по умолчанию, а старые тесты должны остаться зелёными.</li>
+    <li><b>Фича без эксперимента — половина главы.</b> Для каждой фичи v2 в <code>docs/09-evaluation-plan.md</code> уже есть эксперимент (E6, E7). Закладывай на него треть времени.</li>
+    <li><b>Режь по вертикали.</b> Лучше маршрут из линейной цепочки шагов, который работает от API до записи, чем идеальный алгоритм без эндпоинта.</li>
+  </ul>
+
+  <h2 id="tA1">A1. Маршрут: модель данных</h2>
+  <p>В ER-диаграмме у <code>ReferralStep</code> поля <code>referral</code>, <code>position</code>, <code>service</code>, <code>result_ready_hours</code>. Порядковый номер задаёт <b>цепочку</b>: шаг 2 после шага 1. Этого хватает для примера из ТЗ («анализ → результат → эндокринолог»). Если хочешь, чтобы независимые шаги шли параллельно (анализ и УЗИ в один день), нужна связь «зависит от»: <code>depends_on = ManyToManyField("self", symmetrical=False, blank=True)</code>. Тогда шаги образуют ориентированный граф без циклов (DAG) из ALG 10. Это расширение модели, его нужно согласовать.</p>
+  <ul>
+    <li><code>service</code> должен указывать, <b>куда</b> записываться: на специальность (врач) или на услугу (анализ, УЗИ). Посмотри, как ты сделал это в BE 11 для направлений, и используй то же самое.</li>
+    <li>Последний шаг маршрута — само направление (к специалисту из <code>Referral.specialty</code>). Его удобно считать шагом, который зависит от всех подготовительных.</li>
+  </ul>
+
+  <h2 id="tA2">A2. Маршрут: алгоритм</h2>
+  <ol>
+    <li><b>Топологическая сортировка</b> шагов (алгоритм Кана). Нашёлся цикл — ошибка данных, маршрут не строим.</li>
+    <li>Для шага в порядке топосорта: <code>не_раньше = max(сейчас, max(конец_зависимости + готовность_результата))</code>.</li>
+    <li>Найти самый ранний слот не раньше этого момента функцией подбора из BE 9 (новый параметр <code>not_before</code>).</li>
+    <li><b>Объединение</b>: если в той же клинике в тот же день уже стоит другой шаг маршрута и есть подходящее окно после него — предпочесть его, даже если в другой день окно раньше.</li>
+    <li>Результат — план: список шагов с выбранными слотами и общий срок.</li>
+  </ol>
+  <p>Пример не из медицины: ремонт. Шпаклёвка сохнет сутки, проводка готова сразу, покраска — после обоих.</p>
+<pre data-run>
+from datetime import datetime, timedelta
+
+# Ремонт квартиры: шаги, от каких шагов зависят, сколько ждать результата, кто делает
+STEPS = {
+    "шпаклёвка": {"deps": [], "wait_h": 24, "who": "бригада А"},   # сохнет сутки
+    "проводка":  {"deps": [], "wait_h": 0,  "who": "бригада А"},
+    "покраска":  {"deps": ["шпаклёвка", "проводка"], "wait_h": 0, "who": "маляр Б"},
+}
+MON = datetime(2026, 12, 7)
+DUR = timedelta(hours=2)                      # каждый визит — 2 часа
+FREE = {                                      # свободные окна мастеров
+    "бригада А": [MON.replace(hour=9), MON.replace(hour=11), MON + timedelta(days=2, hours=9)],
+    "маляр Б":   [MON + timedelta(days=1, hours=8), MON + timedelta(days=1, hours=14),
+                  MON + timedelta(days=3, hours=10)],
+}
+
+def topo_order(steps):
+    """Алгоритм Кана; из готовых шагов первым берём тот, чей результат ждать дольше."""
+    indeg = {s: len(v["deps"]) for s, v in steps.items()}
+    ready = [s for s, k in indeg.items() if k == 0]
+    order = []
+    while ready:
+        s = max(ready, key=lambda x: steps[x]["wait_h"])
+        ready.remove(s)
+        order.append(s)
+        for child, v in steps.items():
+            if s in v["deps"]:
+                indeg[child] -= 1
+                if indeg[child] == 0:
+                    ready.append(child)
+    if len(order) != len(steps):
+        raise ValueError("в зависимостях цикл")
+    return order
+
+def plan(steps, free, start, merge=True):
+    done_at, chosen = {}, {}
+    for s in topo_order(steps):
+        v = steps[s]
+        not_before = max([start] + [done_at[d] for d in v["deps"]])
+        options = [t for t in free[v["who"]] if t &gt;= not_before and t not in chosen.values()]
+        same_day = [t for t in options
+                    if any(steps[o]["who"] == v["who"] and c.date() == t.date() for o, c in chosen.items())]
+        t = min(same_day) if merge and same_day else min(options)
+        chosen[s] = t
+        done_at[s] = t + DUR + timedelta(hours=v["wait_h"])
+    return chosen, max(done_at.values())
+
+def plan_by_hand(steps, free, start):
+    """База для сравнения: шаги по одному, каждый — после готовности предыдущего."""
+    chosen, not_before = {}, start
+    for s in steps:                            # в порядке, как записаны
+        t = min(t for t in free[steps[s]["who"]] if t &gt;= not_before and t not in chosen.values())
+        chosen[s] = t
+        not_before = t + DUR + timedelta(hours=steps[s]["wait_h"])
+    return chosen, not_before
+
+DAYS = ["пн", "вт", "ср", "чт", "пт", "сб", "вс"]
+
+def when(t):
+    return f"{DAYS[t.weekday()]} {t:%d.%m %H:%M}"
+
+for name, (chosen, end) in [("маршрут", plan(STEPS, FREE, MON)), ("вручную", plan_by_hand(STEPS, FREE, MON))]:
+    visits = {(STEPS[s]["who"], t.date()) for s, t in chosen.items()}
+    print(f"{name}: визитов {len(visits)}, всё готово {when(end)}")
+    for s, t in chosen.items():
+        print(f"   {s:&lt;10} {when(t)}  {STEPS[s]['who']}")
+</pre>
+  <p>Маршрут: 2 визита, всё готово во вторник в 16:00. Вручную: 3 визита, готово только в четверг. Выигрыш дают две вещи: независимые шаги не ждут друг друга, а шаг с долгим ожиданием результата (шпаклёвка) ставится первым. Это эвристика при выборе из готовых шагов в алгоритме Кана, и её стоит описать в дипломе.</p>
+  <div class="callout warn"><span class="ct">Жадный алгоритм — не оптимальный</span>
+    <p>Шаги выбираются по одному, «самый ранний слот сейчас», без пересмотра. Бывают случаи, когда чуть более поздний первый шаг дал бы более ранний финал. Для диплома это нормально, но в тексте назови алгоритм жадным и объясни, почему полный перебор не нужен: шагов 2–4, слотов на 14 дней — сотни, и жадный вариант уже сильно лучше ручной записи (это и показывает E6).</p>
+  </div>
+  <div class="callout lecture"><span class="ct">Связь с алгоритмами</span>
+    <p>Это задача расписания на DAG: топосорт (ALG 10), «самый ранний старт» — тот же проход, что в методе критического пути. Выбор слота — бинарный поиск по отсортированному списку свободных слотов (<code>bisect</code> из ALG 5) или выборка из БД с <code>ORDER BY start LIMIT 1</code>.</p>
+  </div>
+
+  <h2 id="tA3">A3. Маршрут: API и запись одной транзакцией</h2>
+  <p>В ТЗ один эндпоинт: <code>POST /referrals/{id}/route</code> — «построить маршрут». А запись на все шаги «одной кнопкой» — второе действие. Предложение для Swagger (согласуй с Айгерим):</p>
+<pre data-lang="text" data-label="контракт (предложение)">
+POST /api/v1/referrals/{id}/route        → 200 {"steps": [{"step_id", "service", "doctor_id", "clinic_id",
+                                                 "start", "end", "ready_at"}], "finish_at", "visits": 2}
+POST /api/v1/referrals/{id}/route/book   ← {"steps": [{"step_id", "doctor_id", "start"}]}
+                                          → 201 {"appointments": [...]}  или  409 {"step_id": ..., "detail": "слот занят"}
+</pre>
+  <p>Запись маршрута — всё или ничего (критерий F11: «Book route» books all steps or none):</p>
+<pre data-label="пример: бронирование тура «всё или ничего»">
+def book_tour(user, items: list[TourItem]) -&gt; list[Booking]:
+    with transaction.atomic():                 # одна транзакция на все шаги
+        bookings = []
+        for item in items:
+            # тот же сервис с блокировкой и constraint, что для одиночной брони;
+            # ошибка на любом шаге → исключение → откат ВСЕХ созданных броней
+            bookings.append(book_one(user, item))
+    return bookings
+</pre>
+  <ul>
+    <li>Сервис одиночной записи из BE 10 сам открывает <code>atomic()</code>. Вложенный <code>atomic</code> становится savepoint внутри внешней транзакции, а исключение, пробросившись наружу, откатит всё.</li>
+    <li>Если внутри цикла ловить <code>IntegrityError</code>, чтобы, например, вернуть номер шага, — лови его <b>вокруг вложенного</b> <code>atomic()</code>, а потом всё равно бросай исключение наружу. Иначе транзакция окажется в сломанном состоянии.</li>
+    <li>Между «построить» и «записать» проходит время, слоты могут занять. Можно удерживать слоты маршрута в Redis на 5 минут (тот же hold из BE 10). Если удержание не удалось, при 409 фронтенд просто строит маршрут заново.</li>
+  </ul>
+
+  <h2 id="tA4">A4. Маршрут: эксперимент E6</h2>
+  <ul>
+    <li><b>Данные</b>: 50 синтетических направлений с подготовительными шагами (генератор с фиксированным сидом, как в BE 15), сид-база с 30–100 врачами и занятостью ~60 %.</li>
+    <li><b>База для сравнения</b> (из <code>docs/09</code>): каждый шаг записывается отдельно на самое раннее время после готовности результата предыдущего, без объединения.</li>
+    <li><b>Метрики</b>: число отдельных визитов в клиники (пара «клиника, день»), дни от выписки направления до приёма специалиста.</li>
+    <li><b>Таблица</b>: среднее и медиана по 50 направлениям для обоих методов, плюс доля направлений, где маршрут лучше, равен, хуже. Для двух связанных выборок подходит критерий Вилкоксона (как в E1). Повтори для занятости 40 / 60 / 80 %.</li>
+    <li>Эксперимент — management-команда (<code>python manage.py e6_route</code>): Django уже настроен, а функции планирования вызываются напрямую, без HTTP. Это быстрее и не смешивает алгоритм с сетью.</li>
+  </ul>
+
+  <h2 id="tB1">B1. Бот: ещё один клиент того же API</h2>
+  <p>В BotQueue бот сам владел данными: <code>db.add_entry(...)</code> писал прямо в SQLite. В дипломе так нельзя: данные принадлежат Django, и все правила (роли, проверка направления, защита от двойной записи, аудит) живут в сервисах бэкенда. Если бот полезет в PostgreSQL напрямую, все эти правила придётся продублировать, и они разойдутся. Поэтому бот — <b>такой же клиент, как React</b>: только HTTP-запросы к <code>/api/v1/</code>.</p>
+  <div class="compare">
+    <div><div class="lbl">BotQueue: бот владеет базой</div>
+<pre>
+@dp.callback_query(QueueAction.filter(F.action == "join"))
+async def on_join(callback, callback_data, bot):
+    ...
+    db.add_entry(queue["id"], member_of(user))
+    request_render(bot, queue["id"])
+</pre></div>
+    <div><div class="lbl">Диплом: бот вызывает API</div>
+<pre>
+@router.callback_query(ApptAction.filter(F.action == "confirm"))
+async def on_confirm(callback, callback_data, api):
+    ...
+    await api.confirm(callback.message.chat.id,
+                      callback_data.appointment_id)
+    await callback.answer("Запись подтверждена")
+</pre></div>
+  </div>
+  <p>Всё остальное из BotQueue переносится как есть: <code>Dispatcher</code>, фабрика <code>CallbackData</code> с префиксом, фильтры <code>F</code>, <code>callback.answer()</code>, чтобы не висели «часики», обработчик ошибок <code>@dp.errors()</code>, long polling через <code>start_polling</code> (без домена и HTTPS, как в твоём <code>DEPLOY.md</code>).</p>
+  <p><b>Кто отправляет напоминания?</b> Не процесс бота, а Celery worker, тот же, что шлёт email в BE 13 (в <code>docs/07</code>: «notifications → Telegram Bot API»). Worker делает HTTP-запрос <code>sendMessage</code> к Telegram с кнопками. А нажатия кнопок Telegram доставляет процессу бота, и тот вызывает API. Так у бота нет своего расписания и своего состояния.</p>
+
+  <h2 id="tB2">B2. Бот: привязка аккаунта</h2>
+  <p>Telegram знает <code>chat_id</code>, бэкенд знает пользователя. Связать их без ввода пароля в чат можно одноразовым кодом:</p>
+  <ol>
+    <li>В веб-кабинете пациент нажимает «Подключить Telegram». Бэкенд создаёт код из 8 символов, кладёт в Redis <code>tg_link:&lt;код&gt; → user_id</code> на 10 минут и отдаёт ссылку <code>https://t.me/&lt;имя_бота&gt;?start=&lt;код&gt;</code>.</li>
+    <li>Пациент открывает ссылку, Telegram присылает боту <code>/start &lt;код&gt;</code> (deep link).</li>
+    <li>Бот вызывает <code>POST /api/v1/telegram/link {"code", "chat_id"}</code>. Бэкенд находит код, записывает <code>chat_id</code> пользователю, удаляет код.</li>
+  </ol>
+  <ul>
+    <li>Новое поле: <code>User.telegram_chat_id</code> (<code>BigIntegerField</code>, <code>null=True</code>, <code>unique=True</code>). Это изменение модели, отметь его в PR.</li>
+    <li>Код одноразовый и короткоживущий, генерируется через <code>secrets</code>, а не <code>random</code> (PY 6).</li>
+    <li>Отвязка: команда <code>/stop</code> в боте и кнопка в кабинете. А если пользователь заблокировал бота, Telegram на <code>sendMessage</code> ответит 403, и worker должен сам обнулить <code>telegram_chat_id</code>.</li>
+  </ul>
+
+  <h2 id="tB3">B3. Бот: как он аутентифицируется в API</h2>
+  <p>JWT-токенов пользователя у бота нет. Варианты:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Вариант</th><th>Плюсы</th><th>Минусы</th></tr>
+    <tr><td><b>Сервисный токен бота + chat_id</b>: заголовки <code>X-Bot-Token</code> и <code>X-Telegram-Chat-Id</code>, бэкенд находит пользователя по <code>telegram_chat_id</code></td><td>Просто. Все эндпоинты и права работают как для обычного пациента</td><td>Утечка токена бота = доступ от имени любого привязанного пользователя. Токен только в <code>.env</code>, бот ходит в API по внутренней сети compose</td></tr>
+    <tr><td>Бот хранит JWT каждого пользователя</td><td>Нет «всемогущего» токена</td><td>Refresh живёт 7 дней (NFR-S1), бот должен где-то хранить и обновлять токены — своё состояние, своя база</td></tr>
+  </table></div>
+  <p>Для диплома — первый вариант. Это один класс аутентификации DRF, который добавляется в <code>DEFAULT_AUTHENTICATION_CLASSES</code> после JWT:</p>
+<pre data-label="accounts/authentication.py (скелет)">
+import secrets
+
+from django.conf import settings
+from rest_framework.authentication import BaseAuthentication
+from rest_framework.exceptions import AuthenticationFailed
+
+
+class BotAuthentication(BaseAuthentication):
+    """Запрос от нашего бота: секрет X-Bot-Token + X-Telegram-Chat-Id → привязанный пользователь."""
+
+    def authenticate(self, request):
+        token = request.headers.get("X-Bot-Token")
+        if token is None or not settings.BOT_API_TOKEN:
+            return None                  # не наш случай: пусть DRF пробует JWT
+        if not secrets.compare_digest(token, settings.BOT_API_TOKEN):
+            raise AuthenticationFailed("Неверный токен бота")
+        # TODO: chat_id из X-Telegram-Chat-Id → пользователь с таким telegram_chat_id
+        # TODO: не нашёлся → AuthenticationFailed("Telegram не привязан")
+        # TODO: вернуть (user, None)
+</pre>
+  <ul>
+    <li><code>secrets.compare_digest</code> сравнивает за постоянное время: по скорости ответа нельзя подобрать токен по символу.</li>
+    <li>Если <code>BOT_API_TOKEN</code> пустой, класс ничего не делает. Иначе пустой заголовок совпал бы с пустой настройкой.</li>
+    <li>Эндпоинт привязки <code>/telegram/link</code> — единственный, где бот действует от своего имени, а не от пользователя: там нужна отдельная проверка «запрос от бота».</li>
+    <li>Каждое действие бота пишется в <code>AuditLog</code> так же, как действие из веба: пользователь тот же, источник — «telegram».</li>
+  </ul>
+
+  <h2 id="tB4">B4. aiogram 3: роутер, хендлер, клавиатура</h2>
+  <p>Зачем: скелет бота в разделе B6 собран из пяти деталей aiogram. В BotQueue ты их уже использовал, здесь они разобраны по одной на примере бота библиотеки (не диплом). Всё работает поверх asyncio, поэтому сначала освежи <a href="14-websocket-channels.html#theory:t4">BE 14, раздел 4</a>.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Деталь</th><th>Что это</th><th>В BotQueue</th></tr>
+    <tr><td><code>Bot(token)</code></td><td>клиент Telegram Bot API: отправляет сообщения, редактирует их</td><td><code>Bot(token, default=DefaultBotProperties(parse_mode=ParseMode.HTML))</code> в <code>main()</code></td></tr>
+    <tr><td><code>Dispatcher()</code></td><td>получает обновления (long polling) и раздаёт их хендлерам</td><td><code>dp = Dispatcher()</code>, <code>dp.start_polling(bot)</code></td></tr>
+    <tr><td><code>Router()</code></td><td>набор хендлеров; подключается в диспетчер через <code>dp.include_router(router)</code>. Удобно разложить бота по файлам</td><td>не было: хендлеры висели прямо на <code>dp</code></td></tr>
+    <tr><td>хендлер</td><td><code>async def</code> с декоратором <code>@router.message(...)</code> или <code>@router.callback_query(...)</code></td><td><code>@dp.message(Command("new"))</code></td></tr>
+    <tr><td>фильтр</td><td>условие в декораторе: <code>Command("loans")</code>, <code>CommandStart()</code>, <code>F.text == "Мои книги"</code>, <code>BookAction.filter(F.action == "renew")</code></td><td><code>QueueAction.filter(F.action == "join")</code></td></tr>
+    <tr><td><code>CallbackData</code></td><td>класс-схема для строки <code>callback_data</code> кнопки: <code>.pack()</code> в строку, разбор — сам aiogram</td><td><code>QueueAction(CallbackData, prefix="q")</code> в <code>keyboards.py</code></td></tr>
+  </table></div>
+<pre data-label="пример: бот библиотеки (не диплом)">
+from aiogram import F, Router
+from aiogram.filters import Command
+from aiogram.filters.callback_data import CallbackData
+from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
+
+router = Router()
+
+
+class BookAction(CallbackData, prefix="bk"):
+    action: str          # "renew"
+    loan_id: int
+
+
+def loan_keyboard(loan_id: int) -&gt; InlineKeyboardMarkup:
+    # inline_keyboard — список рядов, ряд — список кнопок (как _markup в BotQueue)
+    return InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="Продлить на неделю",
+                             callback_data=BookAction(action="renew", loan_id=loan_id).pack()),
+    ]])
+
+
+@router.message(Command("loans"))                 # пользователь написал /loans
+async def my_loans(message: Message):
+    await message.answer("«Мастер и Маргарита», вернуть до 10.12", reply_markup=loan_keyboard(42))
+
+
+@router.callback_query(BookAction.filter(F.action == "renew"))   # нажали кнопку renew
+async def renew(callback: CallbackQuery, callback_data: BookAction):
+    # callback_data уже разобран: callback_data.loan_id == 42 (int)
+    await callback.message.edit_text("Продлено до 17.12")        # заменить текст сообщения с кнопкой
+    await callback.answer("Готово")                               # убрать «часики» на кнопке
+</pre>
+  <ul>
+    <li><b>Порядок хендлеров важен.</b> aiogram перебирает их сверху вниз и вызывает <b>первый</b>, чей фильтр подошёл. Поэтому <code>CommandStart(deep_link=True)</code> стоит выше простого <code>CommandStart()</code>. Последним можно поставить хендлер без фильтра, как <code>@dp.callback_query()</code> в BotQueue: «кнопка устарела».</li>
+    <li><b>Что есть в объектах.</b> <code>message.chat.id</code> — куда отвечать (это и есть <code>chat_id</code> для привязки), <code>message.from_user.id</code> — кто написал, <code>message.text</code> — текст. У кнопки: <code>callback.message</code> — сообщение, под которым была кнопка, <code>callback.from_user</code> — кто нажал.</li>
+    <li><b><code>callback.answer()</code> обязателен</b> на каждое нажатие, даже без текста. Иначе у пользователя крутятся часики. <code>show_alert=True</code> — окно, которое надо закрыть, а не всплывающая строка.</li>
+    <li><b>Параметры хендлера подставляются по имени.</b> <code>callback_data</code> — разобранная кнопка, <code>command</code> — аргументы команды, <code>bot</code> — объект бота, а всё, что передано в <code>start_polling(bot, api=api)</code>, приходит как параметр <code>api</code>.</li>
+  </ul>
+  <p>Строка <code>callback_data</code> — это контракт между тем, кто кнопку создаёт, и тем, кто её разбирает. В дипломе создаёт Celery worker, а разбирает бот (раздел B6). Как устроена упаковка:</p>
+<pre data-run>
+# Так CallbackData(prefix="bk") упаковывает поля в строку и обратно (упрощённо)
+PREFIX, SEP = "bk", ":"
+FIELDS = ["action", "loan_id"]
+
+def pack(**values):
+    data = SEP.join([PREFIX] + [str(values[f]) for f in FIELDS])
+    if len(data.encode("utf-8")) &gt; 64:
+        raise ValueError(f"callback_data длиннее 64 байт: {len(data.encode())}")
+    return data
+
+def unpack(data):
+    prefix, *parts = data.split(SEP)
+    if prefix != PREFIX:
+        raise ValueError("чужая кнопка")
+    return dict(zip(FIELDS, parts))       # все значения — строки; aiogram сам приведёт к int
+
+s = pack(action="renew", loan_id=42)
+print(s, "|", len(s.encode()), "байт")
+print(unpack(s))
+print(len(pack(action="renew", loan_id="8f2c1a3e-0b7d-4c55-9a61-2e4f7b9d0c13").encode()), "байт с UUID")
+try:
+    pack(action="renew_for_two_more_weeks_please", loan_id="8f2c1a3e-0b7d-4c55-9a61-2e4f7b9d0c13")
+except ValueError as e:
+    print("ValueError:", e)
+</pre>
+  <p>Префикс отличает «свои» кнопки от чужих, поля идут через двоеточие. Telegram ограничивает <code>callback_data</code> 64 байтами. UUID влезает (45 байт), длинное имя действия вместе с UUID — уже нет. Настоящий <code>CallbackData.pack()</code> в таком случае тоже бросает <code>ValueError</code>, поэтому действия называй коротко: <code>"confirm"</code>, <code>"cancel"</code>.</p>
+
+  <h2 id="tB5">B5. HTTP из бота: aiohttp и httpx</h2>
+  <p>Зачем: в дипломе бот ничего не хранит, каждое нажатие — запрос к <code>/api/v1/</code>. Запрос может ответить ошибкой, зависнуть или не дойти. Пользователь в любом из этих случаев должен получить понятный ответ, а бот — продолжить работу.</p>
+  <p>aiohttp уже стоит вместе с aiogram (aiogram сам ходит в Telegram через него), поэтому отдельная библиотека не нужна. Анатомия одного запроса:</p>
+<pre data-label="пример: запрос к API библиотеки">
+import aiohttp
+
+# одна сессия на всё время работы бота: она держит открытые соединения
+session = aiohttp.ClientSession(
+    headers={"X-Bot-Token": "..."},                 # заголовки для всех запросов
+    timeout=aiohttp.ClientTimeout(total=10),        # не ждать ответа дольше 10 с
+)
+
+async with session.post("http://backend:8000/api/v1/loans/42/renew",
+                        json={"days": 7},            # тело запроса как JSON
+                        headers={"X-Telegram-Chat-Id": "555"}) as resp:
+    status = resp.status                             # 200, 404, 409 ...
+    data = await resp.json(content_type=None)        # тело ответа; await — тело читается по сети
+
+await session.close()                                # в конце работы бота
+</pre>
+  <div class="table-wrap"><table>
+    <tr><th>Что может случиться</th><th>Как это выглядит в коде</th><th>Что ответить пользователю</th></tr>
+    <tr><td>API ответил 2xx</td><td><code>resp.status</code> от 200 до 299</td><td>результат</td></tr>
+    <tr><td>API ответил ошибкой 4xx</td><td><code>resp.status &gt;= 400</code>; в теле <code>detail</code> из DRF</td><td>смысл ошибки: «слот уже занят», «код устарел»</td></tr>
+    <tr><td>API ответил 5xx</td><td>то же, но тело может быть HTML-страницей, а не JSON</td><td>«сервис временно недоступен»</td></tr>
+    <tr><td>API не отвечает</td><td><code>asyncio.TimeoutError</code> через <code>total</code> секунд</td><td>«сервис не отвечает, попробуйте позже»</td></tr>
+    <tr><td>API не запущен, неверный адрес</td><td><code>aiohttp.ClientConnectorError</code> (наследник <code>aiohttp.ClientError</code>)</td><td>то же; в лог — с адресом</td></tr>
+  </table></div>
+  <p>Клиент из раздела B6 превращает 4xx и 5xx в одно исключение <code>ApiError</code>. Хендлер ловит его и таймаут, а всё остальное долетит до <code>@dp.errors()</code>, как в BotQueue. Механику можно проверить без сети: «API» ниже — корутина, которая спит и иногда бросает ошибку.</p>
+<pre data-run>
+import asyncio
+
+class ApiError(Exception):
+    def __init__(self, status, detail):
+        super().__init__(f"{status}: {detail}")
+        self.status, self.detail = status, detail
+
+async def fake_api(path, delay):
+    """Притворяется бэкендом библиотеки: отвечает через delay секунд."""
+    await asyncio.sleep(delay)
+    if path == "/loans/99/renew":
+        raise ApiError(404, "выдача не найдена")
+    if path == "/loans/7/renew":
+        raise ApiError(409, "книгу ждёт другой читатель")
+    return {"due": "17.12"}
+
+async def renew(loan_id, delay=0.01, timeout=0.2):
+    """Как хендлер кнопки: вызвать API и превратить ЛЮБОЙ исход в понятный текст."""
+    try:
+        data = await asyncio.wait_for(fake_api(f"/loans/{loan_id}/renew", delay), timeout)
+    except asyncio.TimeoutError:
+        return "Сервис не отвечает, попробуйте позже"
+    except ApiError as e:
+        if e.status == 409:
+            return "Продлить нельзя: " + e.detail
+        return "Не получилось, обновите список: /loans"
+    return f"Продлено до {data['due']}"
+
+async def main():
+    print(await renew(42))
+    print(await renew(7))
+    print(await renew(99))
+    print(await renew(42, delay=1))          # бэкенд «завис»
+
+await main()
+</pre>
+  <p><code>asyncio.wait_for(корутина, timeout)</code> — та же идея, что <code>ClientTimeout</code> в aiohttp: не ждать вечно. Каждая ветка <code>except</code> даёт пользователю свой текст, и ни одна не роняет бота.</p>
+  <div class="callout tip"><span class="ct">httpx — то же самое другими словами</span>
+    <p>Если удобнее интерфейс как у <code>requests</code>, есть <code>httpx</code>: <code>async with httpx.AsyncClient(base_url=..., headers=..., timeout=10) as client:</code>, затем <code>resp = await client.post("/loans/42/renew", json={...})</code>. Отличия: <code>resp.status_code</code> вместо <code>resp.status</code>, <code>resp.json()</code> без <code>await</code>, <code>resp.raise_for_status()</code> бросает <code>httpx.HTTPStatusError</code>, таймаут — <code>httpx.TimeoutException</code>. Выбери одну библиотеку и не смешивай.</p>
+  </div>
+  <h3>Тест хендлера без Telegram и без API</h3>
+  <p>Хендлер — обычная корутина. Ей можно передать поддельные <code>callback</code> и <code>api</code>: <code>AsyncMock</code> из стандартной библиотеки — это мок, который можно <code>await</code>-ить:</p>
+<pre data-run>
+import asyncio
+from unittest.mock import AsyncMock, MagicMock
+
+async def on_renew(callback, loan_id, api):
+    """Хендлер кнопки «Продлить» (упрощённо, без aiogram)."""
+    result = await api.renew(callback.message.chat.id, loan_id)
+    await callback.message.edit_text(f"Продлено до {result['due']}")
+    await callback.answer()
+
+async def main():
+    api = MagicMock()
+    api.renew = AsyncMock(return_value={"due": "17.12"})   # await api.renew(...) вернёт словарь
+    callback = MagicMock()
+    callback.message.chat.id = 555
+    callback.message.edit_text = AsyncMock()
+    callback.answer = AsyncMock()
+
+    await on_renew(callback, 42, api)
+
+    api.renew.assert_awaited_once_with(555, 42)
+    print("API вызван с", api.renew.await_args)
+    print("текст сообщения:", callback.message.edit_text.await_args.args[0])
+    print("callback.answer вызван:", callback.answer.await_count, "раз")
+
+await main()
+</pre>
+  <p>Так проверяется логика «что бот сделал в ответ»: какой метод API вызван, с какими аргументами, какой текст ушёл пользователю. В pytest такие тесты помечаются <code>@pytest.mark.asyncio</code>, как в BE 14.</p>
+
+  <h2 id="tB6">B6. Бот: код на aiogram 3</h2>
+<pre data-label="src/bot/api.py (скелет клиента)">
+import aiohttp
+
+
+class ApiError(Exception):
+    def __init__(self, status: int, detail: str):
+        super().__init__(f"{status}: {detail}")
+        self.status, self.detail = status, detail
+
+
+class ApiClient:
+    def __init__(self, base_url: str, bot_token: str, timeout: float = 10):
+        self.base = base_url.rstrip("/")
+        self.session = aiohttp.ClientSession(
+            headers={"X-Bot-Token": bot_token},
+            timeout=aiohttp.ClientTimeout(total=timeout),
+        )
+
+    async def _request(self, method: str, path: str, chat_id: int | None = None, **kwargs):
+        headers = {"X-Telegram-Chat-Id": str(chat_id)} if chat_id else {}
+        async with self.session.request(method, f"{self.base}{path}", headers=headers, **kwargs) as resp:
+            data = await resp.json(content_type=None)
+            if resp.status &gt;= 400:
+                raise ApiError(resp.status, str(data))
+            return data
+
+    async def link(self, code: str, chat_id: int) -&gt; dict: ...          # TODO: POST /telegram/link
+    async def confirm(self, chat_id: int, appointment_id: str) -&gt; dict: ...   # TODO: PATCH /appointments/{id}
+    async def nearest_slots(self, chat_id: int, specialty_id: str) -&gt; list: ...  # TODO: GET /slots/nearest
+
+    async def close(self):
+        await self.session.close()
+</pre>
+<pre data-label="src/bot/main.py (скелет)">
+import asyncio
+import os
+
+from aiogram import Bot, Dispatcher, F, Router
+from aiogram.filters import CommandObject, CommandStart
+from aiogram.filters.callback_data import CallbackData
+from aiogram.types import CallbackQuery, Message
+
+from api import ApiClient, ApiError
+
+router = Router()
+
+
+class ApptAction(CallbackData, prefix="ap"):     # как QueueAction в твоём keyboards.py
+    action: str                                   # "confirm" | "cancel"
+    appointment_id: str
+
+
+@router.message(CommandStart(deep_link=True))     # /start &lt;код&gt; — раньше, чем просто /start
+async def start_with_code(message: Message, command: CommandObject, api: ApiClient):
+    ...  # TODO: await api.link(command.args, message.chat.id); ApiError 400/404 → «код устарел»
+
+
+@router.message(CommandStart())
+async def start_plain(message: Message):
+    await message.answer("Чтобы получать напоминания, подключите Telegram в личном кабинете.")
+
+
+@router.callback_query(ApptAction.filter(F.action == "confirm"))
+async def on_confirm(callback: CallbackQuery, callback_data: ApptAction, api: ApiClient):
+    ...  # TODO: api.confirm(...), callback.answer(...), отредактировать сообщение
+
+
+async def main():
+    api = ApiClient(os.environ["API_BASE_URL"], os.environ["BOT_API_TOKEN"])
+    bot = Bot(os.environ["BOT_TOKEN"])
+    dp = Dispatcher()
+    dp.include_router(router)
+    try:
+        await dp.start_polling(bot, api=api)      # api придёт в хендлеры по имени параметра
+    finally:
+        await api.close()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
+</pre>
+  <ul>
+    <li>Аргументы, переданные в <code>start_polling</code>, aiogram подставляет в хендлеры по имени параметра. Так клиент API попадает в каждый хендлер без глобальной переменной (в BotQueue была глобальная <code>db</code>).</li>
+    <li><code>aiohttp.ClientSession</code> создаётся внутри работающего event loop, поэтому в <code>main()</code>, а не на уровне модуля.</li>
+    <li><code>callback_data</code> ограничен 64 байтами. <code>"ap:confirm:"</code> + UUID (36 символов) помещается.</li>
+  </ul>
+  <div class="callout warn"><span class="ct">Кнопки создаёт не бот</span>
+    <p>Напоминание с кнопками отправляет Celery worker обычным HTTP-запросом к Telegram, а нажатие обрабатывает бот. Значит, строка <code>callback_data</code>, которую собирает worker (<code>f"ap:confirm:{appointment_id}"</code>), должна совпадать с тем, что разбирает <code>ApptAction.unpack()</code> в боте. Это контракт между двумя процессами. Закрепи его тестом в боте: <code>ApptAction.unpack("ap:confirm:&lt;uuid&gt;")</code> даёт нужные поля.</p>
+  </div>
+
+  <h2 id="tB7">B7. Бот: отправка из Celery и запуск в compose</h2>
+<pre data-label="пример: отправка сообщения с кнопками из задачи">
+TG_API = "https://api.telegram.org/bot{token}/{method}"
+
+def tg_send(chat_id: int, text: str, buttons: list[list[dict]] | None = None) -&gt; requests.Response:
+    payload = {"chat_id": chat_id, "text": text}
+    if buttons:
+        payload["reply_markup"] = {"inline_keyboard": buttons}   # [[{"text": ..., "callback_data": ...}]]
+    return requests.post(TG_API.format(token=settings.BOT_TOKEN, method="sendMessage"),
+                         json=payload, timeout=10)
+</pre>
+  <p>Ответы Telegram, которые надо обработать в задаче: <b>429</b> — подождать <code>parameters.retry_after</code> секунд (<code>self.retry</code> из BE 13), <b>403</b> — пользователь заблокировал бота (отвязать, не повторять). Идемпотентность — та же <code>Notification</code> с <code>channel="telegram"</code> и уникальным ключом.</p>
+<pre data-lang="text" data-label="docker-compose.yml (добавить)">
+  bot:
+    build: ./src/bot                    # свой маленький образ: python:3.12-slim + aiogram + aiohttp
+    command: python main.py
+    env_file: .env                      # BOT_TOKEN, BOT_API_TOKEN
+    environment:
+      API_BASE_URL: http://backend:8000/api/v1   # по внутренней сети compose, наружу не ходим
+    depends_on: [backend]
+    restart: unless-stopped
+</pre>
+  <p>Портов у бота нет: long polling, как в BotQueue. <code>BOT_TOKEN</code> от @BotFather — секрет, только в <code>.env</code>. Для разработки заведи отдельного тестового бота, чтобы не слать сообщения настоящим пользователям.</p>
+
+  <h2 id="tC1">C1. Прогноз неявки: задача и данные</h2>
+  <p>Бинарная классификация: по признакам записи предсказать вероятность, что пациент не придёт. Датасет — Kaggle «Medical Appointment No Shows» (<a href="https://www.kaggle.com/datasets/joniarroba/noshowappointments" target="_blank" rel="noopener">страница датасета</a>), файл <code>KaggleV2-May-2016.csv</code>, около 110 тысяч записей в Бразилии за 2016 год. Колонки: <code>PatientId</code>, <code>AppointmentID</code>, <code>Gender</code>, <code>ScheduledDay</code>, <code>AppointmentDay</code>, <code>Age</code>, <code>Neighbourhood</code>, <code>Scholarship</code>, <code>Hipertension</code>, <code>Diabetes</code>, <code>Alcoholism</code>, <code>Handcap</code>, <code>SMS_received</code>, <code>No-show</code>.</p>
+  <div class="callout bug"><span class="ct">Ловушка в целевой колонке</span>
+    <p><code>No-show = "Yes"</code> означает «<b>не пришёл</b>». Перепутаешь — модель будет предсказывать явку, а метрики будут выглядеть нормально. Сразу заведи колонку <code>no_show = (df["No-show"] == "Yes").astype(int)</code> и проверь: доля единиц должна быть около 20 %.</p>
+  </div>
+  <ul>
+    <li>CSV в репозиторий не клади: он большой, у датасета своя лицензия (проверь её на странице и укажи источник в дипломе). В <code>src/ml/README.md</code> — откуда скачать и куда положить, <code>src/ml/data/</code> — в <code>.gitignore</code>.</li>
+    <li>В данных есть мусор: отрицательный возраст, запись «раньше, чем её создали». Сколько таких строк ты выкинул, пиши в отчёт.</li>
+  </ul>
+
+  <h2 id="tC2">C2. pandas: таблица в Python за 20 минут</h2>
+  <p>Зачем: датасет Kaggle — CSV на 110 тысяч строк. Циклом по строкам с ним работать долго и неудобно. pandas загружает CSV в <b>DataFrame</b> — таблицу, где операция над колонкой пишется одной строкой и выполняется сразу для всех строк. Пример на заказах кофейни:</p>
+<pre data-label="pandas: основные операции (пример кофейни)">
+import io
+import pandas as pd
+
+CSV = """customer,drink,size,price,barista,created_at
+Аружан,latte,M,1200,Аня,2026-12-01 09:05
+Тимур,espresso,S,800,Ержан,2026-12-01 09:10
+Аружан,latte,L,1500,Аня,2026-12-02 08:55
+Мадина,tea,M,600,Ержан,2026-12-02 12:30
+Тимур,latte,M,1200,Аня,2026-12-03 09:00
+Аружан,espresso,S,800,Ержан,2026-12-04 18:20
+Мадина,latte,L,1500,Аня,2026-12-05 10:15
+Тимур,espresso,S,800,Ержан,2026-12-05 10:40
+"""
+df = pd.read_csv(io.StringIO(CSV), parse_dates=["created_at"])   # обычно pd.read_csv("путь.csv", ...)
+
+df.shape                      # (8, 6): строк, колонок
+df.head(3)                    # первые 3 строки — посмотреть глазами
+df.columns                    # имена колонок; KeyError по колонке — смотри сюда
+df.dtypes                     # типы: price int64, customer object (строки), created_at datetime64
+df.isna().sum()               # сколько пропусков в каждой колонке
+
+df["drink"]                               # одна колонка — Series
+df["drink"].value_counts()                # latte 4, espresso 3, tea 1
+df["drink"].value_counts(normalize=True)  # то же в долях: 0.5, 0.375, 0.125
+df[df["price"] &gt; 1000]                    # фильтр: 4 строки дороже 1000
+df.groupby("barista")["price"].mean()     # среднее по группам: Аня 1350.0, Ержан 750.0
+df["is_big"] = (df["size"] == "L").astype(int)   # новая колонка 0/1 из условия
+df["weekday"] = df["created_at"].dt.weekday     # день недели: 0 — понедельник (01.12.2026 — вторник, 1)
+df = df.sort_values(["customer", "created_at"])  # сортировка по двум колонкам
+df["price"].cumsum()                      # накопленная сумма: 1200, 2000, 3500 ... (в текущем порядке строк!)
+df.describe()                             # count, mean, min, max, квартили числовых колонок
+</pre>
+<pre class="out" data-label="как pandas печатает value_counts (pandas 2.x)">
+drink
+latte       4
+espresso    3
+tea         1
+Name: count, dtype: int64
+</pre>
+  <ul>
+    <li><b>Series и DataFrame.</b> <code>df["drink"]</code> — одна колонка (Series), <code>df[["drink", "price"]]</code> (двойные скобки) — таблица из двух колонок. Модели sklearn ждут таблицу признаков <code>X</code> и колонку ответов <code>y</code>.</li>
+    <li><b>Условие над колонкой даёт колонку True/False.</b> <code>df["price"] &gt; 1000</code> — не одно значение, а 8. Её можно отдать в <code>df[...]</code> как фильтр или превратить в 0/1 через <code>.astype(int)</code>. Несколько условий: <code>(a) &amp; (b)</code>, <code>(a) | (b)</code>, обязательно в скобках; <code>and</code>/<code>or</code> здесь не работают.</li>
+    <li><b>groupby</b> делит строки на группы по значению колонки и применяет функцию к каждой: <code>mean</code>, <code>sum</code>, <code>count</code>, <code>cumsum</code>. После <code>groupby(...)["колонка"].cumsum()</code> накопленная сумма считается <b>внутри каждой группы</b> отдельно.</li>
+    <li><b>Даты.</b> <code>parse_dates</code> превращает строки в даты, у колонки появляется <code>.dt</code>: <code>.dt.weekday</code>, <code>.dt.hour</code>, <code>.dt.normalize()</code> (обрезать время), а разность двух дат-колонок даёт интервалы с <code>.dt.days</code>.</li>
+  </ul>
+  <p>pandas нет в браузерной песочнице курса, поэтому вот те же операции на чистом Python. Запусти и сверь числа с комментариями выше: так видно, что pandas делает «за кадром».</p>
+<pre data-run>
+import csv
+import io
+from collections import Counter, defaultdict
+from datetime import datetime
+
+CSV = """customer,drink,size,price,barista,created_at
+Аружан,latte,M,1200,Аня,2026-12-01 09:05
+Тимур,espresso,S,800,Ержан,2026-12-01 09:10
+Аружан,latte,L,1500,Аня,2026-12-02 08:55
+Мадина,tea,M,600,Ержан,2026-12-02 12:30
+Тимур,latte,M,1200,Аня,2026-12-03 09:00
+Аружан,espresso,S,800,Ержан,2026-12-04 18:20
+Мадина,latte,L,1500,Аня,2026-12-05 10:15
+Тимур,espresso,S,800,Ержан,2026-12-05 10:40
+"""
+rows = list(csv.DictReader(io.StringIO(CSV)))          # ≈ pd.read_csv
+for r in rows:
+    r["price"] = int(r["price"])                        # pandas угадал бы тип сам
+    r["created_at"] = datetime.fromisoformat(r["created_at"])
+
+print("shape:", (len(rows), len(rows[0])))                                   # df.shape
+print("value_counts:", Counter(r["drink"] for r in rows).most_common())      # df["drink"].value_counts()
+total = len(rows)
+print("доли:", {k: v / total for k, v in Counter(r["drink"] for r in rows).most_common()})
+
+by_barista = defaultdict(list)                           # df.groupby("barista")["price"].mean()
+for r in rows:
+    by_barista[r["barista"]].append(r["price"])
+print("среднее по бариста:", {b: sum(p) / len(p) for b, p in by_barista.items()})
+
+print("дороже 1000:", sum(1 for r in rows if r["price"] &gt; 1000), "строки")  # len(df[df["price"] &gt; 1000])
+print("день недели первой строки:", rows[0]["created_at"].weekday())        # df["created_at"].dt.weekday
+
+running, cum = 0, []                                     # df["price"].cumsum()
+for r in rows:
+    running += r["price"]
+    cum.append(running)
+print("cumsum:", cum)
+</pre>
+  <div class="callout bug"><span class="ct">SettingWithCopyWarning</span>
+    <p><code>clean = df[df["age"] &gt;= 0]</code>, а потом <code>clean["x"] = ...</code> — pandas предупредит, что ты, возможно, меняешь копию. Пиши <code>clean = df[df["age"] &gt;= 0].copy()</code>, тогда <code>clean</code> — точно отдельная таблица.</p>
+  </div>
+
+  <h2 id="tC3">C3. Признаки: что есть в Kaggle и что есть в системе</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Признак из ТЗ</th><th>В Kaggle</th><th>В системе</th></tr>
+    <tr><td>интервал между записью и приёмом</td><td><code>AppointmentDay − ScheduledDay</code>, дни</td><td><code>time_range.lower − created_at</code></td></tr>
+    <tr><td>день недели</td><td>из <code>AppointmentDay</code></td><td>из начала записи</td></tr>
+    <tr><td>время приёма</td><td><b>нет</b>: в <code>AppointmentDay</code> только дата</td><td>есть</td></tr>
+    <tr><td>возраст</td><td><code>Age</code></td><td>из <code>PatientProfile.birth_date</code></td></tr>
+    <tr><td>история неявок пациента</td><td>считается по <code>PatientId</code> — только по прошлым визитам</td><td>число <code>no_show</code> у профиля до этой записи</td></tr>
+    <tr><td>расстояние до клиники</td><td><b>нет</b>: только район</td><td>есть (координаты профиля и клиники)</td></tr>
+    <tr><td>получено ли напоминание</td><td><code>SMS_received</code></td><td>есть ли отправленная <code>Notification</code></td></tr>
+  </table></div>
+  <p>Отсюда честная схема для диплома. <b>Модель для системы</b> учится на признаках, которые есть и там и там: интервал, день недели, возраст, история неявок, напоминание. Время и расстояние описываешь как ограничение датасета, а в синтетических данных системы (ТЗ 4.5) их можно сгенерировать и показать отдельным экспериментом.</p>
+  <div class="callout bug"><span class="ct">Утечка данных из будущего</span>
+    <p>«История неявок» должна считаться <b>только по визитам до текущего</b>. Если посчитать долю неявок пациента по всему датасету, в неё войдёт и текущая неявка, и модель покажет фантастический ROC-AUC, который в системе не повторится. Сортировка по <code>PatientId, AppointmentDay</code>, затем накопленная сумма <b>минус текущая строка</b>.</p>
+  </div>
+<pre data-label="src/ml/prepare.py (скелет)">
+import pandas as pd
+
+FEATURES = ["lead_days", "weekday", "age", "prior_no_shows", "sms_received"]
+
+
+def load_kaggle(path: str) -&gt; pd.DataFrame:
+    df = pd.read_csv(path, parse_dates=["ScheduledDay", "AppointmentDay"])
+    df["no_show"] = (df["No-show"] == "Yes").astype(int)          # 1 = не пришёл
+    df["lead_days"] = (df["AppointmentDay"].dt.normalize()
+                       - df["ScheduledDay"].dt.normalize()).dt.days
+    df["weekday"] = df["AppointmentDay"].dt.weekday
+    df = df.rename(columns={"Age": "age", "SMS_received": "sms_received"})
+    # TODO: выкинуть lead_days &lt; 0 и age &lt; 0, запомнить, сколько строк
+    # TODO: prior_no_shows — неявки пациента ДО этой записи (сортировка + cumsum - текущая)
+    return df
+</pre>
+
+  <h2 id="tC4">C4. scikit-learn: fit, predict_proba, train_test_split</h2>
+  <p>Зачем: скелет обучения в разделе C5 — это 30 строк, и почти каждая — вызов sklearn. У всех моделей sklearn один и тот же интерфейс, его достаточно понять один раз.</p>
+<pre data-label="интерфейс любой модели sklearn (пример кофейни)">
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import confusion_matrix, recall_score, roc_auc_score
+from sklearn.model_selection import train_test_split
+
+X = df[["visits", "days_since_last"]]       # признаки: таблица, по строке на объект
+y = df["came_back"]                         # ответ: 1 — вернулся, 0 — нет
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, stratify=y, random_state=42)   # 80 % учиться, 20 % проверять
+
+model = LogisticRegression()
+model.fit(X_train, y_train)                 # обучение: подобрать параметры по train
+
+model.classes_                              # array([0, 1]) — порядок столбцов predict_proba
+model.predict_proba(X_test)                 # [[0.8, 0.2], [0.3, 0.7], ...]: P(класс 0), P(класс 1)
+risk = model.predict_proba(X_test)[:, 1]    # [:, 1] — все строки, столбец 1: вероятность «вернётся»
+pred = model.predict(X_test)                # 0/1 по порогу 0.5
+
+roc_auc_score(y_test, risk)                 # ROC-AUC считается по вероятностям, а не по 0/1
+recall_score(y_test, pred)                  # доля пойманных единиц
+confusion_matrix(y_test, pred)              # [[TN, FP], [FN, TP]]
+</pre>
+  <ul>
+    <li><b><code>fit</code> только на train.</b> Тест модель не видит до конца, иначе оценка будет завышена. Это правило из C5 про «тест трогаешь один раз».</li>
+    <li><b><code>X</code> всегда двумерный</b>, даже с одним признаком: <code>df[["visits"]]</code> (двойные скобки), а не <code>df["visits"]</code>.</li>
+    <li><b><code>predict_proba</code> возвращает два столбца</b>, по одному на класс, в порядке <code>model.classes_</code>. Нам нужен столбец класса 1 («неявка»), отсюда <code>[:, 1]</code>. <code>[0, 1]</code> в скелете C7 — первая строка, столбец 1.</li>
+    <li><b><code>stratify=y</code></b> сохраняет долю единиц одинаковой в train и test. <b><code>random_state</code></b> делает разбиение воспроизводимым: тот же сид — тот же результат, как требует план экспериментов.</li>
+    <li><b>Pipeline</b> (в C5) — цепочка «предобработка → модель» с тем же интерфейсом <code>fit</code>/<code>predict_proba</code>. Сохраняешь и загружаешь её целиком.</li>
+  </ul>
+  <div id="viz-fit"></div>
+  <p>Тот же интерфейс на игрушечной модели без sklearn: <code>fit</code> запоминает долю вернувшихся для каждого числа визитов, <code>predict_proba</code> выдаёт её парой <code>[P(0), P(1)]</code>:</p>
+<pre data-run>
+import math
+import random
+from collections import defaultdict
+
+rnd = random.Random(3)
+# 200 клиентов кофейни: X — визитов за прошлый месяц, y — вернулся ли в этом (1/0)
+X, y = [], []
+for _ in range(200):
+    visits = rnd.randint(0, 10)
+    X.append(visits)
+    y.append(1 if rnd.random() &lt; 0.1 + 0.08 * visits else 0)
+
+def train_test_split(X, y, test_size, random_state):
+    """Как в sklearn: перемешать индексы и отрезать долю на тест."""
+    idx = list(range(len(X)))
+    random.Random(random_state).shuffle(idx)
+    n_test = math.ceil(len(X) * test_size)
+    test, train = idx[:n_test], idx[n_test:]
+    pick = lambda arr, ids: [arr[i] for i in ids]
+    return pick(X, train), pick(X, test), pick(y, train), pick(y, test)
+
+class FrequencyModel:
+    """Игрушечная модель с интерфейсом sklearn.
+    fit: запомнить долю вернувшихся для каждого числа визитов. predict_proba: выдать её."""
+    def fit(self, X, y):
+        seen = defaultdict(list)
+        for x, t in zip(X, y):
+            seen[x].append(t)
+        self.rate = {x: sum(ts) / len(ts) for x, ts in seen.items()}
+        self.base = sum(y) / len(y)                 # для невиданных значений — общая доля
+        return self
+
+    def predict_proba(self, X):
+        return [[1 - p, p] for p in (self.rate.get(x, self.base) for x in X)]
+
+    def predict(self, X):
+        return [int(p1 &gt;= 0.5) for _, p1 in self.predict_proba(X)]
+
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+print("train:", len(X_train), "test:", len(X_test))
+
+model = FrequencyModel().fit(X_train, y_train)      # учится ТОЛЬКО на train
+proba = model.predict_proba(X_test[:3])
+print("визиты:", X_test[:3])
+print("predict_proba:", [[round(p0, 2), round(p1, 2)] for p0, p1 in proba])
+print("predict:      ", model.predict(X_test[:3]))
+
+accuracy = lambda X_, y_: sum(p == t for p, t in zip(model.predict(X_), y_)) / len(y_)
+print(f"accuracy на train: {accuracy(X_train, y_train):.2f}, на test: {accuracy(X_test, y_test):.2f}")
+</pre>
+  <p>Разбиение 160 / 40 (<code>ceil(200 · 0,2) = 40</code>, как в sklearn). На train модель угадывает лучше, чем на test: она подстроилась под случайности своей выборки. Поэтому качество всегда сообщают по данным, которых модель не видела.</p>
+
+  <h2 id="tC5">C5. Обучение: split, дисбаланс, три модели</h2>
+<pre data-label="src/ml/train.py (скелет)">
+from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import StratifiedKFold, cross_val_score, train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from xgboost import XGBClassifier
+
+NUM = ["lead_days", "age", "prior_no_shows", "sms_received"]
+CAT = ["weekday"]
+
+X_train, X_test, y_train, y_test = train_test_split(
+    df[NUM + CAT], df["no_show"], test_size=0.2, stratify=df["no_show"], random_state=42)
+
+pre = ColumnTransformer([("num", StandardScaler(), NUM),
+                         ("cat", OneHotEncoder(handle_unknown="ignore"), CAT)])
+neg, pos = (y_train == 0).sum(), (y_train == 1).sum()
+
+models = {
+    "LogReg": Pipeline([("pre", pre), ("clf", LogisticRegression(class_weight="balanced", max_iter=1000))]),
+    "RandomForest": Pipeline([("pre", pre), ("clf", RandomForestClassifier(
+        n_estimators=300, min_samples_leaf=20, class_weight="balanced", n_jobs=-1, random_state=42))]),
+    "XGBoost": Pipeline([("pre", pre), ("clf", XGBClassifier(
+        n_estimators=400, max_depth=4, learning_rate=0.05, subsample=0.8,
+        scale_pos_weight=neg / pos, eval_metric="auc", random_state=42))]),
+}
+cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+for name, model in models.items():
+    scores = cross_val_score(model, X_train, y_train, cv=cv, scoring="roc_auc")
+    # TODO: напечатать среднее и std; потом fit на всём train и метрики на test (раздел C6)
+</pre>
+  <ul>
+    <li><b>stratify</b> сохраняет долю неявок (~20 %) одинаковой в train и test.</li>
+    <li><b>Дисбаланс</b>: без весов модель научится говорить «все придут» и получит 80 % accuracy. <code>class_weight="balanced"</code> (LR, RF) и <code>scale_pos_weight = neg / pos</code> (XGBoost) увеличивают цену ошибки на редком классе. Как и сказано в <code>docs/09</code>, E7: «class imbalance handled with class weights». Oversampling (SMOTE) применяют только к train и только внутри кросс-валидации, иначе это снова утечка.</li>
+    <li><b>Pipeline</b>: масштабирование и кодирование «учатся» только на train-фолде. Если сделать <code>StandardScaler().fit(всё)</code> до split, это утечка.</li>
+    <li>Один и тот же пациент может оказаться и в train, и в test. Строже — <code>GroupKFold</code> по <code>PatientId</code>. Сравни оба варианта и напиши, насколько отличается ROC-AUC: это хороший абзац для главы.</li>
+    <li>Тест (<code>X_test</code>) трогаешь <b>один раз</b>, в конце. Модель и порог выбираешь по кросс-валидации на train.</li>
+  </ul>
+
+  <h2 id="tC6">C6. Метрики: ROC-AUC, Recall, F1 и порог</h2>
+  <ul>
+    <li><b>ROC-AUC</b> — вероятность, что случайно взятая неявка получит риск выше, чем случайно взятая явка. 0,5 — монетка, 1,0 — идеал. От порога не зависит: это главная метрика сравнения моделей в E7.</li>
+    <li><b>Recall</b> (полнота) по классу «неявка» — какую долю настоящих неявок мы поймали. <b>Precision</b> (точность) — какая доля «тревог» оказалась настоящей неявкой. <b>F1</b> — их гармоническое среднее.</li>
+    <li><b>PR-AUC</b> (<code>average_precision_score</code>) честнее ROC-AUC при сильном дисбалансе. В плане E7 он указан дополнительной метрикой.</li>
+    <li><b>Accuracy не используем</b>: модель «все придут» даёт 80 %.</li>
+  </ul>
+  <p>ROC-AUC можно посчитать руками прямо по определению. Запусти:</p>
+<pre data-run>
+import random
+
+rnd = random.Random(1)
+# Синтетика: 1 — неявка (примерно 20 %). У неявок «модель» в среднем ставит риск выше.
+y = [1 if rnd.random() &lt; 0.2 else 0 for _ in range(1000)]
+risk = [min(1.0, max(0.0, rnd.gauss(0.6 if t else 0.4, 0.15))) for t in y]
+
+def roc_auc(y, s):
+    """Доля пар (неявка, явка), где у неявки риск выше. Ничья — пол-очка."""
+    pos = [v for v, t in zip(s, y) if t == 1]
+    neg = [v for v, t in zip(s, y) if t == 0]
+    wins = sum((p &gt; n) + 0.5 * (p == n) for p in pos for n in neg)
+    return wins / (len(pos) * len(neg))
+
+def at_threshold(y, s, thr):
+    tp = sum(1 for v, t in zip(s, y) if v &gt;= thr and t == 1)
+    fp = sum(1 for v, t in zip(s, y) if v &gt;= thr and t == 0)
+    fn = sum(1 for v, t in zip(s, y) if v &lt; thr and t == 1)
+    precision = tp / (tp + fp) if tp + fp else 0.0
+    recall = tp / (tp + fn) if tp + fn else 0.0
+    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+    return tp, fp, fn, precision, recall, f1
+
+print(f"неявок: {sum(y)} из {len(y)}")
+print(f"accuracy у «все придут»: {1 - sum(y) / len(y):.2f}  (бесполезная модель!)")
+print(f"ROC-AUC: {roc_auc(y, risk):.3f}")
+for thr in (0.4, 0.5, 0.6):
+    tp, fp, fn, p, r, f1 = at_threshold(y, risk, thr)
+    print(f"порог {thr}: доп. напоминаний {tp + fp:&gt;3}, поймали неявок {tp:&gt;3}, "
+          f"пропустили {fn:&gt;3} | precision {p:.2f} recall {r:.2f} F1 {f1:.2f}")
+</pre>
+  <p>При пороге 0,4 ловим 93 % неявок, но шлём лишнее напоминание почти 600 людям из 1000. При 0,6 напоминаний втрое меньше, зато пропускаем почти половину неявок. Это и есть «политика напоминаний» из плана E7: в отчёт идёт таблица «порог → сколько дополнительных напоминаний → сколько неявок покрыто» и сравнение с вариантом «напоминать всем». Порог выбирай по этой таблице и запиши его рядом с моделью.</p>
+
+  <h3>Метрики руками на десяти строках</h3>
+  <p>Прежде чем доверять <code>classification_report</code>, посчитай метрики сам на маленьком примере. Библиотека, 10 читателей, «1» — вернул книгу с опозданием, порог тревоги 0,5:</p>
+<pre data-run>
+# 10 читателей библиотеки: 1 — вернул книгу с опозданием. risk — что сказала модель
+y    = [1,   0,   0,   1,   0,   0,   1,   0,    0,   0]
+risk = [0.9, 0.2, 0.6, 0.4, 0.1, 0.3, 0.7, 0.55, 0.2, 0.05]
+THR = 0.5
+
+tp = fp = fn = tn = 0
+print("№   y   risk  тревога?  итог")
+for i, (t, r) in enumerate(zip(y, risk), start=1):
+    alarm = r &gt;= THR
+    if alarm and t == 1:
+        kind, tp = "TP (поймали)", tp + 1
+    elif alarm and t == 0:
+        kind, fp = "FP (зря)", fp + 1
+    elif not alarm and t == 1:
+        kind, fn = "FN (пропустили)", fn + 1
+    else:
+        kind, tn = "TN", tn + 1
+    print(f"{i:&lt;3} {t}   {r:&lt;5} {'да' if alarm else 'нет':&lt;9} {kind}")
+
+precision = tp / (tp + fp)
+recall = tp / (tp + fn)
+f1 = 2 * precision * recall / (precision + recall)
+print(f"\nматрица: TN={tn} FP={fp} / FN={fn} TP={tp}")
+print(f"precision = {tp}/({tp}+{fp}) = {precision:.2f}")
+print(f"recall    = {tp}/({tp}+{fn}) = {recall:.2f}")
+print(f"F1 = {f1:.2f}, accuracy = {(tp + tn) / len(y):.2f}")
+print(f"accuracy у «никто не опоздает»: {y.count(0) / len(y):.2f}")
+</pre>
+  <p>Из трёх опоздавших поймали двоих (recall 0,67), из четырёх тревог две зря (precision 0,50). Accuracy модели 0,70 — ровно столько же, сколько у бесполезного правила «никто не опоздает». Это и есть причина, по которой в E7 accuracy не используется. В sklearn те же числа дают <code>confusion_matrix</code>, <code>precision_score</code>, <code>recall_score</code>, <code>f1_score</code>, а всё сразу — <code>classification_report(y_test, pred)</code>.</p>
+
+  <h2 id="tC7">C7. Модель внутри Django</h2>
+  <p>ТЗ: «ML-модуль живёт в том же проекте, без отдельного сервиса». Обучение — скрипты в <code>src/ml/</code>, а в Django только загрузка готового файла и предсказание.</p>
+<pre data-label="сохранение после обучения (src/ml/train.py)">
+import joblib
+
+bundle = {
+    "model": best_pipeline,            # весь Pipeline: предобработка + классификатор
+    "features": FEATURES,              # порядок и имена признаков
+    "threshold": 0.55,                 # выбранный порог (пример)
+    "version": "no_show_v1",
+}
+joblib.dump(bundle, "src/backend/appointments/ml_models/no_show_v1.joblib")
+</pre>
+<pre data-label="appointments/no_show.py (скелет)">
+from functools import lru_cache
+
+import joblib
+import pandas as pd
+from django.conf import settings
+
+
+@lru_cache(maxsize=1)                  # загрузить файл один раз на процесс
+def load_bundle() -&gt; dict:
+    return joblib.load(settings.NO_SHOW_MODEL_PATH)
+
+
+def build_features(appointment) -&gt; dict:
+    """Те же признаки и в тех же единицах, что при обучении. Одна функция — и для обучения
+    на синтетике системы, и для предсказания."""
+    # TODO: lead_days, weekday, age, prior_no_shows, sms_received
+
+
+def predict_risk(appointment) -&gt; float:
+    bundle = load_bundle()
+    X = pd.DataFrame([build_features(appointment)], columns=bundle["features"])
+    return float(bundle["model"].predict_proba(X)[0, 1])
+</pre>
+  <ul>
+    <li><b>Где вызывать</b>: не в запросе записи, а в Celery-задаче после коммита (<code>docs/07</code>: «Celery workers: … risk scoring»). Задача считает риск, пишет <code>Appointment.no_show_risk</code> и при риске выше порога создаёт дополнительное напоминание. Запись не ждёт модель.</li>
+    <li><b>Версии</b>: файл joblib загружается только той же версией scikit-learn (и xgboost), с которой сохранён. Зафиксируй точные версии в <code>requirements.txt</code> бэкенда и в <code>src/ml/requirements.txt</code>.</li>
+    <li><b>Размер</b>: Random Forest на 300 деревьев может весить десятки мегабайт. Посмотри размер файла до коммита. Если большой, уменьши модель или храни файл вне git (и опиши, откуда его взять).</li>
+    <li><b>Тесты</b>: в тестах не грузи настоящую модель. Подставь крошечный bundle через <code>monkeypatch</code> на <code>load_bundle</code> и проверь логику: риск записался, при высоком риске создалось напоминание.</li>
+  </ul>
+
+  <h2 id="tC8">C8. Действие по риску и этика</h2>
+  <ol>
+    <li>Риск ≥ порога → дополнительное уведомление <code>kind="risk_confirm"</code> (email и, если есть, Telegram) с кнопками «Подтверждаю» и «Отменить» (поле <code>Appointment.confirmed_at</code>, изменение через <code>PATCH /appointments/{id}</code>).</li>
+    <li>Нет подтверждения к дедлайну (например, за 3 часа до приёма) → по ТЗ «слот предлагается листу ожидания». Механизм — F7 из BE 13. <b>Что при этом происходит с записью</b> (отменяется? помечается неподтверждённой?) — решение для руководителя, а не для тебя. Запиши его в <code>docs/11</code>.</li>
+  </ol>
+  <div class="callout warn"><span class="ct">Что нельзя делать с риском</span>
+    <p>Риск — это вывод о человеке, то есть персональные данные. Пациенту его не показываем, запись по нему не запрещаем, в логи и Sentry не пишем. Модель только решает, кому послать лишнее напоминание. Ошибка модели стоит одного лишнего письма, а не отказа в приёме. Эту мысль стоит вынести в главу диплома: так ты показываешь, что понимаешь ответственность.</p>
+  </div>
+  <h2 id="tD">D. Частые ошибки: бот и ML</h2>
+  <div class="table-wrap"><table class="err-table">
+    <tr><th>Что видишь</th><th>Что это значит</th><th>Что сделать</th></tr>
+    <tr><td><code>TelegramUnauthorizedError: Telegram server says - Unauthorized</code></td><td>неверный <code>BOT_TOKEN</code> или <code>.env</code> не прочитан</td><td>проверь токен у @BotFather и <code>env_file</code> сервиса</td></tr>
+    <tr><td><code>TelegramConflictError: ... terminated by other getUpdates request; make sure that only one bot instance is running</code></td><td>бот с тем же токеном запущен дважды: локально и в Docker</td><td>оставь один процесс; для разработки — отдельный тестовый бот</td></tr>
+    <tr><td><code>TelegramBadRequest: ... query is too old and response timeout expired or query ID is invalid</code></td><td><code>callback.answer()</code> вызван слишком поздно, например после долгого запроса к API</td><td>отвечай на нажатие сразу, потом делай запрос</td></tr>
+    <tr><td><code>TelegramBadRequest: ... message is not modified</code></td><td><code>edit_text</code> с тем же текстом и клавиатурой</td><td>сравни перед правкой или поймай и проигнорируй именно эту ошибку</td></tr>
+    <tr><td><code>TelegramBadRequest: ... BUTTON_DATA_INVALID</code> или <code>ValueError</code> при <code>.pack()</code></td><td><code>callback_data</code> длиннее 64 байт</td><td>короткий префикс и действия (раздел B4)</td></tr>
+    <tr><td>в логе <code>Update id=... is not handled</code>, бот молчит</td><td>ни один фильтр не подошёл: роутер не подключён, другой префикс, хендлер ниже более общего</td><td><code>dp.include_router(router)</code>, порядок хендлеров (B4)</td></tr>
+    <tr><td><code>RuntimeError: Timeout context manager should be used inside a task</code></td><td><code>aiohttp.ClientSession</code> создана вне работающего event loop (на уровне модуля)</td><td>создавай сессию внутри <code>main()</code> (B6)</td></tr>
+    <tr><td><code>Unclosed client session</code> при остановке</td><td>сессию не закрыли</td><td><code>await api.close()</code> в <code>finally</code></td></tr>
+    <tr><td><code>ClientConnectorError: Cannot connect to host backend:8000</code></td><td>бот запущен на хосте, а адрес для compose (или наоборот, <code>localhost</code> внутри контейнера)</td><td>в compose — <code>http://backend:8000</code>, локально — <code>http://localhost:8000</code></td></tr>
+    <tr><td><code>ContentTypeError: ... Attempt to decode JSON with unexpected mimetype: text/html</code></td><td>API вернул HTML (страница ошибки Django), а код ждёт JSON</td><td>смотри <code>resp.status</code>; <code>content_type=None</code> и разбор ошибки (B5)</td></tr>
+    <tr><td><code>KeyError: 'No-show'</code></td><td>колонки с таким именем нет: опечатка или пробел в имени</td><td><code>print(df.columns.tolist())</code></td></tr>
+    <tr><td><code>ValueError: could not convert string to float: 'F'</code></td><td>текстовая колонка (<code>Gender</code>) ушла в модель как есть</td><td>в <code>OneHotEncoder</code> (список <code>CAT</code>) или своё преобразование в 0/1</td></tr>
+    <tr><td><code>ValueError: Input X contains NaN.</code></td><td>в признаках пропуски</td><td><code>df.isna().sum()</code>, затем выкинуть или заполнить и записать в отчёт</td></tr>
+    <tr><td><code>ConvergenceWarning: lbfgs failed to converge</code></td><td>логистическая регрессия не досчитала: признаки разного масштаба</td><td><code>StandardScaler</code> в Pipeline, <code>max_iter=1000</code></td></tr>
+    <tr><td><code>InconsistentVersionWarning: Trying to unpickle estimator ... from version X when using version Y</code></td><td>модель сохранена одной версией sklearn, загружена другой</td><td>одинаковые точные версии в обоих <code>requirements.txt</code> (C7)</td></tr>
+    <tr><td>ROC-AUC 0,99 на неявках</td><td>почти наверняка утечка: признак знает ответ</td><td>проверь <code>prior_no_shows</code> и предобработку до split (C3, C5)</td></tr>
+  </table></div>
+</section>
+
+<!-- ============================ ПРАКТИКА ============================ -->
+<section data-tab="practice" data-title="Практика">
+  <h2>Упражнения</h2>
+  <p>Упражнение 1 — для всех. Дальше делай блок своей фичи. Блоки других фич можно не отмечать: прогресс урока будет неполным, и это нормально.</p>
+
+  <h3>Перед заданиями</h3>
+  <div class="table-wrap"><table class="before-tasks">
+    <tr><th>Задания</th><th>Перечитай</th><th>Главное</th></tr>
+    <tr><td>1. Решение руководителя</td><td><a href="#theory:t1">1</a></td><td>v2 не трогает MVP; фича без эксперимента — половина главы</td></tr>
+    <tr><td>2–4. Маршрут</td><td><a href="#theory:tA1">A1</a>, <a href="#theory:tA2">A2</a>, <a href="#theory:tA3">A3</a>, ALG 10</td><td>алгоритм Кана и проверка на цикл; «не раньше чем»; все шаги в одной транзакции</td></tr>
+    <tr><td>5–7. Бот</td><td><a href="#theory:tB1">B1</a>–<a href="#theory:tB7">B7</a>, BE 14 (asyncio)</td><td>бот — клиент API; роутер, хендлер, <code>CallbackData</code>; любой ответ API превращается в понятный текст</td></tr>
+    <tr><td>8–9. Данные</td><td><a href="#theory:tC1">C1</a>, <a href="#theory:tC2">C2</a>, <a href="#theory:tC3">C3</a></td><td><code>read_csv</code>, <code>value_counts</code>, <code>groupby</code>; признаки только из прошлого</td></tr>
+    <tr><td>10–11. Модели и порог</td><td><a href="#theory:tC4">C4</a>, <a href="#theory:tC5">C5</a>, <a href="#theory:tC6">C6</a></td><td><code>fit</code> на train, <code>predict_proba[:, 1]</code>, ROC-AUC по вероятностям, порог по таблице</td></tr>
+    <tr><td>12. Модель в Django</td><td><a href="#theory:tC7">C7</a>, <a href="#theory:tC8">C8</a>, BE 13</td><td>загрузка один раз, расчёт в Celery после коммита, одно уведомление</td></tr>
+    <tr><td>Ошибки</td><td><a href="#theory:tD">D</a></td><td>таблица «текст ошибки → что делать»</td></tr>
+  </table></div>
+
+  <div class="tasks">
+    <div class="task" data-id="be16-choose">
+      <span class="task-title">1. Решение руководителя о составе v2</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Подготовь для встречи таблицу «Как выбрать» с вкладки «Зачем» и свои оценки времени. Спроси, какие фичи v2 обязательны и можно ли обучать модель на Kaggle. Проверка: ответ записан в <code>docs/11-supervisor-feedback.md</code> отдельным PR, в YouTrack заведены задачи DIP только на выбранные фичи.</p>
+      <div><a class="theory-link" href="#theory:t1">Теория: раздел 1</a></div>
+    </div>
+  </div>
+
+  <h3>Блок A: маршрут (F11)</h3>
+  <div class="tasks">
+    <div class="task" data-id="be16-route-topo">
+      <span class="task-title">2. Порядок шагов и поиск цикла</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Чистая функция <code>order_steps(steps) -&gt; list</code> в <code>referrals/route.py</code>: алгоритм Кана, при цикле — исключение. Если зависимостей в модели нет, порядок по <code>position</code>. Проверка: тесты на цепочку, «ромб» (два независимых шага перед третьим) и цикл.</p>
+      <div><a class="theory-link" href="#theory:tA2">Теория: раздел A2</a><a class="theory-link" href="../algo/10-dijkstra-toposort.html#theory:t9">ALG 10: топосорт</a></div>
+      <details class="hint"><summary>Подсказка</summary><div>Вспомни ALG 10: сколько вершин должно оказаться в результате, если цикла нет? Именно это сравнение и есть проверка на цикл.</div></details>
+    </div>
+    <div class="task" data-id="be16-route-earliest">
+      <span class="task-title">3. Самый ранний старт с готовностью результата</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Добавь в функцию поиска слота из BE 9 параметр <code>not_before</code> (по умолчанию — сейчас) и напиши <code>build_route(referral, now)</code>. Проверка: тест «анализ с готовностью 24 ч → специалист не раньше чем через 24 ч после конца анализа», тест на объединение шагов одной клиники в один день и все старые тесты BE 9 зелёные.</p>
+      <div><a class="theory-link" href="#theory:tA1">Теория: раздел A1</a><a class="theory-link" href="#theory:tA2">Теория: раздел A2</a></div>
+      <details class="hint"><summary>Подсказка</summary><div>Тест на объединение строй так, чтобы самое раннее окно было в <b>другой</b> день, а окно в тот же день — чуть позже. Иначе объединение «получится само», и тест ничего не проверит (как в примере с ремонтом).</div></details>
+    </div>
+    <div class="task" data-id="be16-route-book">
+      <span class="task-title">4. Запись на все шаги или ни на один</span>
+      <span class="task-meta"><span class="lvl hard">Hard</span></span>
+      <p>Эндпоинт записи маршрута в одной транзакции. Проверка: тест, где слот третьего шага заранее занят — ответ 409 с номером шага, а в БД <b>нет ни одной</b> новой записи этого пациента; тест «всё свободно» — 201 и N записей с привязкой к направлению.</p>
+      <div><a class="theory-link" href="#theory:tA3">Теория: раздел A3</a><a class="theory-link" href="10-zapis-bez-dvoynoy-broni.html#theory:t2">BE 10: транзакции</a></div>
+      <details class="hint"><summary>Подсказка</summary><div>Как доказать, что откат был: в тесте посчитай записи пациента <b>до</b> запроса и <b>после</b> 409 — числа должны совпасть. Где ловить <code>IntegrityError</code>, чтобы вернуть номер шага и не сломать транзакцию, — раздел A3.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Чтобы «занять» слот третьего шага, создай запись другого пациента на это время фабрикой ещё до вызова API. Тогда сервис BE 10 сам бросит конфликт на третьем шаге, а первые два уже будут созданы внутри транзакции — ровно то, что нужно проверить.</div></details>
+    </div>
+  </div>
+
+  <h3>Блок B: Telegram-бот (F16)</h3>
+  <div class="tasks">
+    <div class="task" data-id="be16-bot-skeleton">
+      <span class="task-title">5. Каркас бота в src/bot</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Создай тестового бота у @BotFather, перенеси из BotQueue каркас (Dispatcher, Router, обработчик ошибок, логирование) в <code>src/bot/</code>, добавь сервис <code>bot</code> в compose. Проверка: <code>docker compose up bot</code>, на <code>/start</code> бот отвечает, в логах нет ошибок, токен только в <code>.env</code>.</p>
+      <div><a class="theory-link" href="#theory:tB1">Теория: раздел B1</a><a class="theory-link" href="#theory:tB4">Теория: раздел B4</a><a class="theory-link" href="#theory:tB6">Теория: раздел B6</a><a class="theory-link" href="#theory:tB7">Теория: раздел B7</a></div>
+      <details class="hint"><summary>Подсказка</summary><div>Из BotQueue переносятся <code>main()</code>, <code>Dispatcher</code>, логирование и <code>@dp.errors()</code>. Не переносятся <code>db.py</code> и всё, что пишет в SQLite: данные теперь у бэкенда (раздел B1). Хендлеры положи в <code>Router</code> и подключи <code>dp.include_router</code> (раздел B4).</div></details>
+    </div>
+    <div class="task" data-id="be16-bot-link">
+      <span class="task-title">6. Привязка аккаунта по коду</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Бэкенд: поле <code>telegram_chat_id</code>, эндпоинты выдачи кода и привязки, <code>BotAuthentication</code>. Бот: <code>/start &lt;код&gt;</code>. Проверка: pytest на «код одноразовый», «код истёк через 10 минут», «без X-Bot-Token привязка 401/403»; вручную — по ссылке из кабинета бот пишет «аккаунт привязан».</p>
+      <div><a class="theory-link" href="#theory:tB2">Теория: раздел B2</a><a class="theory-link" href="#theory:tB3">Теория: раздел B3</a><a class="theory-link" href="#theory:tB5">Теория: раздел B5</a></div>
+      <details class="hint"><summary>Подсказка</summary><div>Срок жизни кода проще всего сделать TTL в кэше (BE 15): <code>cache.set(f"tg_link:{code}", user.id, timeout=600)</code>. В тесте истечения не жди 10 минут: удали ключ или подмени время.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Бот: аргумент после <code>/start</code> приходит в <code>command.args</code>. Клиент API вызывает привязку и ловит <code>ApiError</code>: на 400/404 отвечай «код устарел, получите новый в кабинете», на таймаут — «сервис не отвечает» (раздел B5).</div></details>
+    </div>
+    <div class="task" data-id="be16-bot-buttons">
+      <span class="task-title">7. Напоминание с кнопками</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Celery-задача отправляет напоминание в Telegram с кнопками «Подтвердить» и «Отменить», бот обрабатывает нажатие через API. Проверка: тест контракта <code>callback_data</code> в боте; pytest бэкенда — подтверждение через <code>X-Bot-Token</code> чужой записи даёт 404 или 403; вручную — после нажатия сообщение меняется на «Подтверждено».</p>
+      <div><a class="theory-link" href="#theory:tB4">Теория: раздел B4</a><a class="theory-link" href="#theory:tB5">Теория: раздел B5</a><a class="theory-link" href="#theory:tB7">Теория: раздел B7</a><a class="theory-link" href="13-celery-redis.html#theory:t6">BE 13: повторы</a></div>
+      <details class="hint"><summary>Подсказка</summary><div>Контракт проверь двумя сторонами: worker собирает строку <code>f"ap:confirm:{id}"</code>, тест бота разбирает её через <code>ApptAction.unpack(...)</code> и сравнивает поля. Хендлер нажатия тестируй с <code>AsyncMock</code>, как в разделе B5: какой метод API вызван и какой текст ушёл в <code>edit_text</code>.</div></details>
+    </div>
+  </div>
+
+  <h3>Блок C: прогноз неявки (F20)</h3>
+  <div class="tasks">
+    <div class="task" data-id="be16-ml-eda">
+      <span class="task-title">8. Первый взгляд на данные</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Скачай датасет в <code>src/ml/data/</code> (в <code>.gitignore</code>), в ноутбуке или скрипте посчитай: число строк, долю неявок, распределение <code>lead_days</code> и возраста, строки-мусор. Проверка: доля неявок около 20 %, а «неявки по интервалу записи» на графике растут с ростом интервала.</p>
+      <div><a class="theory-link" href="#theory:tC1">Теория: раздел C1</a><a class="theory-link" href="#theory:tC2">Теория: раздел C2</a></div>
+      <details class="hint"><summary>Подсказка</summary><div>Доля неявок — <code>value_counts(normalize=True)</code> по колонке <code>no_show</code>. «Неявки по интервалу» — разбей <code>lead_days</code> на корзины (<code>pd.cut(df["lead_days"], bins=[...])</code>) и посчитай <code>groupby(корзина)["no_show"].mean()</code>. Мусор — фильтры <code>df["age"] &lt; 0</code> и <code>df["lead_days"] &lt; 0</code> и их <code>len</code>.</div></details>
+    </div>
+    <div class="task" data-id="be16-ml-features">
+      <span class="task-title">9. Признаки без утечки</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Допиши <code>load_kaggle</code>: чистка и <code>prior_no_shows</code> только по прошлым визитам. Проверка: pytest на маленьком DataFrame из 5 строк одного пациента — у первой записи 0, а неявка в текущей строке не входит в её же признак.</p>
+      <div><a class="theory-link" href="#theory:tC2">Теория: раздел C2</a><a class="theory-link" href="#theory:tC3">Теория: раздел C3</a></div>
+      <details class="hint"><summary>Подсказка</summary><div><code>groupby("PatientId")["no_show"].cumsum()</code> включает текущую строку. Что надо вычесть? А если у пациента две записи в один день, какая из них «раньше»? Реши и запиши решение в отчёт.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Сначала реши на бумаге для 5 строк одного пациента: какой должна быть колонка «неявок до этой записи» в каждой строке. Потом сравни её с тем, что даёт <code>groupby(...).cumsum()</code> (раздел C2), и найди разницу. Тест — DataFrame из этих 5 строк и ожидаемый список.</div></details>
+    </div>
+    <div class="task" data-id="be16-ml-compare">
+      <span class="task-title">10. Три модели и таблица E7</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Обучи LR, Random Forest и XGBoost по скелету C5. Проверка: таблица в <code>docs/results/e7.md</code> — ROC-AUC (среднее ± std по 5 фолдам и на test), PR-AUC, Recall, F1 при выбранном пороге; график ROC трёх моделей (<code>RocCurveDisplay.from_estimator</code>) в <code>docs/results/</code>.</p>
+      <div><a class="theory-link" href="#theory:tC4">Теория: раздел C4</a><a class="theory-link" href="#theory:tC5">Теория: раздел C5</a><a class="theory-link" href="#theory:tC6">Теория: раздел C6</a></div>
+      <details class="hint"><summary>Подсказка</summary><div>Сначала доведи до таблицы одну LR: <code>cross_val_score</code> на train → <code>fit</code> на всём train → <code>predict_proba(X_test)[:, 1]</code> → <code>roc_auc_score</code> (раздел C4). Только потом добавь RF и XGBoost в тот же цикл: у них тот же интерфейс.</div></details>
+    </div>
+    <div class="task" data-id="be16-ml-threshold">
+      <span class="task-title">11. Порог и политика напоминаний</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Для лучшей модели построй таблицу «порог → доп. напоминаний на 1000 записей → доля пойманных неявок» и строку «напоминать всем». Выбери порог и обоснуй. Проверка: таблица и обоснование есть в <code>e7.md</code>, порог сохранён в bundle.</p>
+      <div><a class="theory-link" href="#theory:tC6">Теория: раздел C6</a></div>
+      <details class="hint"><summary>Подсказка</summary><div>Возьми вероятности лучшей модели на <b>train через кросс-валидацию</b> (<code>cross_val_predict(..., method="predict_proba")</code>), а не на test: порог выбирается до финальной проверки. Цикл по порогам — как в примере раздела C6.</div></details>
+    </div>
+    <div class="task" data-id="be16-ml-serve">
+      <span class="task-title">12. Модель в Django</span>
+      <span class="task-meta"><span class="lvl hard">Hard</span></span>
+      <p><code>appointments/no_show.py</code> и Celery-задача расчёта риска после создания записи; при риске выше порога — уведомление <code>risk_confirm</code>. Проверка: pytest с подменённым <code>load_bundle</code> — риск записан в <code>no_show_risk</code>, при высоком риске ровно одно уведомление (идемпотентность из BE 13), при низком — ни одного.</p>
+      <div><a class="theory-link" href="#theory:tC4">Теория: раздел C4</a><a class="theory-link" href="#theory:tC7">Теория: раздел C7</a><a class="theory-link" href="#theory:tC8">Теория: раздел C8</a><a class="theory-link" href="13-celery-redis.html#theory:t7">BE 13: идемпотентность</a></div>
+      <details class="hint"><summary>Подсказка</summary><div>Подмена модели в тесте: <code>monkeypatch.setattr("appointments.no_show.load_bundle", lambda: fake_bundle)</code>, где у <code>fake_bundle["model"]</code> есть метод <code>predict_proba</code>, возвращающий нужное число. Внимание на <code>lru_cache</code>: если где-то уже вызывался настоящий <code>load_bundle</code>, сделай <code>load_bundle.cache_clear()</code>.</div></details>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ ПРОЕКТ ============================ -->
+<section data-tab="project" data-title="Проект">
+  <h2>DIP-N: выбранная фича v2 и эксперимент</h2>
+  <div class="mission">
+    <div class="mission-head">Задача DIP-N <span class="pill">≈ 20–30 ч</span> <span class="pill">ветка DIP-N-v2-&lt;фича&gt;</span> <span class="pill">F11 или F16 или F20</span></div>
+    <div class="mission-body">
+      <p>Делаешь вариант, который выбрал с руководителем (упражнение 1). Если выбраны две фичи — это две задачи DIP и два PR. Код фичи и эксперимент лучше развести на два PR: сначала фича с тестами, потом скрипты эксперимента и отчёт.</p>
+
+      <h3>Вариант A — маршрут пациента (F11 + E6)</h3>
+      <div class="tl"><a class="theory-link" href="#theory:tA1">Теория: раздел A1</a><a class="theory-link" href="#theory:tA2">Теория: раздел A2</a><a class="theory-link" href="#theory:tA3">Теория: раздел A3</a><a class="theory-link" href="#theory:tA4">Теория: раздел A4</a></div>
+<pre data-lang="text">
+src/backend/referrals/models.py        # ReferralStep: при необходимости depends_on (согласовать)
+src/backend/referrals/route.py         # order_steps(), build_route(referral, now) — без HTTP
+src/backend/referrals/services.py      # book_route(referral, plan, user) — всё или ничего
+src/backend/referrals/views.py         # POST /referrals/{id}/route, POST /referrals/{id}/route/book
+src/backend/tests/test_route.py
+src/backend/referrals/management/commands/e6_route.py   # эксперимент: 50 синтетических направлений
+docs/results/e6.md
+</pre>
+      <ul class="accept">
+        <li>F11: каждый шаг стоит не раньше конца предыдущего (зависимого) шага плюс время готовности результата.</li>
+        <li>F11: шаги в одной клинике по возможности ставятся в один день (тест, где это меняет выбор).</li>
+        <li>F11: «Записать маршрут» создаёт записи на все шаги или ни на один; при конфликте — 409 с номером шага.</li>
+        <li>Цикл в шагах направления даёт понятную ошибку 400, а не зависание.</li>
+        <li>Запись по маршруту проходит через тот же сервис записи с защитой от двойной брони (BE 10) и меняет статус направления по правилам BE 11.</li>
+        <li>E6: 50 направлений, сравнение с ручной записью по числу визитов и дням, три уровня занятости, таблица и вывод в <code>docs/results/e6.md</code>.</li>
+      </ul>
+
+      <h3>Вариант B — Telegram-бот (F16)</h3>
+      <div class="tl"><a class="theory-link" href="#theory:tB1">Теория: раздел B1</a><a class="theory-link" href="#theory:tB2">Теория: раздел B2</a><a class="theory-link" href="#theory:tB3">Теория: раздел B3</a><a class="theory-link" href="#theory:tB4">Теория: раздел B4</a><a class="theory-link" href="#theory:tB5">Теория: раздел B5</a><a class="theory-link" href="#theory:tB6">Теория: раздел B6</a><a class="theory-link" href="#theory:tB7">Теория: раздел B7</a></div>
+<pre data-lang="text">
+src/bot/main.py, src/bot/api.py, src/bot/keyboards.py, src/bot/Dockerfile, src/bot/requirements.txt
+src/bot/tests/test_callbacks.py        # контракт callback_data, форматирование сообщений
+src/backend/accounts/authentication.py # BotAuthentication
+src/backend/appointments/models.py     # confirmed_at — подтверждение записи (нужно и для F20)
+src/backend/accounts/views.py          # /telegram/link-code, /telegram/link
+src/backend/notifications/telegram.py  # tg_send(), обработка 429 и 403
+src/backend/tests/test_telegram.py
+docker-compose.yml                     # сервис bot
+docs/results/f16-scenario.md           # сценарный тест со скриншотами
+</pre>
+      <ul class="accept">
+        <li>F16: пациент привязывает Telegram одноразовым кодом из кабинета, код живёт 10 минут.</li>
+        <li>F16: напоминания (BE 13) приходят и в Telegram, если он привязан; каждое — не больше одного раза.</li>
+        <li>F16: кнопки «Подтвердить» и «Отменить» меняют запись через <code>PATCH /appointments/{id}</code>.</li>
+        <li>F16: запись через бота (специальность → 3 ближайших слота → подтверждение) идёт через <code>/slots/nearest</code>, <code>/slots/hold</code>, <code>/appointments</code> — <b>тот же API</b>, что у веба.</li>
+        <li>Бот не подключается к PostgreSQL и не импортирует код Django. Это видно по его <code>requirements.txt</code>.</li>
+        <li>Токены бота только в <code>.env</code>; 403 от Telegram отвязывает пользователя; падение API не роняет бота (ответ «сервис недоступен»).</li>
+        <li>Сценарный тест: привязка → напоминание → подтверждение → запись, со скриншотами.</li>
+      </ul>
+
+      <h3>Вариант C — прогноз неявки (F20 + E7)</h3>
+      <div class="tl"><a class="theory-link" href="#theory:tC2">Теория: раздел C2</a><a class="theory-link" href="#theory:tC3">Теория: раздел C3</a><a class="theory-link" href="#theory:tC4">Теория: раздел C4</a><a class="theory-link" href="#theory:tC5">Теория: раздел C5</a><a class="theory-link" href="#theory:tC6">Теория: раздел C6</a><a class="theory-link" href="#theory:tC7">Теория: раздел C7</a><a class="theory-link" href="#theory:tC8">Теория: раздел C8</a></div>
+<pre data-lang="text">
+src/ml/README.md                       # откуда скачать датасет, как запустить
+src/ml/prepare.py, src/ml/train.py, src/ml/evaluate.py
+src/ml/tests/test_prepare.py           # признаки без утечки
+src/backend/appointments/no_show.py    # load_bundle, build_features, predict_risk
+src/backend/appointments/tasks.py      # score_no_show_risk_task
+src/backend/appointments/ml_models/no_show_v1.joblib   # если размер разумный
+src/backend/tests/test_no_show.py
+docs/results/e7.md, docs/results/e7_roc.png
+</pre>
+      <ul class="accept">
+        <li>F20 / E7: LR, Random Forest и XGBoost сравнены по ROC-AUC (главная), Recall, F1 и PR-AUC на отложенной выборке; стратифицированный split 80/20 и 5-кратная кросс-валидация на train.</li>
+        <li>Дисбаланс классов учтён весами; утечки нет: признаки только из прошлого, предобработка внутри Pipeline.</li>
+        <li>Выбор модели по правилу из плана E7: лучшая по ROC-AUC или LR, если разница пренебрежимо мала.</li>
+        <li>Таблица политики напоминаний: порог → число доп. напоминаний → доля пойманных неявок, сравнение с «напоминать всем».</li>
+        <li>F20: после создания записи Celery-задача пишет <code>no_show_risk</code>; при риске выше порога — одно уведомление <code>risk_confirm</code> с просьбой подтвердить.</li>
+        <li>Поведение без подтверждения (предложение слота листу ожидания) согласовано с руководителем и реализовано через механизм F7.</li>
+        <li>Ограничения записаны: датасет из другой страны, нет времени приёма и расстояния (раздел 9.10 плана).</li>
+      </ul>
+
+      <h3>Для всех вариантов</h3>
+      <ul class="accept">
+        <li>MVP не сломан: все старые тесты зелёные, CI из BE 15 проходит.</li>
+        <li>Изменения моделей перечислены в описании PR и согласованы с Айгерим.</li>
+        <li>Результаты эксперимента — только настоящие, с условиями прогона и сидом генератора.</li>
+      </ul>
+
+      <h3>Команды проверки</h3>
+      <div class="tl"><a class="theory-link" href="#theory:tD">Теория: раздел D</a></div>
+<pre data-lang="sh">
+docker compose up -d --build
+docker compose exec backend pytest -v -k "route or telegram or no_show"
+docker compose exec backend pytest --cov --cov-fail-under=70
+# вариант A
+docker compose exec backend python manage.py e6_route --referrals 50 --seed 42
+# вариант B
+docker compose logs -f bot
+# вариант C
+python src/ml/train.py --data src/ml/data/KaggleV2-May-2016.csv --out src/backend/appointments/ml_models/no_show_v1.joblib
+pytest src/ml/tests
+</pre>
+      <details class="hint"><summary>С чего начать</summary><div>Вариант A: сначала <code>order_steps</code> и <code>build_route</code> как чистые функции на списках (как пример с ремонтом), потом подключение к настоящему поиску слотов, потом транзакция. Вариант B: сначала привязка (без неё бот никого не знает), потом кнопки, запись через бота — последней. Вариант C: сначала честный baseline на LR с правильными признаками, потом остальные модели. Красивый XGBoost на признаках с утечкой хуже, чем скромная LR без неё.</div></details>
+
+      <div class="task" data-id="project" style="margin-top:14px">
+        <span class="task-title">Выбранная фича v2 сделана, эксперимент оформлен, ревью пройдено</span>
+        <p>PR фичи и PR эксперимента смержены, результаты лежат в <code>docs/results/</code>, по ним можно писать главу.</p>
+      </div>
+      <p data-review="Маршрут пациента (referrals/route.py, referrals/services.py, referrals/management/commands/e6_route.py)"></p>
+      <p data-review="Telegram-бот (src/bot/main.py, src/bot/api.py, accounts/authentication.py, notifications/telegram.py)"></p>
+      <p data-review="Прогноз неявки (src/ml/prepare.py, src/ml/train.py, appointments/no_show.py, appointments/tasks.py)"></p>
+    </div>
+  </div>
+
+  <div class="callout diploma"><span class="ct">Что дальше</span>
+    <p>Это последний урок трека «Бэкенд». Дальше по плану ТЗ: апрель — нагрузочные тесты, эксперименты и текст диплома, май — исправления по предзащите и защита. Повтори уроки BE 9, BE 10 и выбранную фичу v2 так, чтобы объяснить каждую строку без подсказок. На защите попросят открыть любой файл и рассказать, почему он написан именно так. Тег на сдачу ставь по правилам вуза, старые теги не двигай.</p>
+  </div>
+</section>
+
+</main>
+
+<script src="../assets/registry.js"></script>
+<script src="../assets/lab.js"></script>
+<script>
+Lab.init({ id: 'back-16' });
+
+/* ---- теория, раздел C4: путь данных через fit / predict_proba ---- */
+(function () {
+  // 10 клиентов: [визиты, вернулся]; первые 8 — train, последние 2 — test после перемешивания
+  const rows = [[6, 1], [1, 0], [9, 1], [0, 0], [4, 1], [2, 0], [7, 1], [3, 0], [8, 1], [2, 1]];
+  const cell = (r, cls) => `<div class="cell ${cls || ''}">${r[0]}<small>y=${r[1]}</small></div>`;
+  const row = (list, cls) => '<div class="cells">' + list.map((r, i) => cell(r, typeof cls === 'function' ? cls(r, i) : cls)).join('') + '</div>';
+  const train = rows.slice(0, 8), test = rows.slice(8);
+  const steps = [
+    { note: 'Исходные данные: <code>X</code> — визиты за месяц (число в клетке), <code>y</code> — вернулся ли клиент (подпись). Пока это одна таблица.',
+      html: row(rows) },
+    { note: '<code>train_test_split(X, y, test_size=0.2, random_state=42)</code>: строки перемешаны и разрезаны. 8 строк — учиться (синие), 2 — проверять (серые), модель их не увидит до конца.',
+      html: row(train, 'hl') + '<div style="width:100%;text-align:center" class="muted">↓ отложено ↓</div>' + row(test, 'dim') },
+    { note: '<code>model.fit(X_train, y_train)</code>: модель ищет связь «больше визитов — чаще возвращаются» <b>только по синим</b>. Для логистической регрессии результат — веса; здесь представим, что она выучила «вероятность растёт с визитами».',
+      html: row(train, (r) => r[1] ? 'ok' : 'bad') + '<div class="viz-note" style="width:100%">выучено: 0–3 визита → редко возвращаются, 4+ → часто</div>' },
+    { note: '<code>model.predict_proba(X_test)</code>: для каждой строки теста — пара <code>[P(0), P(1)]</code>. Метки <code>y</code> модель при этом не видит, она смотрит только на <code>X</code>.',
+      html: '<div class="flow"><div class="node on">8 визитов<small>[0.12, 0.88]</small></div><div class="node on">2 визита<small>[0.71, 0.29]</small></div></div>' },
+    { note: '<code>[:, 1]</code> — берём столбец класса 1: риски <code>0.88</code> и <code>0.29</code>. <code>predict</code> сравнивает их с порогом 0.5 и даёт <code>[1, 0]</code>. Порог можно выбрать свой (раздел C6).',
+      html: '<div class="flow"><div class="node ok">0.88 ≥ 0.5<small>predict = 1</small></div><div class="node">0.29 &lt; 0.5<small>predict = 0</small></div></div>' },
+    { note: 'Только теперь открываем настоящие <code>y_test</code>: <code>[1, 1]</code>. Первого поймали (TP), второго пропустили (FN): recall = 1/2. Это и есть «тест трогаешь один раз»: поправить модель после этого взгляда — значит подогнать её под тест.',
+      html: '<div class="flow"><div class="node ok">предсказано 1, было 1<small>TP</small></div><div class="node bad">предсказано 0, было 1<small>FN</small></div></div>' },
+  ];
+  Lab.stepper('#viz-fit', steps, { title: 'Данные → split → fit → predict_proba → порог → метрики', sub: 'Числа в клетках — признак, подпись — правильный ответ. Вероятности на шаге 4 условные.', interval: 2400 });
+})();
+
+/* ---- 1. Маршрут на таймлайне ---- */
+(function () {
+  const DAYS = ['пн', 'вт', 'ср', 'чт'];
+  const L = 172, DW = 114, H0 = 8, H1 = 18;
+  const x = (d, h) => L + d * DW + (h - H0) / (H1 - H0) * DW;
+  const rows = [['Анализ крови', 'клиника А · готовность 24 ч'], ['УЗИ щитовидной', 'клиника А · сразу'], ['Эндокринолог', 'клиника Б']];
+  const y = i => 40 + i * 52;
+  const route = [
+    { r: 0, d: 0, h: 8, len: .25, ready: [1, 8.25] },
+    { r: 1, d: 0, h: 8.67, len: .33, ready: null },
+    { r: 2, d: 1, h: 9, len: .33, ready: null },
+  ];
+  const manual = [
+    { r: 0, d: 0, h: 8, len: .25 },
+    { r: 1, d: 2, h: 10, len: .33 },
+    { r: 2, d: 3, h: 11, len: .33 },
+  ];
+  const free = [
+    [[0, 8], [0, 10], [1, 9]],
+    [[0, 8.67], [2, 10], [3, 9]],
+    [[1, 9], [3, 11]],
+  ];
+  function svg(st) {
+    let s = '<svg viewBox="0 0 640 220" width="100%" style="max-width:660px" role="img" aria-label="Таймлайн маршрута">';
+    s += '<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="var(--warn)" stroke-width="3"/></pattern></defs>';
+    DAYS.forEach((dn, d) => {
+      s += `<rect x="${x(d, H0)}" y="18" width="${DW - 4}" height="180" rx="6" fill="var(--surface-2)"/>`;
+      s += `<text x="${x(d, H0) + DW / 2 - 2}" y="13" font-size="11" text-anchor="middle" fill="var(--muted)">${dn} · 08–18</text>`;
+    });
+    rows.forEach((r, i) => {
+      s += `<text x="8" y="${y(i) + 4}" font-size="12" fill="var(--text)" font-weight="600">${r[0]}</text>`;
+      s += `<text x="8" y="${y(i) + 18}" font-size="10" fill="var(--muted)">${r[1]}</text>`;
+    });
+    if (st.free) free.forEach((list, i) => list.forEach(([d, h]) => { s += `<rect x="${x(d, h)}" y="${y(i) - 8}" width="6" height="16" rx="2" fill="var(--border)"/>`; }));
+    if (st.notBefore) { const [d, h] = st.notBefore; s += `<line x1="${x(d, h)}" y1="20" x2="${x(d, h)}" y2="196" stroke="var(--dip)" stroke-width="2" stroke-dasharray="4 3"/><text x="${x(d, h) + 4}" y="196" font-size="10" fill="var(--dip)">не раньше</text>`; }
+    (st.manual ? manual : []).forEach(b => { s += `<rect x="${x(b.d, b.h)}" y="${y(b.r) + 10}" width="${Math.max(10, b.len / 10 * DW)}" height="10" rx="3" fill="none" stroke="var(--bad)" stroke-width="2" stroke-dasharray="3 2"/>`; });
+    route.slice(0, st.n).forEach(b => {
+      if (b.ready) s += `<rect x="${x(b.d, b.h + b.len)}" y="${y(b.r) - 5}" width="${x(b.ready[0], b.ready[1]) - x(b.d, b.h + b.len)}" height="10" fill="url(#hatch)" opacity=".7"/>`;
+      s += `<rect x="${x(b.d, b.h)}" y="${y(b.r) - 9}" width="${Math.max(10, b.len / 10 * DW)}" height="18" rx="3" fill="var(--ok)"/>`;
+    });
+    if (st.merge) s += `<rect x="${x(0, 7.8)}" y="${y(0) - 16}" width="${x(0, 9.4) - x(0, 7.8)}" height="${y(1) - y(0) + 32}" rx="8" fill="none" stroke="var(--accent)" stroke-width="2"/><text x="${x(0, 9.6)}" y="${y(1) + 22}" font-size="10.5" fill="var(--accent)">один визит в клинику А</text>`;
+    return s + '</svg>';
+  }
+  const steps = [
+    { n: 0, free: false, html: '<div class="flow"><div class="node">Анализ крови<small>готовность 24 ч</small></div><span class="arrow">→</span><div class="node">Эндокринолог<small>клиника Б</small></div><span class="arrow">←</span><div class="node">УЗИ<small>сразу</small></div></div>',
+      note: 'Шаги направления — граф зависимостей (DAG): эндокринолог зависит от обоих исследований, а анализ и УЗИ друг от друга не зависят. Топосорт (Кан): готовы анализ и УЗИ, первым берём анализ, потому что его результат ждать дольше.' },
+    { n: 0, free: true, notBefore: [0, 8], note: 'Серые засечки — свободные слоты из генератора BE 9 на 4 дня. Сейчас понедельник 08:00 — это «не раньше» для шагов без зависимостей.' },
+    { n: 1, free: true, notBefore: [0, 8], note: 'Анализ крови: самый ранний слот — пн 08:00. Результат будет готов через 24 ч после окончания, во вторник в 08:15 (штриховка — ожидание результата).' },
+    { n: 2, free: true, merge: true, notBefore: [0, 8], note: 'УЗИ: зависимостей нет. В клинике А в понедельник уже стоит анализ, и есть окно в 08:40 сразу после него. Правило объединения выбирает его: <b>один визит</b> вместо двух.' },
+    { n: 2, free: true, merge: true, notBefore: [1, 8.25], note: 'Эндокринолог: «не раньше» = max(готовность анализа вт 08:15, конец УЗИ пн 09:00) = <b>вт 08:15</b>. Ищем первый слот эндокринолога после этого момента.' },
+    { n: 3, free: true, merge: true, notBefore: [1, 8.25], note: 'Эндокринолог — вт 09:00. Маршрут готов: <b>2 визита</b>, от направления до специалиста чуть больше суток. Это то, что возвращает <code>POST /referrals/{id}/route</code>.' },
+    { n: 3, free: true, merge: true, manual: true, note: 'Красный пунктир — ручная запись по шагам (база в E6): пациент идёт на УЗИ после результата анализа (ср 10:00, второй визит в клинику А), к эндокринологу — после УЗИ, а ближайший слот уже чт 11:00. <b>3 визита и 3 дня</b> против 2 визитов и 1 дня.' },
+    { n: 3, free: true, merge: true, note: '«Записать маршрут»: три записи в <b>одной транзакции</b> через сервис BE 10. Если за это время слот эндокринолога заняли, constraint отклонит третью запись, откатятся все три, и пациент получит 409 и перестроенный маршрут.' },
+  ];
+  Lab.stepper('#viz-route', steps.map(st => ({
+    note: st.note,
+    render(stage) { stage.innerHTML = st.html || svg(st); },
+  })), { title: 'POST /referrals/{id}/route: направление к эндокринологу', sub: 'Зелёное — выбранные слоты маршрута, штриховка — ожидание результата, пунктир — граница «не раньше».', interval: 2600 });
+})();
+
+/* ---- 2. Бот ---- */
+(function () {
+  const steps = [
+    { chat: [], log: [['веб', 'POST /api/v1/telegram/link-code  (JWT пациента)'], ['API', '201 {"code": "K7P2QX9M", "expires_in": 600}\n→ ссылка t.me/<бот>?start=K7P2QX9M']],
+      note: 'В веб-кабинете пациент нажал «Подключить Telegram». Бэкенд положил код в Redis на 10 минут и вернул ссылку на бота.' },
+    { chat: [['me', '/start K7P2QX9M']], log: [['бот', 'POST /api/v1/telegram/link\nX-Bot-Token: ***\n{"code": "K7P2QX9M", "chat_id": 51234567}']],
+      note: 'Пациент открыл ссылку, Telegram прислал боту <code>/start</code> с кодом (deep link). Бот не знает, чей это код: он спрашивает API.' },
+    { chat: [['me', '/start K7P2QX9M'], ['bot', 'Готово! Telegram подключён к аккаунту. Сюда будут приходить напоминания о записях.']], log: [['API', '200 {"linked": true}\nUser.telegram_chat_id = 51234567, код удалён']],
+      note: 'Бэкенд нашёл код, записал <code>telegram_chat_id</code> пользователю и удалил код: второй раз им не воспользоваться.' },
+    { chat: [['me', '/start K7P2QX9M'], ['bot', 'Готово! Telegram подключён к аккаунту. Сюда будут приходить напоминания о записях.'], ['bot', 'Напоминание: завтра в 10:00 кардиолог, клиника «Шипагер», каб. 214.', ['Подтвердить', 'Отменить']]],
+      log: [['beat', 'send-due-reminders → Notification(kind=reminder_24h, channel=telegram)'], ['worker', 'POST api.telegram.org/bot***/sendMessage\nreply_markup: [["Подтвердить" → ap:confirm:8f2c…], ["Отменить" → ap:cancel:8f2c…]]']],
+      note: 'Через сутки до приёма напоминание шлёт <b>не бот</b>, а Celery worker из BE 13: тот же <code>Notification</code>, только канал telegram. Кнопки несут <code>callback_data</code> в формате <code>ApptAction</code>.' },
+    { chat: [['me', '/start K7P2QX9M'], ['bot', 'Готово! Telegram подключён к аккаунту. Сюда будут приходить напоминания о записях.'], ['bot', 'Напоминание: завтра в 10:00 кардиолог, клиника «Шипагер», каб. 214.', ['Подтвердить*', 'Отменить']]],
+      log: [['TG', 'callback_query "ap:confirm:8f2c…" → процесс бота'], ['бот', 'PATCH /api/v1/appointments/8f2c…\nX-Bot-Token: ***  X-Telegram-Chat-Id: 51234567\n{"confirmed": true}']],
+      note: 'Пациент нажал «Подтвердить». Telegram отдал нажатие боту, <code>ApptAction.filter(F.action == "confirm")</code> поймал его, и бот вызвал тот же <code>PATCH</code>, что и веб. <code>BotAuthentication</code> по chat_id находит пользователя, права проверяются как обычно.' },
+    { chat: [['me', '/start K7P2QX9M'], ['bot', 'Готово! Telegram подключён к аккаунту. Сюда будут приходить напоминания о записях.'], ['bot', 'Напоминание: завтра в 10:00 кардиолог, клиника «Шипагер», каб. 214.\n✓ Вы подтвердили запись']],
+      log: [['API', '200 {"id": "8f2c…", "confirmed_at": "2026-12-02T09:14:03+05:00"}'], ['бот', 'callback.answer("Запись подтверждена")\nedit_message_text(...) — кнопки убраны']],
+      note: 'Бот отвечает на callback (иначе у пациента будут висеть «часики», как в BotQueue) и редактирует сообщение: кнопки больше не нужны. В AuditLog — действие пользователя с источником «telegram».' },
+    { chat: [['me', '/book'], ['bot', 'К какому специалисту?', ['Терапевт', 'Кардиолог', 'ЛОР']], ['me', 'Кардиолог'], ['bot', 'Ближайшее время:', ['чт 10:00 · Шипагер', 'чт 11:20 · Мейрим', 'пт 09:00 · Шипагер']]],
+      log: [['бот', 'GET /api/v1/specialties'], ['бот', 'GET /api/v1/slots/nearest?specialty=…  (+ X-Telegram-Chat-Id)'], ['API', '200 [5 слотов, score…] → бот показывает 3']],
+      note: 'Запись через бота — те же эндпоинты, что у веба: специальности, <code>/slots/nearest</code> (алгоритм BE 9 с координатами из профиля), затем <code>/slots/hold</code> и <code>POST /appointments</code>. Никакой своей логики записи в боте нет.' },
+    { chat: [['me', '/book'], ['bot', 'К какому специалисту?', ['Терапевт', 'Кардиолог', 'ЛОР']], ['me', 'Кардиолог'], ['bot', 'Сервис временно недоступен, попробуйте через пару минут.']],
+      log: [['бот', 'GET /api/v1/slots/nearest → aiohttp.ClientConnectorError'], ['бот', 'log.warning(...), ответ пользователю, бот работает дальше']],
+      note: 'Если backend перезапускается, бот не падает: <code>ApiClient</code> превращает сетевую ошибку в понятный ответ, а <code>@dp.errors()</code> ловит всё остальное, как в BotQueue.' },
+  ];
+  Lab.stepper('#viz-bot', steps.map((st, si) => ({
+    note: st.note,
+    render(stage) {
+      const prev = si > 0 ? steps[si - 1].chat.length : 0;
+      const chat = st.chat.map((m, i) => {
+        const kb = m[2] ? `<div class="kb">${m[2].map(b => `<span class="${b.endsWith('*') ? 'pressed' : ''}">${Lab.esc(b.replace('*', ''))}</span>`).join('')}</div>` : '';
+        return `<div class="bubble ${m[0]} ${i >= prev && si > 0 && st.chat.length > prev ? 'new' : ''}">${Lab.esc(m[1])}${kb}</div>`;
+      }).join('') || '<span class="muted small">чат пуст — пациент в веб-кабинете</span>';
+      const log = st.log.map(l => `<div class="api-line new"><span class="who">[${l[0]}]</span> ${Lab.esc(l[1])}</div>`).join('');
+      stage.innerHTML = `<div class="chat-wrap"><div class="chat"><h4>Telegram пациента</h4>${chat}</div><div class="api-log"><h4>За кадром</h4>${log}</div></div>`;
+    },
+  })), { title: 'F16: бот как второй клиент REST API', sub: 'Бот, worker и веб ходят в один и тот же /api/v1. В базу не ходит никто, кроме Django.', interval: 2600 });
+})();
+
+/* ---- 3. ROC ---- */
+(function () {
+  const $ = Lab.$;
+  function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function gauss(r) { return Math.sqrt(-2 * Math.log(r() || 1e-9)) * Math.cos(2 * Math.PI * r()); }
+  let data = [], roc = [], auc = 0;
+  function gen(sep) {
+    const r = rng(2026);
+    data = [];
+    for (let i = 0; i < 2000; i++) {
+      const y = r() < 0.2 ? 1 : 0;
+      const s = Math.min(1, Math.max(0, 0.42 + (y ? sep : 0) + 0.16 * gauss(r)));
+      data.push([s, y]);
+    }
+    const P = data.filter(d => d[1]).length, N = data.length - P;
+    const sorted = data.slice().sort((a, b) => b[0] - a[0]);
+    roc = [[0, 0]]; let tp = 0, fp = 0;
+    sorted.forEach(([, y]) => { if (y) tp++; else fp++; roc.push([fp / N, tp / P]); });
+    auc = 0;
+    for (let i = 1; i < roc.length; i++) auc += (roc[i][0] - roc[i - 1][0]) * (roc[i][1] + roc[i - 1][1]) / 2;
+  }
+  function draw() {
+    const thr = +$('#roc-thr').value / 100, sep = +$('#roc-sep').value / 100;
+    $('#roc-thr-v').textContent = thr.toFixed(2);
+    $('#roc-sep-v').textContent = sep.toFixed(2);
+    let TP = 0, FP = 0, FN = 0, TN = 0;
+    data.forEach(([s, y]) => { if (s >= thr) { if (y) TP++; else FP++; } else { if (y) FN++; else TN++; } });
+    const P = TP + FN, N = FP + TN;
+    const tpr = TP / P, fpr = FP / N;
+    const X0 = 40, Y0 = 300, S = 280;
+    const px = v => X0 + v * S, py = v => Y0 - v * S;
+    let s = `<rect x="${X0}" y="${Y0 - S}" width="${S}" height="${S}" fill="var(--surface)" stroke="var(--border)"/>`;
+    [0, .25, .5, .75, 1].forEach(v => {
+      s += `<line x1="${px(v)}" y1="${py(0)}" x2="${px(v)}" y2="${py(1)}" stroke="var(--border)" stroke-dasharray="2 4"/><line x1="${px(0)}" y1="${py(v)}" x2="${px(1)}" y2="${py(v)}" stroke="var(--border)" stroke-dasharray="2 4"/>`;
+      s += `<text x="${px(v)}" y="${Y0 + 14}" font-size="10" text-anchor="middle" fill="var(--faint)" font-family="var(--mono)">${v}</text><text x="${X0 - 6}" y="${py(v) + 3}" font-size="10" text-anchor="end" fill="var(--faint)" font-family="var(--mono)">${v}</text>`;
+    });
+    s += `<line x1="${px(0)}" y1="${py(0)}" x2="${px(1)}" y2="${py(1)}" stroke="var(--faint)" stroke-dasharray="5 4"/>`;
+    s += `<polyline fill="none" stroke="var(--accent)" stroke-width="2.5" points="${roc.filter((p, i) => i % 4 === 0 || i === roc.length - 1).map(p => `${px(p[0])},${py(p[1])}`).join(' ')}"/>`;
+    s += `<circle cx="${px(fpr)}" cy="${py(tpr)}" r="7" fill="var(--dip)" stroke="var(--surface)" stroke-width="2"/>`;
+    s += `<text x="${X0 + S / 2}" y="${Y0 + 32}" font-size="11" text-anchor="middle" fill="var(--muted)">FPR — доля явок, которым зря напомнили</text>`;
+    s += `<text x="12" y="${Y0 - S / 2}" font-size="11" text-anchor="middle" fill="var(--muted)" transform="rotate(-90 12 ${Y0 - S / 2})">TPR = Recall</text>`;
+    s += `<text x="${px(0.62)}" y="${py(0.12)}" font-size="13" fill="var(--accent)" font-weight="700">ROC-AUC = ${auc.toFixed(3)}</text>`;
+    $('#roc-svg').innerHTML = s;
+    $('#roc-cm').innerHTML = '<tr><th></th><th>прогноз: неявка<br><small>(доп. напоминание)</small></th><th>прогноз: придёт</th></tr>' +
+      `<tr><th>на самом деле: неявка</th><td class="cell tp">${TP}<small>TP — поймали</small></td><td class="cell fn">${FN}<small>FN — пропустили</small></td></tr>` +
+      `<tr><th>на самом деле: пришёл</th><td class="cell fp">${FP}<small>FP — лишнее письмо</small></td><td class="cell tn">${TN}<small>TN</small></td></tr>`;
+    const prec = TP + FP ? TP / (TP + FP) : 0, rec = P ? TP / P : 0, f1 = prec + rec ? 2 * prec * rec / (prec + rec) : 0;
+    $('#roc-metrics').innerHTML = [['Recall', rec], ['Precision', prec], ['F1', f1]].map(([k, v]) => `<span class="metric">${k} ${v.toFixed(2)}</span>`).join('') +
+      `<span class="metric">доп. напоминаний: ${TP + FP} из ${data.length}</span>`;
+    $('#roc-text').innerHTML = `Если напоминать всем, придётся отправить ${data.length} писем и поймать все ${P} неявок. С порогом ${thr.toFixed(2)} — ${TP + FP} писем и ${TP} неявок (${(100 * rec).toFixed(0)} %). Это строка таблицы «политики напоминаний» для E7.`;
+  }
+  $('#roc-thr').addEventListener('input', draw);
+  $('#roc-sep').addEventListener('input', () => { gen(+$('#roc-sep').value / 100); draw(); });
+  gen(0.2);
+  draw();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1385 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Тесты: pytest-django</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  /* только для этого урока */
+  .codebox { background: var(--code-bg); color: var(--code-text); border-radius: 10px; padding: 12px 14px; font: 13px/1.55 var(--mono); white-space: pre; overflow-x: auto; margin: 6px 0; }
+  .pyr-wrap { display: grid; grid-template-columns: minmax(280px, 1fr) 1.2fr; gap: 16px; align-items: start; }
+  @media (max-width: 760px) { .pyr-wrap { grid-template-columns: 1fr; } }
+  .pyr-svg { width: 100%; height: auto; display: block; }
+  .pyr-svg .layer { cursor: pointer; }
+  .pyr-svg .layer polygon, .pyr-svg .layer rect { stroke: var(--surface); stroke-width: 3; transition: opacity .2s; }
+  .pyr-svg .layer text { fill: var(--text); font: 600 14px var(--font); pointer-events: none; }
+  .pyr-svg .layer text.sub { font: 400 11px var(--font); fill: var(--muted); }
+  .pyr-svg .layer.dim { opacity: .45; }
+  .pyr-svg .layer.sel polygon, .pyr-svg .layer.sel rect { stroke: var(--text); }
+  .pyr-info h4 { margin: 0 0 4px; }
+  .pyr-info .meta { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
+  .life { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: 100%; }
+  @media (max-width: 720px) { .life { grid-template-columns: 1fr; } }
+  .life h4 { margin: 0 0 6px; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .dbrow { font: 12px var(--mono); padding: 3px 8px; border-left: 3px solid var(--border); margin: 3px 0; background: var(--surface); }
+  .dbrow.new { border-left-color: var(--warn); background: var(--warn-soft); }
+  .dbrow.base { border-left-color: var(--faint); }
+  .dbrow.gone { border-left-color: var(--bad); background: var(--bad-soft); text-decoration: line-through; opacity: .7; }
+  .txbox { border: 2px dashed var(--border); border-radius: 10px; padding: 6px 8px; min-height: 40px; }
+  .txbox.on { border-color: var(--warn); }
+  .txbox .lbl { font: 600 11px var(--mono); color: var(--muted); }
+  .res { font: 600 13px var(--mono); padding: 4px 10px; border-radius: 8px; display: inline-block; margin: 2px 0; }
+  .res.ok { background: var(--ok-soft); color: var(--ok); } .res.bad { background: var(--bad-soft); color: var(--bad); } .res.run { background: var(--accent-soft); color: var(--accent); }
+  .cov-ctrl { display: flex; gap: 14px; flex-wrap: wrap; font-size: .9rem; margin-bottom: 10px; }
+  .cov-ctrl label { display: flex; gap: 6px; align-items: center; }
+  .cov-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+  .tile { border-radius: 8px; padding: 6px 8px; font: 11.5px/1.35 var(--mono); cursor: pointer; border: 2px solid transparent; color: var(--text); }
+  .tile b { display: block; font-size: 15px; }
+  .tile.sel { border-color: var(--text); }
+  .tile.g { background: var(--ok-soft); } .tile.y { background: var(--warn-soft); } .tile.r { background: var(--bad-soft); } .tile.m { background: var(--surface-2); opacity: .7; }
+  .cov-total { display: flex; align-items: center; gap: 12px; margin: 12px 0 4px; flex-wrap: wrap; }
+  .cov-total .big { font: 700 32px var(--mono); }
+  .cov-bar { position: relative; flex: 1 1 260px; height: 14px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 99px; overflow: hidden; }
+  .cov-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--ok); transition: width .3s; }
+  .cov-bar i.low { background: var(--bad); }
+  .cov-bar .th { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--text); left: 70%; }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ============================ ЗАЧЕМ ============================ -->
+<section data-tab="why" data-title="Зачем">
+  <h2>Тест — это доказательство, что требование выполнено</h2>
+  <p>За три урока ты написал модели, API каталога и авторизацию. Работает ли всё это? «Я проверил в Postman» — не ответ для предзащиты и не защита от того, что через месяц, переписывая подбор слотов, ты незаметно сломаешь права доступа. Тесты — это проверки, которые машина прогоняет сама на каждом PR. Каждый критерий приёмки из <code>docs/06-requirements.md</code> должен стать хотя бы одним тестом.</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="mt0">Сможешь</h3>
+      <ul>
+        <li>настраивать pytest-django и понимать, откуда берётся тестовая база и почему тесты друг другу не мешают;</li>
+        <li>писать фикстуры в <code>conftest.py</code> и фабрики на factory_boy вместо ручного <code>objects.create</code>;</li>
+        <li>тестировать модели, сериализаторы, вьюхи и права, включая матрицу «роль × эндпоинт» через <code>parametrize</code>;</li>
+        <li>управлять временем в тестах (freezegun) и подменять внешние сервисы (<code>unittest.mock</code>);</li>
+        <li>мерить покрытие (pytest-cov) и читать HTML-отчёт;</li>
+        <li>запускать всё это в GitHub Actions с PostgreSQL на каждом PR.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="mt0">Сдашь</h3>
+      <ul>
+        <li>12 упражнений: от первого зелёного теста до CI;</li>
+        <li>задачу <b>DIP-N «Тесты и CI»</b>: тесты на всё из BE 5–7, workflow GitHub Actions, покрытие бэкенда не ниже 70 % и бейдж в README.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout diploma">
+    <span class="ct">Где это в дипломе</span>
+    <p>ТЗ, раздел 5: «Покрытие бэкенда тестами — не менее 70 %». В <code>docs/06-requirements.md</code> это <b>NFR-M1</b>, способ проверки — «pytest-cov report in CI». <b>NFR-S1</b> и <b>NFR-S2</b> проверяются «automated permission tests for each role». В стеке ТЗ: «pytest (бэк)», «GitHub Actions». Правила вуза: на предзащите нужно «показать запуск и тесты», а в <code>DIPLOMA-CONTEXT.md</code> есть правило «минимум 1 тест на фичу».</p>
+    <p>После этого урока ни один PR в <code>main</code> не пройдёт, если тесты красные или покрытие упало ниже 70 %. Это защищает тебя от тебя самого в BE 9–11, где логика станет сложной.</p>
+  </div>
+
+  <h3>Как проходить урок</h3>
+  <ol>
+    <li><b>Визуально</b>: кликни слои пирамиды, пройди жизнь одного теста (особенно момент ROLLBACK) и поиграй с картой покрытия: посмотри, почему 70 % — это не «70 % файлов».</li>
+    <li><b>Теория</b>: примеры на «Аптеках» запускай в учебной папке <code>practice/be-08/</code> или сразу пиши похожие на моделях диплома.</li>
+    <li><b>Практика</b>: каждое упражнение — это несколько тестов в ветке DIP-N. Зелёный <code>pytest</code> — проверка.</li>
+    <li><b>Проект</b>: CI на PR, покрытие ≥ 70 %, бейдж. Айгерим на ревью смотрит в первую очередь, что проверка в PR зелёная.</li>
+  </ol>
+</section>
+
+<!-- ============================ ВИЗУАЛЬНО ============================ -->
+<section data-tab="viz" data-title="Визуально">
+  <h2>Пирамида тестов диплома</h2>
+  <p>Внизу — много быстрых и дешёвых тестов, наверху — мало медленных и дорогих. Кликни слой, чтобы увидеть, какие тесты диплома туда попадают, кто их пишет и сколько примерно их будет.</p>
+  <div class="viz">
+    <div class="pyr-wrap">
+      <svg class="pyr-svg" id="pyr" viewBox="0 0 420 330" role="img" aria-label="Пирамида тестов"></svg>
+      <div class="pyr-info" id="pyr-info"></div>
+    </div>
+  </div>
+
+  <h2>Жизнь одного теста: транзакция и откат</h2>
+  <p>Почему тест №2 не видит пользователей, которых создал тест №1, хотя база одна? Потому что каждый тест с <code>@pytest.mark.django_db</code> выполняется внутри транзакции, которая в конце <b>откатывается</b>. Следи за правой колонкой.</p>
+  <div id="viz-life"></div>
+
+  <h2>Карта покрытия бэкенда</h2>
+  <p>Данные условные, но похожие на правду: так будет выглядеть отчёт <code>pytest --cov</code> после BE 7, если тесты писали только на каталог. Цвет плитки — процент покрытых строк файла. Включай группы тестов и смотри, как меняется итог относительно планки 70 % из ТЗ. Кликни плитку, чтобы увидеть, что в ней не покрыто.</p>
+  <div class="viz">
+    <div class="cov-ctrl" id="cov-ctrl">
+      <label><input type="checkbox" data-t="f1"> + тесты F1 из BE 7 (вход, права, аудит)</label>
+      <label><input type="checkbox" data-t="seed"> + smoke-тест команды seed</label>
+      <label><input type="checkbox" data-t="admin"> + smoke-тесты админки</label>
+      <label><input type="checkbox" data-t="mig"> считать миграции (не делай так)</label>
+    </div>
+    <div class="cov-grid" id="cov-grid"></div>
+    <div class="cov-total"><span class="big" id="cov-pct"></span><div class="cov-bar"><i id="cov-fill"></i><span class="th" title="70 %"></span></div><span class="small muted">черта — 70 % (NFR-M1)</span></div>
+    <div class="viz-note" id="cov-note"></div>
+  </div>
+</section>
+
+<!-- ============================ ТЕОРИЯ ============================ -->
+<section data-tab="theory" data-title="Теория">
+  <h2 id="t1">1. Зачем тесты именно на дипломе</h2>
+  <ul>
+    <li><b>Требование ТЗ.</b> 70 % покрытия — измеримый критерий (NFR-M1), его проверяют в главе тестирования.</li>
+    <li><b>Регрессии.</b> В BE 9–11 ты перепишешь <code>get_queryset</code> у записей и добавишь направления. Тест на «пациент видит только своё» упадёт в ту же минуту, как ты случайно откроешь чужие данные. Без теста об этом узнает руководитель на демо.</li>
+    <li><b>Смелость менять код.</b> Алгоритм подбора слотов (BE 9) ты будешь оптимизировать ради NFR-P1 (≤ 1 с). Тесты гарантируют, что быстрый вариант даёт тот же ответ, что и медленный.</li>
+    <li><b>Доказательства для текста диплома.</b> Таблица «требование → тест → результат» в главе тестирования строится по именам тестов, если называть их по критериям: <code>test_ac3_1_filters_are_combined_with_and</code>.</li>
+  </ul>
+
+  <h2 id="t2">2. Пирамида тестов</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Уровень</th><th>Что проверяет</th><th>Скорость</th><th>Пример в дипломе</th></tr>
+    <tr><td>Unit</td><td>одну функцию или класс без сети; часто даже без БД</td><td>миллисекунды</td><td><code>validate_iin</code>, <code>mask_iin</code>, генерация слотов, формула score</td></tr>
+    <tr><td>Интеграционные (API)</td><td>запрос → вьюха → сериализатор → БД → ответ</td><td>десятки мс</td><td>фильтры <code>/doctors</code>, 401/403, регистрация</td></tr>
+    <tr><td>E2E</td><td>браузер кликает по настоящему фронту с настоящим бэком</td><td>секунды</td><td>Playwright у Айгерим: «найти врача → записаться»</td></tr>
+  </table></div>
+  <p>В Django граница между unit и интеграционными тестами размыта: тест модели обычно ходит в базу. Это нормально. Главное правило — чистую логику (валидаторы, алгоритмы) писать функциями без ORM, чтобы их можно было тестировать без БД и быстро. Нагрузочные тесты (Locust, «100 запросов → 1 запись») стоят отдельно и будут в BE 15.</p>
+  <div class="callout java"><span class="ct">Как на Java (JUnit)</span>
+    <p><code>@Test</code> — это просто функция <code>test_…</code>, <code>assertEquals(a, b)</code> — это <code>assert a == b</code> (pytest сам покажет оба значения при падении), <code>@BeforeEach</code> — фикстура, <code>@ParameterizedTest</code> — <code>@pytest.mark.parametrize</code>. Классы для группировки тестов не нужны, хотя и разрешены.</p>
+  </div>
+  <div class="callout js"><span class="ct">Как в Node (Jest/Mocha + supertest)</span>
+    <p>В Express тестировали через <code>request(app).get('/doctors').expect(200)</code> из supertest и чистили базу в <code>afterEach</code> через <code>deleteMany({})</code>. В Django роль supertest играет <code>APIClient</code>, а чистить базу не нужно: откат транзакции после каждого теста делает pytest-django.</p>
+  </div>
+
+  <h2 id="t3">3. pytest-django: настройка и тестовая база</h2>
+<pre data-lang="sh">
+pip install pytest pytest-django pytest-cov factory-boy freezegun
+pip freeze | grep -iE "pytest|factory|freezegun|coverage" &gt; requirements-dev.txt   # или руками
+</pre>
+<pre data-lang="text" data-label="src/backend/pytest.ini">
+[pytest]
+DJANGO_SETTINGS_MODULE = config.settings
+python_files = test_*.py
+addopts = --reuse-db -ra
+</pre>
+  <ul>
+    <li><code>DJANGO_SETTINGS_MODULE</code> говорит pytest-django, какие настройки взять. Запускай <code>pytest</code> из <code>src/backend</code>: рядом лежит <code>manage.py</code>, и pytest-django сам добавит эту папку в <code>sys.path</code>.</li>
+    <li>Тесты лежат в приложениях: <code>accounts/tests/test_*.py</code>, <code>clinics/tests/…</code>. В каждой папке <code>tests/</code> нужен <code>__init__.py</code>, иначе одинаковые имена файлов в разных приложениях конфликтуют.</li>
+    <li><code>-ra</code> печатает в конце сводку по упавшим и пропущенным тестам. <code>--reuse-db</code> не пересоздаёт тестовую базу между запусками, это экономит секунды на миграциях. После новой миграции один раз запусти <code>pytest --create-db</code>.</li>
+  </ul>
+  <p><b>Тестовая база.</b> Перед первым тестом с доступом к БД pytest-django создаёт отдельную базу <code>test_&lt;NAME&gt;</code> (у нас <code>test_appointments</code>) и применяет к ней все миграции, включая миграцию данных со специальностями. Твоя рабочая база с seed-данными не трогается. Пользователю PostgreSQL нужно право создавать базы. У <code>POSTGRES_USER</code> из docker-образа оно есть.</p>
+<pre data-label="пример не из диплома: pharmacy/tests/test_models.py">
+import pytest
+
+from pharmacy.models import Medicine
+
+pytestmark = pytest.mark.django_db            # всем тестам файла нужен доступ к БД
+
+
+def test_str_returns_name():
+    m = Medicine.objects.create(name="Парацетамол", price="450.00")
+    assert str(m) == "Парацетамол"
+
+
+def test_pure_function_without_db():          # без БД (если снять pytestmark) — ещё быстрее
+    assert round(450 * 0.9, 2) == 405.0
+</pre>
+<pre data-lang="sh">
+pytest                          # все тесты
+pytest clinics                  # только одно приложение
+pytest -k "filter and not slow" # по подстроке в имени
+pytest -x --lf                  # остановиться на первой ошибке; запустить только упавшие в прошлый раз
+pytest -vv clinics/tests/test_api.py::test_doctors_filter_by_language
+</pre>
+  <div class="callout bug"><span class="ct">«Database access not allowed»</span>
+    <p>Если тест без маркера трогает ORM, pytest-django упадёт с ошибкой <code>RuntimeError: Database access not allowed, use the "django_db" mark…</code>. Это не баг, а защита: тест, который ходит в базу, должен заявить об этом явно. Поставь <code>@pytest.mark.django_db</code> или <code>pytestmark</code> на файл.</p>
+  </div>
+
+  <h2 id="t4">4. Фикстуры и conftest.py</h2>
+  <p>Фикстура — функция, которая готовит что-то для теста. Тест получает фикстуру, просто назвав её в аргументах. Фикстуры из <code>conftest.py</code> видны всем тестам в этой папке и ниже. Корневой <code>src/backend/conftest.py</code> виден всему проекту.</p>
+<pre data-label="пример не из диплома: conftest.py">
+import pytest
+from django.core.cache import cache
+from rest_framework.test import APIClient
+
+
+@pytest.fixture
+def api_client():
+    return APIClient()
+
+
+@pytest.fixture
+def pharmacist(django_user_model):                 # встроенная фикстура pytest-django
+    return django_user_model.objects.create_user(phone="+77010000001", password="x", role="pharmacist")
+
+
+@pytest.fixture
+def auth_client(api_client, pharmacist):           # фикстуры собираются из других фикстур
+    api_client.force_authenticate(user=pharmacist)
+    return api_client
+
+
+@pytest.fixture(autouse=True)                      # применяется ко всем тестам сама
+def fast_tests(settings):
+    settings.PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+    cache.clear()                                  # счётчики троттлинга не переходят между тестами
+    yield                                          # код после yield — это «teardown»
+</pre>
+  <div class="callout warn"><span class="ct">MD5 в тестах — можно</span>
+    <p>В BE 7 мы выяснили, что MD5 для паролей не годится. Но в тестах пароль не защищает ничего, а Argon2 на каждом <code>create_user</code> — это сотни миллисекунд. На 200 тестах получаются минуты. Быстрый хешер только в тестах — это рекомендация самой документации Django. Сброс кэша нужен по другой причине: иначе лимит «5 входов в минуту» из BE 7 сработает на шестом тесте логина, и тест упадёт с 429.</p>
+  </div>
+  <div class="table-wrap"><table>
+    <tr><th>Встроенная фикстура pytest-django</th><th>Что даёт</th></tr>
+    <tr><td><code>client</code>, <code>admin_client</code></td><td>Django-клиент; клиент, уже вошедший как суперпользователь (для smoke-тестов админки)</td></tr>
+    <tr><td><code>django_user_model</code></td><td>модель из <code>AUTH_USER_MODEL</code></td></tr>
+    <tr><td><code>settings</code></td><td>изменить настройку на один тест, потом она вернётся</td></tr>
+    <tr><td><code>mailoutbox</code></td><td>список отправленных писем (в тестах письма никуда не уходят)</td></tr>
+    <tr><td><code>django_assert_num_queries</code></td><td>контекст: упасть, если запросов к БД не ровно N</td></tr>
+  </table></div>
+
+  <h2 id="t5">5. factory_boy: данные для тестов</h2>
+  <p>Каждому тесту врача нужны пользователь, клиника и специальность. Писать это в каждом тесте через <code>objects.create</code> долго, и при каждом новом обязательном поле придётся править сто тестов. Фабрика знает, как сделать «типичный» объект, а тест указывает только то, что для него важно.</p>
+<pre data-label="пример не из диплома: pharmacy/tests/factories.py">
+import factory
+from factory.django import DjangoModelFactory
+
+from pharmacy.models import Medicine, Pharmacy, Pharmacist
+
+
+class UserFactory(DjangoModelFactory):
+    class Meta:
+        model = "accounts.User"
+
+    phone = factory.Sequence(lambda n: f"+770100{n:05d}")    # уникальные: +77010000000, ...01, ...
+    first_name = factory.Faker("first_name", locale="ru_RU")
+    password = factory.django.Password("Test-pass-123")      # сохранится хешем
+
+
+class PharmacyFactory(DjangoModelFactory):
+    class Meta:
+        model = Pharmacy
+
+    name = factory.Sequence(lambda n: f"Аптека №{n + 1}")
+    city = factory.Iterator(["Астана", "Алматы", "Шымкент"])  # по кругу
+
+
+class PharmacistFactory(DjangoModelFactory):
+    class Meta:
+        model = Pharmacist
+
+    user = factory.SubFactory(UserFactory, role="pharmacist")  # создаст связанного пользователя
+    pharmacy = factory.SubFactory(PharmacyFactory)
+    full_name = factory.LazyAttribute(lambda o: f"{o.user.first_name} (фармацевт)")
+
+
+class MedicineFactory(DjangoModelFactory):
+    class Meta:
+        model = Medicine
+
+    name = factory.Faker("word")
+    price = factory.Faker("pydecimal", left_digits=4, right_digits=2, positive=True)
+    tags = factory.LazyFunction(list)                          # новый список на каждый объект
+</pre>
+<pre data-label="в тесте">
+def test_list_shows_only_city(api_client):
+    PharmacyFactory.create_batch(3, city="Астана")     # три аптеки в Астане
+    PharmacyFactory(city="Алматы")                     # одна в Алматы
+    r = api_client.get("/api/v1/pharmacies", {"city": "Астана"})
+    assert r.json()["count"] == 3
+
+# PharmacyFactory.build() — объект без сохранения в БД (для тестов чистой логики)
+# PharmacistFactory(pharmacy__name="Центральная") — двойное подчёркивание настраивает SubFactory
+</pre>
+  <div class="callout tip"><span class="ct">Фабрики диплома</span>
+    <p>Набор, который понадобится уже сейчас: <code>UserFactory</code> (с вариантами для ролей), <code>PatientProfileFactory</code>, <code>ClinicFactory</code>, <code>SpecialtyFactory</code>, <code>DoctorFactory</code>, <code>ScheduleTemplateFactory</code>. Клади их в <code>&lt;app&gt;/tests/factories.py</code> того приложения, где живёт модель. ИИН генерируй через ту же функцию контрольной цифры из BE 7, иначе <code>full_clean</code> в тестах будет падать. У специальности поле <code>name_ru</code> уникально, а миграция данных уже создала 12 штук. Используй <code>Sequence</code> или <code>class Meta: django_get_or_create = ("name_ru",)</code>.</p>
+  </div>
+
+  <h2 id="t6">6. APIClient и force_authenticate</h2>
+<pre data-label="пример не из диплома">
+from django.urls import reverse
+
+
+def test_create_requires_pharmacist(api_client, auth_client):
+    url = reverse("medicine-list")                     # имя из basename роутера (BE 6)
+    assert api_client.post(url, {}, format="json").status_code == 401   # без входа
+    r = auth_client.post(url, {"name": "Ибупрофен", "price": "300.00", "form": "tablets",
+                               "expires_at": "2030-01-01"}, format="json")
+    assert r.status_code == 201
+    assert r.json()["name"] == "Ибупрофен"
+</pre>
+  <ul>
+    <li><code>force_authenticate(user=…)</code> пропускает проверку токена: удобно для тестов прав, где важно «кто», а не «как вошёл».</li>
+    <li>Тесты самого входа и JWT (AC1.3) пиши «по-честному»: <code>POST /auth/login</code> → взять access → <code>api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")</code>.</li>
+    <li><code>format="json"</code> обязателен для вложенных структур, иначе тело уйдёт как form-data.</li>
+    <li>URL лучше брать через <code>reverse()</code>: если путь изменится, тесты не придётся переписывать. Но один тест с явным <code>"/api/v1/doctors"</code> полезен: он проверяет сам контракт с фронтом.</li>
+  </ul>
+
+  <h2 id="t7">7. Что тестировать в моделях, сериализаторах, вьюхах и правах</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Слой</th><th>Тестируй</th><th>Не тестируй</th></tr>
+    <tr><td>Модели</td><td>ограничения БД (<code>pytest.raises(IntegrityError)</code>), <code>__str__</code>, методы менеджера (<code>active()</code>), <code>on_delete=PROTECT</code></td><td>что <code>CharField</code> хранит строку — это тест Django, а не твой</td></tr>
+    <tr><td>Валидаторы и сериализаторы</td><td>каждое правило: ИИН, телефон, часы работы, «роль игнорируется», write_only пароля</td><td>каждое встроенное сообщение DRF дословно</td></tr>
+    <tr><td>Вьюхи</td><td>коды ответа, фильтры (AC3.1), пустой результат (AC3.2), пагинация, число запросов</td><td>внутренности DRF (как роутер строит URL)</td></tr>
+    <tr><td>Права</td><td>матрица «роль × эндпоинт», чужой объект → 404 или 403, отсутствие ИИН в ответе</td><td>—</td></tr>
+  </table></div>
+<pre data-label="пример не из диплома: ограничение БД">
+from django.db import IntegrityError
+
+
+def test_checkout_must_be_after_checkin(room):
+    with pytest.raises(IntegrityError):
+        Booking.objects.create(room=room, check_in=date(2026, 12, 5), check_out=date(2026, 12, 5))
+</pre>
+<pre data-label="пример не из диплома: число запросов">
+def test_list_does_not_have_n_plus_1(api_client, django_assert_num_queries):
+    PharmacistFactory.create_batch(15)
+    with django_assert_num_queries(2):            # COUNT для пагинации + один SELECT с JOIN
+        api_client.get("/api/v1/pharmacists")
+</pre>
+
+  <h2 id="t8">8. parametrize: один тест — много случаев</h2>
+<pre data-label="пример не из диплома">
+@pytest.mark.parametrize(
+    "price, ok",
+    [("0.00", True), ("450.50", True), ("-1", False), ("abc", False), ("123456789", False)],
+    ids=["zero", "normal", "negative", "not-a-number", "too-long"],
+)
+def test_price_validation(price, ok):
+    s = MedicineSerializer(data={"name": "x", "price": price, "form": "tablets", "expires_at": "2030-01-01"})
+    assert s.is_valid() is ok
+</pre>
+  <p>Матрица прав из BE 7 ложится в parametrize естественно: роль — это имя фикстуры, а <code>request.getfixturevalue</code> достаёт её по имени.</p>
+<pre data-label="src/backend/accounts/tests/test_permissions.py — скелет-критерий">
+@pytest.mark.parametrize(
+    "role_fixture, expected",
+    [
+        (None, 401),                     # аноним
+        ("patient_user", 200),
+        ("doctor_user", 403),
+        ("clinic_admin_user", 403),
+        ("superadmin_user", 403),
+    ],
+)
+def test_me_profiles_access(api_client, request, role_fixture, expected):
+    if role_fixture:
+        api_client.force_authenticate(user=request.getfixturevalue(role_fixture))
+    assert api_client.get("/api/v1/me/profiles").status_code == expected
+</pre>
+  <p>Каждая строка — отдельный тест в отчёте (<code>test_me_profiles_access[doctor_user-403]</code>). Когда в BE 10 появятся <code>/appointments</code>, ты допишешь строки, а не новые функции.</p>
+
+  <h2 id="t9">9. Время в тестах: freezegun</h2>
+  <p>«Access истекает через 15 минут» (AC1.3), «направление истекает через 30 дней» (F10), «напоминание за 24 часа» (F15). Ждать 15 минут в тесте нельзя, поэтому время подменяют. Есть две популярные библиотеки: <b>freezegun</b> и <b>time-machine</b>. time-machine быстрее и подменяет время на уровне C, но freezegun проще и известнее, примеров с ней в интернете больше. Для диплома берём <b>freezegun</b>. Скорость тут не важна: тестов со временем будет несколько десятков.</p>
+<pre data-label="пример не из диплома">
+from datetime import timedelta
+
+from django.utils import timezone
+from freezegun import freeze_time
+
+
+@freeze_time("2026-12-01 09:00:00")             # UTC; timezone.now() вернёт ровно это время
+def test_discount_is_active_in_december():
+    assert Discount.objects.create(ends_at=timezone.now() + timedelta(days=1)).is_active()
+
+
+def test_token_expires_after_15_minutes(api_client, pharmacist):
+    with freeze_time("2026-12-01 09:00:00") as frozen:
+        access = api_client.post("/api/v1/auth/login", {...}, format="json").json()["access"]
+        api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
+        assert api_client.get("/api/v1/me").status_code == 200
+        frozen.tick(timedelta(minutes=16))      # «прошло» 16 минут
+        assert api_client.get("/api/v1/me").status_code == 401
+</pre>
+  <div class="callout bug"><span class="ct">freezegun не управляет часами PostgreSQL</span>
+    <p>Подменяется только время в Python (<code>datetime.now</code>, <code>timezone.now</code>, <code>time.time</code>). Если в запросе стоит <code>Now()</code> из <code>django.db.models.functions</code> или поле с <code>db_default=Now()</code>, время возьмёт база, и оно будет настоящим. Правило диплома: «текущее время» всегда передаём в запрос из Python (<code>start_at__gte=timezone.now()</code>). Тогда freezegun работает везде.</p>
+  </div>
+
+  <h2 id="t10">10. Моки: подменяем внешние сервисы</h2>
+  <p>Тест не должен отправлять настоящие письма, ходить в Telegram или в 2GIS: это медленно, нестабильно и иногда стоит денег. Внешний вызов подменяют <b>моком</b> — объектом, который записывает, как его вызвали, и возвращает то, что ты задал. Ниже механика на чистом Python, без pytest.</p>
+<pre data-run>
+from unittest.mock import patch
+
+
+class TelegramClient:                       # «внешний сервис»
+    def send_message(self, chat_id, text):
+        raise RuntimeError("в тестах настоящий Telegram недоступен")
+
+
+telegram = TelegramClient()
+
+
+def send_reminder(appointment):             # код, который тестируем
+    if appointment["status"] != "booked":
+        return False
+    telegram.send_message(appointment["chat_id"], f"Напоминание: приём в {appointment['time']}")
+    return True
+
+
+def test_reminder_sent_for_booked():
+    with patch.object(telegram, "send_message") as fake:
+        assert send_reminder({"status": "booked", "chat_id": 42, "time": "09:00"}) is True
+        fake.assert_called_once_with(42, "Напоминание: приём в 09:00")
+    print("ok: напоминание отправлено ровно один раз")
+
+
+def test_no_reminder_for_cancelled():
+    with patch.object(telegram, "send_message") as fake:
+        assert send_reminder({"status": "cancelled", "chat_id": 42, "time": "09:00"}) is False
+        fake.assert_not_called()
+    print("ok: для отменённой записи ничего не отправлено")
+
+
+def test_telegram_down():
+    with patch.object(telegram, "send_message", side_effect=ConnectionError("timeout")):
+        try:
+            send_reminder({"status": "booked", "chat_id": 42, "time": "09:00"})
+        except ConnectionError as e:
+            print("ok: ошибка сети дошла до вызывающего кода:", e)
+
+
+test_reminder_sent_for_booked()
+test_no_reminder_for_cancelled()
+test_telegram_down()
+</pre>
+<pre class="out" data-label="вывод">
+ok: напоминание отправлено ровно один раз
+ok: для отменённой записи ничего не отправлено
+ok: ошибка сети дошла до вызывающего кода: timeout
+</pre>
+  <p>В Django-проекте подменяют по строке пути: <code>patch("notifications.services.send_telegram")</code>. Правило: патчить нужно <b>там, где имя используется</b>, а не там, где оно определено. Если в <code>appointments/services.py</code> написано <code>from notifications.services import send_telegram</code>, то патчить надо <code>"appointments.services.send_telegram"</code>: у модуля appointments своя ссылка на функцию.</p>
+  <p>Для email мок не нужен: в тестах Django сам подменяет почтовый бэкенд на locmem, а фикстура <code>mailoutbox</code> показывает отправленные письма.</p>
+<pre data-label="пример не из диплома">
+def test_password_reset_sends_one_email(api_client, pharmacist, mailoutbox):
+    api_client.post("/api/v1/auth/password/reset", {"email": pharmacist.email}, format="json")
+    assert len(mailoutbox) == 1
+    assert "reset" in mailoutbox[0].body
+</pre>
+  <div class="callout warn"><span class="ct">Не мокай то, что тестируешь</span>
+    <p>Мок — только на границе системы: почта, Telegram, HTTP к чужим API, иногда Redis. Если замокать ORM или собственный сервис записи, тест проверит, что мок вызывается, а не что код работает. Записи, слоты и права тестируются на настоящей тестовой PostgreSQL.</p>
+  </div>
+
+  <h2 id="t11">11. Покрытие: pytest-cov</h2>
+<pre data-lang="text" data-label="src/backend/.coveragerc">
+[run]
+source = .
+branch = true
+omit =
+    */migrations/*
+    */tests/*
+    conftest.py
+    manage.py
+    config/asgi.py
+    config/wsgi.py
+
+[report]
+show_missing = true
+skip_covered = true
+</pre>
+<pre data-lang="sh">
+pytest --cov --cov-report=term-missing          # таблица в терминале: файл, строки, % и номера непокрытых строк
+pytest --cov --cov-report=html                  # htmlcov/index.html — открой в браузере, непокрытое красным
+pytest --cov --cov-fail-under=70                # упасть, если меньше 70 % (так будет в CI)
+</pre>
+<pre class="out" data-label="фрагмент вывода term-missing">
+Name                         Stmts   Miss Branch BrPart  Cover   Missing
+------------------------------------------------------------------------
+accounts/backends.py            22      4      8      2    80%   31-34
+accounts/permissions.py         34     12     10      3    63%   41, 58-69
+clinics/views.py                38      3      6      1    91%   57-59
+------------------------------------------------------------------------
+TOTAL                          869    214    152     31    74%
+</pre>
+  <ul>
+    <li><b>Что исключать</b>: миграции (сгенерированы Django, покрыты на 100 % самим фактом <code>migrate</code> и только надувают процент), сами тесты, <code>asgi.py</code>, <code>wsgi.py</code>, <code>manage.py</code>. Добавь <code>htmlcov/</code> и <code>.coverage</code> в <code>.gitignore</code>.</li>
+    <li><b>branch = true</b> считает и ветки: <code>if</code> без проверенного <code>else</code> — это непокрытая ветка, даже если строка выполнилась.</li>
+    <li><code># pragma: no cover</code> на строке исключает её из подсчёта. Используй только для действительно недостижимого кода, и с комментарием, почему.</li>
+  </ul>
+  <div class="callout warn"><span class="ct">Не гонись за 100 %</span>
+    <p>Покрытие показывает, какие строки <b>выполнились</b>, а не какие <b>проверены</b>. Тест без <code>assert</code>, который просто вызывает эндпоинт, даёт покрытие, но ловит только 500. 70 % осмысленных тестов на права, фильтры и бизнес-правила ценнее 95 % тестов, которые проверяют, что админка открывается. Порядок такой: сначала критерии приёмки, потом крайние случаи, и только потом добивать процент.</p>
+  </div>
+
+  <h2 id="t12">12. GitHub Actions: тесты на каждом PR</h2>
+<pre data-lang="text" data-label=".github/workflows/backend-tests.yml (в корне репозитория)">
+name: backend-tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: appointments
+          POSTGRES_USER: appointments
+          POSTGRES_PASSWORD: ci-password
+        ports:
+          - 5432:5432
+        options: &gt;-
+          --health-cmd "pg_isready -U appointments"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      POSTGRES_DB: appointments
+      POSTGRES_USER: appointments
+      POSTGRES_PASSWORD: ci-password
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+      DJANGO_SECRET_KEY: ci-only-not-a-secret
+
+    defaults:
+      run:
+        working-directory: src/backend
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: src/backend/requirements*.txt
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: ruff check .
+      - run: python manage.py makemigrations --check --dry-run
+      - run: pytest --cov --cov-report=term-missing --cov-fail-under=70
+</pre>
+  <ul>
+    <li><b>services.postgres</b> поднимает настоящий PostgreSQL 17 рядом с джобой, а health-check ждёт, пока база будет готова принимать подключения. Тесты идут на той же СУБД, что и в проде, поэтому ArrayField и (в BE 10) exclusion constraint работают.</li>
+    <li>Пароль <code>ci-password</code> — не секрет: это одноразовая база внутри раннера, которая исчезнет через минуту. Настоящие ключи (Sentry, SMTP) в тестах не нужны, а если понадобятся — только через <i>Settings → Secrets</i> репозитория.</li>
+    <li><code>makemigrations --check</code> ловит забытые миграции из BE 5, а <code>ruff check</code> — стиль (правило из <code>CLAUDE.local.md</code>: перед PR <code>ruff check .</code> без ошибок).</li>
+    <li>В настройках репозитория (<i>Settings → Branches → main</i>) добавь <b>Require status checks to pass</b> и выбери <code>test</code>. Ветка <code>main</code> уже защищена ревью, теперь её защищают ещё и тесты.</li>
+  </ul>
+<pre data-lang="text" data-label="README.md — бейдж">
+![backend-tests](https://github.com/paranoia3/doctor-appointment-system/actions/workflows/backend-tests.yml/badge.svg)
+</pre>
+  <div class="callout tip"><span class="ct">Покрытие видно в PR</span>
+    <p>Самый простой способ — вывод <code>term-missing</code> в логе джобы. Можно добавить шаг <code>actions/upload-artifact</code> с папкой <code>htmlcov</code>, чтобы скачать отчёт из PR. Сторонние сервисы (Codecov) не обязательны: для NFR-M1 достаточно, что CI падает ниже 70 %.</p>
+  </div>
+
+  <h2 id="t13">13. Как pytest собирает фикстуры и где их искать</h2>
+  <p>Зачем: тест пишет в аргументах <code>auth_client</code>, а pytest сам создаёт клиента, пользователя и транзакцию в базе. Если понимать, как он это делает, ошибки «fixture not found» и «данные из прошлого теста» перестают быть загадкой.</p>
+  <h3>Где видна фикстура</h3>
+<pre data-lang="text" data-label="пример не из диплома: library/">
+library/
+├── pytest.ini
+├── conftest.py               # api_client, reader, librarian — видны ВСЕМ тестам проекта
+├── catalog/tests/
+│   ├── __init__.py
+│   ├── conftest.py           # book, author — видны только тестам catalog/tests/
+│   ├── factories.py          # фабрики — это не фикстуры: их импортируют
+│   └── test_api.py           # может взять api_client (корень) и book (свой conftest)
+└── loans/tests/
+    ├── __init__.py
+    └── test_api.py           # api_client — да; book из catalog/tests/conftest.py — НЕТ
+</pre>
+  <ul>
+    <li><code>conftest.py</code> pytest находит сам, импортировать его нельзя и не нужно. Фикстура видна в своей папке и во всех вложенных.</li>
+    <li>Фабрики (<code>factories.py</code>) — обычный модуль: <code>from catalog.tests.factories import BookFactory</code>. Для этого и нужен <code>__init__.py</code> в <code>tests/</code>.</li>
+    <li>Список всех фикстур, доступных тесту, с файлами, где они объявлены: <code>pytest --fixtures loans/tests/test_api.py</code>.</li>
+  </ul>
+  <h3>Порядок: setup по зависимостям, teardown в обратную сторону</h3>
+  <p>Ниже — игрушечная модель того, что делает pytest, на чистом Python. Фикстура — функция; её параметры — имена других фикстур; код до <code>yield</code> выполняется перед тестом, после <code>yield</code> — после теста. Каждая фикстура создаётся <b>один раз на тест</b>, даже если её просят двое.</p>
+<pre data-run>
+import inspect
+
+FIXTURES = {}
+
+
+def fixture(fn):                      # как @pytest.fixture: просто запоминаем функцию
+    FIXTURES[fn.__name__] = fn
+    return fn
+
+
+@fixture
+def db():
+    print("  setup    db: BEGIN — тест идёт внутри транзакции")
+    yield "соединение"
+    print("  teardown db: ROLLBACK — всё, что тест создал, исчезло")
+
+
+@fixture
+def reader(db):
+    print("  setup    reader: INSERT читателя Алия")
+    return "Алия"                     # без yield — уборки нет, её сделает ROLLBACK
+
+
+@fixture
+def api_client():
+    print("  setup    api_client: новый APIClient")
+    yield "client"
+    print("  teardown api_client")
+
+
+@fixture
+def auth_client(api_client, reader):
+    print(f"  setup    auth_client: force_authenticate({reader})")
+    return f"{api_client} как {reader}"
+
+
+def run(test):
+    cache, cleanups = {}, []
+
+    def resolve(name):                # фикстура получает свои зависимости тем же способом
+        if name in cache:             # одна фикстура — один раз на тест
+            return cache[name]
+        fn = FIXTURES[name]
+        args = [resolve(p) for p in inspect.signature(fn).parameters]
+        res = fn(*args)
+        if inspect.isgenerator(res):  # yield-фикстура: код до yield — setup, после — teardown
+            gen, res = res, next(res)
+            cleanups.append(gen)
+        cache[name] = res
+        return res
+
+    print(test.__name__)
+    args = [resolve(p) for p in inspect.signature(test).parameters]
+    test(*args)
+    for gen in reversed(cleanups):    # уборка в обратном порядке
+        next(gen, None)
+
+
+def test_list_loans(auth_client, reader):
+    print("  ТЕСТ:", auth_client, "| reader взят из кэша:", reader)
+
+
+run(test_list_loans)
+</pre>
+<pre class="out" data-label="вывод">
+test_list_loans
+  setup    api_client: новый APIClient
+  setup    db: BEGIN — тест идёт внутри транзакции
+  setup    reader: INSERT читателя Алия
+  setup    auth_client: force_authenticate(Алия)
+  ТЕСТ: client как Алия | reader взят из кэша: Алия
+  teardown db: ROLLBACK — всё, что тест создал, исчезло
+  teardown api_client
+</pre>
+  <p>У настоящего pytest есть ещё <b>scope</b>: <code>@pytest.fixture(scope="session")</code> создаётся один раз на весь прогон. Для фикстур с данными в БД в дипломе оставляй scope по умолчанию (<code>"function"</code>): каждый тест получает свою чистую копию, и тесты не зависят друг от друга. Фикстура <code>db</code> — встроенная фикстура pytest-django; маркер <code>django_db</code> подключает её за тебя.</p>
+  <p>То же по шагам, но с тем, что происходит в PostgreSQL:</p>
+  <div id="viz-fix"></div>
+
+  <h2 id="t14">14. Как читать вывод pytest</h2>
+  <p>Зачем: красный тест — это не «что-то сломалось», а точный адрес: какой тест, какая строка, какие значения. Разбери вывод один раз, и дальше будешь читать его за секунды.</p>
+<pre class="out" data-label="пример не из диплома: pytest loans -x">
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-8.x, pluggy-1.x
+django: version: 5.2.x, settings: config.settings (from ini)
+rootdir: C:\Users\...\library
+configfile: pytest.ini
+plugins: django-4.x, cov-6.x
+collected 7 items
+
+loans/tests/test_api.py ..F
+
+================================== FAILURES ===================================
+_______________________ test_reader_sees_only_own_loans _______________________
+
+api_client = &lt;rest_framework.test.APIClient object at 0x0000021F…&gt;
+reader = &lt;Reader: Алия&gt;
+
+    def test_reader_sees_only_own_loans(api_client, reader):
+        LoanFactory.create_batch(2, reader=reader)
+        LoanFactory()                                    # чужая выдача
+        api_client.force_authenticate(user=reader.user)
+        r = api_client.get("/api/v1/loans")
+&gt;       assert r.json()["count"] == 2
+E       assert 3 == 2
+
+loans/tests/test_api.py:31: AssertionError
+=========================== short test summary info ===========================
+FAILED loans/tests/test_api.py::test_reader_sees_only_own_loans - assert 3 == 2
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+========================= 1 failed, 2 passed in 1.84s =========================
+</pre>
+  <div class="table-wrap"><table>
+    <tr><th>Что в выводе</th><th>Как читать</th></tr>
+    <tr><td><code>..F</code></td><td>по символу на тест: <code>.</code> прошёл, <code>F</code> — упал <code>assert</code>, <code>E</code> — ошибка <b>до</b> теста (в фикстуре), <code>s</code> — пропущен</td></tr>
+    <tr><td>блок <code>FAILURES</code>, заголовок с именем</td><td>какой тест; ниже — значения фикстур, которые он получил</td></tr>
+    <tr><td>строка с <code>&gt;</code></td><td>строка, на которой упало</td></tr>
+    <tr><td>строки с <code>E</code></td><td>что сравнивалось: <b>слева — что получилось</b> (3), справа — что ожидал (2). Здесь в ответе лишняя чужая выдача: фильтр по владельцу в <code>get_queryset</code> не работает</td></tr>
+    <tr><td><code>test_api.py:31</code></td><td>файл и номер строки — открой и смотри</td></tr>
+    <tr><td><code>short test summary info</code></td><td>сводка всех упавших (её печатает флаг <code>-ra</code> из <code>pytest.ini</code>)</td></tr>
+  </table></div>
+  <h3>Как узнать больше о падении</h3>
+<pre data-label="пример не из диплома">
+def test_create_loan(auth_client, book):
+    r = auth_client.post("/api/v1/loans", {"book": str(book.pk)}, format="json")
+    assert r.status_code == 201, r.json()          # второй аргумент assert печатается при падении
+</pre>
+<pre class="out" data-label="при падении">
+E       AssertionError: {'due_at': ['This field is required.']}
+E       assert 400 == 201
+</pre>
+  <div class="table-wrap"><table>
+    <tr><th>Команда</th><th>Когда</th></tr>
+    <tr><td><code>pytest loans/tests/test_api.py::test_create_loan</code></td><td>запустить один тест по имени</td></tr>
+    <tr><td><code>pytest -k "loan and not overdue"</code></td><td>тесты, в имени которых есть «loan», но нет «overdue»</td></tr>
+    <tr><td><code>pytest -x --lf</code></td><td>только упавшие в прошлый раз, стоп на первом</td></tr>
+    <tr><td><code>pytest -s</code></td><td>показывать <code>print()</code> из тестов (без флага вывод скрыт, если тест прошёл)</td></tr>
+    <tr><td><code>pytest -vv</code></td><td>имя каждого теста и полный diff длинных словарей и списков</td></tr>
+    <tr><td><code>pytest --pdb</code></td><td>при падении открыть отладчик в этой строке: <code>p r.json()</code>, <code>q</code> — выход</td></tr>
+    <tr><td><code>pytest --durations=5</code></td><td>пять самых медленных тестов</td></tr>
+  </table></div>
+
+  <h2 id="t15">15. Аутентифицированный клиент: три способа</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Способ</th><th>Что проверяет</th><th>Когда брать</th></tr>
+    <tr><td><code>api_client.force_authenticate(user=u)</code></td><td>только права: «кто», без токенов</td><td>матрица ролей, «только своё», 404 / 403</td></tr>
+    <tr><td><code>api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")</code> после настоящего <code>POST /auth/login</code></td><td>весь путь: вход, выдача, заголовок</td><td>тесты входа, срока жизни токена (AC1.3), refresh</td></tr>
+    <tr><td><code>credentials(...)</code> с <code>RefreshToken.for_user(u).access_token</code></td><td>настоящий JWT без запроса на вход</td><td>когда нужен токен, но логин в этом тесте не важен</td></tr>
+  </table></div>
+<pre data-label="пример не из диплома: conftest.py">
+import pytest
+from rest_framework.test import APIClient
+from rest_framework_simplejwt.tokens import RefreshToken
+
+
+@pytest.fixture
+def api_client():
+    return APIClient()
+
+
+@pytest.fixture
+def client_for():
+    """Фабрика клиентов: client_for(user) — новый клиент, вошедший как user."""
+    def make(user, jwt=False):
+        client = APIClient()
+        if jwt:
+            client.credentials(HTTP_AUTHORIZATION=f"Bearer {RefreshToken.for_user(user).access_token}")
+        else:
+            client.force_authenticate(user=user)
+        return client
+    return make
+
+
+def test_two_readers_do_not_see_each_other(client_for, reader, other_reader):
+    LoanFactory(reader=other_reader)
+    r = client_for(reader.user).get("/api/v1/loans")
+    assert r.json()["count"] == 0
+</pre>
+  <ul>
+    <li>Клиент «помнит» вход до конца теста. Выйти: <code>client.force_authenticate(user=None)</code> или <code>client.credentials()</code> без аргументов.</li>
+    <li>Нужны два разных пользователя в одном тесте — бери два клиента (фабрика выше), а не переключай один туда-обратно.</li>
+    <li><code>HTTP_AUTHORIZATION</code> — так Django называет заголовок <code>Authorization</code> внутри запроса. Слово <code>Bearer</code> и пробел обязательны, как в curl (BE 7, раздел 14).</li>
+    <li>Встроенная фикстура <code>client</code> — это Django-клиент, а не DRF: у него нет <code>force_authenticate</code>. Для API бери <code>APIClient</code>.</li>
+  </ul>
+
+  <h2 id="t16">16. factory_boy глубже: что создаёт SubFactory, роли, build</h2>
+<pre data-lang="text" data-label="пример не из диплома, в тесте или shell">
+&gt;&gt;&gt; LoanFactory()                                       # LoanFactory: reader = SubFactory(ReaderFactory), book = SubFactory(BookFactory)
+&gt;&gt;&gt; Reader.objects.count(), Book.objects.count(), Author.objects.count()
+(1, 1, 1)                                               # цепочка: выдача → книга → автор
+&gt;&gt;&gt; LoanFactory.create_batch(3)
+&gt;&gt;&gt; Reader.objects.count(), Book.objects.count()
+(4, 4)                                                  # у КАЖДОЙ выдачи свой читатель и своя книга
+&gt;&gt;&gt; book = BookFactory(title="Абай жолы")
+&gt;&gt;&gt; LoanFactory.create_batch(3, book=book)               # передал объект — SubFactory не срабатывает
+&gt;&gt;&gt; book.loans.count()
+3
+&gt;&gt;&gt; LoanFactory(book__author__name="Ауэзов").book.author.name   # «__» настраивает вложенную фабрику
+'Ауэзов'
+&gt;&gt;&gt; l = LoanFactory.build(); l.pk is not None, Loan.objects.filter(pk=l.pk).exists()
+(True, False)                                           # build: объект в памяти, в БД ничего
+</pre>
+  <h3>Пользователи с ролями: наследник или Trait</h3>
+<pre data-label="пример не из диплома: members/tests/factories.py">
+import factory
+from factory.django import DjangoModelFactory
+
+
+class UserFactory(DjangoModelFactory):
+    class Meta:
+        model = "members.Reader"
+
+    email = factory.Sequence(lambda n: f"user{n}@library.kz")
+    password = factory.django.Password("Test-pass-123")
+    role = "reader"
+
+    class Params:                                  # «переключатели», которых нет в модели
+        librarian = factory.Trait(role="librarian", is_staff=True)
+
+
+class LibrarianFactory(UserFactory):               # вариант 1: наследник с другими значениями
+    role = "librarian"
+    is_staff = True
+
+
+# вариант 2: UserFactory(librarian=True) — тот же результат через Trait
+</pre>
+  <ul>
+    <li><b>Sequence не сбрасывается</b> между тестами: в одном тесте email будет <code>user0@…</code>, в другом <code>user7@…</code>. Никогда не проверяй в assert конкретное значение из Sequence — бери его из созданного объекта.</li>
+    <li><b>Пароль</b> через <code>factory.django.Password</code> сохраняется хешем; войти в тесте можно паролем <code>"Test-pass-123"</code>.</li>
+    <li><b>Значение-список</b> (языки, жанры) — только через <code>LazyFunction</code> или <code>LazyAttribute</code>. Почему — на чистом Python:</li>
+  </ul>
+<pre data-run>
+class Shelf:
+    def __init__(self, books=[]):          # ловушка: список создан ОДИН раз, при def
+        self.books = books
+
+
+a = Shelf()
+b = Shelf()
+a.books.append("Абай жолы")
+print(b.books)                             # у b тоже появилась книга!
+print(a.books is b.books)                  # это один и тот же объект
+
+
+class SafeShelf:
+    def __init__(self, books=None):
+        self.books = list(books) if books is not None else []   # новый список на каждый вызов
+
+
+c, d = SafeShelf(), SafeShelf()
+c.books.append("Абай жолы")
+print(d.books, c.books is d.books)
+</pre>
+<pre class="out" data-label="вывод">
+['Абай жолы']
+True
+[] False
+</pre>
+  <p>Атрибут фабрики <code>genres = ["poetry"]</code> — тот же общий список: тест, который допишет в него жанр у одной книги, изменит его для всех книг, созданных после. <code>factory.LazyFunction(lambda: ["poetry"])</code> вызывает функцию заново для каждого объекта.</p>
+
+  <h2 id="t17">17. Письма в тестах: mailoutbox и ссылка из письма</h2>
+<pre data-label="пример не из диплома: loans/services.py — код, который тестируем">
+from django.core.mail import send_mail
+
+
+def send_overdue_notice(loan):
+    send_mail(
+        subject="Книга просрочена",
+        message=f"Верните «{loan.book.title}» в библиотеку.",
+        from_email=None,                          # возьмётся DEFAULT_FROM_EMAIL
+        recipient_list=[loan.reader.user.email],
+    )
+</pre>
+<pre data-label="пример не из диплома: loans/tests/test_services.py">
+import pytest
+
+from loans.services import send_overdue_notice
+from loans.tests.factories import LoanFactory
+
+pytestmark = pytest.mark.django_db
+
+
+def test_overdue_notice_sends_one_email(mailoutbox):
+    loan = LoanFactory(book__title="Абай жолы")
+    send_overdue_notice(loan)
+    assert len(mailoutbox) == 1
+    msg = mailoutbox[0]                            # объект EmailMessage
+    assert msg.to == [loan.reader.user.email]
+    assert "Абай жолы" in msg.body
+</pre>
+  <p>Чтобы проверить «ссылка из письма работает один раз», ссылку нужно достать из текста. Это регулярное выражение:</p>
+<pre data-run>
+import re
+
+body = """Здравствуйте!
+Чтобы сбросить пароль, откройте ссылку:
+http://localhost:5173/reset?uid=MTIz&amp;token=cb7f2a-4e1d9b0c8a7f3e2d1c0b
+Ссылка действует 30 минут."""
+
+m = re.search(r"uid=([\w-]+)&amp;token=([\w-]+)", body)
+print(m is not None)
+uid, token = m.group(1), m.group(2)
+print(uid, token)
+
+links = re.findall(r"https?://\S+", body)   # все ссылки из письма
+print(len(links), links[0][:30])
+</pre>
+<pre class="out" data-label="вывод">
+True
+MTIz cb7f2a-4e1d9b0c8a7f3e2d1c0b
+1 http://localhost:5173/reset?ui
+</pre>
+  <p>Дальше в тесте — два одинаковых запроса подтверждения с этими <code>uid</code> и <code>token</code>: первый должен пройти, второй — получить 400. <code>mailoutbox</code> очищается перед каждым тестом сам.</p>
+  <h3>patch: подменять там, где имя используется</h3>
+<pre data-label="пример не из диплома">
+# notifications/telegram.py
+def send_message(chat_id, text): ...              # настоящий HTTP к Telegram
+
+# loans/services.py
+from notifications.telegram import send_message   # у модуля loans.services теперь СВОЯ ссылка
+
+def remind(loan):
+    send_message(loan.reader.chat_id, "Завтра срок возврата")
+
+
+# loans/tests/test_services.py
+from unittest.mock import patch
+
+@patch("loans.services.send_message")             # не "notifications.telegram.send_message"!
+def test_remind_calls_telegram(fake_send, db):    # мок приходит первым аргументом
+    loan = LoanFactory(reader__chat_id=42)
+    remind(loan)
+    fake_send.assert_called_once_with(42, "Завтра срок возврата")
+</pre>
+  <p>Если пропатчить <code>"notifications.telegram.send_message"</code>, подмена случится в модуле telegram, а <code>loans.services</code> продолжит вызывать настоящую функцию по своей старой ссылке. Тест либо пойдёт в сеть, либо упадёт на <code>assert_called_once_with</code>.</p>
+
+  <h2 id="t18">18. Команды, админка, PROTECT и IntegrityError в тестах</h2>
+<pre data-label="пример не из диплома">
+from io import StringIO
+
+import pytest
+from django.core.management import call_command
+from django.db import IntegrityError, transaction
+from django.db.models import ProtectedError
+from datetime import timedelta
+from django.utils import timezone
+
+pytestmark = pytest.mark.django_db
+
+
+def test_seed_library_creates_expected_numbers():
+    out = StringIO()
+    call_command("seed_library", "--reset", stdout=out)   # как python manage.py seed_library --reset
+    assert Book.objects.count() == 50
+    assert "книг: 50" in out.getvalue()                    # то, что команда напечатала
+
+
+def test_admin_loan_list_opens(admin_client):              # встроенная фикстура: вошедший суперпользователь
+    assert admin_client.get("/admin/loans/loan/").status_code == 200
+
+
+def test_author_with_books_is_protected():
+    book = BookFactory()
+    with pytest.raises(ProtectedError):
+        book.author.delete()
+
+
+def test_due_must_be_after_issue():
+    with pytest.raises(IntegrityError):
+        with transaction.atomic():                         # откатит только этот кусок
+            LoanFactory(due_at=timezone.now() - timedelta(days=1))
+    assert Loan.objects.count() == 0                       # без atomic здесь была бы TransactionManagementError
+</pre>
+  <ul>
+    <li><b>Зачем <code>transaction.atomic()</code></b>: весь тест уже идёт внутри транзакции (раздел 13). После ошибки БД PostgreSQL помечает транзакцию как сломанную, и любой следующий запрос падает. <code>atomic()</code> внутри теста создаёт точку сохранения: откатывается только неудачный INSERT, а тест может продолжать.</li>
+    <li><b><code>admin_client</code></b> создаёт суперпользователя через <code>create_superuser</code> твоего менеджера. Если с твоим User он не создаётся (менеджер требует поле, которого фикстура не знает), сделай свою фикстуру: <code>client.force_login(UserFactory(is_staff=True, is_superuser=True))</code> со встроенным <code>client</code>.</li>
+    <li>Номер URL админки: <code>/admin/&lt;приложение&gt;/&lt;модель в нижнем регистре&gt;/</code>. Это smoke-тест: он ловит сломанный <code>list_display</code> или <code>list_filter</code>.</li>
+  </ul>
+
+  <h2 id="t19">19. Частые ошибки в тестах</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Текст ошибки или симптом</th><th>Что значит</th><th>Как исправить</th></tr>
+    <tr><td><code>RuntimeError: Database access not allowed, use the "django_db" mark, or the "db" or "transactional_db" fixtures to enable it.</code></td><td>тест или фикстура трогает ORM без разрешения</td><td><code>pytestmark = pytest.mark.django_db</code> в файле или фикстура <code>db</code> в аргументах фикстуры</td></tr>
+    <tr><td><code>fixture 'reader' not found</code> (ниже — список <code>available fixtures</code>)</td><td>опечатка или фикстура в conftest другой папки</td><td>перенести в корневой <code>conftest.py</code>; <code>pytest --fixtures</code> (раздел 13)</td></tr>
+    <tr><td><code>ImproperlyConfigured: Requested setting INSTALLED_APPS, but settings are not configured.</code></td><td>pytest не знает про Django: нет pytest-django или <code>DJANGO_SETTINGS_MODULE</code> в <code>pytest.ini</code></td><td><code>pip install pytest-django</code>; проверить <code>pytest.ini</code> (раздел 3)</td></tr>
+    <tr><td><code>ModuleNotFoundError: No module named 'config'</code></td><td>pytest запущен не из папки с <code>manage.py</code></td><td><code>cd src/backend</code>, потом <code>pytest</code></td></tr>
+    <tr><td><code>import file mismatch: imported module 'test_models' has this __file__ attribute …</code></td><td>два <code>test_models.py</code> в разных приложениях, а в <code>tests/</code> нет <code>__init__.py</code></td><td>добавить <code>__init__.py</code> во все папки <code>tests/</code></td></tr>
+    <tr><td><code>TransactionManagementError: An error occurred in the current transaction. You can't execute queries until the end of the 'atomic' block.</code></td><td>после <code>IntegrityError</code> тест сделал ещё запрос</td><td>оборачивать ожидаемую ошибку в <code>transaction.atomic()</code> (раздел 18)</td></tr>
+    <tr><td><code>Got an error creating the test database: permission denied to create database</code></td><td>у пользователя PostgreSQL нет права CREATEDB</td><td>пользователь из docker-образа его имеет; для своего — <code>ALTER USER … CREATEDB;</code></td></tr>
+    <tr><td><code>relation "…" does not exist</code> только в тестах</td><td><code>--reuse-db</code> взял тестовую базу со старой схемой</td><td>один раз <code>pytest --create-db</code></td></tr>
+    <tr><td><code>Expected to perform 2 queries but 22 were done (add -v option to show queries)</code></td><td>N+1</td><td><code>pytest -v</code> покажет все запросы; добавить <code>select_related</code> / <code>prefetch_related</code></td></tr>
+    <tr><td><code>assert 400 == 201</code></td><td>сериализатор отклонил данные</td><td>второй аргумент assert: <code>assert r.status_code == 201, r.json()</code>; часто забыт <code>format="json"</code></td></tr>
+    <tr><td><code>assert 401 == 200</code></td><td>клиент не вошёл: нет <code>force_authenticate</code>, токен без <code>Bearer</code>, взят Django-<code>client</code> вместо <code>APIClient</code></td><td>раздел 15</td></tr>
+    <tr><td><code>assert 429 == 200</code> на шестом тесте входа</td><td>счётчик троттлинга живёт в кэше между тестами</td><td>autouse-фикстура с <code>cache.clear()</code> (раздел 4)</td></tr>
+    <tr><td><code>assert UUID('7c9e…') == '7c9e…'</code></td><td>в JSON id — строка, у объекта — UUID</td><td><code>str(obj.pk)</code> (<a href="05-orm-migracii-admin.html#theory:t13">BE 5, раздел 13</a>)</td></tr>
+    <tr><td>по одному тесты проходят, вместе — нет</td><td>тесты делят состояние: общий список в фабрике, изменённые настройки, кэш, значения Sequence</td><td><code>LazyFunction</code> (раздел 16), фикстура <code>settings</code> вместо прямого изменения, не полагаться на конкретные номера</td></tr>
+  </table></div>
+</section>
+
+<!-- ============================ ПРАКТИКА ============================ -->
+<section data-tab="practice" data-title="Практика">
+  <h2>Упражнения</h2>
+  <p>Ветка DIP-N «Тесты и CI». Все команды — из <code>src/backend</code>. Проверка каждого упражнения — зелёный <code>pytest</code> на твоих тестах <b>и</b> красный, если нарочно сломать проверяемое место (временно закомментировать фильтр, permission, ограничение). Тест, который никогда не падает, ничего не проверяет.</p>
+
+  <h3>Перед заданиями</h3>
+  <p>Каждое упражнение опирается на разделы теории. Ссылка на нужный раздел стоит в конце условия.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Упражнения</th><th>Разделы теории</th><th>Главное</th></tr>
+    <tr><td>1–3. Инструменты</td><td><a href="#theory:t3">3</a>, <a href="#theory:t4">4</a>, <a href="#theory:t5">5</a>, <a href="#theory:t13">13</a>, <a href="#theory:t14">14</a>, <a href="#theory:t16">16</a></td><td>pytest.ini и запуск из <code>src/backend</code>; где видна фикстура; что создаёт SubFactory; LazyFunction</td></tr>
+    <tr><td>4–7. Модели, валидаторы, API</td><td><a href="#theory:t6">6</a>, <a href="#theory:t7">7</a>, <a href="#theory:t8">8</a>, <a href="#theory:t18">18</a></td><td><code>pytest.raises</code> + <code>transaction.atomic()</code>; parametrize; число запросов</td></tr>
+    <tr><td>8–10. Права, время, моки</td><td><a href="#theory:t8">8</a>, <a href="#theory:t9">9</a>, <a href="#theory:t10">10</a>, <a href="#theory:t15">15</a>, <a href="#theory:t17">17</a>; токены — <a href="07-avtorizaciya-jwt.html#theory:t17">BE 7, раздел 17</a></td><td>три способа войти в тесте; freezegun; mailoutbox и ссылка из письма; patch там, где имя используется</td></tr>
+    <tr><td>11–12. Покрытие и CI</td><td><a href="#theory:t11">11</a>, <a href="#theory:t12">12</a>, <a href="#theory:t18">18</a></td><td><code>.coveragerc</code>; smoke-тесты команды и админки; Actions с PostgreSQL</td></tr>
+    <tr><td>Проект DIP-N</td><td>всё выше + <a href="#theory:t14">14</a>, <a href="#theory:t19">19</a></td><td>как читать падение и таблица частых ошибок</td></tr>
+  </table></div>
+
+  <h3>Инструменты</h3>
+  <div class="tasks">
+    <div class="task" data-id="be8-setup">
+      <span class="task-title">1. pytest.ini, requirements-dev.txt и первый тест</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Установи пакеты из раздела 3, допиши <code>pytest.ini</code> из BE 7 (<code>addopts</code>), создай <code>clinics/tests/__init__.py</code> и тест <code>str(Specialty)</code>. Проверка: <code>pytest -q</code> печатает <code>1 passed</code>, а <code>pytest --create-db</code> заметно дольше обычного запуска (видно, как создаётся тестовая база). <a class="theory-link" href="#theory:t3">Теория: раздел 3</a> <a class="theory-link" href="#theory:t14">Теория: раздел 14</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Если вместо <code>1 passed</code> видишь <code>ModuleNotFoundError: No module named 'config'</code> или <code>settings are not configured</code> — ты не в <code>src/backend</code> или pytest-django не видит <code>pytest.ini</code>. Таблица ошибок — в разделе 19. Строку с <code>django: version: …, settings: config.settings (from ini)</code> в шапке вывода ищи первой: она значит, что pytest-django подключился.</div></details>
+    </div>
+    <div class="task" data-id="be8-conftest">
+      <span class="task-title">2. conftest.py с пользователями всех ролей</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>В <code>src/backend/conftest.py</code>: <code>api_client</code>, фикстуры <code>patient_user</code>, <code>doctor_user</code>, <code>clinic_admin_user</code>, <code>superadmin_user</code> и autouse-фикстура из раздела 4 (быстрый хешер, сброс кэша). Проверка: тест, который получает все пять фикстур и проверяет их <code>role</code>, проходит. Время <code>pytest</code> с быстрым хешером и без него отличается в разы (сравни <code>pytest --durations=5</code>). <a class="theory-link" href="#theory:t4">Теория: раздел 4</a> <a class="theory-link" href="#theory:t13">Теория: раздел 13</a> <a class="theory-link" href="#theory:t15">Теория: раздел 15</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Каждая фикстура роли — одна строка через <code>django_user_model.objects.create_user(...)</code> или через фабрику из упражнения 3. Фикстурам с базой нужен доступ к ней: добавь в их аргументы встроенную фикстуру <code>db</code>, иначе <code>Database access not allowed</code>.</div></details>
+    </div>
+    <div class="task" data-id="be8-factories">
+      <span class="task-title">3. Фабрики диплома</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Напиши фабрики из подсказки раздела 5. <code>DoctorFactory()</code> одной строкой создаёт врача вместе с пользователем, клиникой и специальностью; ИИН у пациентов проходит <code>validate_iin</code>. Проверка: тест <code>DoctorFactory.create_batch(30)</code> проходит без <code>IntegrityError</code> на уникальных полях, а у всех пациентов из <code>PatientProfileFactory.create_batch(20)</code> вызов <code>full_clean()</code> не бросает исключений. <a class="theory-link" href="#theory:t5">Теория: раздел 5</a> <a class="theory-link" href="#theory:t16">Теория: раздел 16</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Уникальные поля (phone, iin, name_ru) — через <code>Sequence</code>. Для ИИН: <code>LazyFunction</code> или <code>Sequence</code>, которая собирает 11 цифр из номера и дописывает контрольную цифру твоей функцией из BE 7. Языки врача — через <code>LazyFunction(lambda: ["kk", "ru"])</code>, а не <code>["kk", "ru"]</code> напрямую. Почему?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Прочитай раздел 16 сверху вниз: сколько объектов создаёт одна SubFactory, почему Sequence нельзя проверять в assert и как сделать вариант фабрики для роли (наследник или <code>Trait</code>). Пример со «Shelf» отвечает на вопрос «почему LazyFunction».</div></details>
+    </div>
+  </div>
+
+  <h3>Модели, валидаторы, API</h3>
+  <div class="tasks">
+    <div class="task" data-id="be8-models">
+      <span class="task-title">4. Ограничения моделей из BE 5</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Тесты на каждое ограничение БД из критериев BE 5 (end &gt; start у записи и шаблона, даты исключения, уникальность (doctor, weekday), «specialty или service» у направления, «ИИН или телефон» у User) и на <code>PROTECT</code>: удаление клиники с врачами → <code>ProtectedError</code>. Проверка: тестов не меньше 7, и каждый краснеет, если временно убрать его ограничение и выполнить <code>pytest --create-db</code>. <a class="theory-link" href="#theory:t7">Теория: раздел 7</a> <a class="theory-link" href="#theory:t18">Теория: раздел 18</a> <a class="theory-link" href="#theory:t19">Теория: раздел 19</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Ошибку ограничения ловят как <code>pytest.raises(IntegrityError)</code>. Если после неё в том же тесте нужен ещё запрос, оберни создание в <code>transaction.atomic()</code>, иначе PostgreSQL скажет «current transaction is aborted».</div></details>
+    </div>
+    <div class="task" data-id="be8-validators">
+      <span class="task-title">5. Параметризованные тесты валидаторов</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Перенеси тесты <code>validate_iin</code> и <code>normalize_phone</code> из BE 7 и добавь <code>validate_opening_hours</code> из BE 6 и <code>mask_iin</code>. Проверка: <code>pytest accounts/tests/test_validators.py -v</code> показывает 15+ строк с понятными <code>ids</code>, и эти тесты работают <b>без</b> маркера <code>django_db</code>. <a class="theory-link" href="#theory:t8">Теория: раздел 8</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Чистые функции (<code>validate_iin</code>, <code>normalize_phone</code>, <code>mask_iin</code>, проверка часов работы) тестируются без БД: не ставь <code>pytestmark</code> в этом файле. <code>ids=[…]</code> в <code>parametrize</code> — короткие имена случаев, их видно в <code>pytest -v</code>.</div></details>
+    </div>
+    <div class="task" data-id="be8-catalog">
+      <span class="task-title">6. Каталог: AC3.1, AC3.2, 405, неактивные врачи</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>API-тесты на <code>/doctors</code>, <code>/clinics</code>, <code>/specialties</code> по критериям DIP из BE 6. Проверка: есть тест, где три фильтра вместе отсекают «почти подходящих» врачей (подходит по двум из трёх — не попадает); пустой результат → 200 и <code>count == 0</code>; DELETE → 405; неактивный врач не виден ни в списке, ни по id. <a class="theory-link" href="#theory:t6">Теория: раздел 6</a> <a class="theory-link" href="#theory:t7">Теория: раздел 7</a> <a class="theory-link" href="#theory:t16">Теория: раздел 16</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Хороший тест на AC3.1 создаёт 4 врачей: один подходит по всем трём фильтрам, а каждый из трёх остальных не подходит ровно по одному. В ответе должен быть только первый.</div></details>
+    </div>
+    <div class="task" data-id="be8-queries">
+      <span class="task-title">7. Тест против N+1</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Через <code>django_assert_num_queries</code> зафиксируй число запросов на <code>/api/v1/doctors</code> при 5 и при 25 врачах. Проверка: оба теста проходят с одним и тем же числом; если убрать <code>select_related</code> из <code>get_queryset</code>, тест падает и печатает список лишних запросов. <a class="theory-link" href="#theory:t7">Теория: раздел 7</a> <a class="theory-link" href="#theory:t19">Теория: раздел 19</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Один тест с <code>parametrize("n", [5, 25])</code> лучше двух копий. Создай <code>n</code> врачей фабрикой <b>до</b> блока <code>with django_assert_num_queries(...)</code>: внутри должен быть только сам запрос к API. Если число не совпало, <code>pytest -v</code> напечатает все выполненные SQL.</div></details>
+    </div>
+  </div>
+
+  <h3>Права, время, моки</h3>
+  <div class="tasks">
+    <div class="task" data-id="be8-perms">
+      <span class="task-title">8. Матрица прав через parametrize (NFR-S1, NFR-S2)</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Для всех эндпоинтов из BE 7 (<code>/me/profiles</code>, <code>/me/profiles/{id}</code> свой и чужой, <code>/auth/*</code>, каталог) — параметризованные тесты «роль → код». Проверка: в выводе <code>pytest -v</code> есть строка на каждую клетку матрицы из визуализации BE 7, и тест «чужой профиль → 404» краснеет, если убрать фильтр по владельцу из <code>get_queryset</code>. <a class="theory-link" href="#theory:t8">Теория: раздел 8</a> <a class="theory-link" href="#theory:t15">Теория: раздел 15</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Для «чужого профиля» нужны два пользователя в одном тесте: фабрика клиентов <code>client_for</code> из раздела 15. Имя фикстуры роли в <code>parametrize</code> и <code>request.getfixturevalue</code> — раздел 8.</div></details>
+    </div>
+    <div class="task" data-id="be8-time">
+      <span class="task-title">9. AC1.3 «машиной времени»</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Тесты с freezegun: access работает на 14-й минуте и даёт 401 на 16-й; refresh работает на 6-й день и даёт 401 на 8-й; после refresh старый refresh отклоняется. Проверка: если поменять <code>JWT_ACCESS_MINUTES</code> на 30 через фикстуру <code>settings</code> (или переменную окружения), тест на 16-й минуте покраснеет. <a class="theory-link" href="#theory:t9">Теория: раздел 9</a> <a class="theory-link" href="#theory:t15">Теория: раздел 15</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Время жизни simplejwt читает из <code>SIMPLE_JWT</code> при старте. Проще всего проверять ровно то, что задано в настройках, без их подмены: <code>exp - iat == 15 * 60</code> плюс два запроса до и после истечения.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Внутри <code>with freeze_time(...) as frozen:</code> сначала настоящий вход (второй способ из раздела 15), потом <code>frozen.tick(timedelta(...))</code> и повторный запрос. Для refresh — <code>POST</code> на <code>/auth/refresh</code> до и после сдвига часов.</div></details>
+    </div>
+    <div class="task" data-id="be8-mock">
+      <span class="task-title">10. Письма и внешние сервисы без отправки</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Тест восстановления пароля из BE 7 с фикстурой <code>mailoutbox</code>: письмо одно, ссылка в нём работает один раз, а запрос на несуществующий email тоже даёт 200, но письма нет. Если у тебя уже есть функция отправки в Telegram (хотя бы заглушка), добавь тест с <code>patch</code> по образцу раздела 10. <a class="theory-link" href="#theory:t10">Теория: раздел 10</a> <a class="theory-link" href="#theory:t17">Теория: раздел 17</a></p>
+    </div>
+  </div>
+
+  <h3>Покрытие и CI</h3>
+  <div class="tasks">
+    <div class="task" data-id="be8-coverage">
+      <span class="task-title">11. Отчёт покрытия и разбор красных строк</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Добавь <code>.coveragerc</code>, запусти <code>pytest --cov --cov-report=html</code> и открой <code>htmlcov/index.html</code>. Выпиши три файла с самым низким процентом и для каждого реши: дописать тест или исключить файл (и почему). Проверка: итог не ниже 70 % <b>без</b> учёта миграций; <code>htmlcov/</code> и <code>.coverage</code> в <code>.gitignore</code>. <a class="theory-link" href="#theory:t11">Теория: раздел 11</a> <a class="theory-link" href="#theory:t18">Теория: раздел 18</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Дешёвые проценты с пользой: smoke-тест <code>python manage.py seed</code> через <code>django.core.management.call_command("seed")</code> с проверкой чисел и smoke-тесты админки через <code>admin_client.get("/admin/clinics/doctor/")</code> (ожидаем 200). Оба ловят настоящие ошибки: упавшую команду и сломанный <code>list_display</code>.</div></details>
+    </div>
+    <div class="task" data-id="be8-ci">
+      <span class="task-title">12. GitHub Actions и бейдж</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Добавь <code>.github/workflows/backend-tests.yml</code> из раздела 12 и бейдж в README, включи обязательную проверку для <code>main</code>. Проверка: в PR появилась проверка <code>backend-tests / test</code> со статусом «passed»; если временно запушить падающий тест, кнопка Merge становится недоступной. Бейдж в README после мержа зелёный. <a class="theory-link" href="#theory:t12">Теория: раздел 12</a> <a class="theory-link" href="#theory:t19">Теория: раздел 19</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Если в CI тесты падают, а локально проходят, обычно виновато одно из трёх: пакет не попал в requirements, у тебя локально <code>--reuse-db</code> со старой схемой (запусти <code>pytest --create-db</code>), или тест зависит от порядка (запусти локально <code>pytest -p no:randomly</code> и наоборот, если стоит pytest-randomly).</div></details>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ ПРОЕКТ ============================ -->
+<section data-tab="project" data-title="Проект">
+  <h2>DIP-N: тесты на всё из BE 5–7, CI и покрытие ≥ 70 %</h2>
+  <div class="mission">
+    <div class="mission-head">Задача DIP-N <span class="pill">≈ 8 ч</span> <span class="pill">ветка DIP-N-tests-ci</span> <span class="pill">NFR-M1, NFR-S1, NFR-S2</span></div>
+    <div class="mission-body">
+      <p>Цель — чтобы каждый критерий приёмки из уже сделанных задач (модели, каталог F3, вход F1) был закреплён тестом, а <code>main</code> принимал только PR с зелёным CI.</p>
+
+      <p>Что перечитать по каждому куску: <code>conftest.py</code> и клиенты по ролям — <a class="theory-link" href="#theory:t13">Теория: раздел 13</a> <a class="theory-link" href="#theory:t15">Теория: раздел 15</a>; фабрики — <a class="theory-link" href="#theory:t16">Теория: раздел 16</a>; модели, seed и админка — <a class="theory-link" href="#theory:t18">Теория: раздел 18</a>; письма и моки — <a class="theory-link" href="#theory:t17">Теория: раздел 17</a>; если что-то красное — <a class="theory-link" href="#theory:t14">Теория: раздел 14</a> <a class="theory-link" href="#theory:t19">Теория: раздел 19</a>.</p>
+
+      <h3>Структура</h3>
+<pre data-lang="text">
+.github/workflows/backend-tests.yml
+src/backend/
+├── pytest.ini
+├── .coveragerc
+├── requirements-dev.txt
+├── conftest.py                     # api_client, пользователи по ролям, autouse fast_tests
+├── accounts/tests/
+│   ├── __init__.py
+│   ├── factories.py                # UserFactory (+ роли), PatientProfileFactory
+│   ├── test_validators.py          # ИИН, телефон, маска — без БД
+│   ├── test_models.py              # UserManager, ограничение «ИИН или телефон»
+│   ├── test_auth_api.py            # register / login / refresh / logout, AC1.1–AC1.5
+│   └── test_permissions.py         # матрица ролей, 404 на чужое, ИИН не утекает, AuditLog
+├── clinics/tests/
+│   ├── factories.py                # Clinic, Specialty, Doctor, ScheduleTemplate
+│   ├── test_models.py              # ограничения, PROTECT
+│   ├── test_catalog_api.py         # AC3.1, AC3.2, 405, неактивные, пагинация, N+1
+│   ├── test_seed_command.py        # call_command("seed") -&gt; 5 / 30 / 200
+│   └── test_admin_smoke.py         # страницы списков админки отвечают 200
+├── appointments/tests/test_models.py   # end_at &gt; start_at, active()
+└── referrals/tests/test_models.py      # specialty или service
+</pre>
+<pre data-label="clinics/tests/test_catalog_api.py — пример теста-критерия (остальные по образцу)">
+import pytest
+
+from clinics.tests.factories import DoctorFactory
+
+pytestmark = pytest.mark.django_db
+URL = "/api/v1/doctors"
+
+
+def test_ac3_2_no_match_returns_empty_200(api_client):
+    DoctorFactory(languages=["ru"])
+    r = api_client.get(URL, {"language": "kk"})
+    assert r.status_code == 200
+    assert r.json()["count"] == 0
+    assert r.json()["results"] == []
+
+
+def test_ac3_1_filters_are_combined_with_and(api_client): ...
+def test_inactive_doctor_hidden_in_list_and_detail(api_client): ...
+def test_doctor_list_has_no_personal_data(api_client): ...   # нет iin, phone, email, password
+def test_unsafe_methods_not_allowed(api_client): ...         # POST/PUT/PATCH/DELETE -&gt; 405
+def test_query_count_is_constant(api_client, django_assert_num_queries): ...
+</pre>
+
+      <h3>Критерии приёмки</h3>
+      <ul class="accept">
+        <li><b>NFR-M1</b>: <code>pytest --cov --cov-fail-under=70</code> проходит; миграции, тесты, <code>asgi.py</code>, <code>wsgi.py</code> и <code>manage.py</code> исключены из подсчёта.</li>
+        <li>Каждый AC из выполненных задач (AC1.1–AC1.3, AC1.5, AC3.1, AC3.2) закреплён хотя бы одним тестом, а в имени теста есть номер критерия.</li>
+        <li><b>NFR-S1, NFR-S2</b>: параметризованная матрица «роль × эндпоинт» для всех существующих защищённых эндпоинтов, включая «чужой объект → 404».</li>
+        <li>Все ограничения БД из BE 5 и <code>PROTECT</code> на клинике проверены тестами.</li>
+        <li>Тест на постоянное число SQL-запросов у <code>/doctors</code>; тест, что в ответах нет 12 цифр подряд (ИИН) и нет полей <code>password</code>.</li>
+        <li>AC1.3 проверен через freezegun: 401 после истечения access, 401 на старый refresh после ротации.</li>
+        <li>Данные тестов создаются фабриками, а не <code>objects.create</code> в каждом тесте; ни один тест не зависит от порядка запуска и от seed-данных.</li>
+        <li>Тесты не обращаются к сети: email проверяется через <code>mailoutbox</code>, внешние вызовы замоканы.</li>
+        <li>Workflow <code>backend-tests</code> на PostgreSQL 17 запускается на каждый PR в <code>main</code>: ruff, <code>makemigrations --check</code>, pytest с покрытием. Проверка обязательна для мержа, бейдж в README.</li>
+        <li>Полный прогон локально занимает меньше 60 секунд.</li>
+      </ul>
+
+      <h3>Как проверить</h3>
+<pre data-lang="sh">
+pytest --create-db -q
+pytest --cov --cov-report=term-missing --cov-fail-under=70
+pytest -v accounts/tests/test_permissions.py | tail -20
+ruff check .
+python manage.py makemigrations --check --dry-run
+</pre>
+<pre data-lang="sh">
+git commit -m "DIP-N: Add pytest-django setup, conftest and factories"
+git commit -m "DIP-N: Add tests for models, catalog API and auth permissions"
+git commit -m "DIP-N: Add GitHub Actions workflow with PostgreSQL and coverage gate"
+git push -u origin DIP-N-tests-ci
+# PR: в описании — итоговый процент покрытия и ссылка на зелёный прогон Actions
+</pre>
+      <details class="hint"><summary>С чего начать</summary><div>Сначала CI с одним тестом: убедись, что workflow поднимает PostgreSQL и <code>pytest</code> проходит в Actions. Это самая капризная часть, и лучше разобраться с ней, пока тестов мало. Потом conftest и фабрики, потом тесты по приложениям в порядке BE 5 → BE 6 → BE 7. Планку <code>--cov-fail-under=70</code> включай в конце, когда покрытие уже выше.</div></details>
+      <details class="hint"><summary>Если покрытие не дотягивает</summary><div>Открой <code>htmlcov/index.html</code> и отсортируй по Miss. Обычно большие красные куски — это команда seed, <code>admin.py</code> и ветки ошибок во вьюхах (400, 404). Тесты на ветки ошибок — самые полезные: именно они проверяют, что API правильно отказывает.</div></details>
+
+      <div class="task" data-id="project" style="margin-top:14px">
+        <span class="task-title">DIP-N смержена: CI зелёный, покрытие ≥ 70 %, проверка обязательна для main</span>
+        <p>Отмечай, когда PR в <code>main</code>, бейдж в README зелёный, а в YouTrack у задачи ссылка на PR и на прогон Actions.</p>
+      </div>
+      <p data-review="Тесты бэкенда и CI (src/backend/**/tests/, conftest.py, .github/workflows/backend-tests.yml)"></p>
+    </div>
+  </div>
+
+  <div class="callout diploma"><span class="ct">Что дальше</span>
+    <p>С этого момента каждый урок BE заканчивается тестами в том же PR. В BE 9 генерацию слотов и формулу score ты сначала опишешь тестами (TDD) на чистых функциях без БД. В BE 10 появится тест с <code>@pytest.mark.django_db(transaction=True)</code> и потоками: два одновременных запроса на один слот, ровно одна запись. В BE 15 к этому добавится Locust и проверка NFR-P1/NFR-P2 в CI.</p>
+  </div>
+</section>
+
+</main>
+
+<script src="../assets/registry.js"></script>
+<script src="../assets/lab.js"></script>
+<script>
+Lab.init({ id: 'back-08' });
+
+/* ---------- 1. Пирамида ---------- */
+(function () {
+  const svg = Lab.$('#pyr');
+  const NS = 'http://www.w3.org/2000/svg';
+  const mk = (t, a, txt) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; return e; };
+  const L = [
+    { id: 'e2e', pts: '210,10 270,95 150,95', color: 'var(--algo-soft)', title: 'E2E', sub: 'Playwright', tx: 210, ty: 70,
+      head: 'E2E: браузер + фронт + бэк', who: 'Айгерим (Playwright)', count: '5–10 сценариев', speed: 'секунды на тест',
+      items: ['Регистрация → вход → кабинет пациента', 'Поиск врача по специальности и языку → карточка врача', 'Запись на слот → запись видна в «Мои записи» (после BE 10)', 'Сценарии для демо на защите (раздел 9 ТЗ «Вместе»)'],
+      note: 'Дорогие и хрупкие: ломаются от изменения вёрстки. Поэтому их мало, и они проверяют только главные пути. Бэкенд для них поднимается через docker compose (BE 12) с seed-данными.' },
+    { id: 'api', pts: '270,95 345,200 75,200 150,95', color: 'var(--accent-soft)', title: 'API / интеграционные', sub: 'APIClient + тестовая PostgreSQL', tx: 210, ty: 150,
+      head: 'Интеграционные: запрос → ответ', who: 'ты (pytest-django + APIClient)', count: '60–120 тестов к MVP', speed: '10–50 мс на тест',
+      items: ['AC3.1 / AC3.2: фильтры каталога и пустой результат', 'AC1.1–AC1.3: регистрация, вход, истечение access', 'NFR-S1 / NFR-S2: матрица «роль × эндпоинт», чужой объект → 404', 'Число SQL-запросов на списках', 'Ограничения БД и PROTECT (тесты моделей)'],
+      note: 'Главный слой диплома: именно он доказывает критерии приёмки. Тестовая база — настоящая PostgreSQL, поэтому ArrayField, CHECK и (в BE 10) exclusion constraint проверяются по-честному.' },
+    { id: 'unit', pts: '345,200 415,300 5,300 75,200', color: 'var(--ok-soft)', title: 'Unit', sub: 'чистые функции, часто без БД', tx: 210, ty: 255,
+      head: 'Unit: одна функция, без сети', who: 'ты (pytest, parametrize)', count: '100+ быстрых проверок', speed: 'миллисекунды',
+      items: ['validate_iin, normalize_phone, mask_iin', 'validate_opening_hours', 'BE 9: generate_slots(template, exceptions, day), score(T, D, P), топ-5 через heapq', 'BE 11: допустимые переходы статусов направления'],
+      note: 'Самые дешёвые и надёжные. Чтобы их можно было писать, логику выносят из вьюх в функции без ORM: на вход данные, на выход результат. Алгоритмы диплома (глава «Реализация») почти полностью покрываются здесь.' },
+  ];
+  const side = { id: 'load', x: 300, y: 10, w: 115, h: 60, color: 'var(--warn-soft)', title: 'Нагрузочные', sub: 'Locust, BE 15',
+    head: 'Нагрузочные (вне пирамиды)', who: 'ты (Locust)', count: '2–3 сценария', speed: 'минуты',
+    items: ['NFR-D1: 100 одновременных запросов на один слот → ровно 1 запись', 'NFR-P1: поиск слота ≤ 1 с при 100 врачах', 'NFR-P2: 95 % запросов ≤ 500 мс при 200 пользователях'],
+    note: 'Проверяют не «правильно ли», а «выдерживает ли». Это эксперименты для главы тестирования (E2 в docs/09-evaluation-plan.md). Запускаются отдельно от pytest.' };
+  const groups = {};
+  L.forEach(l => {
+    const g = mk('g', { class: 'layer', tabindex: '0', role: 'button' });
+    g.append(mk('polygon', { points: l.pts, fill: l.color }));
+    g.append(mk('text', { x: l.tx, y: l.ty, 'text-anchor': 'middle' }, l.title));
+    g.append(mk('text', { x: l.tx, y: l.ty + 17, 'text-anchor': 'middle', class: 'sub' }, l.sub));
+    svg.append(g); groups[l.id] = g;
+    g.addEventListener('click', () => pick(l));
+    g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(l); } });
+  });
+  const gs = mk('g', { class: 'layer', tabindex: '0', role: 'button' });
+  gs.append(mk('rect', { x: side.x, y: side.y, width: side.w, height: side.h, rx: 8, fill: side.color }));
+  gs.append(mk('text', { x: side.x + side.w / 2, y: side.y + 27, 'text-anchor': 'middle' }, side.title));
+  gs.append(mk('text', { x: side.x + side.w / 2, y: side.y + 44, 'text-anchor': 'middle', class: 'sub' }, side.sub));
+  svg.append(gs); groups.load = gs;
+  gs.addEventListener('click', () => pick(side));
+  gs.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(side); } });
+  function pick(l) {
+    Object.entries(groups).forEach(([id, g]) => { g.classList.toggle('sel', id === l.id); g.classList.toggle('dim', id !== l.id); });
+    Lab.$('#pyr-info').innerHTML = `<h4>${l.head}</h4>
+      <div class="meta"><span class="pill">кто пишет: ${l.who}</span><span class="pill">${l.count}</span><span class="pill">${l.speed}</span></div>
+      <ul>${l.items.map(i => `<li>${i}</li>`).join('')}</ul><p class="small muted">${l.note}</p>`;
+  }
+  pick(L[1]);
+})();
+
+/* ---------- 2. Жизнь теста ---------- */
+(function () {
+  const BASE = ['clinics_specialty: 12 строк (миграция данных)'];
+  const S = [
+    { cmd: '$ pytest', res: '', tx: null, rows: [], db: 'тестовой базы ещё нет',
+      note: 'pytest-django читает <code>pytest.ini</code>, вызывает <code>django.setup()</code> с <code>config.settings</code> и собирает тесты из <code>*/tests/test_*.py</code>.' },
+    { cmd: 'CREATE DATABASE "test_appointments"\nmigrate: accounts.0001 … clinics.0002_seed_specialties …', res: '', tx: null, rows: BASE.map(r => [r, 'base']), db: 'test_appointments',
+      note: 'Перед первым тестом с <code>django_db</code> создаётся отдельная база и применяются <b>все</b> миграции. Данные из миграции данных (12 специальностей) теперь есть в каждом тесте. С <code>--reuse-db</code> этот шаг при следующих запусках пропускается.' },
+    { cmd: 'test_ac3_1_filters_are_combined_with_and\nBEGIN  -- обёртка atomic вокруг теста', res: 'run', tx: 'test 1', rows: BASE.map(r => [r, 'base']), db: 'test_appointments',
+      note: 'Тест начинается: pytest-django открывает транзакцию. Всё, что произойдёт дальше, — внутри неё.' },
+    { cmd: 'DoctorFactory(...) × 4\nINSERT accounts_user × 4, clinics_clinic × 4, clinics_doctor × 4', res: 'run', tx: 'test 1', rows: [...BASE.map(r => [r, 'base']), ['accounts_user: +4', 'new'], ['clinics_clinic: +4', 'new'], ['clinics_doctor: +4', 'new']], db: 'test_appointments',
+      note: 'Фабрики вставляют строки. Они видны только этому соединению, потому что транзакция не закоммичена.' },
+    { cmd: 'api_client.get("/api/v1/doctors", {...})\n→ DoctorViewSet → SELECT … WHERE …', res: 'run', tx: 'test 1', rows: [...BASE.map(r => [r, 'base']), ['accounts_user: +4', 'new'], ['clinics_clinic: +4', 'new'], ['clinics_doctor: +4', 'new']], db: 'test_appointments',
+      note: '<code>APIClient</code> не ходит по сети: он вызывает Django прямо в этом же процессе, через то же соединение с БД. Поэтому вьюха видит незакоммиченных врачей.' },
+    { cmd: 'assert r.status_code == 200\nassert r.json()["count"] == 1', res: 'ok', tx: 'test 1', rows: [...BASE.map(r => [r, 'base']), ['accounts_user: +4', 'new'], ['clinics_clinic: +4', 'new'], ['clinics_doctor: +4', 'new']], db: 'test_appointments',
+      note: 'Проверки прошли: <b>PASSED</b>. Если бы <code>assert</code> не выполнился, pytest показал бы обе стороны сравнения.' },
+    { cmd: 'ROLLBACK', res: 'ok', tx: null, rows: [...BASE.map(r => [r, 'base']), ['accounts_user: +4', 'gone'], ['clinics_clinic: +4', 'gone'], ['clinics_doctor: +4', 'gone']], db: 'test_appointments',
+      note: '<b>Откат</b>: все 12 вставленных строк исчезают за миллисекунды, без <code>DELETE</code>. База снова в состоянии «после миграций». Именно поэтому тесты не зависят друг от друга и от порядка запуска.' },
+    { cmd: 'test_register_duplicate_phone_400\nBEGIN\nPOST /auth/register × 2 → INSERT user, patientprofile', res: 'ok', tx: 'test 2', rows: [...BASE.map(r => [r, 'base']), ['accounts_user: +1', 'new'], ['accounts_patientprofile: +1', 'new']], db: 'test_appointments',
+      note: 'Тест 2 начинается с чистой базы: врачей из теста 1 здесь нет. Первая регистрация создала строки, вторая получила 400. Затем снова ROLLBACK.' },
+    { cmd: '@pytest.mark.django_db(transaction=True)\ntest_two_parallel_bookings  (BE 10)\nCOMMIT … затем TRUNCATE всех таблиц', res: 'ok', tx: null, rows: [['все таблицы очищены, включая 12 специальностей', 'gone']], db: 'test_appointments',
+      note: 'Особый случай: тесту нужны настоящие <code>COMMIT</code> (несколько соединений, потоки). Отката нет, поэтому после теста таблицы очищаются через <code>TRUNCATE</code>. Это медленнее, и данные миграции данных тоже пропадают. Такие тесты — редкость, они появятся в BE 10.' },
+    { cmd: '========= 87 passed in 9.84s =========\n(--reuse-db: база test_appointments сохранена)', res: 'ok', tx: null, rows: BASE.map(r => [r, 'base']), db: 'test_appointments (оставлена для следующего запуска)',
+      note: 'Конец сессии. Без <code>--reuse-db</code> pytest-django удалил бы базу (<code>DROP DATABASE</code>). С флагом она остаётся, и следующий запуск начнётся сразу с тестов.' },
+  ];
+  Lab.stepper('#viz-life', S.map(s => ({
+    note: s.note,
+    render(stage) {
+      stage.innerHTML = `<div class="life">
+        <div><h4>pytest / SQL</h4><div class="codebox">${Lab.esc(s.cmd)}</div>
+          ${s.res ? `<span class="res ${s.res}">${s.res === 'ok' ? 'PASSED' : 'выполняется…'}</span>` : ''}</div>
+        <div><h4>PostgreSQL: ${Lab.esc(s.db)}</h4>
+          <div class="txbox ${s.tx ? 'on' : ''}"><div class="lbl">${s.tx ? 'транзакция открыта (' + s.tx + ')' : 'вне транзакции'}</div>
+          ${s.rows.map(r => `<div class="dbrow ${r[1]}">${Lab.esc(r[0])}</div>`).join('') || '<div class="muted small">—</div>'}</div></div>
+      </div>`;
+    },
+  })), { title: 'Один запуск pytest, два теста', sub: 'Жёлтое — строки внутри незакоммиченной транзакции, красное — откат.', interval: 2000 });
+})();
+
+/* ---------- 3. Карта покрытия ---------- */
+(function () {
+  // [файл, строк, покрыто сейчас, {группа тестов: покрыто после}, что не покрыто]
+  const F = [
+    ['accounts/models.py', 48, 30, { f1: 44 }, 'UserManager.create_superuser и ветка «нет ни ИИН, ни телефона».'],
+    ['accounts/validators.py', 30, 30, {}, 'Всё покрыто параметризованными тестами.'],
+    ['accounts/backends.py', 22, 0, { f1: 20 }, 'Весь файл: ни один тест не логинится по-настоящему, все используют force_authenticate.'],
+    ['accounts/serializers.py', 56, 20, { f1: 50 }, 'RegisterSerializer.validate и create: нет тестов регистрации.'],
+    ['accounts/views.py', 61, 15, { f1: 55 }, 'LoginView и ветки 401 / 429.'],
+    ['accounts/permissions.py', 34, 5, { f1: 30 }, 'IsDoctor, IsClinicAdmin, IsDoctorOfPatient: матрицы прав нет.'],
+    ['accounts/utils.py', 8, 8, {}, 'mask_iin покрыт.'],
+    ['accounts/admin.py', 40, 12, { admin: 34 }, 'Кастомный UserAdmin: fieldsets, add_fieldsets.'],
+    ['clinics/models.py', 88, 70, { f1: 74 }, '__str__ у ScheduleException и метод active() не вызывались.'],
+    ['clinics/serializers.py', 42, 40, {}, 'validate_opening_hours: ветка «закрытие раньше открытия».'],
+    ['clinics/views.py', 38, 35, {}, 'get_queryset при ?ordering с неизвестным полем.'],
+    ['clinics/filters.py', 24, 20, {}, 'ClinicFilter.filter_specialty.'],
+    ['clinics/admin.py', 52, 18, { admin: 46 }, 'list_display-методы и инлайны: страницы админки ни разу не открывались.'],
+    ['clinics/management/commands/seed.py', 95, 0, { seed: 82 }, 'Весь файл: команда ни разу не запускалась в тестах.'],
+    ['appointments/models.py', 54, 40, {}, 'Менеджер active() и __str__.'],
+    ['referrals/models.py', 46, 30, {}, 'Ограничение «specialty или service» не проверено.'],
+    ['notifications/models.py', 20, 15, {}, '__str__.'],
+    ['audit/services.py', 10, 0, { f1: 10 }, 'log_access: нет теста, что просмотр профиля пишет журнал.'],
+    ['audit/admin.py', 14, 6, { admin: 12 }, 'has_change_permission / has_delete_permission.'],
+    ['config/settings.py', 70, 70, {}, 'Выполняется при старте целиком.'],
+    ['config/urls.py', 12, 12, {}, 'Выполняется при старте целиком.'],
+    ['config/pagination.py', 5, 5, {}, '—'],
+  ];
+  const MIG = ['*/migrations/* (14 файлов)', 400, 400];
+  const ctrl = Lab.$('#cov-ctrl');
+  let sel = null;
+  function cls(p) { return p >= 80 ? 'g' : p >= 50 ? 'y' : 'r'; }
+  function draw() {
+    const on = {}; Lab.$$('input[data-t]', ctrl).forEach(i => on[i.dataset.t] = i.checked);
+    let st = 0, cv = 0;
+    const tiles = F.map(f => {
+      let c = f[2];
+      Object.entries(f[3]).forEach(([k, v]) => { if (on[k]) c = Math.max(c, v); });
+      st += f[1]; cv += c;
+      const p = Math.round(100 * c / f[1]);
+      return `<div class="tile ${cls(p)} ${sel === f[0] ? 'sel' : ''}" data-f="${f[0]}"><b>${p}%</b>${f[0]}<br>${c}/${f[1]} строк</div>`;
+    });
+    if (on.mig) { st += MIG[1]; cv += MIG[2]; tiles.push(`<div class="tile m" data-f="mig"><b>100%</b>${MIG[0]}<br>${MIG[2]}/${MIG[1]} строк</div>`); }
+    Lab.$('#cov-grid').innerHTML = tiles.join('');
+    const pct = 100 * cv / st;
+    Lab.$('#cov-pct').textContent = pct.toFixed(1) + '%';
+    Lab.$('#cov-pct').style.color = pct >= 70 ? 'var(--ok)' : 'var(--bad)';
+    const fill = Lab.$('#cov-fill'); fill.style.width = pct + '%'; fill.classList.toggle('low', pct < 70);
+    let note = `Итого: ${cv} из ${st} строк. Процент считается по <b>строкам</b>, а не по файлам: большой непокрытый seed.py (95 строк) весит больше десятка маленьких файлов. `;
+    if (on.mig) note += '<b>С миграциями цифра выглядит лучше, но это самообман:</b> 400 сгенерированных строк «покрыты» самим фактом <code>migrate</code>. Поэтому их исключают в <code>.coveragerc</code>. ';
+    else if (pct < 70) note += 'Ниже 70 %: CI с <code>--cov-fail-under=70</code> не даст смержить PR. ';
+    else note += 'Выше 70 %: CI пропустит. Но посмотри на красные плитки, которые остались: это не «лишние» строки, а непроверенное поведение. ';
+    if (on.f1 && !on.seed && !on.admin && !on.mig) note += 'Тесты F1 дали больше всего, потому что они закрывают права и вход — самое важное. Проценты — побочный эффект.';
+    Lab.$('#cov-note').innerHTML = note + (sel ? `<br><b>${sel === 'mig' ? 'миграции' : sel}:</b> ${sel === 'mig' ? 'сгенерированный код, исключается из подсчёта.' : F.find(f => f[0] === sel)[4]}` : '');
+  }
+  ctrl.addEventListener('change', draw);
+  Lab.$('#cov-grid').addEventListener('click', e => { const t = e.target.closest('.tile'); if (t) { sel = t.dataset.f; draw(); } });
+  draw();
+})();
+
+/* ---------- 4. Граф фикстур (теория, раздел 13) ---------- */
+(function () {
+  // уровни графа: тест → то, что он просит → их зависимости
+  const LEVELS = [
+    ['test_list_loans(auth_client, reader)'],
+    ['auth_client(api_client, reader)', 'reader(db)'],
+    ['api_client()', 'db  ← маркер django_db'],
+  ];
+  const ID = { test: [0, 0], auth: [1, 0], reader: [1, 1], api: [2, 0], db: [2, 1] };
+  const S = [
+    { st: {}, log: [], note: 'pytest нашёл функцию <code>test_list_loans</code> и прочитал имена её параметров. Каждое имя — это фикстура, которую нужно приготовить <b>до</b> теста.' },
+    { st: { test: 'on', auth: 'on' }, log: [], note: 'Первый параметр — <code>auth_client</code>. Но ему самому нужны <code>api_client</code> и <code>reader</code>: pytest спускается по зависимостям, как по дереву.' },
+    { st: { test: 'on', auth: 'on', api: 'ok' }, log: ['setup api_client → APIClient()'], note: '<code>api_client</code> ни от чего не зависит — создаётся первым. Код до <code>yield</code> (если он есть) выполнен.' },
+    { st: { test: 'on', auth: 'on', api: 'ok', reader: 'on', db: 'ok' }, log: ['setup api_client → APIClient()', 'setup db → BEGIN'], note: '<code>reader</code> просит <code>db</code>. Фикстура <code>db</code> из pytest-django открывает транзакцию в тестовой базе <code>test_&lt;NAME&gt;</code>.' },
+    { st: { test: 'on', auth: 'on', api: 'ok', reader: 'ok', db: 'ok' }, log: ['setup api_client → APIClient()', 'setup db → BEGIN', 'setup reader → INSERT читателя'], note: 'Теперь можно создать читателя: INSERT идёт внутри открытой транзакции.' },
+    { st: { test: 'on', auth: 'ok', api: 'ok', reader: 'ok', db: 'ok' }, log: ['setup api_client → APIClient()', 'setup db → BEGIN', 'setup reader → INSERT читателя', 'setup auth_client → force_authenticate(reader)'], note: 'Все зависимости <code>auth_client</code> готовы, он создаётся последним из своей ветки.' },
+    { st: { test: 'ok', auth: 'ok', api: 'ok', reader: 'ok', db: 'ok' }, log: ['setup api_client → APIClient()', 'setup db → BEGIN', 'setup reader → INSERT читателя', 'setup auth_client → force_authenticate(reader)', 'ТЕСТ: reader — тот же объект, из кэша'], note: 'Второй параметр теста — снова <code>reader</code>. Он уже есть, pytest отдаёт <b>тот же объект</b>: одна фикстура — один раз на тест. Выполняется тело теста.' },
+    { st: { test: 'ok', auth: 'ok', api: 'ok', reader: 'gone', db: 'gone' }, log: ['setup api_client → APIClient()', 'setup db → BEGIN', 'setup reader → INSERT читателя', 'setup auth_client → force_authenticate(reader)', 'ТЕСТ: reader — тот же объект, из кэша', 'teardown db → ROLLBACK'], note: 'Уборка идёт в <b>обратном</b> порядке создания. <code>db</code> делает ROLLBACK: читатель и всё, что создал тест, исчезли из базы.' },
+    { st: { test: 'ok', auth: 'gone', api: 'gone', reader: 'gone', db: 'gone' }, log: ['setup api_client → APIClient()', 'setup db → BEGIN', 'setup reader → INSERT читателя', 'setup auth_client → force_authenticate(reader)', 'ТЕСТ: reader — тот же объект, из кэша', 'teardown db → ROLLBACK', 'teardown api_client'], note: 'Следующий тест начнёт всё заново со своими фикстурами и пустыми таблицами. Поэтому тесты не зависят друг от друга, а порядок их запуска не важен.' },
+  ];
+  const keyAt = (l, i) => Object.keys(ID).find(k => ID[k][0] === l && ID[k][1] === i);
+  Lab.stepper('#viz-fix', S.map(s => ({
+    note: s.note,
+    render(stage) {
+      stage.innerHTML = `<div class="life">
+        <div>${LEVELS.map((row, l) => `<div class="flow" style="justify-content:flex-start;margin:6px 0">${row.map((t, i) => {
+          const st = s.st[keyAt(l, i)] || '';
+          const cls = st === 'gone' ? '' : st;
+          return `<div class="node ${cls}" style="${st === 'gone' ? 'opacity:.4;text-decoration:line-through' : ''}">${Lab.esc(t)}</div>`;
+        }).join('')}</div>`).join('')}</div>
+        <div><h4>что выполнилось</h4>${s.log.map((x, i) => `<div class="dbrow ${i === s.log.length - 1 ? 'new' : ''}">${Lab.esc(x)}</div>`).join('') || '<div class="dbrow base">ещё ничего</div>'}</div>
+      </div>`;
+    },
+  })), { title: 'Как pytest готовит фикстуры для одного теста', sub: 'Слева — граф зависимостей, справа — порядок, в котором выполняется код фикстур.', interval: 1700 });
+})();
+</script>
+</body>
+</html>

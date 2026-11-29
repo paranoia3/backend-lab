@@ -1,0 +1,1291 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebSocket и Channels</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  /* только для этого урока */
+  p code, li code, td code, .task code { overflow-wrap: anywhere; }
+  .lq > div { min-width: 0; }
+  .ctrl { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 6px 0 10px; align-items: end; }
+  .ctrl label { font-size: .85rem; color: var(--muted); display: grid; gap: 4px; }
+  .ctrl .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  .cmp td, .cmp th { font-size: .88rem; padding: 6px 8px; }
+  .cmp td.num { font-family: var(--mono); }
+  .cmp td.good { color: var(--ok); font-weight: 700; }
+  .cmp td.badv { color: var(--bad); font-weight: 700; }
+  .hs { width: 100%; max-width: 680px; display: grid; gap: 8px; }
+  .hs-line { font: 12.5px/1.5 var(--mono); padding: 8px 12px; border-radius: 8px; border: 2px solid var(--border); background: var(--surface); white-space: pre-wrap; }
+  .hs-line.c2s { border-left: 6px solid var(--accent); }
+  .hs-line.s2c { border-left: 6px solid var(--ok); }
+  .hs-line.on { border-color: var(--accent); background: var(--accent-soft); }
+  .hs-line.dim { opacity: .35; }
+  .hs-dir { font: 600 11px var(--font); color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .lq { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; }
+  @media (max-width: 720px) { .lq { grid-template-columns: 1fr; } }
+  .lq table td, .lq table th { font-size: .86rem; padding: 5px 7px; }
+  .lq tr.cur td { background: var(--accent-soft); }
+  .lq tr.done td { opacity: .45; }
+  .lq tr.me td { outline: 2px solid var(--dip); outline-offset: -2px; }
+  .phone { border: 2px solid var(--border); border-radius: 18px; padding: 14px; background: var(--surface); text-align: center; }
+  .phone .big { font: 700 2.2rem/1.1 var(--font); margin: 6px 0; }
+  .phone .eta { font: 700 1.3rem var(--mono); color: var(--accent); }
+  .phone small { color: var(--muted); display: block; }
+  .lq-log { font: 12px/1.5 var(--mono); background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; height: 130px; overflow-y: auto; margin-top: 10px; }
+  .lq-log div { white-space: pre-wrap; }
+  .lq-clock { font: 700 1.1rem var(--mono); }
+  .tag { font: 600 11px var(--mono); padding: 1px 6px; border-radius: 6px; border: 1px solid var(--border); white-space: nowrap; }
+  .tag.ok { color: var(--ok); border-color: var(--ok); }
+  .tag.on { color: var(--accent); border-color: var(--accent); }
+  .tag.bad { color: var(--bad); border-color: var(--bad); }
+  /* ссылки «Теория: раздел N» в заданиях */
+  .theory-link { display: inline-block; margin: 6px 6px 0 0; padding: 1px 8px; font-size: .82rem; font-weight: 600; border: 1px solid var(--border); border-radius: 6px; text-decoration: none; background: var(--surface); }
+  .theory-link:hover { border-color: var(--accent); }
+  .before-tasks td, .before-tasks th, .err-table td, .err-table th { font-size: .88rem; vertical-align: top; }
+  .err-table td:first-child code { white-space: normal; }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ============================ ЗАЧЕМ ============================ -->
+<section data-tab="why" data-title="Зачем">
+  <h2>Что ты получишь после этого урока</h2>
+  <p>HTTP устроен так: клиент спросил, сервер ответил. Сервер сам заговорить не может. А экрану живой очереди нужно именно это: врач нажал «Закончил приём», и у всех пациентов в коридоре <b>за пару секунд</b> сдвинулась позиция и прогноз. Этот урок про то, как сервер сам отправляет данные клиенту: WebSocket, ASGI и Django Channels.</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="mt0">Сможешь</h3>
+      <ul>
+        <li>выбрать между polling, long polling, SSE и WebSocket и обосновать выбор цифрами;</li>
+        <li>объяснить handshake WebSocket и чем ASGI отличается от WSGI;</li>
+        <li>написать consumer, группу и рассылку в группу из обычного Django-кода;</li>
+        <li>проверять JWT при подключении по WebSocket;</li>
+        <li>тестировать WebSocket без браузера через <code>WebsocketCommunicator</code>.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="mt0">Сдашь</h3>
+      <ul>
+        <li>10 упражнений: от эхо-сокета в консоли браузера до теста с токеном;</li>
+        <li>задачу <b>DIP-N</b>: <code>POST /appointments/{id}/start</code> и <code>/finish</code> (F13), <code>WS /ws/queue/{doctor_id}</code> с позицией и прогнозом (F14), рассылка при каждом start/finish, тесты.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout diploma">
+    <span class="ct">Где это в дипломе</span>
+    <ul>
+      <li><b>F13 (v1)</b>: «Начал» переводит запись в <i>in_progress</i>, «Закончил» — в <i>completed</i> и закрывает связанное направление (AC10.2). Не пришедшие пациенты отмечаются <i>no_show</i>.</li>
+      <li><b>F14 (v1)</b>: после действия врача позиция и прогноз пациента обновляются <b>не дольше чем за 2 секунды без перезагрузки</b>. Пациент видит <b>только свою</b> позицию.</li>
+      <li>API из ТЗ: <code>POST /appointments/{id}/start</code>, <code>POST /appointments/{id}/finish</code>, <code>WS /ws/queue/{doctor_id}</code>.</li>
+      <li>Архитектура (<code>docs/07-architecture.md</code>): «Live queue — Django Channels (WebSocket)», Redis как channel layer, сервис <code>backend</code> — «Django on an ASGI server».</li>
+    </ul>
+    <p>Экран очереди на фронтенде делает Айгерим. Твоя часть — эндпоинты, сокет, формат сообщений и прогноз. Формат сообщения согласуйте до начала работы.</p>
+  </div>
+
+  <h3>Как проходить урок</h3>
+  <ol>
+    <li><b>Визуально</b>: сравни способы доставки, пройди handshake, разбери схему группы и поиграй с живой очередью.</li>
+    <li><b>Теория</b>: примеры — табло готовых заказов в кофейне и талоны в ЦОНе. Механика та же, что в дипломе.</li>
+    <li><b>Практика</b>: первые упражнения в консоли браузера, дальше — в репозитории.</li>
+    <li><b>Проект</b>: ветка <code>DIP-N-live-queue</code>.</li>
+  </ol>
+</section>
+
+<!-- ============================ ВИЗУАЛЬНО ============================ -->
+<section data-tab="viz" data-title="Визуально">
+  <h2>Polling, long polling, SSE, WebSocket: сколько запросов и какая задержка</h2>
+  <div class="viz">
+    <div class="viz-title">Минута жизни экрана очереди</div>
+    <div class="viz-sub">Сверху — четыре события «врач нажал кнопку» (на 7, 23, 24,5 и 51 секунде). Ниже — как каждый способ доставляет их клиенту. Меняй интервал опроса: чем он меньше, тем меньше задержка и тем больше пустых запросов. Запросы считаются <b>на одного клиента</b>, а в коридоре их 20.</div>
+    <div class="ctrl">
+      <label>интервал polling = <b id="pc-int-v"></b><input type="range" id="pc-int" min="2" max="20" value="10"></label>
+      <label>клиентов на экране очереди = <b id="pc-cl-v"></b><input type="range" id="pc-cl" min="1" max="200" value="20"></label>
+      <div class="btns"><button class="btn primary" id="pc-play">▶ Прокрутить минуту</button><button class="btn" id="pc-all">Показать всё</button></div>
+    </div>
+    <div id="pc-svg"></div>
+    <div class="table-wrap"><table class="cmp" id="pc-table"></table></div>
+  </div>
+
+  <h2>Handshake и кадры</h2>
+  <p>WebSocket начинается как обычный HTTP-запрос, а потом соединение «переключается» на другой протокол и остаётся открытым.</p>
+  <div id="viz-hs"></div>
+
+  <h2>Channel layer: одно событие → все клиенты группы</h2>
+  <p>Каждое WebSocket-подключение обслуживает свой consumer со своим адресом (<code>channel_name</code>). Чтобы разослать событие всем, кто смотрит очередь врача №7, consumer'ы записываются в группу <code>queue_7</code>. Группы хранятся в Redis.</p>
+  <div id="viz-layer"></div>
+
+  <h2>Живая очередь: нажимай кнопки врача</h2>
+  <div class="viz">
+    <div class="viz-title">Кабинет 214, кардиолог. Прогноз = среднее фактическое время последних N приёмов</div>
+    <div class="viz-sub">Часы идут ускоренно. Нажимай кнопки за врача и смотри, как пересчитываются позиции и прогноз, а в группу <code>queue_7</code> уходит сообщение. Справа — экран телефона выбранного пациента: <b>только его</b> позиция. Попробуй затянуть приём на 40 минут и посмотри, что станет с прогнозом.</div>
+    <div class="ctrl">
+      <div class="btns">
+        <button class="btn primary" id="lq-start">Начал приём</button>
+        <button class="btn" id="lq-finish">Закончил приём</button>
+        <button class="btn" id="lq-noshow">Не пришёл</button>
+      </div>
+      <label>N последних приёмов = <b id="lq-n-v"></b><input type="range" id="lq-n" min="1" max="10" value="5"></label>
+      <label>скорость: <b id="lq-sp-v"></b><input type="range" id="lq-sp" min="0" max="10" value="2"></label>
+      <label>экран пациента <select id="lq-me"></select></label>
+    </div>
+    <div class="lq">
+      <div>
+        <div><span class="lq-clock" id="lq-clock"></span> · среднее: <b id="lq-avg"></b> <span class="muted small" id="lq-hist"></span></div>
+        <div class="table-wrap"><table id="lq-table"></table></div>
+      </div>
+      <div>
+        <div class="phone" id="lq-phone"></div>
+        <div class="lq-log" id="lq-log"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ ТЕОРИЯ ============================ -->
+<section data-tab="theory" data-title="Теория">
+  <h2 id="t1">1. Как серверу самому сообщить новость</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Способ</th><th>Как работает</th><th>Когда брать</th></tr>
+    <tr><td><b>Polling</b></td><td>Клиент каждые N секунд делает обычный GET: «есть новое?»</td><td>Данные меняются редко, задержка в N секунд не важна (статус оплаты, список записей). Проще всего, работает везде.</td></tr>
+    <tr><td><b>Long polling</b></td><td>GET висит на сервере, пока не появится событие или не пройдёт таймаут (~30 с), потом сразу новый GET</td><td>Нужна низкая задержка, но WebSocket недоступен. Сейчас почти не используется.</td></tr>
+    <tr><td><b>SSE</b> (Server-Sent Events)</td><td>Один длинный HTTP-ответ <code>text/event-stream</code>, сервер дописывает в него события. В браузере — <code>EventSource</code>, сам переподключается</td><td>Поток только от сервера к клиенту: уведомления, лента, прогресс.</td></tr>
+    <tr><td><b>WebSocket</b></td><td>Постоянное двустороннее соединение поверх TCP, сообщения в обе стороны в любой момент</td><td>Чаты, совместное редактирование, игры, живые табло. И то, что ТЗ прямо называет: Django Channels.</td></tr>
+  </table></div>
+  <p>Для F14 хватило бы и SSE: пациент только получает данные. Но в ТЗ выбран WebSocket через Channels, и у этого есть плюсы: в Django для него есть готовые группы, рассылка через Redis и тестовый клиент. Защищая выбор на предзащите, говори так: «SSE подошёл бы, WebSocket выбран из-за готовой инфраструктуры групп в Channels и запаса на двусторонний обмен, например подтверждение "я в коридоре" для QR-чекина F22».</p>
+  <div class="callout js"><span class="ct">Как это выглядит в JS</span>
+    <p>Ты уже писал <code>setInterval(() =&gt; fetch(...), 5000)</code> — это и есть polling. Для WebSocket в браузере есть встроенный класс:</p>
+<pre data-lang="text" data-label="JavaScript">
+const ws = new WebSocket("ws://localhost:8000/ws/board/3/");
+ws.onopen = () =&gt; ws.send(JSON.stringify({ type: "hello" }));
+ws.onmessage = (e) =&gt; console.log(JSON.parse(e.data));
+ws.onclose = (e) =&gt; console.log("закрыто, код", e.code);
+</pre>
+  </div>
+
+  <h2 id="t2">2. Протокол WebSocket</h2>
+  <p><b>Handshake.</b> Клиент шлёт обычный HTTP GET с заголовками <code>Upgrade: websocket</code>, <code>Connection: Upgrade</code> и случайным ключом <code>Sec-WebSocket-Key</code>. Сервер отвечает <code>101 Switching Protocols</code> и доказывает, что понял протокол: присылает <code>Sec-WebSocket-Accept</code>, вычисленный из ключа. С этого момента по тому же TCP-соединению идут уже не HTTP-запросы, а кадры.</p>
+<pre data-run>
+import base64
+import hashlib
+
+MAGIC = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"   # константа из RFC 6455
+
+def accept_key(client_key: str) -&gt; str:
+    digest = hashlib.sha1((client_key + MAGIC).encode()).digest()
+    return base64.b64encode(digest).decode()
+
+# пример ключа прямо из RFC 6455
+print(accept_key("dGhlIHNhbXBsZSBub25jZQ=="))
+</pre>
+  <p>Должно получиться <code>s3pPLMBiTxaQ9kYGzzhZRbK+xOo=</code>, как в RFC. Это не шифрование и не защита, а проверка, что сервер действительно говорит на WebSocket, а не случайно ответил кэширующий прокси.</p>
+  <p><b>Кадры.</b> Каждое сообщение — кадр с маленьким заголовком: бит FIN (последний кусок), opcode (1 — текст, 2 — двоичные данные, 8 — закрытие, 9/10 — ping/pong), длина. Кадры от клиента к серверу дополнительно маскируются. Заголовок занимает 2–14 байт против сотен байт заголовков у HTTP-запроса.</p>
+<pre data-run>
+import json
+
+def text_frame(text: str) -&gt; bytes:
+    """Кадр сервер → клиент: FIN=1, opcode=1 (текст), без маски, длина до 125 байт."""
+    payload = text.encode("utf-8")
+    assert len(payload) &lt;= 125, "для длинных сообщений длина кодируется иначе"
+    return bytes([0b1000_0001, len(payload)]) + payload
+
+def parse_frame(frame: bytes):
+    fin = frame[0] &gt;&gt; 7
+    opcode = frame[0] &amp; 0x0F
+    length = frame[1] &amp; 0x7F
+    return fin, opcode, frame[2:2 + length].decode("utf-8")
+
+msg = json.dumps({"position": 2, "eta": "10:46"})
+frame = text_frame(msg)
+print(len(msg), "байт данных +", len(frame) - len(msg), "байта заголовка")
+print(frame[:2].hex(" "), "...")
+print(parse_frame(frame))
+</pre>
+  <p><b>Закрытие.</b> Любая сторона шлёт кадр close с кодом. <code>1000</code> — нормальное закрытие, <code>1001</code> — уход со страницы, <code>1006</code> — соединение оборвалось без кадра close (так браузер сообщает о проблемах сети). Коды <code>4000–4999</code> свободны для приложения: например, <code>4401</code> «нет токена», <code>4403</code> «нет доступа к этой очереди».</p>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p>В Java то же самое — <code>javax.websocket</code> / Jakarta WebSocket с <code>@ServerEndpoint</code>, <code>@OnOpen</code>, <code>@OnMessage</code>, <code>@OnClose</code>. Consumer в Channels — тот же endpoint-класс с методами <code>connect</code>, <code>receive</code>, <code>disconnect</code>.</p>
+  </div>
+
+  <h2 id="t3">3. WSGI и ASGI</h2>
+  <p><b>WSGI</b> (то, на чём Django работал до сих пор) — синхронный интерфейс «функция получила запрос, вернула ответ». Один запрос занимает один поток, пока не ответит. Держать тысячу открытых соединений — это тысяча занятых потоков.</p>
+  <p><b>ASGI</b> — асинхронный интерфейс. Приложение получает <code>scope</code> (что за соединение) и две корутины: <code>receive</code> (ждать событие от клиента) и <code>send</code> (отправить событие клиенту). Соединение может жить часами и не держать поток, пока ничего не происходит. Django умеет работать и так, и так (в проекте есть и <code>wsgi.py</code>, и <code>asgi.py</code>), но WebSocket возможен только через ASGI.</p>
+  <div class="table-wrap"><table>
+    <tr><th></th><th>WSGI</th><th>ASGI</th></tr>
+    <tr><td>Сервер</td><td>gunicorn, uWSGI, <code>runserver</code></td><td><b>daphne</b>, uvicorn, hypercorn</td></tr>
+    <tr><td>Протоколы</td><td>только HTTP</td><td>HTTP, WebSocket, долгие ответы</td></tr>
+    <tr><td>Модель</td><td>поток на запрос</td><td>event loop, корутины</td></tr>
+    <tr><td>Твои DRF-view</td><td>работают</td><td>тоже работают: синхронный код Django выполняет в пуле потоков</td></tr>
+  </table></div>
+  <div class="callout tip"><span class="ct">DRF переписывать не надо</span>
+    <p>Перейдя на ASGI, ты не обязан делать view асинхронными. Синхронные view продолжают работать, Django сам запускает их в потоке. Async нужен только там, где соединение долго живёт, то есть в consumer'ах.</p>
+  </div>
+
+  <h2 id="t4">4. asyncio: async, await и event loop</h2>
+  <p>Зачем: consumer в Channels написан через <code>async def</code> и <code>await</code>. Без понимания этих двух слов код раздела 6 читается как магия, а ошибки вроде «забыл await» не найти.</p>
+  <p>Представь бариста в кофейне. Он поставил латте в кофемашину (3 минуты) и не стоит рядом, а принимает следующий заказ. Кофемашина пискнула — он вернулся к латте. Один человек, много заказов, потому что почти всё время заказы <b>ждут</b>, а не требуют рук. Так работает и сервер с WebSocket: тысяча подключений, и почти все просто ждут сообщения.</p>
+<pre data-run>
+import asyncio
+import time
+
+async def brew(drink, seconds):
+    print(f"  начал {drink}")
+    await asyncio.sleep(seconds)          # ждём кофемашину; в это время цикл свободен
+    print(f"  готов {drink}")
+    return drink
+
+async def main():
+    t = time.perf_counter()
+    print("по очереди:")
+    await brew("латте", 0.3)
+    await brew("эспрессо", 0.1)
+    print(f"  заняло {time.perf_counter() - t:.1f} с")
+
+    t = time.perf_counter()
+    print("одновременно (gather):")
+    ready = await asyncio.gather(brew("латте", 0.3), brew("эспрессо", 0.1))
+    print(f"  заняло {time.perf_counter() - t:.1f} с, результат {ready}")
+
+    c = brew("чай", 0.1)                   # вызов без await ничего не запускает
+    print("без await:", type(c).__name__)
+    c.close()                             # закрываем, чтобы Python не ругался
+
+# В обычном файле .py последняя строка: asyncio.run(main())
+# Здесь, в браузере, event loop уже запущен (как в Jupyter), поэтому так:
+await main()
+</pre>
+  <p>По очереди — 0,4 с (0,3 + 0,1). Через <code>gather</code> — 0,3 с: пока латте «варится», цикл успел начать и закончить эспрессо. Обрати внимание на порядок строк: эспрессо готов раньше латте, хотя начат позже.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Слово</th><th>Что значит</th></tr>
+    <tr><td><code>async def f()</code></td><td>объявляет <b>корутину</b> — функцию, которая умеет вставать на паузу</td></tr>
+    <tr><td><code>f()</code></td><td>не выполняет код, а создаёт объект-корутину (в примере — строка «без await: coroutine»)</td></tr>
+    <tr><td><code>await x</code></td><td>«запусти x и жди результата; пока ждёшь, отдай управление циклу». Писать можно только внутри <code>async def</code></td></tr>
+    <tr><td>event loop</td><td>цикл в одном потоке: держит список корутин и возобновляет ту, чьё ожидание закончилось</td></tr>
+    <tr><td><code>asyncio.run(main())</code></td><td>создать цикл, выполнить <code>main()</code> до конца, закрыть цикл. Одна строка в конце обычного скрипта</td></tr>
+    <tr><td><code>asyncio.gather(a, b)</code></td><td>запустить несколько корутин вместе и дождаться всех</td></tr>
+    <tr><td><code>asyncio.create_task(c)</code></td><td>запустить корутину «в фоне» и не ждать её сейчас</td></tr>
+  </table></div>
+  <div id="viz-loop"></div>
+  <h3>Ловушка: блокирующий вызов внутри async</h3>
+  <p>Event loop переключается <b>только на <code>await</code></b>. Если внутри корутины стоит обычный долгий вызов (<code>time.sleep</code>, <code>requests.get</code>, запрос ORM), он держит весь поток, и все остальные подключения стоят.</p>
+<pre data-run>
+import asyncio
+import time
+
+async def bad_brew(drink, seconds):
+    print(f"  начал {drink}")
+    time.sleep(seconds)                   # обычный sleep: держит весь цикл
+    print(f"  готов {drink}")
+
+async def main():
+    t = time.perf_counter()
+    await asyncio.gather(bad_brew("латте", 0.3), bad_brew("эспрессо", 0.1))
+    print(f"gather с time.sleep: {time.perf_counter() - t:.1f} с — никакой одновременности")
+
+await main()
+</pre>
+  <p>Поэтому ORM в consumer'е вызывают через <code>database_sync_to_async</code>: синхронная функция уходит в отдельный поток, а цикл в это время обслуживает других.</p>
+  <div class="callout js"><span class="ct">Как это было в JS</span>
+    <p>Идея та же: один поток, event loop, <code>async</code>/<code>await</code>. Разница одна, но важная: в JS вызов <code>brew()</code> <b>сразу начинает</b> выполняться и возвращает Promise. В Python вызов <code>brew()</code> только создаёт корутину, и она не сделает ничего, пока её не <code>await</code>-нут или не обернут в <code>create_task</code>. Забытый <code>await</code> в Python — это «ничего не произошло», а Python потом пишет <code>RuntimeWarning: coroutine 'brew' was never awaited</code>.</p>
+  </div>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p>Ближе всего <code>CompletableFuture</code> с <code>thenApply</code>, только без цепочек колбэков: <code>await</code> читается как обычный последовательный код. Пул потоков в Java — это много потоков. Event loop — один поток, который не простаивает, пока задачи ждут ввода-вывода.</p>
+  </div>
+  <h3>Мосты между обычным и async-кодом</h3>
+  <p>Django в основном синхронный, consumer'ы асинхронные. Между ними три переходника из <code>asgiref</code> и <code>channels</code>:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Нужно</th><th>Чем</th><th>Где встретишь</th></tr>
+    <tr><td>из async-кода вызвать ORM</td><td><code>@database_sync_to_async</code> над функцией с запросом</td><td>consumer, JWT-middleware (разделы 6, 9)</td></tr>
+    <tr><td>из async-кода вызвать обычную функцию (не ORM)</td><td><code>await sync_to_async(f)(args)</code></td><td>async-тесты: фабрики, сервисы (раздел 12)</td></tr>
+    <tr><td>из обычного кода вызвать корутину</td><td><code>async_to_sync(coro_func)(args)</code></td><td>сервисы, view, Celery-задачи: <code>group_send</code> (раздел 8)</td></tr>
+  </table></div>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p>Внутри consumer'а написать <code>Appointment.objects.get(...)</code> напрямую. Django это заметит и бросит <code>SynchronousOnlyOperation: You cannot call this from an async context - use a thread or sync_to_async.</code> Это защита от ловушки выше: запрос в БД заблокировал бы цикл.</p>
+  </div>
+
+  <h2 id="t5">5. Django Channels: установка и маршрутизация</h2>
+<pre data-lang="sh">
+pip install "channels[daphne]==4.*" "channels-redis==4.*"
+pip freeze &gt; requirements.txt
+</pre>
+<pre data-label="config/settings.py (фрагмент)">
+INSTALLED_APPS = [
+    "daphne",                      # первым: runserver станет ASGI-сервером daphne
+    "django.contrib.admin",
+    # ...
+    "channels",
+]
+
+ASGI_APPLICATION = "config.asgi.application"
+
+CHANNEL_LAYERS = {
+    "default": {
+        "BACKEND": "channels_redis.core.RedisChannelLayer",
+        "CONFIG": {"hosts": [f"{REDIS_URL}/1"]},   # база 1: отдельно от очереди Celery (база 0)
+    },
+}
+</pre>
+<pre data-label="config/asgi.py">
+import os
+
+from django.core.asgi import get_asgi_application
+
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
+# 1. Сначала инициализируем Django: после этого можно импортировать модели
+django_asgi_app = get_asgi_application()
+
+# 2. Только теперь импорты, которые тянут модели (consumer'ы, middleware)
+from channels.routing import ProtocolTypeRouter, URLRouter  # noqa: E402
+from channels.security.websocket import AllowedHostsOriginValidator  # noqa: E402
+
+from accounts.ws_auth import JWTAuthMiddleware  # noqa: E402
+from cafe.routing import websocket_urlpatterns  # noqa: E402
+
+application = ProtocolTypeRouter({
+    "http": django_asgi_app,                       # обычные запросы — как раньше
+    "websocket": AllowedHostsOriginValidator(      # Origin должен быть из ALLOWED_HOSTS
+        JWTAuthMiddleware(                         # кладёт scope["user"] по токену (раздел 9)
+            URLRouter(websocket_urlpatterns)       # путь → consumer
+        )
+    ),
+})
+</pre>
+<pre data-label="cafe/routing.py (пример)">
+from django.urls import re_path
+
+from .consumers import OrderBoardConsumer
+
+websocket_urlpatterns = [
+    re_path(r"ws/board/(?P&lt;shop_id&gt;\d+)/?$", OrderBoardConsumer.as_asgi()),
+]
+</pre>
+<pre class="out" data-label="python manage.py runserver">
+Starting ASGI/Daphne version 4.1.2 development server at http://127.0.0.1:8000/
+</pre>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p><code>AppRegistryNotReady: Apps aren't loaded yet</code> при старте — ты импортировал consumer (а он импортирует модели) в <code>asgi.py</code> <b>до</b> <code>get_asgi_application()</code>. Порядок в файле выше не случайный, а <code># noqa: E402</code> говорит ruff, что импорт не в начале файла сделан намеренно.</p>
+  </div>
+
+  <h2 id="t6">6. Consumer</h2>
+  <p>Consumer — класс, который обслуживает одно WebSocket-подключение от открытия до закрытия. Пример: табло «заказ готов» в кофейне.</p>
+<pre data-label="cafe/consumers.py (пример)">
+from channels.db import database_sync_to_async
+from channels.generic.websocket import AsyncJsonWebsocketConsumer
+
+from .models import Order
+
+
+class OrderBoardConsumer(AsyncJsonWebsocketConsumer):
+    async def connect(self):
+        if self.scope["user"].is_anonymous:       # пользователя положил JWTAuthMiddleware (раздел 9)
+            await self.close()                    # до accept() — handshake отклонён
+            return
+        self.shop_id = int(self.scope["url_route"]["kwargs"]["shop_id"])
+        self.group_name = f"board_{self.shop_id}"
+        await self.channel_layer.group_add(self.group_name, self.channel_name)
+        await self.accept()
+        # сразу присылаем текущее состояние: пока клиента не было, события он пропустил
+        await self.send_json({"type": "snapshot", "orders": await self.ready_orders()})
+
+    async def disconnect(self, close_code):
+        await self.channel_layer.group_discard(self.group_name, self.channel_name)
+
+    async def receive_json(self, content, **kwargs):
+        if content.get("type") == "ping":
+            await self.send_json({"type": "pong"})
+
+    # обработчик сообщения группы с "type": "order.ready" (точка → подчёркивание)
+    async def order_ready(self, event):
+        await self.send_json({"type": "ready", "number": event["number"]})
+
+    @database_sync_to_async
+    def ready_orders(self):
+        return list(Order.objects.filter(shop_id=self.shop_id, status="ready")
+                    .values_list("number", flat=True))
+</pre>
+  <ul>
+    <li><code>AsyncJsonWebsocketConsumer</code> сам делает <code>json.loads</code> для входящих и <code>json.dumps</code> для исходящих.</li>
+    <li><code>self.channel_name</code> — уникальный адрес этого подключения в channel layer.</li>
+    <li>ORM синхронный. Из async-кода к нему можно обращаться только через <code>database_sync_to_async</code>, иначе получишь <code>SynchronousOnlyOperation</code>.</li>
+    <li>Сообщение группы с <code>"type": "order.ready"</code> вызовет метод <code>order_ready</code> у <b>каждого</b> consumer'а группы.</li>
+  </ul>
+  <div class="callout warn"><span class="ct">accept или close в connect</span>
+    <p>Если вызвать <code>self.close()</code> <b>до</b> <code>accept()</code>, handshake отклоняется, и браузер увидит ошибку с кодом 1006. Свой код (<code>4403</code>) до клиента не дойдёт. Если клиенту нужно понять причину отказа, сначала <code>accept()</code>, потом <code>close(code=4403)</code>. Для неавторизованных обычно достаточно отказа в handshake.</p>
+  </div>
+
+  <h2 id="t7">7. Группы и channel layer</h2>
+  <p>Channel layer — почтовая система между процессами. У каждого consumer'а есть почтовый ящик (<code>channel_name</code>), у группы — список ящиков. <code>group_send</code> кладёт копию сообщения в каждый ящик группы. Consumer'ы могут работать в разных процессах daphne и даже на разных машинах, поэтому список хранится в общем Redis.</p>
+  <ul>
+    <li><b>Сообщения не сохраняются.</b> Клиент был офлайн — он событие пропустил. Поэтому при <code>connect</code> всегда присылай текущее состояние, а не жди следующего события.</li>
+    <li><b>Сообщения должны сериализоваться</b> (channels-redis использует msgpack): строки, числа, списки, словари. <code>datetime</code> передавай как <code>isoformat()</code>, <code>UUID</code> — как строку.</li>
+    <li><b>Имя группы</b> — только латиница, цифры, <code>-</code>, <code>_</code>, <code>.</code>, короче 100 символов. <code>f"queue_{doctor_id}"</code> подходит и для числового id, и для UUID.</li>
+    <li>Для тестов есть <code>channels.layers.InMemoryChannelLayer</code>, Redis не нужен. Но он работает только внутри одного процесса, так что в проде — только Redis.</li>
+  </ul>
+  <div class="callout tip"><span class="ct">Что слать в группу</span>
+    <p>Два варианта. (1) Короткий сигнал «очередь изменилась», и каждый consumer сам делает запрос в БД. Это просто, но 50 подключений — 50 одинаковых запросов. (2) Один раз посчитать снимок очереди (список <code>{appointment_id, position, eta}</code>) и разослать его, а consumer достанет из снимка <b>только записи своего пациента</b>. Второй вариант быстрее. Он безопасен, потому что снимок не уходит в браузер целиком, но в нём нельзя держать ФИО: только id.</p>
+  </div>
+
+  <h3>type сообщения → имя метода</h3>
+  <p>Consumer получает из channel layer словарь. Channels берёт поле <code>"type"</code>, заменяет точки на подчёркивания и вызывает метод с таким именем. Метода нет — ошибка <code>ValueError: No handler for message type ...</code>: consumer падает, и это подключение обрывается.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Кто отправил</th><th><code>"type"</code></th><th>Какой метод вызовется</th></tr>
+    <tr><td>браузер прислал кадр</td><td><code>websocket.receive</code> (ставит сам Channels)</td><td><code>receive_json(content)</code> — уже разобранный JSON</td></tr>
+    <tr><td>браузер открыл / закрыл сокет</td><td><code>websocket.connect</code> / <code>websocket.disconnect</code></td><td><code>connect()</code> / <code>disconnect(close_code)</code></td></tr>
+    <tr><td>твой код: <code>group_send(..., {"type": "order.ready", ...})</code></td><td><code>order.ready</code></td><td><code>order_ready(event)</code></td></tr>
+    <tr><td>твой код: <code>{"type": "queue.update", ...}</code></td><td><code>queue.update</code></td><td><code>queue_update(event)</code></td></tr>
+  </table></div>
+  <p>Важно: метод группы (<code>order_ready</code>) получает событие <b>от сервера</b>, а не от браузера. До браузера оно дойдёт, только если внутри метода ты вызовешь <code>self.send_json(...)</code>. Так consumer и фильтрует: решает, что из события отправить своему клиенту.</p>
+  <p>Ниже весь механизм групп на чистом asyncio: у каждого подключения свой «почтовый ящик» (<code>asyncio.Queue</code>), у группы — набор ящиков, а <code>dispatch</code> выбирает метод по <code>type</code>. Пример — табло заказов в двух кофейнях:</p>
+<pre data-run>
+import asyncio
+
+class MiniLayer:
+    """Игрушечный channel layer: у подключения — ящик (Queue), у группы — набор ящиков."""
+    def __init__(self):
+        self.inboxes = {}                     # channel_name -&gt; asyncio.Queue
+        self.groups = {}                      # имя группы -&gt; множество channel_name
+
+    def new_channel(self, name):
+        self.inboxes[name] = asyncio.Queue()
+        return name
+
+    async def group_add(self, group, channel):
+        self.groups.setdefault(group, set()).add(channel)
+
+    async def group_discard(self, group, channel):
+        self.groups.get(group, set()).discard(channel)
+
+    async def group_send(self, group, message):
+        for channel in sorted(self.groups.get(group, ())):
+            await self.inboxes[channel].put(dict(message))   # каждому — своя копия
+
+
+class BoardConsumer:
+    """Табло заказов в кофейне: как AsyncJsonWebsocketConsumer, только без сети."""
+    def __init__(self, layer, name):
+        self.layer = layer
+        self.channel_name = layer.new_channel(name)
+
+    async def connect(self, shop_id):
+        self.group = f"board_{shop_id}"
+        await self.layer.group_add(self.group, self.channel_name)
+
+    async def disconnect(self):
+        await self.layer.group_discard(self.group, self.channel_name)
+
+    async def dispatch(self, message):
+        name = message["type"].replace(".", "_")      # "order.ready" -&gt; "order_ready"
+        handler = getattr(self, name, None)
+        if handler is None:
+            raise ValueError(f"No handler for message type {message['type']}")
+        await handler(message)
+
+    async def order_ready(self, event):
+        print(f"  {self.channel_name}: заказ №{event['number']} готов")
+
+    async def run(self):
+        inbox = self.layer.inboxes[self.channel_name]
+        while True:
+            await self.dispatch(await inbox.get())
+
+
+async def main():
+    layer = MiniLayer()
+    hall, bar, other = (BoardConsumer(layer, n) for n in ("tv-hall", "tv-bar", "tv-shop2"))
+    await hall.connect(1)
+    await bar.connect(1)
+    await other.connect(2)                          # другая кофейня
+    tasks = [asyncio.create_task(c.run()) for c in (hall, bar, other)]
+
+    print("бариста кофейни 1 нажал «готово»:")
+    await layer.group_send("board_1", {"type": "order.ready", "number": 17})
+    await asyncio.sleep(0.01)                       # дать consumer'ам прочитать ящики
+
+    await bar.disconnect()
+    print("табло у бара выключили, ещё один заказ:")
+    await layer.group_send("board_1", {"type": "order.ready", "number": 18})
+    await asyncio.sleep(0.01)
+
+    print("сообщение с типом, для которого нет метода:")
+    try:
+        await hall.dispatch({"type": "order.cancelled", "number": 19})
+    except ValueError as e:
+        print("  ValueError:", e)
+
+    for t in tasks:
+        t.cancel()
+
+await main()
+</pre>
+  <p>Заказ 17 увидели оба табло первой кофейни, табло второй кофейни — нет: оно в другой группе. После <code>disconnect</code> табло бара выпало из группы. Сообщение с типом <code>order.cancelled</code> не нашло метода <code>order_cancelled</code>. Настоящий <code>RedisChannelLayer</code> делает то же самое, только ящики и группы лежат в Redis, поэтому consumer'ы могут быть в разных процессах.</p>
+  <div class="callout tip"><span class="ct">Где ещё этот приём</span>
+    <p>«Издатель — подписчики» (pub/sub): чат-комнаты, уведомления «в вашем заказе новый статус», табло вылетов. Отправитель не знает, сколько получателей и где они, он знает только имя группы.</p>
+  </div>
+
+  <h2 id="t8">8. Рассылка из обычного Django-кода</h2>
+  <p>View и сервисы синхронные, а <code>group_send</code> — корутина. Мост между ними — <code>async_to_sync</code>:</p>
+<pre data-label="cafe/broadcast.py (пример)">
+from asgiref.sync import async_to_sync
+from channels.layers import get_channel_layer
+
+
+def notify_order_ready(shop_id: int, number: int) -&gt; None:
+    layer = get_channel_layer()
+    async_to_sync(layer.group_send)(
+        f"board_{shop_id}",
+        {"type": "order.ready", "number": number},   # type → метод order_ready у consumer'а
+    )
+</pre>
+<pre data-label="cafe/services.py (пример)">
+def mark_ready(order: Order) -&gt; None:
+    with transaction.atomic():
+        order.status = "ready"
+        order.save(update_fields=["status"])
+        transaction.on_commit(lambda: notify_order_ready(order.shop_id, order.number))
+</pre>
+  <p>Причина та же, что в BE 13: рассылай <b>после коммита</b>. Иначе consumer прочитает из БД старое состояние, а при откате клиенты увидят событие, которого не было. Если рассылка упадёт (Redis недоступен), заказ всё равно должен остаться готовым: оберни вызов в <code>try/except</code> с логированием, табло догонит при следующем событии или переподключении.</p>
+  <div class="callout bug"><span class="ct">async_to_sync внутри async</span>
+    <p><code>async_to_sync</code> нельзя вызывать из event loop: внутри consumer'а пиши просто <code>await self.channel_layer.group_send(...)</code>. Для DRF-view и Celery-задач, которые синхронные, — <code>async_to_sync</code>.</p>
+  </div>
+
+  <h2 id="t9">9. Аутентификация по JWT в WebSocket</h2>
+  <p>В Channels есть <code>AuthMiddlewareStack</code>, но он берёт пользователя из <b>сессионной cookie</b>. У нас React + JWT, сессий нет. А браузерный <code>new WebSocket(url)</code> <b>не умеет</b> ставить заголовок <code>Authorization</code>. Варианты:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Где токен</th><th>Плюсы</th><th>Минусы</th></tr>
+    <tr><td>В query string: <code>?token=...</code></td><td>Просто, проверка до <code>accept()</code>, работает в любом клиенте</td><td>URL с токеном попадает в логи сервера и прокси. Смягчение: access-токен живёт 15 минут (NFR-S1), логи URL WebSocket не публиковать</td></tr>
+    <tr><td>Первым сообщением после подключения</td><td>Токен не в URL</td><td>Соединение принимается до проверки, нужен таймаут «не прислал токен за 5 с — закрыть»</td></tr>
+    <tr><td>В cookie</td><td>Браузер шлёт сам</td><td>Нужна HttpOnly-cookie с токеном и защита от CSRF; у нас токены живут не в cookie</td></tr>
+  </table></div>
+  <p>Для диплома бери query string и упомяни минусы в тексте. Middleware:</p>
+<pre data-label="accounts/ws_auth.py">
+from urllib.parse import parse_qs
+
+from channels.db import database_sync_to_async
+from channels.middleware import BaseMiddleware
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import AnonymousUser
+from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.tokens import AccessToken
+
+
+@database_sync_to_async
+def get_user(user_id):
+    try:
+        return get_user_model().objects.get(pk=user_id, is_active=True)
+    except get_user_model().DoesNotExist:
+        return AnonymousUser()
+
+
+class JWTAuthMiddleware(BaseMiddleware):
+    async def __call__(self, scope, receive, send):
+        params = parse_qs(scope.get("query_string", b"").decode())
+        raw = params.get("token", [None])[0]
+        scope["user"] = AnonymousUser()
+        if raw:
+            try:
+                token = AccessToken(raw)          # проверяет подпись и срок действия
+                scope["user"] = await get_user(token["user_id"])
+            except TokenError:
+                pass                              # битый или просроченный — останется Anonymous
+        return await super().__call__(scope, receive, send)
+</pre>
+  <p>Построчно: берём <code>query_string</code> (байты) из scope, достаём параметр <code>token</code>, проверяем его тем же <code>AccessToken</code>, что и simplejwt в DRF, и кладём пользователя в <code>scope["user"]</code>. Решение «пускать или нет» принимает consumer в <code>connect</code>: middleware только узнаёт, кто пришёл. Если в настройках simplejwt ты менял <code>USER_ID_CLAIM</code>, бери ключ оттуда.</p>
+  <div class="callout warn"><span class="ct">Токен истёк, а соединение живо</span>
+    <p>Токен проверяется один раз, при подключении. Через 15 минут он истечёт, а сокет продолжит работать. Для экрана очереди (только чтение своей позиции) это допустимо, но в дипломе это надо назвать. Строгий вариант: consumer запоминает <code>exp</code> из токена и закрывает соединение с кодом <code>4401</code>, когда он наступит, а фронтенд переподключается со свежим токеном.</p>
+  </div>
+  <div class="callout bug"><span class="ct">Аутентификация — это не авторизация</span>
+    <p>Узнать пользователя мало. В <code>connect</code> проверь, <b>имеет ли он право</b> на эту группу: врач — только на свою очередь, пациент — только если у него сегодня есть запись к этому врачу. Иначе любой зарегистрированный подпишется на чужую очередь (NFR-S2).</p>
+  </div>
+
+  <h2 id="t10">10. Прогноз времени: формула и крайние случаи</h2>
+  <p>Пример с электронными талонами в ЦОНе: у каждого талона есть время записи, окно обслуживает по одному. Прогноз считаем так:</p>
+  <ol>
+    <li><b>Средняя длительность</b> — среднее по последним N фактическим обслуживаниям (finished − started). Данных нет — плановая длительность.</li>
+    <li><b>Когда окно освободится</b>: если кого-то обслуживают — <code>max(сейчас, начало_текущего + среднее)</code>, иначе «сейчас».</li>
+    <li>Дальше по очереди: <code>начало = max(окно_свободно, время_по_записи)</code> (раньше своего времени не вызовут), и окно снова занято на «среднее».</li>
+  </ol>
+<pre data-run>
+from datetime import datetime, timedelta
+from statistics import mean
+
+def average_minutes(durations, n=5, default=20):
+    """Среднее по последним n фактическим длительностям; данных нет — плановая длительность."""
+    last = durations[-n:]
+    return mean(last) if last else default
+
+def forecast(waiting, now, avg, current_started=None):
+    """waiting — [(талон, время по записи)] в порядке очереди.
+    current_started — когда начали обслуживать текущего (None, если окно свободно).
+    Возвращает [(талон, позиция, ожидаемое начало)]."""
+    free_at = now
+    if current_started is not None:
+        free_at = max(now, current_started + timedelta(minutes=avg))
+    result = []
+    for position, (ticket, planned) in enumerate(waiting, start=1):
+        start = max(free_at, planned)          # раньше своего времени не вызовут
+        result.append((ticket, position, start))
+        free_at = start + timedelta(minutes=avg)
+    return result
+
+day = datetime(2026, 12, 1)
+history = [18, 25, 22, 30, 27, 24]             # фактические длительности, минуты
+avg = average_minutes(history)
+print("среднее по последним 5:", avg, "мин")
+
+now = day.replace(hour=10, minute=5)
+waiting = [("A-12", day.replace(hour=10, minute=0)), ("A-13", day.replace(hour=10, minute=20)),
+           ("A-14", day.replace(hour=10, minute=40)), ("A-15", day.replace(hour=12, minute=0))]
+for ticket, pos, start in forecast(waiting, now, avg, current_started=day.replace(hour=9, minute=55)):
+    print(f"{ticket}: позиция {pos}, ожидаемое начало {start:%H:%M}")
+</pre>
+  <p>Среднее 25,6 мин. Окно освободится в 10:20, поэтому A-12 опоздает на 20 минут против записи, и опоздание тянется по цепочке: A-13 — 10:46, A-14 — 11:11. Талон A-15 записан на 12:00, и прогноз для него упирается в время записи, а не в 11:37.</p>
+  <p>Крайние случаи, про которые спросят на защите:</p>
+  <ul>
+    <li><b>Текущий приём затянулся</b> дольше среднего: <code>начало + среднее</code> уже в прошлом, поэтому берём <code>max(сейчас, ...)</code>. Прогноз «ползёт» вместе с часами, а значит, нужно периодическое обновление, а не только по кнопкам (задача beat раз в минуту или таймер на клиенте).</li>
+    <li><b>Неявка</b> — запись <i>no_show</i> выпадает из очереди, все сдвигаются.</li>
+    <li><b>Первый приём дня</b> — истории за сегодня нет. Брать ли вчерашние приёмы? Хорошее решение — последние N <b>завершённых</b> приёмов врача вообще, без привязки к дню.</li>
+    <li><b>Выбросы</b>: один приём на 90 минут портит среднее при N = 5. Можно взять медиану (<code>statistics.median</code>) и сравнить в главе диплома, что точнее.</li>
+  </ul>
+  <div class="callout lecture"><span class="ct">Для главы про эксперименты</span>
+    <p>Точность прогноза — измеримая величина: средняя абсолютная ошибка (MAE) между прогнозом в момент «пациент встал в очередь» и фактическим <code>started_at</code>. На синтетическом дне приёмов можно сравнить среднее за N = 3, 5, 10 и медиану. Это небольшой, но честный эксперимент для F14.</p>
+  </div>
+
+  <h2 id="t11">11. Запуск: daphne в Docker Compose</h2>
+<pre data-lang="text" data-label="docker-compose.yml (сервис backend)">
+  backend:
+    build: ./src/backend
+    command: daphne -b 0.0.0.0 -p 8000 config.asgi:application
+    env_file: .env
+    ports:
+      - "8000:8000"
+    depends_on: [db, redis]
+</pre>
+  <ul>
+    <li><code>-b 0.0.0.0</code> — слушать все интерфейсы контейнера, иначе порт не будет доступен с хоста.</li>
+    <li><code>config.asgi:application</code> — модуль и переменная из раздела 5.</li>
+    <li>Альтернатива — uvicorn: <code>uvicorn config.asgi:application --host 0.0.0.0 --port 8000</code> (пакет <code>uvicorn[standard]</code>, в нём есть поддержка WebSocket). В ТЗ сервер не назван, daphne идёт вместе с Channels.</li>
+    <li>Если перед бэкендом стоит nginx (сервис <code>frontend</code> из <code>docs/07</code>), для пути <code>/ws/</code> ему нужны <code>proxy_http_version 1.1</code> и заголовки <code>Upgrade</code> и <code>Connection</code>. Без них handshake не пройдёт.</li>
+    <li>Daphne не отдаёт статику в проде. Для админки статику раздаёт nginx или WhiteNoise.</li>
+  </ul>
+
+  <h2 id="t12">12. Тестирование: WebsocketCommunicator</h2>
+<pre data-lang="sh">
+pip install pytest-asyncio
+</pre>
+<pre data-label="tests/conftest.py (добавить)">
+@pytest.fixture(autouse=True)
+def in_memory_channel_layer(settings):
+    settings.CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
+</pre>
+<pre data-label="tests/test_board_ws.py (пример)">
+import pytest
+from asgiref.sync import sync_to_async
+from channels.routing import URLRouter
+from channels.testing import WebsocketCommunicator
+
+from accounts.ws_auth import JWTAuthMiddleware
+from cafe.broadcast import notify_order_ready
+from cafe.routing import websocket_urlpatterns
+
+# Собираем приложение без AllowedHostsOriginValidator: тестовый клиент не шлёт заголовок Origin,
+# и валидатор отклонил бы любое подключение
+application = JWTAuthMiddleware(URLRouter(websocket_urlpatterns))
+
+
+@pytest.mark.asyncio
+@pytest.mark.django_db(transaction=True)
+async def test_board_receives_ready_event(shop, staff_token):
+    comm = WebsocketCommunicator(application, f"/ws/board/{shop.id}/?token={staff_token}")
+    connected, _ = await comm.connect()
+    assert connected
+    assert (await comm.receive_json_from())["type"] == "snapshot"
+
+    await sync_to_async(notify_order_ready)(shop.id, 17)       # как будто бариста нажал кнопку
+    assert await comm.receive_json_from(timeout=1) == {"type": "ready", "number": 17}
+    await comm.disconnect()
+
+
+@pytest.mark.asyncio
+@pytest.mark.django_db(transaction=True)
+async def test_board_rejects_without_token(shop):
+    comm = WebsocketCommunicator(application, f"/ws/board/{shop.id}/")
+    connected, _ = await comm.connect()
+    assert not connected
+</pre>
+  <ul>
+    <li><code>transaction=True</code> обязателен: consumer ходит в БД из другого потока, а обычный тест держит данные в незакоммиченной транзакции, которую другой поток не видит.</li>
+    <li><code>receive_json_from(timeout=1)</code> упадёт с <code>TimeoutError</code>, если сообщение не пришло: это и есть проверка «пришло за 1 секунду». Есть ещё <code>receive_nothing()</code> — проверка, что ничего лишнего не прислали (например, чужая позиция).</li>
+    <li>Фикстура <code>staff_token</code> — <code>str(AccessToken.for_user(user))</code>.</li>
+    <li>Почему не <code>config.asgi.application</code> целиком: <code>AllowedHostsOriginValidator</code> отклоняет подключения без заголовка <code>Origin</code>. Если хочешь проверить и его, передай <code>WebsocketCommunicator(application, path, headers=[(b"origin", b"http://testserver")])</code>.</li>
+    <li>Бизнес-логику (формулу прогноза) тестируй отдельно, обычными быстрыми тестами без сокетов, как в BE 8.</li>
+  </ul>
+
+  <h2 id="t13">13. Клиент: переподключение (для Айгерим)</h2>
+  <p>Соединение рвётся: телефон ушёл в спящий режим, сменилась сеть, перезапустили backend. Клиент обязан переподключаться сам, с растущей паузой (тот же backoff, что в BE 13), а после подключения сервер присылает снимок состояния (раздел 7). Договоритесь о формате сообщений и запишите его в <code>docs/</code> или в описание PR:</p>
+<pre data-lang="text" data-label="контракт сообщений /ws/queue/{doctor_id} (предложение)">
+сервер → пациент:
+{"type": "queue.position", "appointment_id": "8f2c…", "position": 2,
+ "eta": "2026-12-01T10:46:00+05:00", "doctor_status": "busy" | "free" | "break"}
+{"type": "queue.done", "appointment_id": "8f2c…", "status": "completed" | "no_show"}
+
+коды закрытия: 4401 — нет или неверный токен, 4403 — нет записи к этому врачу сегодня
+</pre>
+
+  <h2 id="t14">14. Проверка из консоли браузера</h2>
+  <p>Зачем: фронтенда Айгерим ещё нет, а consumer проверить хочется сразу. В любом браузере есть готовый клиент WebSocket, и до него две клавиши.</p>
+  <ol>
+    <li>Запусти сервер (<code>python manage.py runserver</code> с daphne или <code>docker compose up backend</code>). В его выводе должно быть <code>Starting ASGI/Daphne ...</code>.</li>
+    <li>Открой в браузере страницу <b>того же хоста</b>, например <code>http://localhost:8000/admin/</code>. Важно: браузер пришлёт заголовок <code>Origin: http://localhost:8000</code>, и <code>AllowedHostsOriginValidator</code> его пропустит. С чужой страницы или из <code>file://</code> handshake будет отклонён.</li>
+    <li><kbd>F12</kbd> → вкладка <b>Console</b>. Chrome при первой вставке кода может попросить напечатать <code>allow pasting</code> — это его защита, напечатай.</li>
+    <li>Вставь и нажми <kbd>Enter</kbd>:</li>
+  </ol>
+<pre data-lang="text" data-label="JavaScript, консоль браузера">
+const ws = new WebSocket("ws://localhost:8000/ws/echo/");
+ws.onopen = () =&gt; console.log("открыто");
+ws.onmessage = (e) =&gt; console.log("пришло:", JSON.parse(e.data));
+ws.onclose = (e) =&gt; console.log("закрыто, код", e.code, e.reason);
+ws.onerror = () =&gt; console.log("ошибка: подробности смотри в onclose и в логе сервера");
+</pre>
+  <p>Через долю секунды в консоли появится «открыто». Дальше команды по одной:</p>
+<pre data-lang="text" data-label="JavaScript, консоль браузера">
+ws.readyState                              // 0 — подключается, 1 — открыт, 2 — закрывается, 3 — закрыт
+ws.send(JSON.stringify({ type: "ping" }))  // отправить кадр; ответ придёт в onmessage
+ws.close(1000)                             // закрыть нормально
+</pre>
+  <p>С токеном (когда подключишь <code>JWTAuthMiddleware</code>): получи access-токен через <code>POST /api/v1/auth/login</code> (Swagger или curl) и подставь его в адрес:</p>
+<pre data-lang="text" data-label="JavaScript, консоль браузера">
+const token = "eyJhbGciOi...";             // вставь свой access, он живёт 15 минут
+const board = new WebSocket(`ws://localhost:8000/ws/board/1/?token=${token}`);
+board.onmessage = (e) =&gt; console.log(JSON.parse(e.data));
+board.onclose = (e) =&gt; console.log("закрыто, код", e.code);
+</pre>
+  <p>Чтобы проверить группу, открой ту же страницу во второй вкладке и выполни там то же самое. Каждое событие группы должно появиться в обеих консолях. Кадры в обе стороны видны в <b>DevTools → Network → фильтр WS → Messages</b> (DevTools должны быть открыты <b>до</b> подключения, иначе запрос не запишется).</p>
+  <p>Что в это время пишет сервер:</p>
+<pre class="out" data-label="лог runserver / daphne">
+WebSocket HANDSHAKING /ws/echo/ [127.0.0.1:53211]
+WebSocket CONNECT /ws/echo/ [127.0.0.1:53211]
+WebSocket DISCONNECT /ws/echo/ [127.0.0.1:53211]
+</pre>
+  <div class="table-wrap"><table>
+    <tr><th>Видишь в консоли</th><th>Скорее всего</th></tr>
+    <tr><td>«открыто», затем ответы</td><td>всё работает</td></tr>
+    <tr><td>сразу «закрыто, код 1006», в логе сервера <code>WebSocket REJECT</code></td><td>handshake отклонён: <code>close()</code> до <code>accept()</code> (нет токена, нет прав) или Origin не из <code>ALLOWED_HOSTS</code></td></tr>
+    <tr><td>«закрыто, код 1006», в логе сервера <code>Not Found: /ws/echo/</code></td><td>запрос обработал обычный HTTP-Django: сервер работает как WSGI (нет <code>daphne</code> первым в <code>INSTALLED_APPS</code>) или маршрут не попал в <code>websocket_urlpatterns</code></td></tr>
+    <tr><td>«открыто», затем «закрыто, код 4403»</td><td>consumer сделал <code>accept()</code>, а потом <code>close(code=4403)</code>: твоя проверка прав</td></tr>
+    <tr><td><code>InvalidStateError: Failed to execute 'send' on 'WebSocket': Still in CONNECTING state.</code></td><td><code>send</code> вызван раньше, чем соединение открылось: дождись «открыто»</td></tr>
+  </table></div>
+
+  <h2 id="t15">15. Частые ошибки: текст → что значит → как исправить</h2>
+  <div class="table-wrap"><table class="err-table">
+    <tr><th>Что видишь</th><th>Что это значит</th><th>Что сделать</th></tr>
+    <tr><td><code>AppRegistryNotReady: Apps aren't loaded yet.</code> при старте</td><td>consumer или middleware импортированы в <code>asgi.py</code> до <code>get_asgi_application()</code></td><td>порядок строк как в разделе 5</td></tr>
+    <tr><td><code>SynchronousOnlyOperation: You cannot call this from an async context - use a thread or sync_to_async.</code></td><td>запрос ORM прямо в <code>async def</code></td><td>вынеси запрос в функцию с <code>@database_sync_to_async</code> (разделы 4, 6)</td></tr>
+    <tr><td><code>RuntimeError: You cannot use AsyncToSync in the same thread as an async event loop - just await the async function directly.</code></td><td><code>async_to_sync(...)</code> внутри consumer'а</td><td>в async-коде просто <code>await self.channel_layer.group_send(...)</code> (раздел 8)</td></tr>
+    <tr><td><code>RuntimeWarning: coroutine '...' was never awaited</code></td><td>вызвал корутину без <code>await</code>, код не выполнился</td><td>добавь <code>await</code> (раздел 4)</td></tr>
+    <tr><td><code>ValueError: No route found for path 'ws/echo/'.</code></td><td>путь не совпал ни с одним <code>re_path</code></td><td>сравни регулярку и адрес: слеш в конце, префикс <code>ws/</code>, подключены ли маршруты приложения в <code>asgi.py</code></td></tr>
+    <tr><td><code>ValueError: No handler for message type queue.update</code></td><td>в <code>group_send</code> тип <code>queue.update</code>, а метода <code>queue_update</code> у consumer'а нет (или опечатка)</td><td>назови метод по правилу «точка → подчёркивание» (раздел 7)</td></tr>
+    <tr><td><code>TypeError: can not serialize 'datetime.datetime' object</code> при рассылке</td><td>channels-redis упаковывает сообщение msgpack'ом, а он не знает <code>datetime</code>, <code>UUID</code>, <code>Decimal</code></td><td><code>isoformat()</code> и <code>str(uuid)</code> до отправки</td></tr>
+    <tr><td><code>ConnectionRefusedError: [Errno 10061] Connect call failed ('127.0.0.1', 6379)</code></td><td>channel layer не достучался до Redis</td><td><code>docker compose up -d redis</code>, проверь <code>CHANNEL_LAYERS</code> и хост (<code>localhost</code> или <code>redis</code>)</td></tr>
+    <tr><td>shell отправил <code>group_send</code> без ошибки, а вкладки ничего не получили</td><td>в настройках <code>InMemoryChannelLayer</code>: shell и сервер — разные процессы</td><td>для ручной проверки нужен Redis-слой</td></tr>
+    <tr><td>в тесте <code>TimeoutError</code> на <code>receive_json_from()</code></td><td>сообщение не пришло: <code>on_commit</code> не сработал (нет <code>transaction=True</code>), другое имя группы, consumer не дошёл до <code>accept</code></td><td>проверь по шагам: подключился ли, какое имя группы в <code>connect</code> и в рассылке</td></tr>
+    <tr><td><code>async def functions are not natively supported</code> в pytest, тест «пропущен»</td><td>нет pytest-asyncio или метки <code>@pytest.mark.asyncio</code></td><td><code>pip install pytest-asyncio</code> и метка над тестом (раздел 12)</td></tr>
+  </table></div>
+</section>
+
+<!-- ============================ ПРАКТИКА ============================ -->
+<section data-tab="practice" data-title="Практика">
+  <h2>Упражнения</h2>
+  <p>Упражнения 1–5 — эксперименты в ветке <code>DIP-N-live-queue</code>: эхо-consumer и демо-группу потом удалишь. Упражнения 6–10 — части задачи DIP, они остаются.</p>
+
+  <h3>Перед заданиями</h3>
+  <div class="table-wrap"><table class="before-tasks">
+    <tr><th>Задания</th><th>Перечитай</th><th>Главное</th></tr>
+    <tr><td>1. Установка</td><td><a href="#theory:t3">3</a>, <a href="#theory:t5">5</a></td><td><code>daphne</code> первым; порядок импортов в <code>asgi.py</code></td></tr>
+    <tr><td>2–3. Эхо и handshake</td><td><a href="#theory:t2">2</a>, <a href="#theory:t4">4</a>, <a href="#theory:t6">6</a>, <a href="#theory:t14">14</a></td><td><code>async</code>/<code>await</code>; <code>connect</code> → <code>accept</code>; проверка из консоли браузера</td></tr>
+    <tr><td>4–5. Группы</td><td><a href="#theory:t7">7</a>, <a href="#theory:t8">8</a></td><td><code>type</code> «точка → подчёркивание» = имя метода; <code>async_to_sync</code> из shell; Redis, а не in-memory</td></tr>
+    <tr><td>6. start / finish</td><td>BE 6 (<code>@action</code>), BE 11 (переходы статусов)</td><td>одна функция смены статуса, 403 и 409</td></tr>
+    <tr><td>7. Прогноз</td><td><a href="#theory:t10">10</a></td><td>чистая функция без ORM, крайние случаи в <code>parametrize</code></td></tr>
+    <tr><td>8–9. JWT, рассылка</td><td><a href="#theory:t4">4</a>, <a href="#theory:t8">8</a>, <a href="#theory:t9">9</a>, <a href="#theory:t12">12</a></td><td>мосты sync/async; права в <code>connect</code>; <code>transaction=True</code> в async-тестах</td></tr>
+    <tr><td>10. compose</td><td><a href="#theory:t11">11</a>, <a href="#theory:t14">14</a></td><td><code>-b 0.0.0.0</code>, проверка с хоста</td></tr>
+    <tr><td>Ошибки</td><td><a href="#theory:t15">15</a></td><td>таблица «текст ошибки → что делать»</td></tr>
+  </table></div>
+
+  <h3>Знакомство</h3>
+  <div class="tasks">
+    <div class="task" data-id="be14-install">
+      <span class="task-title">1. Channels и daphne в проекте</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Установи пакеты, добавь <code>daphne</code> первым в <code>INSTALLED_APPS</code>, <code>channels</code>, <code>ASGI_APPLICATION</code>, перепиши <code>config/asgi.py</code> с <code>ProtocolTypeRouter</code> (пока без websocket-маршрутов). Проверка: <code>python manage.py runserver</code> пишет <code>Starting ASGI/Daphne ...</code>, Swagger и админка открываются как раньше, <code>pytest</code> зелёный.</p>
+      <div><a class="theory-link" href="#theory:t3">Теория: раздел 3</a><a class="theory-link" href="#theory:t5">Теория: раздел 5</a><a class="theory-link" href="#theory:t15">Теория: раздел 15</a></div>
+      <details class="hint"><summary>Подсказка</summary><div>Сервер пишет <code>Starting development server</code> без слов ASGI/Daphne? Значит, <code>daphne</code> не установлен или стоит в <code>INSTALLED_APPS</code> не первым. Ошибка <code>AppRegistryNotReady</code> — порядок импортов в <code>asgi.py</code> (раздел 5).</div></details>
+    </div>
+    <div class="task" data-id="be14-echo">
+      <span class="task-title">2. Эхо-сокет</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Напиши <code>EchoConsumer</code> (<code>AsyncJsonWebsocketConsumer</code>), который отвечает тем же JSON с полем <code>"echo": true</code>, и маршрут <code>ws/echo/</code>. Пока без middleware. В консоли браузера на <code>http://localhost:8000/admin/</code> создай <code>new WebSocket("ws://localhost:8000/ws/echo/")</code>, отправь <code>JSON.stringify({a: 1})</code>. Проверка: в <code>onmessage</code> пришло <code>{"a": 1, "echo": true}</code>.</p>
+      <div><a class="theory-link" href="#theory:t4">Теория: раздел 4</a><a class="theory-link" href="#theory:t6">Теория: раздел 6</a><a class="theory-link" href="#theory:t14">Теория: раздел 14</a></div>
+      <details class="hint"><summary>Подсказка</summary><div>Консоль открывай на странице того же хоста: <code>AllowedHostsOriginValidator</code> отклонит handshake с Origin не из <code>ALLOWED_HOSTS</code>. Если соединение сразу закрывается с кодом 1006, посмотри лог runserver: там будет причина.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Скелет consumer'а — раздел 6: тебе нужны только <code>connect</code> (сразу <code>accept()</code>) и <code>receive_json</code>. Как добавить поле в словарь и отправить его обратно, ты знаешь из PY 2. Пошаговая проверка из консоли — раздел 14.</div></details>
+    </div>
+    <div class="task" data-id="be14-devtools">
+      <span class="task-title">3. Handshake своими глазами</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>В DevTools → Network → фильтр WS открой своё эхо-подключение. Проверка: на вкладке Headers статус <code>101 Switching Protocols</code>, заголовки <code>Upgrade</code>, <code>Sec-WebSocket-Key</code>, <code>Sec-WebSocket-Accept</code>; на вкладке Messages видны твои кадры в обе стороны. Посчитай <code>Sec-WebSocket-Accept</code> функцией из теории для своего ключа и сравни.</p>
+      <div><a class="theory-link" href="#theory:t2">Теория: раздел 2</a><a class="theory-link" href="#theory:t14">Теория: раздел 14</a></div>
+      <details class="hint"><summary>Подсказка</summary><div>Подключения нет в списке? DevTools записывают сеть, только пока открыты. Открой их, выбери фильтр WS и создай <code>new WebSocket(...)</code> заново. Ключ <code>Sec-WebSocket-Key</code> скопируй из Request Headers и подставь в функцию <code>accept_key</code> из раздела 2.</div></details>
+    </div>
+    <div class="task" data-id="be14-group">
+      <span class="task-title">4. Группа на две вкладки</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Сделай <code>DemoConsumer</code>, который при подключении входит в группу <code>demo</code> и пересылает клиенту сообщения <code>{"type": "demo.message", "text": ...}</code>. Открой две вкладки, в <code>manage.py shell</code> вызови <code>async_to_sync(get_channel_layer().group_send)("demo", {"type": "demo.message", "text": "привет"})</code>. Проверка: обе вкладки получили «привет». Закрой одну вкладку и повтори — получила одна.</p>
+      <div><a class="theory-link" href="#theory:t7">Теория: раздел 7</a><a class="theory-link" href="#theory:t8">Теория: раздел 8</a><a class="theory-link" href="#theory:t14">Теория: раздел 14</a></div>
+      <details class="hint"><summary>Подсказка</summary><div>Если shell падает или ничего не доходит, проверь <code>CHANNEL_LAYERS</code>: in-memory слой не работает между процессами (shell и runserver — разные процессы). Нужен Redis.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Тип <code>demo.message</code> вызовет метод <code>demo_message</code> (таблица в разделе 7). Метод получает событие от сервера и должен сам переслать его клиенту через <code>send_json</code>. Сначала проверь на мини-слое из раздела 7, как группа ведёт себя после <code>group_discard</code>.</div></details>
+    </div>
+    <div class="task" data-id="be14-redis-layer">
+      <span class="task-title">5. Группа в Redis</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>При двух открытых вкладках из упражнения 4 выполни <code>docker compose exec redis redis-cli -n 1 --scan</code>. Проверка: видишь ключи с префиксом <code>asgi</code>, среди них ключ группы <code>demo</code>. Закрой вкладки и посмотри снова. Запиши в заметки, почему channel layer и Celery мы развели по разным базам Redis.</p>
+      <div><a class="theory-link" href="#theory:t5">Теория: раздел 5</a><a class="theory-link" href="#theory:t7">Теория: раздел 7</a></div>
+      <details class="hint"><summary>Подсказка</summary><div><code>-n 1</code> выбирает базу 1, куда мы направили channel layer (раздел 5). Ничего не видно — проверь, что <code>CHANNEL_LAYERS</code> указывает на Redis, а не на in-memory, и что вкладки ещё открыты.</div></details>
+    </div>
+  </div>
+
+  <h3>Части задачи DIP</h3>
+  <div class="tasks">
+    <div class="task" data-id="be14-start-finish">
+      <span class="task-title">6. Эндпоинты start и finish</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Добавь в <code>Appointment</code> поля <code>started_at</code> и <code>finished_at</code>, в сервис — <code>start_appointment</code> и <code>finish_appointment</code>, во ViewSet — <code>@action(detail=True, methods=["post"])</code>. Проверка: тесты «чужой врач → 403», «finish без start → 409», «start → in_progress и started_at заполнен», «finish закрывает направление (AC10.2)».</p>
+      <div><a class="theory-link" href="11-napravleniya-statusy.html#theory:t4">BE 11: функция transition()</a><a class="theory-link" href="06-drf-api.html#theory:t6">BE 6: @action</a></div>
+      <details class="hint"><summary>Подсказка</summary><div>Переходы статусов — та же машина состояний, что у направлений в BE 11: словарь допустимых переходов и одна функция смены статуса. Подумай, можно ли начать второй приём, пока первый ещё <i>in_progress</i>.</div></details>
+    </div>
+    <div class="task" data-id="be14-forecast">
+      <span class="task-title">7. Формула прогноза отдельной функцией</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>В <code>appointments/queue.py</code> напиши чистые функции <code>average_duration(durations, n, default)</code> и <code>forecast(...)</code> (без ORM) и параметризованный тест на 5+ случаев: свободный врач, затянувшийся приём, запись позже прогноза, пустая история, неявка в середине. Проверка: <code>pytest tests/test_queue_forecast.py -v</code>.</p>
+      <div><a class="theory-link" href="#theory:t10">Теория: раздел 10</a><a class="theory-link" href="08-testirovanie.html#theory:t8">BE 8: parametrize</a></div>
+      <details class="hint"><summary>Подсказка</summary><div>Возьми функцию из раздела 10 как образец логики, но перепиши под <code>timedelta</code> вместо минут-чисел. Для каждого случая из условия сначала посчитай ответ на бумаге, как таблицу трассировки, и только потом пиши <code>parametrize</code>.</div></details>
+    </div>
+    <div class="task" data-id="be14-jwt">
+      <span class="task-title">8. JWT-middleware и проверка прав</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Подключи <code>JWTAuthMiddleware</code> в <code>asgi.py</code>, в <code>connect</code> консьюмера очереди проверь: пользователь не аноним; врач — это врач этой очереди или пациент с записью к нему на сегодня. Проверка: три теста через <code>WebsocketCommunicator</code> — без токена не подключился, чужой пациент не подключился, свой подключился и получил первое сообщение с позицией.</p>
+      <div><a class="theory-link" href="#theory:t4">Теория: раздел 4</a><a class="theory-link" href="#theory:t9">Теория: раздел 9</a><a class="theory-link" href="#theory:t12">Теория: раздел 12</a></div>
+      <details class="hint"><summary>Подсказка</summary><div>Токен для теста: <code>str(AccessToken.for_user(user))</code>. Пользователя и запись создавай фабриками <b>до</b> <code>await comm.connect()</code>, а сами фабрики из async-теста вызывай через <code>sync_to_async</code> или делай в синхронной фикстуре.</div></details>
+    </div>
+    <div class="task" data-id="be14-broadcast">
+      <span class="task-title">9. Рассылка после start и finish</span>
+      <span class="task-meta"><span class="lvl hard">Hard</span></span>
+      <p>Напиши <code>broadcast_queue(doctor_id)</code>, вызывай его через <code>transaction.on_commit</code> из сервисов start/finish/no_show. Проверка: async-тест открывает два подключения (два пациента), синхронный код вызывает <code>finish_appointment</code>, каждый клиент за 1 секунду получает <b>свою</b> новую позицию, а <code>receive_nothing()</code> подтверждает, что чужих позиций не пришло.</p>
+      <div><a class="theory-link" href="#theory:t7">Теория: раздел 7</a><a class="theory-link" href="#theory:t8">Теория: раздел 8</a><a class="theory-link" href="#theory:t12">Теория: раздел 12</a></div>
+      <details class="hint"><summary>Подсказка 1</summary><div>Сервис синхронный, тест асинхронный: вызови сервис через <code>sync_to_async(finish_appointment)(...)</code>. С <code>transaction=True</code> коммит настоящий, поэтому <code>on_commit</code> сработает сам.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Как consumer узнаёт «свою» запись? Запомни в <code>connect</code> id записей этого пациента к врачу на сегодня (<code>self.appointment_ids</code>) и в обработчике бери из снимка только их.</div></details>
+    </div>
+    <div class="task" data-id="be14-compose">
+      <span class="task-title">10. daphne в compose и замер 2 секунд</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Переведи сервис <code>backend</code> на <code>daphne</code>. Открой в браузере подключение пациента к <code>ws://localhost:8000/ws/queue/&lt;doctor_id&gt;/?token=...</code>, в другом окне вызови <code>curl -X POST .../finish</code> с токеном врача. Проверка: сообщение пришло, а время от ответа curl до сообщения (DevTools → Messages, колонка Time) меньше 2 секунд. Это требование F14, сохрани скриншот для главы тестирования.</p>
+      <div><a class="theory-link" href="#theory:t11">Теория: раздел 11</a><a class="theory-link" href="#theory:t14">Теория: раздел 14</a></div>
+      <details class="hint"><summary>Подсказка</summary><div>С хоста не подключается, а внутри контейнера всё работает: проверь <code>-b 0.0.0.0</code> в команде daphne и проброс порта. Handshake отклонён — <code>ALLOWED_HOSTS</code> должен содержать <code>localhost</code>, а консоль открыта на <code>http://localhost:8000</code>.</div></details>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ ПРОЕКТ ============================ -->
+<section data-tab="project" data-title="Проект">
+  <h2>DIP-N: кнопки врача и живая очередь</h2>
+  <div class="mission">
+    <div class="mission-head">Задача DIP-N <span class="pill">≈ 10 ч</span> <span class="pill">ветка DIP-N-live-queue</span> <span class="pill">F13 · F14</span></div>
+    <div class="mission-body">
+      <p>Врач нажимает «Начал» и «Закончил», статусы записей меняются, а все пациенты, у которых сегодня запись к этому врачу и открыт экран очереди, за 2 секунды получают свою позицию и прогноз.</p>
+
+      <h3>Изменения модели</h3>
+      <div class="tl"><a class="theory-link" href="#theory:t10">Теория: раздел 10</a></div>
+      <div class="table-wrap"><table>
+        <tr><th>Модель</th><th>Что добавить</th><th>Зачем</th></tr>
+        <tr><td><code>Appointment</code></td><td><code>started_at</code>, <code>finished_at</code> (<code>DateTimeField</code>, <code>null=True</code>)</td><td>фактическая длительность для прогноза; основа для аналитики F19</td></tr>
+        <tr><td><code>Appointment.status</code></td><td>без изменений: <code>booked → in_progress → completed</code>, <code>booked → no_show</code> (статусы из er.mmd)</td><td>F13</td></tr>
+      </table></div>
+
+      <h3>Файлы</h3>
+      <div class="tl"><a class="theory-link" href="#theory:t5">Теория: раздел 5</a><a class="theory-link" href="#theory:t9">Теория: раздел 9</a><a class="theory-link" href="#theory:t11">Теория: раздел 11</a></div>
+<pre data-lang="text">
+src/backend/config/settings.py         # daphne, channels, ASGI_APPLICATION, CHANNEL_LAYERS
+src/backend/config/asgi.py             # ProtocolTypeRouter + AllowedHostsOriginValidator + JWTAuthMiddleware
+src/backend/accounts/ws_auth.py        # JWTAuthMiddleware (раздел 9 теории)
+src/backend/appointments/queue.py      # average_duration(), forecast() — чистые функции
+src/backend/appointments/services/visits.py # start_appointment, finish_appointment, mark_no_show, queue_snapshot
+src/backend/appointments/broadcast.py  # broadcast_queue(doctor_id)
+src/backend/appointments/consumers.py  # QueueConsumer
+src/backend/appointments/routing.py    # ws/queue/&lt;doctor_id&gt;/
+src/backend/appointments/views.py      # @action start / finish
+src/backend/tests/test_start_finish.py
+src/backend/tests/test_queue_forecast.py
+src/backend/tests/test_queue_ws.py
+docker-compose.yml                     # backend: daphne
+</pre>
+
+      <h3>Сигнатуры</h3>
+      <div class="tl"><a class="theory-link" href="#theory:t6">Теория: раздел 6</a><a class="theory-link" href="#theory:t7">Теория: раздел 7</a><a class="theory-link" href="#theory:t8">Теория: раздел 8</a><a class="theory-link" href="#theory:t10">Теория: раздел 10</a></div>
+<pre data-label="appointments/queue.py">
+def average_duration(durations: list[timedelta], n: int, default: timedelta) -&gt; timedelta:
+    """Среднее последних n фактических длительностей; пусто — default (Doctor.slot_minutes)."""
+
+
+def forecast(waiting: list[tuple[str, datetime]], now: datetime, avg: timedelta,
+             current_started: datetime | None) -&gt; list[tuple[str, int, datetime]]:
+    """[(appointment_id, planned_start)] по порядку → [(appointment_id, position, eta)]."""
+</pre>
+<pre data-label="appointments/services/visits.py">
+QUEUE_N = 10   # сколько последних приёмов брать в среднее — вынеси в settings
+
+def start_appointment(appointment: Appointment, by_user, now: datetime) -&gt; Appointment: ...
+def finish_appointment(appointment: Appointment, by_user, now: datetime) -&gt; Appointment: ...
+    # + закрыть направление (AC10.2) через сервис направлений из BE 11
+
+def queue_snapshot(doctor_id, now: datetime) -&gt; list[dict]:
+    """[{"appointment_id": str, "position": int, "eta": iso-строка}] на сегодня."""
+</pre>
+<pre data-label="appointments/consumers.py">
+class QueueConsumer(AsyncJsonWebsocketConsumer):
+    async def connect(self): ...          # права → group_add("queue_&lt;doctor_id&gt;") → accept → своя позиция
+    async def disconnect(self, code): ...
+    async def queue_update(self, event): ...   # "type": "queue.update" → только свои записи
+</pre>
+
+      <h3>Тесты-критерии</h3>
+      <div class="tl"><a class="theory-link" href="#theory:t12">Теория: раздел 12</a></div>
+<pre data-label="tests/test_start_finish.py, test_queue_ws.py (скелет)">
+def test_f13_start_sets_in_progress_and_started_at(...): ...
+def test_f13_finish_sets_completed_and_closes_referral(...): ...   # AC10.2
+def test_f13_only_own_doctor_can_start(...): ...                  # 403
+def test_f13_finish_without_start_conflict(...): ...              # 409
+def test_f13_no_show_removes_from_queue(...): ...
+
+async def test_f14_rejects_without_token(...): ...
+async def test_f14_rejects_patient_without_appointment(...): ...   # NFR-S2
+async def test_f14_snapshot_on_connect(...): ...
+async def test_f14_finish_updates_both_patients_within_1s(...): ...
+async def test_f14_patient_receives_only_own_position(...): ...    # receive_nothing()
+</pre>
+
+      <h3>Критерии приёмки</h3>
+      <div class="tl"><a class="theory-link" href="#theory:t7">Теория: раздел 7</a><a class="theory-link" href="#theory:t8">Теория: раздел 8</a><a class="theory-link" href="#theory:t9">Теория: раздел 9</a></div>
+      <ul class="accept">
+        <li><b>F13</b>: <code>POST /api/v1/appointments/{id}/start</code> переводит <i>booked → in_progress</i> и пишет <code>started_at</code>; <code>/finish</code> переводит <i>in_progress → completed</i>, пишет <code>finished_at</code> и закрывает направление (AC10.2); неявка отмечается <i>no_show</i>. Недопустимый переход — 409, чужой врач — 403.</li>
+        <li><b>F14</b>: после start, finish или no_show все подключённые пациенты этого врача получают обновление не позже чем через 2 секунды, без перезагрузки страницы.</li>
+        <li><b>F14</b>: пациент получает только свою позицию и прогноз: в сообщения не попадают чужие записи и ФИО.</li>
+        <li>Прогноз = среднее фактическое время последних N завершённых приёмов врача (по умолчанию N = 10, при отсутствии истории — <code>Doctor.slot_minutes</code>), раньше времени записи прогноз не бывает.</li>
+        <li><code>WS /ws/queue/{doctor_id}</code> без валидного токена или без записи к этому врачу на сегодня не подключается.</li>
+        <li>Рассылка — только после коммита (<code>on_commit</code>); падение Redis не откатывает смену статуса.</li>
+        <li><code>docker compose up</code> поднимает backend на daphne, WebSocket доступен с хоста.</li>
+        <li>Формат сообщений описан (в PR или <code>docs/</code>) и согласован с Айгерим.</li>
+        <li><code>pytest</code> зелёный, <code>ruff check .</code> чистый.</li>
+      </ul>
+
+      <h3>Команды проверки</h3>
+      <div class="tl"><a class="theory-link" href="#theory:t14">Теория: раздел 14</a><a class="theory-link" href="#theory:t15">Теория: раздел 15</a></div>
+<pre data-lang="sh">
+docker compose up -d --build
+docker compose exec backend pytest tests/test_start_finish.py tests/test_queue_forecast.py tests/test_queue_ws.py -v
+# ручная проверка: токен врача и пациента из /api/v1/auth/login
+curl -X POST http://localhost:8000/api/v1/appointments/&lt;id&gt;/start/ -H "Authorization: Bearer $DOCTOR_TOKEN"
+curl -X POST http://localhost:8000/api/v1/appointments/&lt;id&gt;/finish/ -H "Authorization: Bearer $DOCTOR_TOKEN"
+# в консоли браузера: new WebSocket("ws://localhost:8000/ws/queue/&lt;doctor_id&gt;/?token=" + patientToken)
+ruff check .
+</pre>
+      <details class="hint"><summary>С чего начать</summary><div>Порядок снизу вверх: (1) чистая функция <code>forecast</code> с тестами — это ядро, без Django; (2) start/finish через REST с тестами; (3) consumer, который только отдаёт снимок при подключении; (4) рассылка через <code>on_commit</code>. Каждый шаг — отдельный коммит <code>DIP-N: ...</code>.</div></details>
+      <details class="hint"><summary>QueueConsumer: что в каком методе</summary><div>
+        <ol>
+          <li><code>connect</code>: достать <code>doctor_id</code> из <code>url_route</code>; проверить пользователя и права одной функцией с <code>@database_sync_to_async</code>; запомнить id своих записей; <code>group_add</code>; <code>accept</code>; отправить свою позицию из снимка.</li>
+          <li><code>disconnect</code>: <code>group_discard</code>. Учти, что <code>disconnect</code> вызывается и тогда, когда <code>connect</code> отказал до <code>group_add</code>: атрибута группы может не быть.</li>
+          <li><code>queue_update</code>: из снимка в событии выбрать только свои записи и отправить их; чужие не отправлять.</li>
+        </ol>
+        Перед кодом прогони мини-слой из раздела 7: метод <code>order_ready</code> там — то место, где consumer решает, что из события показать своему клиенту. У тебя то же место называется <code>queue_update</code>.</div></details>
+      <div class="task" data-id="project" style="margin-top:14px">
+        <span class="task-title">Проект сделан, ревью пройдено, замечания исправлены</span>
+        <p>PR смержен после ревью Айгерим, экран очереди на фронтенде показывает живые данные с твоего сокета.</p>
+      </div>
+      <p data-review="Живая очередь: start/finish и WebSocket (appointments/queue.py, appointments/services/visits.py, appointments/consumers.py, appointments/broadcast.py, accounts/ws_auth.py)"></p>
+    </div>
+  </div>
+
+  <div class="callout diploma"><span class="ct">Что дальше</span>
+    <p>В BE 15 ты проверишь производительность: сколько стоит снимок очереди в SQL, не появился ли N+1 в <code>queue_snapshot</code>, и выдерживает ли backend на daphne 200 пользователей. Поля <code>started_at</code> и <code>finished_at</code> пригодятся в аналитике F19 и как признак для модели неявки в BE 16.</p>
+  </div>
+</section>
+
+</main>
+
+<script src="../assets/registry.js"></script>
+<script src="../assets/lab.js"></script>
+<script>
+Lab.init({ id: 'back-14' });
+
+/* ---- теория, раздел 4: event loop по шагам ---- */
+(function () {
+  // a, b — состояние корутин; loop — чем занят цикл; t — время; out — что напечатано
+  const steps = [
+    { t: '0.0', a: 'создана', b: 'создана', loop: 'gather ставит обе в очередь', on: ['loop'], out: [],
+      note: '<code>asyncio.gather(brew("латте", 0.3), brew("эспрессо", 0.1))</code> передаёт циклу две корутины. Пока ни одна не выполнила ни строчки.' },
+    { t: '0.0', a: 'выполняется', b: 'ждёт очереди', loop: 'запустил латте', on: ['a'], out: ['начал латте'],
+      note: 'Цикл возобновляет первую корутину. Она печатает «начал латте» и доходит до <code>await asyncio.sleep(0.3)</code>.' },
+    { t: '0.0', a: 'спит до 0.3', b: 'ждёт очереди', loop: 'латте сказал await → переключаюсь', on: ['loop'], out: ['начал латте'],
+      note: '<code>await</code> — точка, где корутина <b>сама</b> отдаёт управление. Цикл записывает «разбудить латте в 0.3» и берёт следующую.' },
+    { t: '0.0', a: 'спит до 0.3', b: 'выполняется', loop: 'запустил эспрессо', on: ['b'], out: ['начал латте', 'начал эспрессо'],
+      note: 'Эспрессо печатает «начал» и тоже засыпает: <code>await asyncio.sleep(0.1)</code>.' },
+    { t: '0.0 → 0.1', a: 'спит до 0.3', b: 'спит до 0.1', loop: 'все ждут — простаиваю', on: ['loop'], out: ['начал латте', 'начал эспрессо'],
+      note: 'Работы нет: обе корутины ждут. Поток свободен. На сервере в это время цикл обслуживал бы другие подключения.' },
+    { t: '0.1', a: 'спит до 0.3', b: 'готов ✓', loop: 'разбудил эспрессо', on: ['b'], ok: ['b'], out: ['начал латте', 'начал эспрессо', 'готов эспрессо'],
+      note: 'Таймер эспрессо сработал первым. Цикл возобновляет её с места после <code>await</code>, она печатает «готов» и заканчивается.' },
+    { t: '0.3', a: 'готов ✓', b: 'готов ✓', loop: 'разбудил латте; gather вернул результат', on: ['a'], ok: ['a', 'b'], out: ['начал латте', 'начал эспрессо', 'готов эспрессо', 'готов латте'],
+      note: 'В 0.3 просыпается латте. Обе готовы, <code>gather</code> возвращает <code>["латте", "эспрессо"]</code> — в порядке аргументов, а не завершения. Всего 0.3 с вместо 0.4.' },
+  ];
+  const node = (id, title, text, s) =>
+    `<div class="node ${(s.ok || []).includes(id) ? 'ok' : (s.on || []).includes(id) ? 'on' : ''}" style="min-width:150px">${title}<small>${Lab.esc(text)}</small></div>`;
+  Lab.stepper('#viz-loop', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      stage.innerHTML = '<div class="flow">' + node('loop', 'Event loop', s.loop, s) +
+        node('a', 'brew("латте", 0.3)', s.a, s) + node('b', 'brew("эспрессо", 0.1)', s.b, s) + '</div>' +
+        `<div class="stat-row" style="display:flex;gap:10px;justify-content:center;margin-top:10px;width:100%"><span class="node" style="font:600 13px var(--mono)">t = ${s.t} с</span></div>` +
+        `<pre class="out" style="width:100%;max-width:520px;margin:10px auto 0">${s.out.map(Lab.esc).join('\n') || ' '}</pre>`;
+    },
+  })), { title: 'Один поток, две корутины', sub: 'Синее — кто работает на этом шаге, зелёное — кто закончил. Внизу — что уже напечатано.', interval: 1800 });
+})();
+
+/* ---- 1. Polling vs WebSocket ---- */
+(function () {
+  const $ = Lab.$;
+  const EVENTS = [7, 23, 24.5, 51], T = 60, LAT = 0.05;
+  const W = 660, X0 = 120, X1 = 640;
+  const x = s => X0 + (X1 - X0) * s / T;
+  function simulate(P) {
+    const poll = { reqs: [], deliv: [] };
+    for (let t = 0; t <= T + 1e-9; t += P) poll.reqs.push(+t.toFixed(2));
+    EVENTS.forEach(e => { const d = poll.reqs.find(r => r >= e); poll.deliv.push(d == null ? null : d); });
+    const lp = { reqs: [], holds: [], deliv: [] };
+    let cur = 0, i = 0;
+    while (cur < T) {
+      lp.reqs.push(cur);
+      const e = EVENTS[i];
+      if (e != null && e <= cur + 30) {
+        const d = Math.max(e, cur) + LAT;
+        lp.holds.push([cur, d]); lp.deliv.push(d);
+        i++;
+        while (EVENTS[i] != null && EVENTS[i] <= d + LAT) { lp.deliv.push(d + 2 * LAT); i++; }
+        cur = d + LAT;
+      } else { lp.holds.push([cur, Math.min(cur + 30, T)]); cur += 30; }
+    }
+    const push = EVENTS.map(e => e + LAT);
+    return { poll, lp, push };
+  }
+  let cursor = T, timer = null;
+  function draw() {
+    const P = +$('#pc-int').value, CL = +$('#pc-cl').value;
+    $('#pc-int-v').textContent = P + ' с'; $('#pc-cl-v').textContent = CL;
+    const { poll, lp, push } = simulate(P);
+    const lanes = [['Polling', 60], ['Long polling', 110], ['SSE', 160], ['WebSocket', 210]];
+    let s = `<svg viewBox="0 0 ${W} 250" width="100%" role="img" aria-label="Сравнение способов доставки">`;
+    s += `<text x="10" y="22" font-size="12" fill="var(--muted)">события</text>`;
+    s += `<line x1="${X0}" y1="18" x2="${X1}" y2="18" stroke="var(--border)"/>`;
+    [0, 10, 20, 30, 40, 50, 60].forEach(v => { s += `<text x="${x(v)}" y="244" font-size="10" text-anchor="middle" fill="var(--faint)" font-family="var(--mono)">${v}с</text><line x1="${x(v)}" y1="30" x2="${x(v)}" y2="228" stroke="var(--border)" stroke-dasharray="2 4"/>`; });
+    EVENTS.forEach(e => { if (e <= cursor) s += `<circle cx="${x(e)}" cy="18" r="6" fill="var(--dip)"/>`; });
+    lanes.forEach(([name, y]) => { s += `<text x="10" y="${y + 4}" font-size="12" fill="var(--text)" font-weight="600">${name}</text><line x1="${X0}" y1="${y}" x2="${X1}" y2="${y}" stroke="var(--border)" stroke-width="2"/>`; });
+    poll.reqs.filter(r => r <= cursor).forEach(r => {
+      const has = poll.deliv.includes(r);
+      s += `<line x1="${x(r)}" y1="48" x2="${x(r)}" y2="72" stroke="${has ? 'var(--ok)' : 'var(--faint)'}" stroke-width="${has ? 3 : 2}"/>`;
+    });
+    EVENTS.forEach((e, k) => { const d = poll.deliv[k]; if (d != null && d <= cursor && d - e > 0.2) s += `<line x1="${x(e)}" y1="60" x2="${x(d)}" y2="60" stroke="var(--bad)" stroke-width="3" opacity=".6"/>`; });
+    lp.holds.forEach(([a, b]) => { if (a <= cursor) s += `<rect x="${x(a)}" y="104" width="${Math.max(2, x(Math.min(b, cursor)) - x(a) - 2)}" height="12" rx="3" fill="var(--accent-soft)" stroke="var(--accent)"/>`; });
+    lp.deliv.forEach(d => { if (d <= cursor) s += `<circle cx="${x(d)}" cy="110" r="5" fill="var(--ok)"/>`; });
+    [160, 210].forEach(y => {
+      s += `<rect x="${x(0)}" y="${y - 6}" width="${x(Math.min(cursor, T)) - x(0)}" height="12" rx="3" fill="var(--accent-soft)" stroke="var(--accent)"/>`;
+      push.forEach(d => { if (d <= cursor) s += `<circle cx="${x(d)}" cy="${y}" r="5" fill="var(--ok)"/>`; });
+    });
+    if (cursor < T) s += `<line x1="${x(cursor)}" y1="8" x2="${x(cursor)}" y2="230" stroke="var(--dip)" stroke-width="2"/>`;
+    s += '</svg>';
+    $('#pc-svg').innerHTML = s;
+    const delays = poll.deliv.map((d, k) => d == null ? T - EVENTS[k] : d - EVENTS[k]);
+    const avg = a => a.reduce((p, c) => p + c, 0) / a.length;
+    const pollReq = poll.reqs.length, lpReq = lp.reqs.length;
+    const rows = [
+      ['Polling', pollReq, pollReq - new Set(poll.deliv.filter(d => d != null)).size, avg(delays), Math.max(...delays), 'клиент → сервер'],
+      ['Long polling', lpReq, lpReq - lp.deliv.length > 0 ? lpReq - lp.deliv.length : 0, 0.07, 0.1, 'клиент → сервер'],
+      ['SSE', 1, 0, LAT, LAT, 'сервер → клиент'],
+      ['WebSocket', 1, 0, LAT, LAT, 'в обе стороны'],
+    ];
+    $('#pc-table').innerHTML = '<tr><th>Способ</th><th>HTTP-запросов на клиента за минуту</th><th>Пустых ответов</th><th>Средняя задержка</th><th>Макс. задержка</th><th>Запросов или соединений на ' + CL + ' клиентов</th><th>Направление</th></tr>' +
+      rows.map(r => `<tr><td><b>${r[0]}</b></td><td class="num">${r[1]}</td><td class="num ${r[2] > 2 ? 'badv' : ''}">${r[2]}</td><td class="num ${r[3] > 2 ? 'badv' : 'good'}">${r[3].toFixed(2)} с</td><td class="num ${r[4] > 2 ? 'badv' : 'good'}">${r[4].toFixed(2)} с</td><td class="num">${r[1] * CL}</td><td>${r[5]}</td></tr>`).join('');
+  }
+  function stop() { clearInterval(timer); timer = null; $('#pc-play').textContent = '▶ Прокрутить минуту'; }
+  $('#pc-play').onclick = () => {
+    if (timer) { stop(); return; }
+    if (cursor >= T) cursor = 0;
+    $('#pc-play').textContent = '❚❚ Пауза';
+    timer = setInterval(() => { cursor = Math.min(T, cursor + 0.5); draw(); if (cursor >= T) stop(); }, 60);
+  };
+  $('#pc-all').onclick = () => { stop(); cursor = T; draw(); };
+  ['#pc-int', '#pc-cl'].forEach(id => $(id).addEventListener('input', draw));
+  draw();
+})();
+
+/* ---- 2. Handshake ---- */
+(function () {
+  const lines = [
+    ['c2s', 'GET /ws/queue/7/?token=eyJhbGciOi… HTTP/1.1\nHost: localhost:8000\nUpgrade: websocket\nConnection: Upgrade\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\nSec-WebSocket-Version: 13\nOrigin: http://localhost:5173'],
+    ['s2c', 'HTTP/1.1 101 Switching Protocols\nUpgrade: websocket\nConnection: Upgrade\nSec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo='],
+    ['s2c', 'кадр: FIN=1 opcode=1 (текст)\n{"type": "queue.position", "position": 3, "eta": "2026-12-01T11:11:00+05:00"}'],
+    ['c2s', 'кадр: opcode=9 (ping)        ← браузер или прокси проверяет, жив ли канал\nкадр: opcode=10 (pong)       → сервер отвечает автоматически'],
+    ['s2c', 'кадр: FIN=1 opcode=1 (текст)\n{"type": "queue.position", "position": 2, "eta": "2026-12-01T10:46:00+05:00"}'],
+    ['c2s', 'кадр: opcode=8 (close) code=1001 «going away»   ← пациент закрыл вкладку'],
+  ];
+  const notes = [
+    'Обычный HTTP GET, но с просьбой сменить протокол. Токен — в query string, потому что браузерный WebSocket не умеет ставить заголовок Authorization. <code>Origin</code> проверит <code>AllowedHostsOriginValidator</code>.',
+    'Сервер согласен: <b>101</b> вместо 200. <code>Sec-WebSocket-Accept</code> = base64(SHA-1(ключ + магическая строка)) — посчитай сам в теории. HTTP на этом соединении закончился.',
+    'Сразу после <code>accept()</code> consumer присылает текущее состояние. Кадр — 2 байта заголовка плюс JSON. Никаких cookie, заголовков и повторной проверки токена на каждое сообщение.',
+    'Соединение может молчать минутами. Ping/pong показывает, что оно живо, иначе прокси закроет его по таймауту. Daphne отвечает на ping сам.',
+    'Врач закончил приём → сервер <b>сам</b> присылает новый кадр. Клиент ничего не спрашивал. Это и есть главное отличие от HTTP.',
+    'Закрытие с кодом. Сервер вызовет у consumer\'а <code>disconnect(1001)</code>, и тот выйдет из группы. Если сеть просто оборвалась, браузер покажет код 1006.',
+  ];
+  Lab.stepper('#viz-hs', notes.map((note, i) => ({
+    note,
+    render(stage) {
+      stage.innerHTML = '<div class="hs">' + lines.map((l, j) =>
+        `<div class="hs-line ${l[0]} ${j === i ? 'on' : j > i ? 'dim' : ''}"><div class="hs-dir">${l[0] === 'c2s' ? 'клиент → сервер' : 'сервер → клиент'}</div>${Lab.esc(l[1])}</div>`).join('') + '</div>';
+    },
+  })), { title: 'Жизнь одного WebSocket-соединения', sub: 'Синяя полоса — от клиента, зелёная — от сервера.', interval: 2200 });
+})();
+
+/* ---- 3. Channel layer ---- */
+(function () {
+  const B = (id, x, y, w, h, t, sub) => ({ id, x, y, w, h, t, sub });
+  const boxes = [
+    B('pa', 10, 20, 120, 44, 'Пациент А', 'вкладка'), B('pb', 10, 80, 120, 44, 'Пациент Б', 'вкладка'), B('pc', 10, 140, 120, 44, 'Пациент В', 'вкладка'),
+    B('doc', 10, 230, 120, 44, 'Врач', 'кнопка «Закончил»'),
+    B('ca', 250, 20, 150, 44, 'consumer А', 'specific.a1!x7'), B('cb', 250, 80, 150, 44, 'consumer Б', 'specific.a1!k2'), B('cc', 250, 140, 150, 44, 'consumer В', 'specific.b4!m9'),
+    B('view', 250, 230, 150, 44, 'DRF view', 'POST /finish'),
+    B('redis', 460, 60, 160, 100, 'Redis', 'группа queue_7'),
+    B('db', 460, 230, 160, 44, 'PostgreSQL', 'COMMIT'),
+  ];
+  const L = (a, b, lbl) => ({ a, b, lbl });
+  const steps = [
+    { on: ['pa', 'pb', 'pc', 'ca', 'cb', 'cc'], lines: [L('pa', 'ca'), L('pb', 'cb'), L('pc', 'cc')], group: [], note: 'Три пациента открыли экран очереди. Каждое подключение обслуживает свой consumer со своим <code>channel_name</code>. Consumer\'ы могут жить в разных процессах daphne.' },
+    { on: ['ca', 'cb', 'cc', 'redis'], lines: [L('ca', 'redis'), L('cb', 'redis'), L('cc', 'redis')], group: ['a1!x7', 'a1!k2', 'b4!m9'], note: 'В <code>connect</code> каждый проверил права и сделал <code>group_add("queue_7", self.channel_name)</code>. В Redis у группы теперь три адреса.' },
+    { on: ['doc', 'view', 'db'], lines: [L('doc', 'view'), L('view', 'db')], group: ['a1!x7', 'a1!k2', 'b4!m9'], note: 'Врач нажал «Закончил приём». View вызывает <code>finish_appointment</code>: статус <i>completed</i>, <code>finished_at</code>, закрытие направления — всё в одной транзакции. COMMIT.' },
+    { on: ['view', 'redis'], lines: [L('view', 'redis', 'group_send')], group: ['a1!x7', 'a1!k2', 'b4!m9'], note: 'Колбэк <code>on_commit</code> вызывает <code>broadcast_queue(7)</code>: снимок очереди считается <b>один раз</b>, затем <code>async_to_sync(layer.group_send)("queue_7", {"type": "queue.update", "queue": [...]})</code>.' },
+    { on: ['redis', 'ca', 'cb', 'cc'], lines: [L('redis', 'ca'), L('redis', 'cb'), L('redis', 'cc')], group: ['a1!x7', 'a1!k2', 'b4!m9'], note: 'Redis кладёт копию сообщения в ящик каждого участника группы. Каждый consumer получает событие и вызывает свой метод <code>queue_update(event)</code>.' },
+    { on: ['ca', 'cb', 'cc', 'pa', 'pb', 'pc'], lines: [L('ca', 'pa', '1-й, 10:46'), L('cb', 'pb', '2-й, 11:11'), L('cc', 'pc', '3-й, 12:00')], group: ['a1!x7', 'a1!k2', 'b4!m9'], note: 'Каждый consumer берёт из снимка <b>только записи своего пациента</b> и отправляет ему кадр. Пациент А не видит позицию Б. От нажатия кнопки до экрана — десятки миллисекунд.' },
+    { on: ['pc', 'cc', 'redis'], lines: [L('pc', 'cc', 'close 1001'), L('cc', 'redis', 'group_discard')], group: ['a1!x7', 'a1!k2'], note: 'Пациент В закрыл вкладку. <code>disconnect</code> → <code>group_discard</code>. Следующее событие получат только А и Б. Если В вернётся, при <code>connect</code> он сразу получит снимок.' },
+  ];
+  const byId = Object.fromEntries(boxes.map(b => [b.id, b]));
+  const cx = b => [b.x + b.w / 2, b.y + b.h / 2];
+  Lab.stepper('#viz-layer', steps.map(st => ({
+    note: st.note,
+    render(stage) {
+      let s = '<svg viewBox="0 0 630 290" width="100%" style="max-width:680px" role="img" aria-label="Схема channel layer">';
+      st.lines.forEach(l => {
+        const [x1, y1] = cx(byId[l.a]), [x2, y2] = cx(byId[l.b]);
+        s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--accent)" stroke-width="3" marker-end="url(#arr)"/>`;
+        if (l.lbl) s += `<text x="${(x1 + x2) / 2}" y="${(y1 + y2) / 2 - 6}" font-size="11" text-anchor="middle" fill="var(--accent)" font-family="var(--mono)" font-weight="600">${l.lbl}</text>`;
+      });
+      s += '<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/></marker></defs>';
+      boxes.forEach(b => {
+        const on = st.on.includes(b.id);
+        s += `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="8" fill="${on ? 'var(--accent-soft)' : 'var(--surface)'}" stroke="${on ? 'var(--accent)' : 'var(--border)'}" stroke-width="2"/>`;
+        s += `<text x="${b.x + b.w / 2}" y="${b.y + 18}" font-size="12.5" text-anchor="middle" fill="var(--text)" font-weight="600">${b.t}</text>`;
+        s += `<text x="${b.x + b.w / 2}" y="${b.y + 34}" font-size="10.5" text-anchor="middle" fill="var(--muted)" font-family="var(--mono)">${b.sub}</text>`;
+      });
+      st.group.forEach((g, i) => { s += `<text x="540" y="${118 + i * 13}" font-size="10.5" text-anchor="middle" fill="var(--text)" font-family="var(--mono)">${g}</text>`; });
+      return stage.innerHTML = s + '</svg>';
+    },
+  })), { title: 'group_send("queue_7", ...) по шагам', sub: 'Синим подсвечено то, что работает на этом шаге.', interval: 2200 });
+})();
+
+/* ---- 4. Живая очередь ---- */
+(function () {
+  const $ = Lab.$;
+  const names = ['Ахметова А.', 'Борисов Е.', 'Габдуллин Р.', 'Ден С.', 'Ержанова М.', 'Жумабеков Т.', 'Ким О.'];
+  let now, pts, hist, logs, timer;
+  const hm = m => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(Math.floor(m) % 60).padStart(2, '0')}`;
+  function reset() {
+    now = 10 * 60 + 5;
+    hist = [22, 18, 25, 20, 24, 19, 27];
+    pts = names.map((n, i) => ({ id: i + 1, name: n, planned: 10 * 60 + i * 20, status: 'booked', started: null }));
+    pts[0].status = 'in_progress'; pts[0].started = 10 * 60 + 2;
+    logs = ['10:05 3 пациента подключились, consumer\'ы в группе queue_7'];
+    $('#lq-me').innerHTML = pts.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+    $('#lq-me').value = '3';
+  }
+  const N = () => +$('#lq-n').value;
+  const avg = () => { const l = hist.slice(-N()); return l.reduce((a, b) => a + b, 0) / l.length; };
+  function forecast() {
+    const a = avg();
+    const cur = pts.find(p => p.status === 'in_progress');
+    let free = cur ? Math.max(now, cur.started + a) : now;
+    const out = {}; let pos = 1;
+    pts.filter(p => p.status === 'booked').forEach(p => {
+      const st = Math.max(free, p.planned);
+      out[p.id] = { pos: pos++, eta: st };
+      free = st + a;
+    });
+    return out;
+  }
+  function broadcast(what) {
+    const f = forecast();
+    logs.push(`${hm(now)} ${what} → on_commit → group_send("queue_7", {"type": "queue.update", ${Object.keys(f).length} записей})`);
+  }
+  function draw() {
+    const f = forecast();
+    $('#lq-n-v').textContent = N();
+    const sp = +$('#lq-sp').value;
+    $('#lq-sp-v').textContent = sp ? sp + ' мин в секунду' : 'пауза';
+    $('#lq-clock').textContent = hm(now);
+    $('#lq-avg').textContent = avg().toFixed(1) + ' мин';
+    $('#lq-hist').textContent = `(последние ${N()}: ${hist.slice(-N()).join(', ')})`;
+    const me = +$('#lq-me').value;
+    const st = { booked: ['', 'записан'], in_progress: ['on', 'на приёме'], completed: ['ok', 'принят'], no_show: ['bad', 'не пришёл'] };
+    $('#lq-table').innerHTML = '<tr><th>Поз.</th><th>Пациент</th><th>По записи</th><th>Статус</th><th>Прогноз</th></tr>' +
+      pts.map(p => {
+        const fc = f[p.id];
+        const cls = [p.status === 'in_progress' ? 'cur' : '', p.status === 'completed' || p.status === 'no_show' ? 'done' : '', p.id === me ? 'me' : ''].join(' ');
+        const late = fc && fc.eta - p.planned >= 1 ? ` <span class="small" style="color:var(--bad)">+${Math.round(fc.eta - p.planned)}</span>` : '';
+        return `<tr class="${cls}"><td>${fc ? fc.pos : '—'}</td><td>${p.name}</td><td>${hm(p.planned)}</td><td><span class="tag ${st[p.status][0]}">${st[p.status][1]}</span></td><td>${fc ? hm(fc.eta) + late : p.status === 'in_progress' ? 'с ' + hm(p.started) : '—'}</td></tr>`;
+      }).join('');
+    const mp = pts.find(p => p.id === me), mf = f[me];
+    let ph;
+    if (mp.status === 'in_progress') ph = '<small>кабинет 214</small><div class="big">Заходите</div><small>врач ждёт вас</small>';
+    else if (mp.status === 'completed') ph = '<small>приём завершён</small><div class="big">Готово</div><small>направления — в личном кабинете</small>';
+    else if (mp.status === 'no_show') ph = '<small>запись</small><div class="big">Неявка</div><small>запишитесь на другое время</small>';
+    else ph = `<small>${mp.name}, ваша позиция</small><div class="big">${mf.pos}</div><small>ожидаемое время приёма</small><div class="eta">≈ ${hm(mf.eta)}</div><small>по записи ${hm(mp.planned)}</small>`;
+    $('#lq-phone').innerHTML = ph;
+    const cur = pts.find(p => p.status === 'in_progress');
+    $('#lq-start').disabled = !!cur || !pts.some(p => p.status === 'booked');
+    $('#lq-finish').disabled = !cur;
+    $('#lq-noshow').disabled = !!cur || !pts.some(p => p.status === 'booked');
+    const lg = $('#lq-log');
+    lg.innerHTML = logs.slice(-30).map(l => `<div>${Lab.esc(l)}</div>`).join('');
+    lg.scrollTop = lg.scrollHeight;
+  }
+  $('#lq-start').onclick = () => { const p = pts.find(q => q.status === 'booked'); p.status = 'in_progress'; p.started = now; broadcast(`POST /appointments/${p.id}/start`); draw(); };
+  $('#lq-finish').onclick = () => {
+    const p = pts.find(q => q.status === 'in_progress');
+    p.status = 'completed';
+    hist.push(Math.max(1, Math.round(now - p.started)));
+    broadcast(`POST /appointments/${p.id}/finish (длилось ${Math.round(now - p.started)} мин)`);
+    draw();
+  };
+  $('#lq-noshow').onclick = () => { const p = pts.find(q => q.status === 'booked'); p.status = 'no_show'; broadcast(`PATCH /appointments/${p.id} status=no_show`); draw(); };
+  ['#lq-n', '#lq-me', '#lq-sp'].forEach(id => $(id).addEventListener('input', draw));
+  reset();
+  draw();
+  timer = setInterval(() => { const sp = +$('#lq-sp').value; if (!sp) return; now += sp / 4; draw(); }, 250);
+})();
+</script>
+</body>
+</html>

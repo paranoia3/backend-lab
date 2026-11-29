@@ -1,0 +1,1628 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Динамическое программирование</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  .ctrl-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  .ctrl-row label { color: var(--muted); font-size: .9rem; display: inline-flex; gap: 6px; align-items: center; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; background: var(--surface); color: var(--muted); padding: 6px 14px; font: inherit; font-weight: 600; cursor: pointer; }
+  .seg button.on { background: var(--text); color: var(--bg); }
+  .stat { display: flex; gap: 18px; flex-wrap: wrap; font: 600 14px var(--mono); margin: 6px 0; }
+  .stat span b { color: var(--accent); }
+
+  /* дерево вызовов */
+  .tree { width: 100%; height: auto; display: block; }
+  .tree line { stroke: var(--border); stroke-width: 1.5; }
+  .tree circle { fill: var(--surface); stroke: var(--faint); stroke-width: 2; }
+  .tree text { fill: var(--text); font: 600 11px var(--mono); text-anchor: middle; dominant-baseline: central; }
+  .tree .dup circle { fill: var(--bad-soft); stroke: var(--bad); }
+  .tree .hit circle { fill: var(--ok-soft); stroke: var(--ok); }
+  .tree .base circle { fill: var(--surface-2); }
+  .tree .cur circle { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 3; }
+  .tree .later { opacity: .18; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: .85rem; color: var(--muted); margin-top: 6px; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid; vertical-align: -2px; margin-right: 4px; }
+
+  /* монеты */
+  .coin-dp { display: grid; gap: 4px; margin: 10px 0 4px; }
+  .coin-dp .row { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+  .coin-dp .rl { width: 92px; font: 600 12px var(--mono); color: var(--muted); }
+  .coin-dp .c { width: 38px; height: 38px; border-radius: 7px; border: 2px solid var(--border); background: var(--surface); display: grid; place-items: center; font: 600 13px var(--mono); position: relative; cursor: pointer; }
+  .coin-dp .c small { position: absolute; top: -15px; font: 10px var(--mono); color: var(--faint); }
+  .coin-dp .c.sel { border-color: var(--warn); background: var(--warn-soft); }
+  .coin-dp .c.src { border-color: var(--accent); background: var(--accent-soft); }
+  .coin-dp .c.best { border-color: var(--ok); background: var(--ok-soft); }
+  .coin-dp .c.inf { color: var(--faint); }
+  .coin-out { font-size: .95rem; margin-top: 8px; }
+  .coin-out .pill { margin: 2px; }
+
+  /* таблица ДП */
+  .dpt { border-collapse: separate; border-spacing: 3px; width: auto; margin: 0 auto; }
+  .dpt td, .dpt th { width: 34px; height: 34px; padding: 0; text-align: center; font: 600 13px var(--mono); border-radius: 6px; border: 0; text-transform: none; letter-spacing: 0; }
+  .dpt th { color: var(--muted); background: transparent; }
+  .dpt td { background: var(--surface-2); color: var(--faint); border: 2px solid transparent; }
+  .dpt td.done { color: var(--text); background: var(--surface); border-color: var(--border); }
+  .dpt td.cur { background: var(--warn-soft); border-color: var(--warn); color: var(--text); }
+  .dpt td.dep { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
+  .dpt td.win { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+  .dpt td.path { background: var(--ok-soft); border-color: var(--ok); color: var(--text); }
+  .dpt th.hl { color: var(--warn); }
+  .dpt td.inp { background: transparent; border-color: transparent; color: var(--muted); }
+  .dpt td.wall { background: var(--bad-soft); border-color: var(--bad); color: var(--bad); }
+  .dpt th.rh { width: auto; text-align: right; padding-right: 6px; white-space: nowrap; font-size: 11px; }
+  /* таблица «Перед задачами» */
+  .prep td:first-child { white-space: nowrap; }
+  .ops { font: 13px/1.8 var(--mono); margin-top: 10px; }
+  .ops span { display: inline-block; padding: 1px 7px; border-radius: 5px; margin: 2px; border: 1px solid var(--border); }
+  .ops .keep { color: var(--muted); }
+  .ops .sub { border-color: var(--warn); background: var(--warn-soft); }
+  .ops .ins { border-color: var(--ok); background: var(--ok-soft); }
+  .ops .del { border-color: var(--bad); background: var(--bad-soft); }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ============================ ЗАЧЕМ ============================ -->
+<section data-tab="why" data-title="Зачем">
+  <h2>Что ты получишь после этого урока</h2>
+  <p>Динамическое программирование (ДП) — это рекурсия, которая <b>не считает одно и то же дважды</b>. Многие задачи, где перебор даёт 2ⁿ вариантов, решаются за n² или n·m, если заметить, что подзадачи повторяются, и записывать их ответы. Самая полезная для диплома — <b>редакционное расстояние</b>: сколько правок нужно, чтобы из «Ахметова» получить «Ахмедова». На нём строится поиск врача с опечаткой.</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="mt0">Сможешь</h3>
+      <ul>
+        <li>превращать рекурсию в мемоизацию (<code>@cache</code>), а её — в таблицу и в O(1) памяти;</li>
+        <li>для любой ДП-задачи явно назвать состояние, переход, базу и порядок вычисления;</li>
+        <li>решать 1D (лестница, грабитель, монеты), 2D на сетке, LIS, рюкзак 0/1, LCS и Левенштейна;</li>
+        <li>восстанавливать не только число, но и сам ответ (какие монеты, какие правки).</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="mt0">Сдашь</h3>
+      <ul>
+        <li>11 задач LeetCode и 2 задачи ACMP (минимум 10 из 13);</li>
+        <li>проект <code>fuzzy_doctor_search(query, names, max_dist)</code>: поиск врача по фамилии с опечаткой на Левенштейне.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout diploma">
+    <span class="ct">Где это в дипломе</span>
+    <p><b>F3, каталог врачей с фильтрами</b> (<code>GET /api/v1/doctors</code>). Пациент вводит «Ахметова», а в базе врач «Ахмедова Айгуль Сериковна»: казахские фамилии часто записывают по-разному (т/д, е/э, ё/е, с/ц). Обычный <code>icontains</code> ничего не найдёт. Расстояние Левенштейна ≤ 1–2 находит такие варианты. В продакшене это делает PostgreSQL (расширения <code>pg_trgm</code> или <code>fuzzystrmatch</code> с функцией <code>levenshtein</code>), но объяснять на защите, как это работает, придётся тебе — и твоя функция станет эталоном для тестов.</p>
+    <p><b>Распределение пациентов по слотам</b> (лист ожидания F7, перенос записей F18) — в общем виде это задача о назначениях. В разделе 11 разберём её частный случай, который решается ДП, как пример постановки для пояснительной записки.</p>
+  </div>
+
+  <h3>Как проходить урок</h3>
+  <ol>
+    <li><b>Визуально</b>: сравни дерево вызовов с мемоизацией и без. Подвигай сумму в размене монет. Прогони таблицу Левенштейна на своих словах.</li>
+    <li><b>Теория</b>: рецепт «пять вопросов» (раздел 2) и семь разборов на других данных (разделы 3–9) пройди с бумагой: сначала сам заполни таблицу, потом жми «Вперёд» в пошаговой таблице и сверяй. Затем две строки, отрезки и техника (10–16).</li>
+    <li><b>Практика</b>: строго по порядку, задачи построены лестницей.</li>
+    <li><b>Проект</b>: Левенштейн + поиск, тесты даны.</li>
+  </ol>
+</section>
+
+<!-- ============================ ВИЗУАЛЬНО ============================ -->
+<section data-tab="viz" data-title="Визуально">
+  <h2>Дерево вызовов: без мемоизации и с ней</h2>
+  <div class="viz">
+    <div class="viz-title">fib(n) = fib(n − 1) + fib(n − 2)</div>
+    <div class="viz-sub">Красные вершины — вызовы, которые уже где-то считались. Без мемоизации их большинство, и число вызовов растёт как 1,6ⁿ. С мемоизацией повторный вызов сразу берёт ответ из словаря (зелёный лист), и дерево вырождается почти в цепочку из 2n − 1 вызовов.</div>
+    <div class="ctrl-row">
+      <label>n = <b id="fib-n-v"></b> <input type="range" id="fib-n" min="2" max="8" value="6"></label>
+      <div class="seg" id="fib-mode"><button data-m="0" class="on">без мемоизации</button><button data-m="1">с @cache</button></div>
+      <button class="btn" id="fib-play">▶ Порядок вызовов</button>
+    </div>
+    <div class="stat" id="fib-stat"></div>
+    <svg class="tree" id="fib-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div class="legend">
+      <span><i style="border-color:var(--faint);background:var(--surface)"></i>первый вызов</span>
+      <span><i style="border-color:var(--bad);background:var(--bad-soft)"></i>повторный расчёт</span>
+      <span><i style="border-color:var(--ok);background:var(--ok-soft)"></i>ответ из кэша</span>
+      <span><i style="border-color:var(--faint);background:var(--surface-2)"></i>база fib(0), fib(1)</span>
+    </div>
+  </div>
+
+  <h2>Размен монет: таблица dp по сумме</h2>
+  <div class="viz">
+    <div class="viz-title">dp[s] = 1 + min(dp[s − c] по всем монетам c)</div>
+    <div class="viz-sub">Верхняя строка — минимальное число монет для суммы s, нижняя — сколько способов набрать s (порядок монет не важен). Двигай ползунок или кликай по клетке: синие — клетки, из которых считается выбранная, зелёная — лучшая из них. Ниже — восстановленный набор монет и что дал бы жадный алгоритм.</div>
+    <div class="ctrl-row">
+      <label>монеты <input type="text" id="coin-c" value="1 3 4" style="width:110px"></label>
+      <label>сумма = <b id="coin-s-v"></b> <input type="range" id="coin-s" min="0" max="24" value="6"></label>
+    </div>
+    <div class="coin-dp" id="coin-dp"></div>
+    <div class="coin-out" id="coin-out"></div>
+  </div>
+
+  <h2>Таблица ДП для двух строк</h2>
+  <p>Введи два слова. Каждая клетка <code>dp[i][j]</code> — ответ для первых i букв первого слова и первых j букв второго. Жёлтая — считаем сейчас, синие — клетки, от которых она зависит (слева, сверху, по диагонали), насыщенно-синяя — та, что дала ответ. В конце зелёным показан путь восстановления.</p>
+  <div class="ctrl-row">
+    <label>слово A <input type="text" id="dp-a" value="Ахметова" maxlength="12" style="width:130px"></label>
+    <label>слово B <input type="text" id="dp-b" value="Ахмедова" maxlength="12" style="width:130px"></label>
+    <div class="seg" id="dp-mode"><button data-m="lev" class="on">Левенштейн</button><button data-m="lcs">LCS</button></div>
+    <button class="btn" id="dp-go">Построить</button>
+  </div>
+  <div id="viz-dp"></div>
+</section>
+
+<!-- ============================ ТЕОРИЯ ============================ -->
+<section data-tab="theory" data-title="Теория">
+  <div class="callout tip"><span class="ct">Как читать эту теорию</span>
+    <p>ДП — самая трудная тема трека, поэтому здесь много маленьких разборов. Каждый разбор идёт по одной схеме: условие → ответы на пять вопросов → таблица по шагам → код. <b>Все примеры — не из практики</b>: приём тот же, данные и правила другие. Перенести приём на задачу — твоя часть работы.</p>
+    <p>Карта: разделы 1–2 — основа; 3–9 — семь разборов (лестница, монеты, «брать или пропустить», сетка, «тянуть или толкать», подпоследовательности, рюкзак); 10–12 — две строки и отрезки; 13–16 — техника: сверху вниз или снизу вверх, восстановление ответа, сжатие памяти, типичные ошибки; 17 — диплом.</p>
+  </div>
+
+  <h2 id="t1">1. От рекурсии к таблице</h2>
+  <p>ДП работает, когда у задачи два свойства (DAA 8, Dynamic Programming Review): <b>оптимальная подструктура</b> — ответ собирается из ответов на меньшие подзадачи, и <b>перекрывающиеся подзадачи</b> — одни и те же подзадачи встречаются много раз. Посмотри на четыре версии одних чисел Фибоначчи:</p>
+<pre data-run>
+from functools import cache
+
+calls = 0
+def fib_naive(n):                  # 1) рекурсия: O(1.6^n)
+    global calls
+    calls += 1
+    return n if n &lt; 2 else fib_naive(n - 1) + fib_naive(n - 2)
+
+@cache                             # 2) мемоизация «сверху вниз»: O(n)
+def fib_memo(n):
+    return n if n &lt; 2 else fib_memo(n - 1) + fib_memo(n - 2)
+
+def fib_table(n):                  # 3) таблица «снизу вверх»: O(n) времени и памяти
+    dp = [0, 1] + [0] * (n - 1)
+    for i in range(2, n + 1):
+        dp[i] = dp[i - 1] + dp[i - 2]
+    return dp[n]
+
+def fib_two(n):                    # 4) нужны только два последних: O(1) памяти
+    a, b = 0, 1
+    for _ in range(n):
+        a, b = b, a + b
+    return a
+
+print(fib_naive(25), "вызовов:", calls)
+print(fib_memo(25), fib_table(25), fib_two(25))
+print(fib_two(200))                # int не переполняется
+</pre>
+  <p>Строка <code>a, b = b, a + b</code> — множественное присваивание (PY 1): правая часть считается целиком <b>до</b> присваивания, поэтому временная переменная не нужна. Если хранить нужно три последних значения, сдвиг пишется так же: <code>a, b, c = b, c, новое</code>.</p>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p>На Java мемоизацию писали руками: <code>HashMap&lt;Integer, Long&gt; memo</code> или массив <code>long[] memo</code> с проверкой <code>if (memo[n] != 0)</code>. В Python то же делает декоратор <code>@functools.cache</code> (или <code>@lru_cache(maxsize=None)</code>, подробно — <a href="05-rekursiya-binpoisk.html#theory">ALG 5, раздел 5</a>) — он хранит словарь «аргументы → результат». Аргументы должны быть хешируемыми: список передать нельзя, кортеж можно. И <code>long</code> на <code>fib(93)</code> переполнялся, а <code>int</code> в Python — нет.</p>
+  </div>
+  <div class="callout warn"><span class="ct">Мемоизация и глубина рекурсии</span>
+    <p><code>fib_memo(5000)</code> упадёт с <code>RecursionError</code>: цепочка вызовов 5000 &gt; 1000. Таблица «снизу вверх» таких проблем не имеет. Правило: мемоизацией удобно <b>придумывать</b> решение, а сдавать на большие n лучше таблицей. Подробнее — раздел 13.</p>
+  </div>
+
+  <h2 id="t2">2. Рецепт «пять вопросов»</h2>
+  <p>ДП-задачу решают не озарением, а ответами на пять вопросов (лекция DAA 8 «DP Design Process»). Пока не ответил на все пять словами, код писать рано. Пример ответов — для лестницы «шаги по 1 или 2 ступеньки, сколько способов подняться на n».</p>
+  <table>
+    <tr><th>Вопрос</th><th>Что это значит</th><th>Лестница</th><th>Частая ошибка</th></tr>
+    <tr><td><b>1. Состояние</b></td><td>что лежит в <code>dp[i]</code> — одной фразой на русском</td><td>«<code>dp[i]</code> — число способов встать на ступеньку i»</td><td>«dp[i] — ответ для i»: слишком размыто, потом непонятно, что складывать</td></tr>
+    <tr><td><b>2. Переход</b></td><td>какое <b>последнее действие</b> привело в это состояние; dp[i] через меньшие</td><td>последний шаг был 1 или 2: <code>dp[i] = dp[i-1] + dp[i-2]</code></td><td>забыть один из вариантов последнего действия</td></tr>
+    <tr><td><b>3. База</b></td><td>состояния, у которых нет «откуда»; их ответ известен сразу</td><td><code>dp[0] = 1</code>: стоять на полу — один способ</td><td><code>dp[0] = 0</code> в задаче на количество — тогда всё будет нулём</td></tr>
+    <tr><td><b>4. Порядок</b></td><td>в каком порядке считать, чтобы всё нужное было готово</td><td>i по возрастанию</td><td>читать клетку, которая ещё не посчитана</td></tr>
+    <tr><td><b>5. Ответ</b></td><td>какая клетка (или максимум каких) отвечает на вопрос задачи</td><td><code>dp[n]</code></td><td>вернуть <code>dp[n-1]</code> или <code>dp[-1]</code>, когда нужен <code>max(dp)</code></td></tr>
+  </table>
+  <h3>Как найти состояние, если не видно</h3>
+  <ol>
+    <li>Напиши <b>перебор рекурсией</b>, даже медленный: «чтобы узнать ответ для i, мне нужен ответ для …».</li>
+    <li><b>Аргументы функции</b> — это и есть состояние. Один аргумент — таблица 1D, два — 2D.</li>
+    <li>Рекурсивные вызовы внутри — это переход. Условия, где рекурсия сразу возвращает ответ, — база.</li>
+    <li>Если аргументы повторяются (дерево вызовов из вкладки «Визуально»), добавь <code>@cache</code> — это уже ДП. Потом переверни в таблицу (раздел 13).</li>
+  </ol>
+  <p>Шаблон, который пишется комментарием над каждым решением (в практике он обязателен):</p>
+<pre>
+# Состояние: dp[i] — ... (словами, с единицами: «способов», «минут», «монет»)
+# Переход:   dp[i] = ... (какое последнее действие)
+# База:      dp[0] = ...
+# Порядок:   i от 1 до n
+# Ответ:     dp[n]
+</pre>
+  <p>В разборах ниже таблица заполняется по шагам. Цвета везде одни: <b>жёлтая</b> клетка — считаем сейчас, <b>синие</b> — клетки, от которых она зависит, <b>насыщенно-синяя</b> — та, что дала ответ, <b>зелёные</b> — путь восстановления ответа.</p>
+
+  <h2 id="t3">3. Разбор 1: лестница с шагами 1, 2, 3 и сломанными ступеньками</h2>
+  <p><b>Условие.</b> Лестница из 7 ступенек. За один шаг можно подняться на 1, 2 или 3 ступеньки. Ступеньки 3 и 5 сломаны — на них вставать нельзя. Сколькими способами можно дойти до ступеньки 7?</p>
+  <ol>
+    <li><b>Состояние:</b> <code>dp[i]</code> — число способов встать на ступеньку i, ни разу не наступив на сломанную.</li>
+    <li><b>Переход:</b> последний шаг был длины 1, 2 или 3, значит пришли с i−1, i−2 или i−3: <code>dp[i] = dp[i-1] + dp[i-2] + dp[i-3]</code> (только существующие индексы). Сломанная: <code>dp[i] = 0</code>.</li>
+    <li><b>База:</b> <code>dp[0] = 1</code> — пол, одна «пустая» последовательность шагов.</li>
+    <li><b>Порядок:</b> i от 1 до 7: все источники меньше i.</li>
+    <li><b>Ответ:</b> <code>dp[7]</code>.</li>
+  </ol>
+  <div id="st-stairs"></div>
+<pre data-run>
+def ways(n, steps, broken):
+    dp = [0] * (n + 1)              # n + 1 клеток: ступеньки 0..n, 0 — пол
+    dp[0] = 1                       # база
+    for i in range(1, n + 1):       # порядок: снизу вверх
+        if i in broken:
+            continue                # dp[i] остаётся 0: сюда не встать
+        dp[i] = sum(dp[i - s] for s in steps if i - s &gt;= 0)   # переход
+    return dp[n], dp
+
+print(ways(7, (1, 2, 3), {3, 5}))
+print(ways(7, (1, 2, 3), set()))    # без сломанных
+</pre>
+  <div class="callout bug"><span class="ct">Размер n + 1</span>
+    <p>Ступеньки 0..n — это n + 1 клетка. <code>[0] * n</code> и обращение к <code>dp[n]</code> дадут <code>IndexError</code>. Если «вершина» лежит <b>за</b> последним элементом входного массива (массив цен длины n, а встать надо на позицию n), таблица тоже длины n + 1.</p>
+  </div>
+  <div class="callout tip"><span class="ct">Где ещё</span>
+    <p>Любая задача «сколькими способами дойти до i маленькими шагами»: Climbing Stairs (ALG 5), трибоначчи, разбиение суммы на слагаемые с учётом порядка. Меняется только список шагов и то, какие позиции запрещены.</p>
+  </div>
+
+  <h2 id="t4">4. Разбор 2: минимум монет (номиналы 1, 4, 6)</h2>
+  <p><b>Условие.</b> Монеты номиналов 1, 4 и 6, каждой сколько угодно. Каким минимальным числом монет набрать 8? Жадный «бери самую крупную» даст 6 + 1 + 1 = 3 монеты, а оптимум 4 + 4 = 2. Жадность здесь ошибается — нужен перебор, и ДП делает его быстро.</p>
+  <ol>
+    <li><b>Состояние:</b> <code>dp[s]</code> — минимальное число монет, которыми можно набрать ровно s. Если набрать нельзя — ∞ (<code>float("inf")</code>).</li>
+    <li><b>Переход:</b> последней положили какую-то монету c ≤ s: <code>dp[s] = 1 + min(dp[s - c] по всем c)</code>.</li>
+    <li><b>База:</b> <code>dp[0] = 0</code> — ноль набирается без монет. Остальные начинаем с ∞.</li>
+    <li><b>Порядок:</b> s по возрастанию.</li>
+    <li><b>Ответ:</b> <code>dp[S]</code>; если там ∞ — набрать нельзя (по условию обычно печатают -1).</li>
+  </ol>
+  <div id="st-coins"></div>
+<pre data-run>
+def min_coins(coins, amount):
+    INF = float("inf")
+    dp = [0] + [INF] * amount            # dp[0] = 0, остальные «пока нельзя»
+    last = [0] * (amount + 1)            # какую монету положили последней
+    for s in range(1, amount + 1):
+        for c in coins:
+            if c &lt;= s and dp[s - c] + 1 &lt; dp[s]:
+                dp[s], last[s] = dp[s - c] + 1, c
+    if dp[amount] == INF:
+        return None, []                  # ∞ наружу не отдаём
+    used, s = [], amount
+    while s:                             # восстановление: идём назад по last
+        used.append(last[s])
+        s -= last[s]
+    return dp[amount], used
+
+print(min_coins([1, 4, 6], 8))
+print(min_coins([4, 6], 9))              # нечётное из чётных монет не собрать
+print(min_coins([1, 4, 6], 0))
+</pre>
+  <div class="callout bug"><span class="ct">∞ в ответе</span>
+    <p><code>1 + float("inf")</code> — снова ∞, поэтому переход работает без проверок. Но печатать ∞ нельзя: в конце явно сравни <code>dp[S] == INF</code> и выведи то, что просит условие. И не начинай <code>dp</code> нулями: тогда <code>min</code> всегда вернёт 0.</p>
+  </div>
+  <h3>Число способов: важен порядок циклов</h3>
+  <p>Если спрашивают не минимум, а <b>сколько способов</b> набрать сумму, <code>min</code> заменяется на сумму, а база — <code>dp[0] = 1</code>. Но появляется тонкость: считать ли 1 + 4 и 4 + 1 одним способом? Внешний цикл по монетам даёт сочетания (порядок не важен), внешний по сумме — размещения (важен).</p>
+<pre data-run>
+def ways_combinations(coins, amount):
+    dp = [1] + [0] * amount
+    for c in coins:                       # снаружи монеты: 1+4 и 4+1 — один способ
+        for s in range(c, amount + 1):
+            dp[s] += dp[s - c]
+    return dp[amount]
+
+def ways_permutations(coins, amount):
+    dp = [1] + [0] * amount
+    for s in range(1, amount + 1):        # снаружи сумма: 1+4 и 4+1 — разные
+        for c in coins:
+            if c &lt;= s:
+                dp[s] += dp[s - c]
+    return dp[amount]
+
+print(ways_combinations([1, 4, 6], 8), ways_permutations([1, 4, 6], 8))
+</pre>
+
+  <h2 id="t5">5. Разбор 3: «брать или пропустить» — смены с отдыхом</h2>
+  <p><b>Условие.</b> Врачу предлагают дежурства на 7 дней подряд, за день i платят <code>pay[i]</code>: 5, 6, 2, 8, 4, 3, 7. После дежурства нужно <b>два</b> дня отдыха, то есть между двумя выбранными днями минимум два свободных. Какой максимальный заработок?</p>
+  <ol>
+    <li><b>Состояние:</b> <code>dp[i]</code> — максимальный заработок за <b>первые i дней</b> (дни 1..i).</li>
+    <li><b>Переход:</b> про последний день i два варианта. Не дежурим — <code>dp[i-1]</code>. Дежурим — получаем <code>pay[i]</code>, а дни i−1 и i−2 обязаны быть отдыхом, значит до них — лучшее за первые i−3 дня: <code>pay[i] + dp[i-3]</code>. Берём максимум.</li>
+    <li><b>База:</b> <code>dp[0] = 0</code> (дней нет — денег нет). Для i &lt; 3 вместо <code>dp[i-3]</code> берём <code>dp[0]</code>.</li>
+    <li><b>Порядок:</b> i по возрастанию.</li>
+    <li><b>Ответ:</b> <code>dp[7]</code>.</li>
+  </ol>
+  <div id="st-shifts"></div>
+<pre data-run>
+def best_shifts(pay, rest=2):
+    n = len(pay)
+    dp = [0] * (n + 1)
+    for i in range(1, n + 1):
+        skip = dp[i - 1]
+        take = pay[i - 1] + dp[max(0, i - 1 - rest)]   # pay[i - 1] — это день i
+        dp[i] = max(skip, take)
+    days, i = [], n                      # восстановление: идём с конца
+    while i &gt; 0:
+        if dp[i] == dp[i - 1]:
+            i -= 1                       # день i не брали
+        else:
+            days.append(i)               # брали день i, прыгаем через отдых
+            i = max(0, i - 1 - rest)
+    return dp[n], days[::-1]
+
+print(best_shifts([5, 6, 2, 8, 4, 3, 7]))
+print(best_shifts([5, 6, 2, 8, 4, 3, 7], rest=0))   # без отдыха — бери всё
+</pre>
+  <p>Индексы: <code>pay</code> нумеруется с нуля, а дни в состоянии — с единицы, поэтому день i — это <code>pay[i - 1]</code>. Так удобно: <code>dp[0]</code> — честная база «ноль дней», и не нужны проверки на отрицательный индекс.</p>
+  <h3>Сжатие до нескольких переменных</h3>
+  <p><code>dp[i]</code> зависит только от <code>dp[i-1]</code> и <code>dp[i-3]</code> — хранить весь массив не нужно, достаточно трёх последних значений (как <code>fib_two</code> в разделе 1). Если ответ нужен без восстановления дней, память O(1):</p>
+<pre data-run>
+def best_shifts_o1(pay):
+    a = b = c = 0                        # dp[i-3], dp[i-2], dp[i-1]
+    for x in pay:
+        a, b, c = b, c, max(c, x + a)    # новое dp[i] = max(dp[i-1], pay + dp[i-3])
+    return c
+
+print(best_shifts_o1([5, 6, 2, 8, 4, 3, 7]))
+</pre>
+  <div class="callout tip"><span class="ct">Где ещё</span>
+    <p>«Брать или пропустить элемент, но с ограничением на соседей» — выбор непересекающихся слотов, заданий, домов, дней. Длина обязательного перерыва меняет только то, на сколько назад смотрит переход. Если элементы по кругу (первый и последний — соседи), задачу сводят к двум запускам на отрезках без одного из концов.</p>
+  </div>
+
+  <h2 id="t6">6. Разбор 4: сетка с препятствиями и ходом по диагонали</h2>
+  <p><b>Условие.</b> Поле 3 × 4, <code>#</code> — стена. Из левого верхнего угла в правый нижний можно ходить вправо (→), вниз (↓) и по диагонали вниз-вправо (↘). Сколько разных путей?</p>
+<pre class="out" data-label="поле">
+. . . #
+. # . .
+. . . .
+</pre>
+  <ol>
+    <li><b>Состояние:</b> <code>dp[i][j]</code> — число путей из (0, 0) в клетку (i, j).</li>
+    <li><b>Переход:</b> в (i, j) последним ходом приходят сверху, слева или по диагонали: <code>dp[i][j] = dp[i-1][j] + dp[i][j-1] + dp[i-1][j-1]</code> (только существующие клетки). Стена: 0.</li>
+    <li><b>База:</b> <code>dp[0][0] = 1</code>.</li>
+    <li><b>Порядок:</b> строки сверху вниз, в строке слева направо: все три источника — выше или левее, они готовы.</li>
+    <li><b>Ответ:</b> <code>dp[2][3]</code>, правый нижний угол.</li>
+  </ol>
+  <div id="st-grid"></div>
+<pre data-run>
+def count_paths(field):
+    R, C = len(field), len(field[0])
+    dp = [[0] * C for _ in range(R)]        # не [[0] * C] * R — см. раздел 16
+    for i in range(R):
+        for j in range(C):
+            if field[i][j] == "#":
+                continue
+            if i == 0 and j == 0:
+                dp[i][j] = 1
+                continue
+            up = dp[i - 1][j] if i &gt; 0 else 0
+            left = dp[i][j - 1] if j &gt; 0 else 0
+            diag = dp[i - 1][j - 1] if i &gt; 0 and j &gt; 0 else 0
+            dp[i][j] = up + left + diag
+    return dp[R - 1][C - 1]
+
+print(count_paths(["...#", ".#..", "...."]))
+print(count_paths(["..", ".."]))          # 3: →↓, ↓→, ↘
+</pre>
+  <div class="callout warn"><span class="ct">Отрицательный индекс не падает</span>
+    <p>В Java <code>dp[-1][j]</code> бросит исключение, а в Python <code>dp[-1]</code> — это <b>последняя</b> строка. Код без проверки <code>i &gt; 0</code> не упадёт, а молча возьмёт мусор из нижней строки. Поэтому либо явные проверки, как выше, либо рамка (ниже).</p>
+  </div>
+  <h3>Сетка с весами: максимум яблок</h3>
+  <p>Другая постановка: в клетках лежат яблоки, ходы только → и ↓, стены (<code>None</code>) проходить нельзя. Сколько яблок можно собрать максимум? Состояние: <code>dp[i][j]</code> — максимум яблок на пути до клетки. Переход: <code>яблоки[i][j] + max(сверху, слева)</code>. Здесь удобна <b>рамка</b>: лишняя строка сверху и столбец слева со значением −∞ («сюда прийти нельзя»), тогда границы не нужно проверять, а стена просто остаётся −∞.</p>
+<pre data-run>
+def max_apples(g):
+    R, C = len(g), len(g[0])
+    NEG = float("-inf")
+    dp = [[NEG] * (C + 1) for _ in range(R + 1)]   # рамка: строка 0 и столбец 0
+    dp[0][1] = 0                                   # «вход» над стартовой клеткой
+    for i in range(1, R + 1):
+        for j in range(1, C + 1):
+            if g[i - 1][j - 1] is None:
+                continue                           # стена остаётся -inf
+            dp[i][j] = g[i - 1][j - 1] + max(dp[i - 1][j], dp[i][j - 1])
+    path, i, j = [], R, C                          # восстановление пути
+    while (i, j) != (1, 1):
+        path.append((i - 1, j - 1))
+        if dp[i - 1][j] &gt;= dp[i][j - 1]:
+            i -= 1
+        else:
+            j -= 1
+    path.append((0, 0))
+    return dp[R][C], path[::-1]
+
+g = [[2, 0,    5, 1],
+     [1, None, 3, 0],
+     [4, 2,    0, 6]]
+print(max_apples(g))
+</pre>
+  <p>Нейтральное значение рамки зависит от задачи: для максимума −∞, для минимума +∞, для числа путей 0. Тот же приём — в LCS и Левенштейне (разделы 10–11): там строка 0 — это «пустой префикс».</p>
+  <h3>Как прочитать таблицу из ввода</h3>
+  <p>В задачах ACMP сначала идут размеры, потом числа таблицы по строкам. Надёжнее всего прочитать <b>весь ввод разом</b> и разрезать на числа: тогда не важно, как числа разбиты по строкам и есть ли лишние пробелы.</p>
+<pre data-run data-stdin="2 3&#10;7 0 2&#10;1 5 4">
+import sys
+
+data = sys.stdin.read().split()          # все числа ввода списком строк
+n, m = int(data[0]), int(data[1])
+nums = list(map(int, data[2:2 + n * m]))
+table = [nums[r * m:(r + 1) * m] for r in range(n)]   # нарезаем по m в строку
+print(n, m)
+print(table)
+print("сумма второй строки:", sum(table[1]))
+</pre>
+
+  <h2 id="t7">7. Разбор 5: «тянуть» или «толкать»</h2>
+  <p>До сих пор клетка <b>тянула</b> ответ из источников: «откуда я мог прийти?». Иногда проще ответить на обратный вопрос: «куда я могу пойти отсюда?». Тогда клетка <b>толкает</b> своё значение вперёд: <code>dp[цель] += dp[i]</code>. Это та же таблица и тот же ответ, просто переход записан с другой стороны.</p>
+  <ul>
+    <li><b>Тянуть</b> удобно, когда легко перечислить источники (шаги 1, 2, 3; соседи сверху и слева).</li>
+    <li><b>Толкать</b> удобно, когда правило движения записано <b>в самой клетке</b> (длина прыжка, список переходов).</li>
+    <li>Условие правильности одно: когда толкаешь из i, значение <code>dp[i]</code> уже окончательное, то есть все, кто толкает в i, обработаны раньше. Если ходы только вперёд, достаточно обходить по возрастанию.</li>
+  </ul>
+  <p><b>Условие.</b> Кочки в ряд, на кочке i написано число <code>a[i]</code>. С кочки можно прыгнуть вперёд ровно на <code>a[i]</code> или ровно на <code>2·a[i]</code>. Кочка с 0 — болото: прыжок длины 0 оставляет на месте. Сколько способов добраться с кочки 0 до последней?</p>
+  <ol>
+    <li><b>Состояние:</b> <code>ways[i]</code> — число способов оказаться на кочке i.</li>
+    <li><b>Переход (толкаем):</b> из i: <code>ways[i + a[i]] += ways[i]</code> и <code>ways[i + 2·a[i]] += ways[i]</code>, если не вылетели за край.</li>
+    <li><b>База:</b> <code>ways[0] = 1</code>, остальные 0.</li>
+    <li><b>Порядок:</b> i по возрастанию: прыжки только вперёд, в i всё уже «натолкали».</li>
+    <li><b>Ответ:</b> <code>ways[n-1]</code>.</li>
+  </ol>
+  <div id="st-push"></div>
+<pre data-run>
+def count_jumps(a, skip_zero=True):
+    n = len(a)
+    ways = [0] * n
+    ways[0] = 1
+    for i in range(n):
+        if a[i] == 0 and skip_zero:
+            continue                     # болото: прыжок 0 ведёт в себя же
+        for t in (i + a[i], i + 2 * a[i]):
+            if t &lt; n:
+                ways[t] += ways[i]
+    return ways[n - 1], ways
+
+a = [1, 2, 1, 1, 0, 2, 1, 0]
+print(count_jumps(a))
+print(count_jumps(a, skip_zero=False))   # ошибка: последняя кочка «толкнула» сама в себя
+</pre>
+  <div class="callout bug"><span class="ct">Нулевой прыжок</span>
+    <p>Без пропуска нуля клетка дважды прибавляет к себе своё же значение: 3 → 6 → 12. Ответ становится в 4 раза больше, хотя ни один новый путь не появился. Особенно коварно, когда ноль стоит в <b>целевой</b> клетке: таблица почти верная, а ответ — нет. Проверяй пример из условия руками.</p>
+  </div>
+  <div class="callout tip"><span class="ct">То же на сетке</span>
+    <p>В двумерном варианте «толкают» вправо и вниз, обходя строки сверху вниз и слева направо: все, кто может прийти в клетку, лежат выше или левее, значит обработаны раньше.</p>
+  </div>
+
+  <h2 id="t8">8. Разбор 6: подпоследовательности — «заканчивается в i»</h2>
+  <p>Подпоследовательность — элементы в исходном порядке, но не обязательно подряд: из <code>[3, 1, 8, 2]</code> можно взять <code>[3, 8]</code> или <code>[1, 2]</code>. Здесь главная ловушка — состояние. «Лучшее среди первых i элементов» не работает: чтобы продлить последовательность новым элементом, нужно знать, <b>каким элементом она кончается</b>. Поэтому состояние — «лучшая подпоследовательность, которая <b>заканчивается ровно на элементе i</b>».</p>
+  <p><b>Условие.</b> Массив <code>[3, 1, 8, 2, 5, 9, 4]</code>. Найти строго возрастающую подпоследовательность с <b>максимальной суммой</b> (не длиной).</p>
+  <ol>
+    <li><b>Состояние:</b> <code>dp[i]</code> — максимальная сумма возрастающей подпоследовательности, последний элемент которой <code>a[i]</code>.</li>
+    <li><b>Переход:</b> перед <code>a[i]</code> стоял какой-то <code>a[j]</code>, j &lt; i, и <code>a[j] &lt; a[i]</code>; или <code>a[i]</code> первый: <code>dp[i] = a[i] + max(dp[j] по подходящим j, или 0)</code>.</li>
+    <li><b>База:</b> отдельной нет — «никого перед ним» даёт <code>a[i] + 0</code>.</li>
+    <li><b>Порядок:</b> i по возрастанию, внутри — все j &lt; i.</li>
+    <li><b>Ответ:</b> <code>max(dp)</code> — лучшая последовательность может кончаться где угодно, не обязательно на последнем элементе.</li>
+  </ol>
+  <div id="st-inc"></div>
+<pre data-run>
+def max_sum_increasing(a):
+    n = len(a)
+    dp = a[:]                     # «a[i] один» — минимум для каждого i
+    prev = [-1] * n               # откуда пришли — для восстановления
+    for i in range(n):
+        for j in range(i):
+            if a[j] &lt; a[i] and dp[j] + a[i] &gt; dp[i]:
+                dp[i], prev[i] = dp[j] + a[i], j
+    end = max(range(n), key=lambda i: dp[i])    # где кончается лучшая
+    seq = []
+    while end != -1:
+        seq.append(a[end])
+        end = prev[end]
+    return max(dp), seq[::-1], dp
+
+print(max_sum_increasing([3, 1, 8, 2, 5, 9, 4]))
+</pre>
+  <p>Сложность: n состояний × n вариантов перехода = O(n²). Если вместо суммы считать длину, меняется только то, что прибавляется: не <code>a[i]</code>, а 1.</p>
+  <h3>Идея O(n log n) для длины: массив хвостов</h3>
+  <p>Для <b>длины</b> возрастающей подпоследовательности есть приём быстрее. Храним <code>tails[k]</code> — самый маленький элемент, на который может кончаться возрастающая подпоследовательность длины k + 1. Чем меньше хвост, тем легче его продлить. Массив <code>tails</code> всегда отсортирован, поэтому место нового элемента x ищется бинарным поиском (<code>bisect</code>, <a href="05-rekursiya-binpoisk.html#theory">ALG 5, раздел 10</a>): если x больше всех хвостов — продлеваем самую длинную, иначе x заменяет первый хвост, который не меньше x.</p>
+<pre class="out" data-label="трассировка tails на [3, 1, 8, 2, 5, 9, 4]">
+x    что происходит                         tails
+3    больше всех (их нет) → добавить         [3]
+1    первый хвост ≥ 1 — это 3 → заменить     [1]
+8    больше всех → добавить                  [1, 8]
+2    первый хвост ≥ 2 — это 8 → заменить     [1, 2]
+5    больше всех → добавить                  [1, 2, 5]
+9    больше всех → добавить                  [1, 2, 5, 9]
+4    первый хвост ≥ 4 — это 5 → заменить     [1, 2, 4, 9]
+длина ответа = len(tails) = 4   (например, 1, 2, 5, 9)
+</pre>
+  <p>Обрати внимание на последнюю строку: <code>[1, 2, 4, 9]</code> — <b>не</b> подпоследовательность (4 стоит в массиве после 9). Верна только длина. Код по этой трассировке напиши сам — это часть задачи практики.</p>
+  <h3>Пары: сначала отсортировать</h3>
+  <p>Если элементы — пары (рост и вес, начало и конец), их обычно сортируют по одной координате, а ДП ведут по другой. Сортировка по двум ключам — кортеж в <code>key</code> (<a href="../python/02-stroki-i-kollekcii.html#theory">PY 2, раздел 5</a>); минус перед числом разворачивает порядок второго ключа:</p>
+<pre data-run>
+patients = [(170, 70), (160, 55), (170, 80), (160, 60)]   # (рост, вес)
+print(sorted(patients))                                     # оба по возрастанию
+print(sorted(patients, key=lambda p: (p[0], -p[1])))       # рост ↑, при равном росте вес ↓
+</pre>
+
+  <h2 id="t9">9. Разбор 7: рюкзак 0/1 — бюджет приёма врача</h2>
+  <p><b>Условие.</b> На приём отведено 50 минут — 5 единиц по 10 минут. Есть процедуры (время в единицах, польза): ЭКГ (1, 2), УЗИ (3, 5), анализы (2, 3), консультация (2, 4). Каждую можно сделать <b>не больше одного раза</b>. Какая максимальная польза?</p>
+  <ol>
+    <li><b>Состояние:</b> <code>dp[i][w]</code> — максимальная польза, если можно выбирать только из <b>первых i процедур</b> и времени не больше w.</li>
+    <li><b>Переход:</b> про процедуру i два варианта. Не делаем — <code>dp[i-1][w]</code>. Делаем (если её время t ≤ w) — <code>dp[i-1][w-t] + польза</code>: из строки i−1, потому что второй раз её взять нельзя.</li>
+    <li><b>База:</b> строка 0 (процедур нет) — нули.</li>
+    <li><b>Порядок:</b> строки по i сверху вниз; w в строке — любой, всё берётся из строки выше.</li>
+    <li><b>Ответ:</b> <code>dp[n][W]</code>.</li>
+  </ol>
+  <div id="st-knap"></div>
+<pre data-run>
+def plan_visit(procs, W):
+    n = len(procs)
+    dp = [[0] * (W + 1) for _ in range(n + 1)]
+    for i in range(1, n + 1):
+        name, t, gain = procs[i - 1]
+        for w in range(W + 1):
+            dp[i][w] = dp[i - 1][w]                       # не делаем
+            if t &lt;= w:
+                dp[i][w] = max(dp[i][w], dp[i - 1][w - t] + gain)   # делаем
+    chosen, w = [], W                                     # восстановление
+    for i in range(n, 0, -1):
+        if dp[i][w] != dp[i - 1][w]:                      # значение изменилось — брали
+            name, t, gain = procs[i - 1]
+            chosen.append(name)
+            w -= t
+    return dp[n][W], chosen[::-1]
+
+procs = [("ЭКГ", 1, 2), ("УЗИ", 3, 5), ("анализы", 2, 3), ("консультация", 2, 4)]
+print(plan_visit(procs, 5))
+print(plan_visit(procs, 2))
+</pre>
+  <h3>Одна строка — и почему по весу справа налево</h3>
+  <p>Строка i зависит только от строки i − 1, поэтому таблицу можно сжать до одного списка <code>dp[w]</code>. Но тогда при обходе w <b>слева направо</b> клетка <code>dp[w - t]</code> уже обновлена в этом же проходе — то есть содержит вариант «процедура i уже взята», и мы берём её второй раз. Мини-пример: одна процедура (время 2, польза 3), W = 4.</p>
+<pre class="out" data-label="слева направо (ошибка) и справа налево">
+слева направо:  dp[2] = max(0, dp[0] + 3) = 3
+                dp[4] = max(0, dp[2] + 3) = 6   ← dp[2] уже с этой процедурой: взяли дважды
+справа налево:  dp[4] = max(0, dp[2] + 3) = 3   ← dp[2] ещё старый (0)
+                dp[2] = max(0, dp[0] + 3) = 3
+</pre>
+  <p>Справа налево мы читаем только клетки левее текущей, а их в этом проходе ещё не трогали — они хранят строку i − 1. Неограниченный рюкзак (каждую процедуру сколько угодно раз), наоборот, обходит слева направо — так устроены монеты в разделе 4.</p>
+<pre data-run>
+def knapsack(items, W):
+    dp = [0] * (W + 1)
+    for t, gain in items:
+        for w in range(W, t - 1, -1):     # справа налево!
+            dp[w] = max(dp[w], dp[w - t] + gain)
+    return dp[W]
+
+def knapsack_wrong(items, W):
+    dp = [0] * (W + 1)
+    for t, gain in items:
+        for w in range(t, W + 1):         # слева направо — ошибка
+            dp[w] = max(dp[w], dp[w - t] + gain)
+    return dp[W]
+
+items = [(1, 2), (3, 5), (2, 3), (2, 4)]
+print(knapsack(items, 5), knapsack_wrong(items, 5))   # 9 и «10» — ЭКГ взяли 5 раз
+</pre>
+  <p>Сложность O(n · W). Это «псевдополиномиально»: если W = 10⁹, таблица не влезет.</p>
+  <h3>«Можно ли набрать ровно w»: множество достижимых сумм</h3>
+  <p>Частый вариант рюкзака: пользы нет, вопрос только «можно ли выбрать часть предметов с суммой ровно w». Тогда <code>dp[w]</code> — <code>True/False</code>, а удобнее всего хранить <b>множество</b> достижимых сумм. Новое множество строится из старого целиком, поэтому каждый предмет используется один раз — это тот же «обход по старой строке».</p>
+<pre data-run>
+durations = [15, 20, 30, 45]            # длительности процедур в минутах
+reach = {0}                              # без процедур достижимо только 0
+for d in durations:
+    reach |= {s + d for s in reach}      # старые суммы + те же суммы с процедурой d
+print(sorted(reach))
+print(65 in reach, 55 in reach)          # 65 = 20 + 45; 55 не собрать
+</pre>
+  <h3>Минимум про биты</h3>
+  <p>Множество маленьких чисел можно хранить в одном <code>int</code>: бит номер k равен 1, если число k в множестве. Python-овский <code>int</code> не ограничен 64 битами, поэтому так можно хранить и тысячи элементов. Операции:</p>
+<pre data-run>
+mask = 0
+for k in (0, 2, 3):
+    mask |= 1 &lt;&lt; k                       # 1 &lt;&lt; k — единица на позиции k; | — «добавить»
+print(bin(mask))                         # 0b1101: биты 0, 2, 3
+print(mask &gt;&gt; 2 &amp; 1, mask &gt;&gt; 1 &amp; 1)     # есть ли 2? есть ли 1?  → 1 0
+shifted = mask &lt;&lt; 2                      # сдвиг: каждый бит k переехал в k + 2
+print(bin(shifted), [k for k in range(8) if shifted &gt;&gt; k &amp; 1])
+print(bin(mask | shifted))               # объединение множеств
+</pre>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p>Операторы те же: <code>&lt;&lt;</code>, <code>&gt;&gt;</code>, <code>&amp;</code>, <code>|</code>, <code>^</code>. Разница в том, что в Java <code>1 &lt;&lt; 40</code> для <code>int</code> молча даёт мусор, а <code>long</code> кончается на 63-м бите. В Python <code>1 &lt;&lt; 10000</code> — нормальное число, поэтому множество из тысяч элементов помещается в одну переменную, а сдвиг и <code>|</code> работают сразу над всеми битами.</p>
+  </div>
+
+  <h2 id="t10">10. Две строки: наибольшая общая подпоследовательность (LCS)</h2>
+  <p>Когда на входе две строки, состояние почти всегда — пара префиксов: <code>dp[i][j]</code> — ответ для первых i символов A и первых j символов B. Таблица размера (n + 1) × (m + 1): строка и столбец 0 — пустой префикс ε.</p>
+  <ol>
+    <li><b>Состояние:</b> <code>dp[i][j]</code> — длина LCS строк <code>A[:i]</code> и <code>B[:j]</code>.</li>
+    <li><b>Переход:</b> смотрим на последние символы <code>A[i-1]</code> и <code>B[j-1]</code>. Равны — они оба войдут в общую подпоследовательность: <code>dp[i-1][j-1] + 1</code>. Не равны — хотя бы один из них лишний, выбрасываем по очереди: <code>max(dp[i-1][j], dp[i][j-1])</code>.</li>
+    <li><b>База:</b> строка 0 и столбец 0 — нули (с пустой строкой общего нет).</li>
+    <li><b>Порядок:</b> по строкам слева направо: сверху, слева и по диагонали всё готово.</li>
+    <li><b>Ответ:</b> <code>dp[n][m]</code>.</li>
+  </ol>
+<pre class="out" data-label="таблица LCS для «банан» и «ананас» (ответ 4: «анан»)">
+       ε  а  н  а  н  а  с
+   ε   0  0  0  0  0  0  0
+   б   0  0  0  0  0  0  0
+   а   0  1  1  1  1  1  1
+   н   0  1  2  2  2  2  2
+   а   0  1  2  3  3  3  3
+   н   0  1  2  3  4  4  4
+</pre>
+  <p>Пройди эту таблицу во вкладке «Визуально» (режим LCS) — там видно, откуда пришла каждая клетка. Восстановление идёт из угла назад: на совпадении — по диагонали, забирая букву; иначе — в сторону большего соседа.</p>
+  <h3>Сравни: общая <b>подстрока</b> (подряд)</h3>
+  <p>Похожая задача, но символы должны идти подряд. Меняется переход: при несовпадении общая подстрока, кончающаяся здесь, обрывается — 0. А ответ — максимум по всей таблице (вспомни «заканчивается в i» из раздела 8 и серию подряд из PY 1).</p>
+<pre data-run>
+def longest_common_substring(a, b):
+    n, m = len(a), len(b)
+    dp = [[0] * (m + 1) for _ in range(n + 1)]   # dp[i][j]: общая подстрока, кончающаяся на a[i-1] и b[j-1]
+    best, end = 0, 0
+    for i in range(1, n + 1):
+        for j in range(1, m + 1):
+            if a[i - 1] == b[j - 1]:
+                dp[i][j] = dp[i - 1][j - 1] + 1
+                if dp[i][j] &gt; best:
+                    best, end = dp[i][j], i
+            # иначе dp[i][j] остаётся 0: серия оборвалась
+    return best, a[end - best:end]
+
+print(longest_common_substring("кардиология", "гастроэнтерология"))
+print(longest_common_substring("терапевт", "педиатр"))
+</pre>
+  <p>Где ещё: <code>git diff</code> и модуль <code>difflib</code> из стандартной библиотеки показывают изменённые строки файла, решая родственную LCS задачу.</p>
+
+  <h2 id="t11">11. Редакционное расстояние (Левенштейн)</h2>
+  <p>Минимальное число операций «вставить символ», «удалить символ», «заменить символ», чтобы получить из A строку B.</p>
+  <ol>
+    <li><b>Состояние:</b> <code>dp[i][j]</code> — расстояние между <code>A[:i]</code> и <code>B[:j]</code>.</li>
+    <li><b>Переход:</b> смотрим на последние символы. Равны — правка не нужна: <code>dp[i-1][j-1]</code>. Не равны — последняя операция одна из трёх, каждая соответствует соседней клетке:</li>
+  </ol>
+<pre data-lang="text">
+dp[i][j] = dp[i-1][j-1]                         если A[i-1] == B[j-1]
+dp[i][j] = 1 + min(dp[i-1][j],    # ↑ удалить A[i-1]: дальше превращаем A[:i-1] в B[:j]
+                   dp[i][j-1],    # ← вставить B[j-1]: дальше превращаем A[:i] в B[:j-1]
+                   dp[i-1][j-1])  # ↖ заменить A[i-1] на B[j-1]
+</pre>
+  <ol start="3">
+    <li><b>База:</b> <code>dp[i][0] = i</code> (удалить всё), <code>dp[0][j] = j</code> (вставить всё). Это не нули, как в LCS!</li>
+    <li><b>Порядок:</b> по строкам слева направо.</li>
+    <li><b>Ответ:</b> <code>dp[n][m]</code>.</li>
+  </ol>
+<pre class="out" data-label="таблица для «лето» → «тело» (ответ 2: л→т и т→л)">
+       ε  т  е  л  о
+   ε   0  1  2  3  4
+   л   1  1  2  2  3
+   е   2  2  1  2  3
+   т   3  2  2  2  3
+   о   4  3  3  3  2
+</pre>
+  <p>Свои слова прогони во вкладке «Визуально»: там видно, какая из трёх соседних клеток дала минимум и как восстанавливаются правки.</p>
+  <h3>Вариант без замены: только вставки и удаления</h3>
+  <p>Если замены нет, остаются два соседа — сверху и слева. Посмотри, как это меняет ответ: замену приходится делать удалением + вставкой, поэтому расстояние не меньше Левенштейна.</p>
+<pre data-run>
+def indel_distance(a, b):
+    n, m = len(a), len(b)
+    dp = [[0] * (m + 1) for _ in range(n + 1)]
+    for i in range(n + 1):
+        dp[i][0] = i                     # удалить i символов
+    for j in range(m + 1):
+        dp[0][j] = j                     # вставить j символов
+    for i in range(1, n + 1):
+        for j in range(1, m + 1):
+            if a[i - 1] == b[j - 1]:
+                dp[i][j] = dp[i - 1][j - 1]
+            else:
+                dp[i][j] = 1 + min(dp[i - 1][j], dp[i][j - 1])   # только ↑ и ←
+    ops, i, j = [], n, m                 # восстановление правок
+    while i or j:
+        if i and j and a[i - 1] == b[j - 1]:
+            i, j = i - 1, j - 1
+        elif i and dp[i][j] == dp[i - 1][j] + 1:
+            ops.append(f"удалить {a[i - 1]}")
+            i -= 1
+        else:
+            ops.append(f"вставить {b[j - 1]}")
+            j -= 1
+    return dp[n][m], ops[::-1]
+
+print(indel_distance("лето", "тело"))     # 4, а Левенштейн дал бы 2
+print(indel_distance("сон", "слон"))
+</pre>
+  <div class="callout tip"><span class="ct">Память O(m)</span>
+    <p>Строка <code>i</code> зависит только от строки <code>i − 1</code> и от левой клетки своей строки. Для расстояния без восстановления правок достаточно двух списков длины m + 1 — как это сделать аккуратно с диагональю, смотри раздел 15.</p>
+  </div>
+
+  <h2 id="t12">12. ДП по отрезкам</h2>
+  <p>Бывает, что подзадача — не префикс, а <b>отрезок</b> <code>[l, r]</code>, и ответ для отрезка собирается из ответов для двух меньших отрезков внутри него. Ключевой вопрос перехода: какое действие на отрезке <b>последнее</b> — оно делит отрезок на две независимые части.</p>
+  <p><b>Условие.</b> В ряд стоят кучки камней: 4, 1, 3, 2. За ход можно слить две <b>соседние</b> кучки в одну, это стоит столько, сколько камней в обеих. Какая минимальная стоимость слить всё в одну кучку?</p>
+  <ol>
+    <li><b>Состояние:</b> <code>dp[l][r]</code> — минимальная стоимость слить кучки с l по r в одну.</li>
+    <li><b>Переход:</b> последнее слияние соединяет две кучки: левую из <code>[l, k]</code> и правую из <code>[k+1, r]</code>. Перебираем место разреза k: <code>dp[l][r] = min(dp[l][k] + dp[k+1][r]) + сумма(l..r)</code>.</li>
+    <li><b>База:</b> <code>dp[l][l] = 0</code> — одна кучка уже слита.</li>
+    <li><b>Порядок:</b> <b>по длине отрезка</b>, от коротких к длинным: части разреза всегда короче целого. Обход «по l, потом по r» здесь неверен.</li>
+    <li><b>Ответ:</b> <code>dp[0][n-1]</code>.</li>
+  </ol>
+<pre data-run>
+def merge_piles(p):
+    n = len(p)
+    pre = [0]
+    for x in p:
+        pre.append(pre[-1] + x)              # префиксные суммы (ALG 2): сумма l..r за O(1)
+    dp = [[0] * n for _ in range(n)]
+    for length in range(2, n + 1):           # порядок: по длине
+        for l in range(n - length + 1):
+            r = l + length - 1
+            dp[l][r] = min(dp[l][k] + dp[k + 1][r] for k in range(l, r)) + pre[r + 1] - pre[l]
+    return dp[0][n - 1], dp
+
+cost, dp = merge_piles([4, 1, 3, 2])
+print(cost)
+for row in dp:
+    print(row)
+</pre>
+  <p>Сложность: O(n²) отрезков × O(n) разрезов = O(n³). Где ещё: порядок перемножения матриц (DAA 8, «Partition DP»), разрезание палки, оптимальное дерево поиска. Если в задаче «действие меняет соседей», почти всегда помогает думать о последнем действии на отрезке, а не о первом.</p>
+
+  <h2 id="t13">13. Сверху вниз (@cache) или снизу вверх (таблица)</h2>
+  <p>Одну и ту же ДП можно написать двумя способами. Вот лестница из раздела 3 в виде рекурсии с кэшем:</p>
+<pre data-run>
+from functools import cache
+
+def ways_top_down(n, steps, broken):
+    @cache                               # кэш живёт внутри одного вызова ways_top_down
+    def f(i):                            # f(i) — число способов встать на ступеньку i
+        if i &lt; 0 or i in broken:
+            return 0
+        if i == 0:
+            return 1                     # база
+        return sum(f(i - s) for s in steps)   # переход
+    return f(n)
+
+print(ways_top_down(7, (1, 2, 3), frozenset({3, 5})))
+</pre>
+  <p>Перевод рекурсии в таблицу — механический:</p>
+  <ul>
+    <li>аргументы функции → индексы таблицы (<code>f(i)</code> → <code>dp[i]</code>);</li>
+    <li>базовые случаи → начальные значения таблицы;</li>
+    <li>рекурсивные вызовы → чтение уже посчитанных клеток;</li>
+    <li>порядок заполнения — от базы к ответу, то есть обратный порядку вызовов.</li>
+  </ul>
+  <table>
+    <tr><th></th><th>Мемоизация (сверху вниз)</th><th>Таблица (снизу вверх)</th></tr>
+    <tr><td>Писать</td><td>проще: рекурсия + <code>@cache</code>, порядок думать не надо</td><td>нужно продумать порядок</td></tr>
+    <tr><td>Считает</td><td>только нужные состояния</td><td>все состояния</td></tr>
+    <tr><td>Глубина</td><td>ограничена ~1000 вызовов (<code>sys.setrecursionlimit</code> помогает не всегда)</td><td>без ограничений</td></tr>
+    <tr><td>Память</td><td>словарь, накладные расходы</td><td>можно сжать до 1–2 строк (раздел 15)</td></tr>
+  </table>
+  <div class="callout bug"><span class="ct">@cache на LeetCode</span>
+    <p>Если повесить <code>@cache</code> на функцию уровня модуля, кэш переживёт тест: LeetCode вызывает твой метод много раз в одном процессе, и на новом входе вернутся ответы от старого. Объявляй функцию с кэшем <b>внутри</b> метода, как <code>f</code> выше. И аргументы — только хешируемые: индексы и кортежи, не списки.</p>
+  </div>
+  <p>Время ДП в обоих случаях = <b>число состояний × стоимость перехода</b> (DAA 8, Complexity and Optimization): подпоследовательности — n состояний × n = O(n²), LCS — n·m × O(1), рюкзак — n·W × O(1), отрезки — n² × n.</p>
+
+  <h2 id="t14">14. Как восстановить сам ответ, а не только число</h2>
+  <p>Таблица хранит только числа. Чтобы вернуть сам ответ (какие монеты, какие дни, какой путь), есть два способа:</p>
+  <ol>
+    <li><b>Хранить «откуда пришли»</b> рядом с таблицей: <code>last</code> в монетах (раздел 4), <code>prev</code> в подпоследовательностях (раздел 8), <code>parent</code> в BFS (ALG 9). Проще, но нужна вторая таблица.</li>
+    <li><b>Пройти от ответа назад</b> и на каждом шаге проверить, какой вариант перехода дал это значение: смены (раздел 5: <code>dp[i] == dp[i-1]</code> — значит день не брали), рюкзак (раздел 9: значение изменилось относительно строки выше — значит предмет брали), сетка (раздел 6), Левенштейн (раздел 11). Экономит память.</li>
+  </ol>
+  <p>Оба способа требуют <b>полную</b> таблицу: если сжал память до двух строк, восстановить путь уже нельзя. Поэтому сначала реши, нужен ли сам ответ.</p>
+  <div class="callout bug"><span class="ct">Восстановление идёт задом наперёд</span>
+    <p>Идём от конца к началу, поэтому собранный список перевёрнут — в конце нужно <code>[::-1]</code>. И цикл назад должен остановиться ровно на базе: <code>while s:</code> для монет, <code>while (i, j) != (1, 1)</code> для сетки с рамкой.</p>
+  </div>
+
+  <h2 id="t15">15. Сжатие памяти до двух строк</h2>
+  <p>Если строка таблицы i зависит только от строки i − 1, остальные строки хранить незачем. Держим две: <code>prev</code> (строка i − 1) и <code>cur</code> (строка i), а в конце итерации <code>cur</code> становится <code>prev</code>. Память O(m) вместо O(n·m). Покажу на сетке с диагональным ходом из раздела 6:</p>
+<pre data-run>
+def count_paths_two_rows(field):
+    R, C = len(field), len(field[0])
+    prev = [0] * C                         # строка i - 1 (над первой строкой — нули)
+    for i in range(R):
+        cur = [0] * C                      # НОВЫЙ список на каждую строку
+        for j in range(C):
+            if field[i][j] == "#":
+                continue
+            if i == 0 and j == 0:
+                cur[j] = 1
+                continue
+            left = cur[j - 1] if j else 0  # слева — из текущей строки
+            diag = prev[j - 1] if j else 0 # по диагонали — из прошлой строки
+            cur[j] = prev[j] + left + diag # сверху — тоже из прошлой
+        prev = cur
+    return prev[C - 1]
+
+print(count_paths_two_rows(["...#", ".#..", "...."]))   # 9, как в разделе 6
+</pre>
+  <div class="callout bug"><span class="ct">Две ловушки сжатия</span>
+    <ul>
+      <li><code>cur = prev</code> вместо нового списка — это <b>одна и та же</b> строка под двумя именами (PY 1: переменная — ярлык). Изменения <code>cur</code> портят <code>prev</code> на ходу. Нужен новый список или копия <code>prev[:]</code>.</li>
+      <li>При сжатии до <b>одной</b> строки диагональ теряется: к моменту клетки j значение <code>row[j-1]</code> уже перезаписано текущей строкой. Старое значение надо успеть сохранить во временную переменную до перезаписи.</li>
+    </ul>
+  </div>
+<pre data-run>
+def count_paths_one_row(field):
+    C = len(field[0])
+    row = [0] * C
+    for i, line in enumerate(field):
+        diag = 0                           # «старое row[j-1]» — то, что было в прошлой строке
+        for j in range(C):
+            up = row[j]                    # пока не перезаписали — это прошлая строка
+            if line[j] == "#":
+                row[j] = 0
+            elif i == 0 and j == 0:
+                row[j] = 1
+            else:
+                row[j] = up + (row[j - 1] if j else 0) + diag
+            diag = up                      # для клетки j + 1 диагональю станет старое row[j]
+    return row[C - 1]
+
+print(count_paths_one_row(["...#", ".#..", "...."]))
+</pre>
+  <p>Если ходы только вправо и вниз (без диагонали), одна строка совсем проста: <code>row[j] += row[j - 1]</code> — до прибавления <code>row[j]</code> хранит значение сверху. А число путей в пустой сетке без диагоналей вообще считается формулой: путь — это последовательность из стольких-то ходов «вправо» и «вниз», а <code>math.comb(n, k)</code> — число способов выбрать k позиций из n. Почему это ответ — подумай сам.</p>
+
+  <h2 id="t16">16. Типичные ошибки в ДП</h2>
+<pre data-run>
+# 1. Неверная база: в задаче на количество dp[0] = 0 — и всё нули
+dp = [0] * 6
+for i in range(1, 6):
+    dp[i] = dp[i - 1] + (dp[i - 2] if i &gt;= 2 else 0)
+print("база 0:", dp)
+
+# 2. Размер n вместо n + 1
+n = 5
+dp = [0] * n
+try:
+    dp[n] = 1
+except IndexError as e:
+    print("dp[n] при размере n:", e)
+
+# 3. Матрица через умножение: одна и та же строка 3 раза (PY 2)
+bad = [[0] * 3] * 3
+bad[0][0] = 7
+print("[[0]*3]*3:", bad)
+good = [[0] * 3 for _ in range(3)]
+good[0][0] = 7
+print("генератор:", good)
+
+# 4. Ответ не в последней клетке: dp «заканчивается в i»
+dp = [3, 1, 11, 3, 8, 20, 7]
+print("dp[-1] =", dp[-1], "но ответ max(dp) =", max(dp))
+
+# 5. Список как аргумент функции с @cache
+from functools import cache
+@cache
+def f(xs):
+    return len(xs)
+try:
+    f([1, 2])
+except TypeError as e:
+    print("@cache и список:", e)
+print("а кортеж можно:", f((1, 2)))
+</pre>
+  <div class="callout bug"><span class="ct">Чек-лист перед отправкой</span>
+    <ul>
+      <li>Пять ответов записаны комментарием? Состояние — словами, с единицами?</li>
+      <li>База: для количества — 1 способ у пустого, для минимума — остальные ∞, для максимума — −∞ или 0 по смыслу.</li>
+      <li>Размер таблицы: n + 1, если есть «пустой префикс» или вершина за массивом.</li>
+      <li>Порядок: всё, что читает переход, уже посчитано? Для отрезков — по длине. Для рюкзака 0/1 в одной строке — w справа налево.</li>
+      <li>Ответ: <code>dp[n]</code> или <code>max(dp)</code>? ∞ превращён в −1 или то, что просит условие?</li>
+      <li>Крайние случаи: пустой ввод, один элемент, сумма 0, стена в стартовой клетке.</li>
+      <li>Число способов: сочетания или размещения? (раздел 4)</li>
+      <li>Отрицательный индекс: <code>dp[i-1]</code> при i = 0 в Python не падает, а берёт последний элемент.</li>
+    </ul>
+  </div>
+
+  <h2 id="t17">17. Диплом: поиск с опечаткой и постановка задачи о слотах</h2>
+  <p><b>Поиск врача.</b> Для каждого врача считаем расстояние от запроса до каждого слова ФИО и берём минимум. Перед сравнением нормализуем: регистр (<code>casefold</code>), «ё» → «е», лишние пробелы. Это проект урока. Что понадобится, кроме самого Левенштейна:</p>
+  <ul>
+    <li>минимум по словам: <code>min(f(w) for w in name.split())</code> — генератор внутри <code>min</code>;</li>
+    <li>сортировка результатов по двум ключам: <code>sorted(res, key=lambda p: (p[1], p[0]))</code> — сначала расстояние, при равенстве имя (<a href="../python/02-stroki-i-kollekcii.html#theory">PY 2, раздел 5</a>);</li>
+    <li>замер времени: <code>t = time.perf_counter()</code> до и после, разница в секундах (<a href="01-big-o.html#theory">ALG 1</a>);</li>
+    <li>двухстрочная таблица — раздел 15; ранний выход — если минимум в текущей строке уже больше порога, дальше значения только растут или не меняются.</li>
+  </ul>
+  <p><b>Слоты.</b> Есть n пациентов из листа ожидания (уже упорядочены по приоритету) и m свободных слотов по времени, m ≥ n. Неудобство слота j для пациента i — <code>cost[i][j]</code> (например, насколько он далёк от желаемого времени). Требуется дать каждому пациенту слот так, чтобы <b>порядок сохранился</b> (пациент с большим приоритетом не позже) и суммарное неудобство было минимальным.</p>
+  <ul>
+    <li>Состояние: <code>dp[i][j]</code> — минимальное неудобство, если первые i пациентов распределены среди первых j слотов.</li>
+    <li>Переход: слот j либо пустой — <code>dp[i][j-1]</code>, либо его получает пациент i — <code>dp[i-1][j-1] + cost[i][j]</code>.</li>
+    <li>База: <code>dp[0][j] = 0</code>, <code>dp[i][0] = ∞</code> для i &gt; 0. Ответ: <code>dp[n][m]</code>. Сложность O(n · m).</li>
+  </ul>
+<pre data-run>
+def assign_in_order(cost):
+    n, m = len(cost), len(cost[0])
+    INF = float("inf")
+    dp = [[0] * (m + 1)] + [[INF] * (m + 1) for _ in range(n)]
+    for i in range(1, n + 1):
+        for j in range(1, m + 1):
+            dp[i][j] = min(dp[i][j - 1], dp[i - 1][j - 1] + cost[i - 1][j - 1])
+    res, i, j = [], n, m
+    while i:                                  # восстановление
+        if dp[i][j] == dp[i][j - 1]:
+            j -= 1
+        else:
+            res.append((i - 1, j - 1))
+            i, j = i - 1, j - 1
+    return dp[n][m], res[::-1]
+
+# 3 пациента, 5 слотов (09:00, 09:30, 10:00, 10:30, 11:00); неудобство — часы до желаемого
+cost = [[0, 1, 2, 3, 4],      # пациент 0 хочет 09:00
+        [1, 1, 0, 1, 2],      # пациент 1 хочет 10:00
+        [2, 1, 0, 1, 2]]      # пациент 2 тоже хочет 10:00
+print(assign_in_order(cost))   # (неудобство, [(пациент, слот), ...])
+</pre>
+  <div class="callout warn"><span class="ct">Честно про границы</span>
+    <p>Без требования «сохранить порядок» это классическая <b>задача о назначениях</b>: её решает венгерский алгоритм за O(n³) (в Python есть готовый в <code>scipy.optimize.linear_sum_assignment</code>, но scipy — не стандартная библиотека). В пояснительной записке стоит так и написать: «в общем виде — задача о назначениях; при упорядоченном листе ожидания сводится к ДП O(n·m)».</p>
+  </div>
+
+  <h2 id="t18">18. Песочница</h2>
+  <p>Ввод — две строки. Программа печатает расстояние «только вставки и удаления» (раздел 11) на полной таблице. Задание: (1) сократи память до двух строк и проверь, что ответ не изменился; (2) добавь третью операцию — замену — и сверь ответ с визуализацией.</p>
+  <div class="sandbox" data-stdin="лето&#10;тело">
+    <textarea class="code-edit">
+a = input().strip()
+b = input().strip()
+n, m = len(a), len(b)
+dp = [[0] * (m + 1) for _ in range(n + 1)]
+for i in range(n + 1):
+    dp[i][0] = i
+for j in range(m + 1):
+    dp[0][j] = j
+for i in range(1, n + 1):
+    for j in range(1, m + 1):
+        if a[i - 1] == b[j - 1]:
+            dp[i][j] = dp[i - 1][j - 1]
+        else:
+            dp[i][j] = 1 + min(dp[i - 1][j], dp[i][j - 1])
+print(dp[n][m])
+# TODO 1: версия на двух строках prev и cur
+# TODO 2: замена символа
+    </textarea>
+  </div>
+</section>
+
+<!-- ============================ ПРАКТИКА ============================ -->
+<section data-tab="practice" data-title="Практика">
+  <h2>Задачи</h2>
+  <p>Код в <code>practice/algo-12/</code>. В начале каждого решения — комментарий из пяти строк: состояние, переход, база, порядок, ответ (<a href="#theory:t2">теория, раздел 2</a>). Без него задача не засчитывается, даже если принята.</p>
+  <div class="callout warn"><span class="ct">Правило</span>
+    <p>Если не получается — напиши сначала рекурсию с <code>@cache</code>, даже медленную. Состояние рекурсии (её аргументы) — это и есть состояние ДП. Подсказки идут лесенкой: 1 — что такое dp словами, 2 — переход. Открывай следующую, только если 10 минут не помогли.</p>
+  </div>
+
+  <h3>Перед задачами</h3>
+  <table class="prep">
+    <tr><th>Задачи</th><th>Что перечитать</th><th>Главный приём</th></tr>
+    <tr><td>1137, 746</td><td><a href="#theory:t1">1</a>, <a href="#theory:t2">2</a>, <a href="#theory:t3">3</a>, <a href="#theory:t13">13</a></td><td>лестница: dp[i] из нескольких предыдущих; размер n + 1; сжатие до переменных</td></tr>
+    <tr><td>198</td><td><a href="#theory:t5">5</a></td><td>«брать или пропустить» с запретом на соседей</td></tr>
+    <tr><td>322</td><td><a href="#theory:t4">4</a>, <a href="#theory:t16">16</a></td><td>минимум с ∞ и базой dp[0] = 0; ∞ → −1</td></tr>
+    <tr><td>300, 354★</td><td><a href="#theory:t8">8</a>, ALG 5 (bisect)</td><td>состояние «заканчивается в i», ответ max(dp); массив хвостов; сортировка пар</td></tr>
+    <tr><td>62, ACMP 120</td><td><a href="#theory:t6">6</a>, <a href="#theory:t15">15</a></td><td>сетка: сверху + слева; рамка; чтение таблицы из ввода; одна строка</td></tr>
+    <tr><td>ACMP 165</td><td><a href="#theory:t7">7</a></td><td>«толкать» вперёд; порядок обхода; ловушка нулевого прыжка</td></tr>
+    <tr><td>1143, 72</td><td><a href="#theory:t10">10</a>, <a href="#theory:t11">11</a>, <a href="#theory:t15">15</a></td><td>две строки: dp по префиксам, таблица (n + 1) × (m + 1), три соседа</td></tr>
+    <tr><td>416</td><td><a href="#theory:t9">9</a></td><td>рюкзак 0/1 «можно ли ровно w»; w справа налево; биты</td></tr>
+    <tr><td>312★</td><td><a href="#theory:t12">12</a></td><td>ДП по отрезкам, порядок по длине, «последнее действие»</td></tr>
+    <tr><td>Проект</td><td><a href="#theory:t11">11</a>, <a href="#theory:t15">15</a>, <a href="#theory:t17">17</a></td><td>Левенштейн на двух строках, минимум по словам, сортировка по ключу</td></tr>
+  </table>
+
+  <h3>Одномерное ДП</h3>
+  <div class="tasks">
+    <div class="task" data-id="lc-1137">
+      <a class="task-title" href="https://leetcode.com/problems/n-th-tribonacci-number/" target="_blank" rel="noopener">LeetCode 1137 · N-th Tribonacci Number</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span> <a class="theory-link" href="#theory:t1">Теория: раздел 1</a> <a class="theory-link" href="#theory:t3">раздел 3</a></span>
+      <p>T(n) = T(n−1) + T(n−2) + T(n−3). Climbing Stairs (LC 70) ты уже решал в ALG 5 рекурсией — здесь та же идея, но сразу таблицей снизу вверх.</p>
+      <details class="hint"><summary>Подсказка 1 · что такое dp[i]</summary><div><code>dp[i]</code> — это само T(i). Какие значения T заданы в условии сразу? Это и есть база — сколько клеток она занимает?</div></details>
+      <details class="hint"><summary>Подсказка 2 · переход</summary><div>Формула из условия и есть переход. Аккуратно с маленькими n: если n меньше размера базы, таблицу строить не нужно.</div></details>
+      <details class="hint"><summary>Подсказка 3 · как сдать</summary><div>Сдай три версии: рекурсия с <code>@cache</code>, массив dp, три переменные (O(1) памяти, сдвиг <code>a, b, c = …</code> из раздела 1).</div></details>
+    </div>
+    <div class="task" data-id="lc-746">
+      <a class="task-title" href="https://leetcode.com/problems/min-cost-climbing-stairs/" target="_blank" rel="noopener">LeetCode 746 · Min Cost Climbing Stairs</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span> <a class="theory-link" href="#theory:t3">Теория: раздел 3</a> <a class="theory-link" href="#theory:t16">раздел 16</a></span>
+      <p>У каждой ступеньки цена. Минимальная цена подъёма на вершину (за пределами массива).</p>
+      <details class="hint"><summary>Подсказка 1 · что такое dp[i]</summary><div>Где «вершина» — на индексе n, то есть таблица длины n + 1. Реши словами: <code>dp[i]</code> — минимальная сумма, уже заплаченная, чтобы <b>встать</b> на ступеньку i (за саму i ещё не платили). Какие dp известны сразу, если начать можно с 0 или 1 бесплатно?</div></details>
+      <details class="hint"><summary>Подсказка 2 · переход</summary><div>На ступеньку i приходят с i − 1 или с i − 2, и при этом платят цену той ступеньки, <b>с которой</b> шагнули. Возьми меньший из двух вариантов.</div></details>
+    </div>
+    <div class="task" data-id="lc-198">
+      <a class="task-title" href="https://leetcode.com/problems/house-robber/" target="_blank" rel="noopener">LeetCode 198 · House Robber</a>
+      <span class="task-meta"><span class="lvl med">Medium</span> <a class="theory-link" href="#theory:t5">Теория: раздел 5</a></span>
+      <p>Максимальная сумма без двух соседних домов.</p>
+      <details class="hint"><summary>Подсказка 1 · что такое dp[i]</summary><div>Как в разборе про смены: <code>dp[i]</code> — лучшая сумма с первых i домов. Чем эта задача отличается от смен с двумя днями отдыха? Сколько «дней отдыха» здесь?</div></details>
+      <details class="hint"><summary>Подсказка 2 · переход</summary><div>Дом i пропускаем — остаётся лучшее с первых i − 1. Грабим — к нему прибавляется лучшее с тех домов, которые не соседи. С какого индекса?</div></details>
+      <details class="hint"><summary>Подсказка 3 · дальше</summary><div>Сожми до двух переменных. Следующий шаг — 213 House Robber II (дома по кругу): как свести к двум запускам этой задачи?</div></details>
+    </div>
+    <div class="task" data-id="lc-322">
+      <a class="task-title" href="https://leetcode.com/problems/coin-change/" target="_blank" rel="noopener">LeetCode 322 · Coin Change</a>
+      <span class="task-meta"><span class="lvl med">Medium</span> <a class="theory-link" href="#theory:t4">Теория: раздел 4</a></span>
+      <p>Минимальное число монет для суммы (или -1).</p>
+      <details class="hint"><summary>Подсказка 1 · что такое dp[s]</summary><div><code>dp[s]</code> — минимальное число монет для суммы ровно s; ∞ — «нельзя». Чему равно <code>dp[0]</code>? Чем заполнить остальные до начала?</div></details>
+      <details class="hint"><summary>Подсказка 2 · переход</summary><div>Какая монета была последней? Перебери все монеты c ≤ s. В конце не забудь: ∞ → -1. Визуализация «Размен монет» покажет, почему жадный алгоритм не работает.</div></details>
+    </div>
+    <div class="task" data-id="lc-300">
+      <a class="task-title" href="https://leetcode.com/problems/longest-increasing-subsequence/" target="_blank" rel="noopener">LeetCode 300 · Longest Increasing Subsequence</a>
+      <span class="task-meta"><span class="lvl med">Medium</span> <a class="theory-link" href="#theory:t8">Теория: раздел 8</a></span>
+      <p>Длина наибольшей строго возрастающей подпоследовательности.</p>
+      <details class="hint"><summary>Подсказка 1 · что такое dp[i]</summary><div>Что значит <code>dp[i]</code> — LIS среди первых i или LIS, <b>заканчивающаяся</b> в i? Почему второе удобнее? Где тогда ответ?</div></details>
+      <details class="hint"><summary>Подсказка 2 · переход</summary><div>Разбор 6 в разделе 8 считал сумму. Для длины меняется только то, что прибавляется к лучшему подходящему <code>dp[j]</code>.</div></details>
+      <details class="hint"><summary>Подсказка 3 · O(n log n)</summary><div>Сдай O(n²), потом перепиши на <code>bisect_left</code> по трассировке «tails» из раздела 8. Почему <code>bisect_left</code>, а не <code>bisect_right</code>? Подумай про равные элементы и слово «строго».</div></details>
+    </div>
+  </div>
+
+  <h3>Двумерное ДП</h3>
+  <div class="tasks">
+    <div class="task" data-id="lc-62">
+      <a class="task-title" href="https://leetcode.com/problems/unique-paths/" target="_blank" rel="noopener">LeetCode 62 · Unique Paths</a>
+      <span class="task-meta"><span class="lvl med">Medium</span> <a class="theory-link" href="#theory:t6">Теория: раздел 6</a> <a class="theory-link" href="#theory:t15">раздел 15</a></span>
+      <p>Сколько путей из угла в угол сетки m × n ходами вправо и вниз.</p>
+      <details class="hint"><summary>Подсказка 1 · что такое dp[i][j]</summary><div><code>dp[i][j]</code> — число путей до клетки (i, j). Сколько путей до любой клетки первой строки? Первого столбца?</div></details>
+      <details class="hint"><summary>Подсказка 2 · переход</summary><div>Как в разделе 6, но ходов два, а не три, и стен нет. Потом сожми до одной строки (раздел 15). А ещё ответ — биномиальный коэффициент: <code>math.comb</code>. Почему?</div></details>
+    </div>
+    <div class="task" data-id="acmp-120">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=120" target="_blank" rel="noopener">ACMP 120 · Минимальный путь в таблице</a>
+      <span class="task-meta"><span class="lvl easy">32%</span> <a class="theory-link" href="#theory:t6">Теория: раздел 6</a></span>
+      <p>Таблица штрафов N × M, ходы вправо и вниз. Минимальная сумма от левого верхнего угла до правого нижнего (обе крайние клетки тоже оплачиваются).</p>
+      <details class="hint"><summary>Подсказка 1 · что такое dp[i][j]</summary><div><code>dp[i][j]</code> — минимальная сумма штрафов на пути до клетки (i, j) <b>включая</b> её саму. Чему равно <code>dp[0][0]</code>?</div></details>
+      <details class="hint"><summary>Подсказка 2 · переход</summary><div>Раздел 6, «максимум яблок»: здесь вместо максимума минимум, стен нет. Каким значением тогда заполнить рамку? Проверь по первому примеру из условия: ответ 8.</div></details>
+      <details class="hint"><summary>Подсказка 3 · ввод</summary><div>Числа читай подряд из всего ввода: <code>data = sys.stdin.read().split()</code>, так не важно, как они разбиты по строкам (раздел 6, «Как прочитать таблицу из ввода»).</div></details>
+    </div>
+    <div class="task" data-id="acmp-165">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=165" target="_blank" rel="noopener">ACMP 165 · Только вправо или вниз</a>
+      <span class="task-meta"><span class="lvl easy">32%</span> <a class="theory-link" href="#theory:t7">Теория: раздел 7</a></span>
+      <p>Число в клетке — длина прыжка (вправо или вниз). Сколько разных путей из левого верхнего угла в правый нижний?</p>
+      <details class="hint"><summary>Подсказка 1 · что такое dp[i][j]</summary><div><code>dp[i][j]</code> — число путей, которыми можно попасть в клетку (i, j). База — левый верхний угол.</div></details>
+      <details class="hint"><summary>Подсказка 2 · переход</summary><div>Здесь удобнее «толкать» ответ вперёд, а не «тянуть» из соседей (раздел 7, кочки): из клетки (i, j) с числом k пути переходят в (i, j + k) и (i + k, j), если не вылетели за поле.</div></details>
+      <details class="hint"><summary>Подсказка 3 · порядок и ловушка</summary><div>Обходи клетки по строкам слева направо: все прыжки ведут вправо или вниз, значит в клетку всё придёт раньше, чем ты её обработаешь. Клетка с нулём — тупик: если её не пропустить, она «толкнёт» в саму себя дважды. Посмотри, какое число стоит в правом нижнем углу примера.</div></details>
+    </div>
+    <div class="task" data-id="lc-1143">
+      <a class="task-title" href="https://leetcode.com/problems/longest-common-subsequence/" target="_blank" rel="noopener">LeetCode 1143 · Longest Common Subsequence</a>
+      <span class="task-meta"><span class="lvl med">Medium</span> <a class="theory-link" href="#theory:t10">Теория: раздел 10</a></span>
+      <p>Длина наибольшей общей подпоследовательности двух строк.</p>
+      <details class="hint"><summary>Подсказка 1 · что такое dp[i][j]</summary><div><code>dp[i][j]</code> — длина LCS первых i символов одной строки и первых j другой. Какого размера таблица и что в строке 0?</div></details>
+      <details class="hint"><summary>Подсказка 2 · переход</summary><div>Раздел 10: два случая — последние символы равны или нет. Сверь свою таблицу для «банан» / «ананас» с той, что в теории, и с визуализацией (режим LCS).</div></details>
+      <details class="hint"><summary>Подсказка 3 · память</summary><div>Сделай версию на двух строках таблицы (раздел 15). Что нужно из прошлой строки, а что — из текущей?</div></details>
+    </div>
+    <div class="task" data-id="lc-72">
+      <a class="task-title" href="https://leetcode.com/problems/edit-distance/" target="_blank" rel="noopener">LeetCode 72 · Edit Distance</a>
+      <span class="task-meta"><span class="lvl med">Medium</span> <a class="theory-link" href="#theory:t11">Теория: раздел 11</a></span>
+      <p>Расстояние Левенштейна. Ядро проекта: сдай её до проекта.</p>
+      <details class="hint"><summary>Подсказка 1 · что такое dp[i][j]</summary><div><code>dp[i][j]</code> — сколько правок нужно, чтобы первые i символов первой строки превратить в первые j второй. Чему равны строка 0 и столбец 0? (Не нули!)</div></details>
+      <details class="hint"><summary>Подсказка 2 · переход</summary><div>Что значат три соседние клетки (слева, сверху, по диагонали) в терминах операций? Если не можешь сказать для каждой — пересмотри раздел 11 и визуализацию. Вариант «без замены» из раздела 11 — твоя отправная точка: чего в нём не хватает?</div></details>
+    </div>
+    <div class="task" data-id="lc-416">
+      <a class="task-title" href="https://leetcode.com/problems/partition-equal-subset-sum/" target="_blank" rel="noopener">LeetCode 416 · Partition Equal Subset Sum</a>
+      <span class="task-meta"><span class="lvl med">Medium</span> <a class="theory-link" href="#theory:t9">Теория: раздел 9</a></span>
+      <p>Можно ли разбить массив на две части с равной суммой?</p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Какой должна быть сумма одной части? Если общая сумма нечётная — ответ сразу.</div></details>
+      <details class="hint"><summary>Подсказка 2 · что такое dp[w]</summary><div>Рюкзак 0/1 из раздела 9, где <code>dp[w]</code> — bool «можно набрать ровно w» (или множество достижимых сумм). Цикл по w справа налево.</div></details>
+      <details class="hint"><summary>Подсказка 3 · биты</summary><div>В Python есть трюк с битовой маской: <code>bits |= bits &lt;&lt; x</code>. Перечитай «Минимум про биты» в разделе 9 и разберись, почему он работает.</div></details>
+    </div>
+  </div>
+
+  <h3>Со звёздочкой</h3>
+  <div class="tasks">
+    <div class="task" data-id="lc-354">
+      <a class="task-title" href="https://leetcode.com/problems/russian-doll-envelopes/" target="_blank" rel="noopener">LeetCode 354 · Russian Doll Envelopes</a>
+      <span class="task-meta"><span class="lvl hard">Hard</span> <span class="lvl hard">★</span> <a class="theory-link" href="#theory:t8">Теория: раздел 8</a></span>
+      <p>Конверты (w, h): сколько максимум можно вложить друг в друга?</p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Отсортируй по ширине. Что останется найти по высоте?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>LIS по высотам за O(n log n). Хитрость: при равной ширине сортируй высоты <b>по убыванию</b> (ключ-кортеж с минусом, раздел 8), иначе два конверта одной ширины «вложатся» друг в друга.</div></details>
+    </div>
+    <div class="task" data-id="lc-312">
+      <a class="task-title" href="https://leetcode.com/problems/burst-balloons/" target="_blank" rel="noopener">LeetCode 312 · Burst Balloons</a>
+      <span class="task-meta"><span class="lvl hard">Hard</span> <span class="lvl hard">★</span> <a class="theory-link" href="#theory:t12">Теория: раздел 12</a></span>
+      <p>Лопаешь шарики, получаешь произведение соседей. Максимальная сумма.</p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Это «Partition DP» из DAA 8, как кучки камней в разделе 12: состояние — отрезок <code>[l, r]</code>. Удобно дописать по краям массива по единице (рамка).</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Думай не о том, какой шарик лопнуть <b>первым</b>, а какой <b>последним</b> на отрезке: тогда его соседи — границы отрезка, и левая и правая части независимы.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Отрезков O(n²), для каждого перебор последнего шарика O(n): итого O(n³). Для n = 300 это 27 миллионов операций — на Python на грани, поэтому таблица, а не <code>@cache</code>, и порядок по длине отрезка.</div></details>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ ПРОЕКТ ============================ -->
+<section data-tab="project" data-title="Проект">
+  <h2>Алгоритм в дипломе: поиск врача с опечаткой</h2>
+  <div class="mission">
+    <div class="mission-head">Задание ALG-12 <span class="pill">≈ 2,5 ч</span> <span class="pill">practice/algo-12/fuzzy.py</span></div>
+    <div class="mission-body">
+      <p>Напиши функцию поиска врачей по ФИО, которая прощает опечатки. Для каждого ФИО расстояние — <b>минимум</b> расстояния Левенштейна от запроса до каждого слова ФИО (так находится и фамилия, и имя). Возвращаются врачи с расстоянием ≤ <code>max_dist</code>, отсортированные по расстоянию, потом по ФИО.</p>
+<pre data-label="practice/algo-12/fuzzy.py">
+"""Нечёткий поиск врачей по ФИО (F3: каталог врачей)."""
+
+
+def normalize(s: str) -&gt; str:
+    """casefold, «ё» → «е», пробелы по краям убраны, внутренние схлопнуты в один."""
+    raise NotImplementedError
+
+
+def levenshtein(a: str, b: str) -&gt; int:
+    """Редакционное расстояние. Время O(len(a) * len(b)), память O(min(len(a), len(b)))."""
+    raise NotImplementedError
+
+
+def fuzzy_doctor_search(query: str, names: list[str], max_dist: int = 2) -&gt; list[tuple[str, int]]:
+    """[(ФИО как в names, расстояние), ...] с расстоянием &lt;= max_dist.
+
+    Сравнение после normalize. Пустой запрос — пустой результат.
+    Сортировка: по расстоянию, при равенстве — по normalize(ФИО).
+    """
+    raise NotImplementedError
+</pre>
+<pre data-label="practice/algo-12/test_fuzzy.py">
+from fuzzy import fuzzy_doctor_search, levenshtein, normalize
+
+NAMES = [
+    "Ахмедова Айгуль Сериковна",
+    "Ахметова Дана Ермековна",
+    "Ахметов Руслан",
+    "Семёнов Пётр Ильич",
+    "Ким Елена",
+    "Сарсенова Жибек",
+]
+
+
+def test_levenshtein_basic():
+    assert levenshtein("Ахметова", "Ахмедова") == 1
+    assert levenshtein("kitten", "sitting") == 3
+    assert levenshtein("", "абв") == 3
+    assert levenshtein("абв", "") == 3
+    assert levenshtein("абв", "абв") == 0
+
+
+def test_levenshtein_symmetric():
+    for a, b in [("ким", "кимова"), ("сарсенова", "сарсенбаева"), ("ab", "ba")]:
+        assert levenshtein(a, b) == levenshtein(b, a)
+
+
+def test_normalize():
+    assert normalize("  Семёнов   Пётр ") == "семенов петр"
+    assert normalize("АХМЕТОВА") == "ахметова"
+
+
+def test_search_typo():
+    assert fuzzy_doctor_search("Ахметова", NAMES, max_dist=1) == [
+        ("Ахметова Дана Ермековна", 0),
+        ("Ахмедова Айгуль Сериковна", 1),
+        ("Ахметов Руслан", 1),
+    ]
+
+
+def test_search_case_and_yo():
+    assert fuzzy_doctor_search("семенов", NAMES, max_dist=0) == [("Семёнов Пётр Ильич", 0)]
+    assert fuzzy_doctor_search("АХМЕТОВА", NAMES, max_dist=0) == [("Ахметова Дана Ермековна", 0)]
+
+
+def test_search_by_first_name():
+    assert fuzzy_doctor_search("Айгул", NAMES, max_dist=1) == [("Ахмедова Айгуль Сериковна", 1)]
+
+
+def test_search_nothing_and_empty():
+    assert fuzzy_doctor_search("Иванов", NAMES, max_dist=1) == []
+    assert fuzzy_doctor_search("   ", NAMES) == []
+    assert fuzzy_doctor_search("Ким", [], max_dist=2) == []
+</pre>
+<pre data-lang="sh">
+cd practice/algo-12
+python -m pytest -q
+</pre>
+      <h3>Критерии приёмки</h3>
+      <ul class="accept">
+        <li>Все 7 тестов проходят.</li>
+        <li><code>levenshtein</code> — таблица снизу вверх на <b>двух строках</b>, без рекурсии и без <code>@cache</code>.</li>
+        <li>Над функцией комментарий: состояние, переход, база, порядок, ответ.</li>
+        <li>Свой тест на производительность: 3000 ФИО, запрос из 8 букв — меньше 2 секунд. Замерь через <code>time.perf_counter()</code> и запиши число в комментарий.</li>
+      </ul>
+      <h3>Усложнение (по желанию)</h3>
+      <ul>
+        <li>Ранний выход: если минимум в текущей строке таблицы уже больше <code>max_dist</code>, дальше считать бессмысленно — верни <code>max_dist + 1</code>. Замерь, во сколько раз ускорился тест на 3000 ФИО.</li>
+        <li>Если длины строк отличаются больше чем на <code>max_dist</code>, расстояние точно больше — проверка за O(1) до таблицы.</li>
+        <li>Подумай, как то же сделать в PostgreSQL: расширение <code>fuzzystrmatch</code> и функция <code>levenshtein(a, b)</code>, или <code>pg_trgm</code> и индекс. Запиши два абзаца для главы про реализацию поиска.</li>
+      </ul>
+      <p>Перед стартом перечитай: <a class="theory-link" href="#theory:t11">Теория: раздел 11</a> (переход Левенштейна), <a class="theory-link" href="#theory:t15">раздел 15</a> (две строки), <a class="theory-link" href="#theory:t17">раздел 17</a> (минимум по словам, сортировка, замер времени).</p>
+      <details class="hint"><summary>С чего начать</summary><div><code>normalize</code> — это <code>" ".join(s.casefold().replace("ё", "е").split())</code> в одну строку, проверь, почему <code>split()</code> без аргументов сам схлопывает пробелы. <code>levenshtein</code> сначала напиши на полной таблице, проверь тестами, потом сократи до двух строк. Поиск — один цикл по <code>names</code> и <code>min</code> по словам.</div></details>
+      <div class="task" data-id="project" style="margin-top:14px">
+        <span class="task-title">Проект сделан, ревью пройдено, замечания исправлены</span>
+        <p>Отмечай, только когда тесты зелёные и ревью разобрано.</p>
+      </div>
+      <p data-review="Поиск врача с опечаткой fuzzy_doctor_search (practice/algo-12/fuzzy.py)"></p>
+    </div>
+  </div>
+
+  <div class="callout diploma"><span class="ct">Что дальше</span>
+    <p>В ALG 13 добавим к поиску <b>автодополнение</b> по префиксу (trie) и нормализацию ввода на казахском и русском. Вместе эти две функции дают «умную строку поиска» для F3: пока пользователь печатает — подсказки по префиксу, а если ничего не нашлось — варианты с опечаткой. В BE 6 они встанут в фильтр <code>GET /api/v1/doctors?search=...</code>.</p>
+  </div>
+</section>
+
+</main>
+
+<script src="../assets/registry.js"></script>
+<script src="../assets/lab.js"></script>
+<script>
+Lab.init({ id: 'algo-12' });
+
+/* ---- 1. Дерево вызовов fib ---- */
+(function () {
+  const $ = Lab.$;
+  let memo = false, timer = null;
+  function build(n) {
+    const seen = new Set(), nodes = [];
+    let order = 0;
+    (function rec(k, parent, depth) {
+      const id = nodes.length;
+      const node = { k, parent, depth, kids: [], ord: order++ };
+      nodes.push(node);
+      if (parent != null) nodes[parent].kids.push(id);
+      if (k < 2) { node.t = 'base'; seen.add(k); return; }
+      if (seen.has(k)) {
+        if (memo) { node.t = 'hit'; return; }
+        node.t = 'dup';
+      }
+      rec(k - 1, id, depth + 1);
+      rec(k - 2, id, depth + 1);
+      seen.add(k);
+    })(n, null, 0);
+    // раскладка: листья по порядку слева направо
+    let slot = 0;
+    (function place(id) {
+      const nd = nodes[id];
+      if (!nd.kids.length) { nd.x = slot++; return; }
+      nd.kids.forEach(place);
+      nd.x = (nodes[nd.kids[0]].x + nodes[nd.kids[nd.kids.length - 1]].x) / 2;
+    })(0);
+    return { nodes, leaves: slot };
+  }
+  function draw(upto) {
+    const n = +$('#fib-n').value;
+    $('#fib-n-v').textContent = n;
+    const { nodes, leaves } = build(n);
+    const maxD = Math.max(...nodes.map(x => x.depth));
+    const W = 640, sx = W / Math.max(leaves, 1), H = 40 + maxD * 52;
+    const R = Math.min(15, sx / 2 - 1);
+    const X = nd => sx * (nd.x + .5), Y = nd => 22 + nd.depth * 52;
+    let s = '';
+    nodes.forEach(nd => { if (nd.parent != null) { const p = nodes[nd.parent]; s += `<line x1="${X(p)}" y1="${Y(p)}" x2="${X(nd)}" y2="${Y(nd)}" class="${upto != null && nd.ord > upto ? 'later' : ''}"/>`; } });
+    nodes.forEach(nd => {
+      const cls = [nd.t || '', upto != null && nd.ord > upto ? 'later' : '', upto === nd.ord ? 'cur' : ''].join(' ');
+      s += `<g class="${cls}"><circle cx="${X(nd)}" cy="${Y(nd)}" r="${R}"/><text x="${X(nd)}" y="${Y(nd)}">${nd.k}</text></g>`;
+    });
+    const svg = $('#fib-svg');
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.innerHTML = s;
+    const dups = nodes.filter(x => x.t === 'dup').length;
+    $('#fib-stat').innerHTML = `<span>вызовов: <b>${nodes.length}</b></span><span>${memo ? `из кэша: <b>${nodes.filter(x => x.t === 'hit').length}</b>` : `лишних пересчётов (красные поддеревья): <b>${dups}</b>`}</span><span>для n = 30 было бы: <b>${memo ? 59 : '2 692 537'}</b></span>`;
+    return nodes.length;
+  }
+  function stop() { clearInterval(timer); timer = null; $('#fib-play').textContent = '▶ Порядок вызовов'; }
+  $('#fib-n').addEventListener('input', () => { stop(); draw(); });
+  Lab.$$('#fib-mode button').forEach(b => b.addEventListener('click', () => {
+    Lab.$$('#fib-mode button').forEach(x => x.classList.toggle('on', x === b));
+    memo = b.dataset.m === '1'; stop(); draw();
+  }));
+  $('#fib-play').onclick = () => {
+    if (timer) { stop(); draw(); return; }
+    let i = 0; const total = draw(0);
+    $('#fib-play').textContent = '❚❚ Стоп';
+    timer = setInterval(() => { i++; if (i >= total) { stop(); draw(); } else draw(i); }, Math.max(60, 3000 / total));
+  };
+  draw();
+})();
+
+/* ---- 2. Размен монет ---- */
+(function () {
+  const $ = Lab.$;
+  let sel = null;
+  function upd() {
+    const coins = [...new Set($('#coin-c').value.split(/[\s,]+/).map(Number).filter(x => Number.isInteger(x) && x > 0 && x <= 50))].sort((a, b) => a - b);
+    const S = +$('#coin-s').value;
+    if (sel == null || sel > S) sel = S;
+    $('#coin-s-v').textContent = S;
+    const INF = Infinity, dp = [0], last = [0], ways = [1];
+    for (let s = 1; s <= S; s++) {
+      dp[s] = INF; last[s] = 0;
+      for (const c of coins) if (c <= s && dp[s - c] + 1 < dp[s]) { dp[s] = dp[s - c] + 1; last[s] = c; }
+    }
+    for (let s = 1; s <= S; s++) ways[s] = 0;
+    for (const c of coins) for (let s = c; s <= S; s++) ways[s] += ways[s - c];
+    const src = new Set(coins.filter(c => c <= sel).map(c => sel - c));
+    const best = sel > 0 && dp[sel] < INF ? sel - last[sel] : null;
+    const cell = (s, v) => `<div class="c ${s === sel ? 'sel' : s === best ? 'best' : src.has(s) ? 'src' : ''} ${v === '∞' ? 'inf' : ''}" data-s="${s}"><small>${s}</small>${v}</div>`;
+    $('#coin-dp').innerHTML =
+      `<div class="row"><span class="rl">min монет</span>${dp.map((v, s) => cell(s, v === INF ? '∞' : v)).join('')}</div>` +
+      `<div class="row" style="margin-top:14px"><span class="rl">способов</span>${ways.map((v, s) => cell(s, v)).join('')}</div>`;
+    // восстановление и жадный
+    let out = '';
+    if (!coins.length) out = 'Введи хотя бы одну монету.';
+    else if (dp[sel] === INF) out = `Сумму ${sel} этими монетами набрать нельзя: dp[${sel}] = ∞, ответ -1.`;
+    else {
+      const used = []; let s = sel; while (s) { used.push(last[s]); s -= last[s]; }
+      out = `dp[${sel}] = ${sel ? `1 + min(${coins.filter(c => c <= sel).map(c => `dp[${sel - c}]`).join(', ')})` : '0 (база)'} = <b>${dp[sel]}</b>. Монеты: ${used.map(c => `<span class="pill">${c}</span>`).join('') || '—'}. Способов набрать: <b>${ways[sel]}</b>.`;
+      let g = sel, gc = []; for (const c of coins.slice().reverse()) while (g >= c) { g -= c; gc.push(c); }
+      out += g ? `<br>Жадный (крупные первыми) <b>застрял</b> с остатком ${g}.` : `<br>Жадный (крупные первыми): ${gc.join(' + ') || '—'}, всего ${gc.length} шт.${gc.length > dp[sel] ? ' — <b>хуже оптимума</b>!' : ' — здесь совпал с оптимумом.'}`;
+    }
+    $('#coin-out').innerHTML = out;
+  }
+  $('#coin-dp').addEventListener('click', e => { const c = e.target.closest('.c'); if (c) { sel = +c.dataset.s; upd(); } });
+  $('#coin-s').addEventListener('input', () => { sel = +$('#coin-s').value; upd(); });
+  $('#coin-c').addEventListener('input', upd);
+  upd();
+})();
+
+/* ---- 3. Таблица ДП для двух строк ---- */
+(function () {
+  const $ = Lab.$;
+  let mode = 'lev';
+  function build() {
+    const A = [...($('#dp-a').value.trim() || 'кот').slice(0, 12)], B = [...($('#dp-b').value.trim() || 'код').slice(0, 12)];
+    const n = A.length, m = B.length, lev = mode === 'lev';
+    const dp = Array.from({ length: n + 1 }, () => Array(m + 1).fill(null));
+    const steps = [];
+    const table = (cls, hlI, hlJ) => {
+      let h = '<table class="dpt"><tr><th></th><th>ε</th>' + B.map((c, j) => `<th class="${j + 1 === hlJ ? 'hl' : ''}">${Lab.esc(c)}</th>`).join('') + '</tr>';
+      for (let i = 0; i <= n; i++) {
+        h += `<tr><th class="${i === hlI && i ? 'hl' : ''}">${i ? Lab.esc(A[i - 1]) : 'ε'}</th>`;
+        for (let j = 0; j <= m; j++) h += `<td class="${cls[i + ',' + j] || (dp[i][j] != null ? 'done' : '')}">${dp[i][j] != null ? dp[i][j] : ''}</td>`;
+        h += '</tr>';
+      }
+      return '<div class="table-wrap" style="width:100%">' + h + '</table></div>';
+    };
+    for (let i = 0; i <= n; i++) dp[i][0] = lev ? i : 0;
+    for (let j = 0; j <= m; j++) dp[0][j] = lev ? j : 0;
+    steps.push({ html: table({}), note: lev ? 'База: <code>dp[i][0] = i</code> (удалить i букв), <code>dp[0][j] = j</code> (вставить j букв). ε — пустой префикс.' : 'База: строка и столбец ε заполнены нулями — с пустой строкой общих символов нет.' });
+    for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) {
+      const same = A[i - 1] === B[j - 1];
+      const up = dp[i - 1][j], left = dp[i][j - 1], diag = dp[i - 1][j - 1];
+      let v, win, note;
+      if (lev) {
+        if (same) { v = diag; win = 'd'; note = `«${A[i - 1]}» = «${B[j - 1]}»: правка не нужна, берём диагональ: <b>${v}</b>.`; }
+        else {
+          v = 1 + Math.min(up, left, diag);
+          win = diag + 1 === v ? 'd' : up + 1 === v ? 'u' : 'l';
+          note = `«${A[i - 1]}» ≠ «${B[j - 1]}»: 1 + min(удалить ↑${up}, вставить ←${left}, заменить ↖${diag}) = <b>${v}</b>.`;
+        }
+      } else {
+        if (same) { v = diag + 1; win = 'd'; note = `«${A[i - 1]}» = «${B[j - 1]}»: продлеваем общую подпоследовательность: ↖${diag} + 1 = <b>${v}</b>.`; }
+        else { v = Math.max(up, left); win = up >= left ? 'u' : 'l'; note = `«${A[i - 1]}» ≠ «${B[j - 1]}»: max(↑${up}, ←${left}) = <b>${v}</b>.`; }
+      }
+      dp[i][j] = v;
+      const cls = { [i + ',' + j]: 'cur' };
+      const deps = lev || !same ? [['u', i - 1, j], ['l', i, j - 1], ['d', i - 1, j - 1]] : [['d', i - 1, j - 1]];
+      if (!lev && !same) deps.pop();
+      deps.forEach(([k, a, b]) => cls[a + ',' + b] = k === win ? 'win' : 'dep');
+      steps.push({ html: table(cls, i, j), note: `dp[${i}][${j}]: ` + note });
+    }
+    // восстановление
+    const path = {}, ops = [];
+    let i = n, j = m;
+    path[i + ',' + j] = 'path';
+    while (i || j) {
+      if (lev) {
+        if (i && j && A[i - 1] === B[j - 1] && dp[i][j] === dp[i - 1][j - 1]) { ops.push(['keep', A[i - 1]]); i--; j--; }
+        else if (i && j && dp[i][j] === dp[i - 1][j - 1] + 1) { ops.push(['sub', `${A[i - 1]}→${B[j - 1]}`]); i--; j--; }
+        else if (i && dp[i][j] === dp[i - 1][j] + 1) { ops.push(['del', `−${A[i - 1]}`]); i--; }
+        else { ops.push(['ins', `+${B[j - 1]}`]); j--; }
+      } else {
+        if (!i || !j) break;
+        if (A[i - 1] === B[j - 1]) { ops.push(['keep', A[i - 1]]); i--; j--; }
+        else if (dp[i - 1][j] >= dp[i][j - 1]) i--; else j--;
+      }
+      path[i + ',' + j] = 'path';
+    }
+    ops.reverse();
+    const opsHtml = lev
+      ? '<div class="ops">' + ops.map(([t, s]) => `<span class="${t}">${Lab.esc(s)}</span>`).join('') + '</div>'
+      : `<div class="ops">LCS: <b>${Lab.esc(ops.map(o => o[1]).join(''))}</b></div>`;
+    steps.push({
+      html: `<div style="width:100%">${table(path)}${opsHtml}</div>`,
+      note: lev
+        ? `Ответ в углу: <b>${dp[n][m]}</b>. Зелёный — путь назад: диагональ без правки — буква совпала, диагональ +1 — замена, вверх — удаление, влево — вставка. Внизу правки по порядку (жёлтая — замена, зелёная — вставка, красная — удаление).`
+        : `Ответ в углу: длина LCS = <b>${dp[n][m]}</b>. Зелёный — путь восстановления: на совпадении идём по диагонали и забираем букву.`,
+    });
+    Lab.stepper('#viz-dp', steps, { title: lev ? `Левенштейн: «${A.join('')}» → «${B.join('')}»` : `LCS: «${A.join('')}» и «${B.join('')}»`, sub: 'Порядок заполнения — по строкам слева направо: к моменту (i, j) всё сверху и слева уже готово.', interval: 280 });
+  }
+  Lab.$$('#dp-mode button').forEach(b => b.addEventListener('click', () => {
+    Lab.$$('#dp-mode button').forEach(x => x.classList.toggle('on', x === b));
+    mode = b.dataset.m; build();
+  }));
+  $('#dp-go').onclick = build;
+  ['#dp-a', '#dp-b'].forEach(s => $(s).addEventListener('keydown', e => { if (e.key === 'Enter') build(); }));
+  build();
+})();
+/* ---- 4. Теория: таблицы разборов по шагам ---- */
+(function () {
+  const E = s => Lab.esc(String(s));
+  // cols — заголовки столбцов; rows — [{h, v:[...], c:[...]}]; m — {'строка,столбец': класс} поверх
+  function grid(cols, rows, m) {
+    let h = '<div class="table-wrap" style="width:100%"><table class="dpt"><tr><th></th>' + cols.map(c => `<th>${E(c)}</th>`).join('') + '</tr>';
+    rows.forEach((r, ri) => {
+      h += `<tr><th class="rh">${E(r.h)}</th>`;
+      r.v.forEach((v, ci) => {
+        const cls = (m && m[ri + ',' + ci]) || (r.c && r.c[ci]) || (v == null || v === '' ? '' : 'done');
+        h += `<td class="${cls}">${v == null ? '' : E(v)}</td>`;
+      });
+      h += '</tr>';
+    });
+    return h + '</table></div>';
+  }
+  const show = v => v === Infinity ? '∞' : v === -Infinity ? '−∞' : v;
+  const SUB = 'Жёлтая — считаем сейчас, синие — от чего зависит, насыщенно-синяя — что дало ответ, зелёные — ответ и его восстановление.';
+  function run(sel, title, frames, sub) {
+    if (!document.querySelector(sel)) return;
+    Lab.stepper(sel, frames.map(f => ({ html: grid(f.cols, f.rows, f.m), note: f.note })), { title, sub: sub || SUB, interval: 1500 });
+  }
+
+  /* Разбор 1: лестница */
+  (function () {
+    const n = 7, steps = [1, 2, 3], broken = new Set([3, 5]);
+    const cols = [...Array(n + 1).keys()];
+    const dp = Array(n + 1).fill(null);
+    const top = { h: 'ступенька', v: cols.map(i => broken.has(i) ? '✗' : i === 0 ? 'пол' : ''), c: cols.map(i => broken.has(i) ? 'wall' : 'inp') };
+    const F = [];
+    const fr = (m, note) => F.push({ cols, rows: [top, { h: 'dp', v: dp.slice() }], m, note });
+    dp[0] = 1;
+    fr({ '1,0': 'cur' }, 'База: <code>dp[0] = 1</code> — на полу стоять можно одним способом (не делать ни одного шага). Красные — сломанные ступеньки 3 и 5.');
+    for (let i = 1; i <= n; i++) {
+      if (broken.has(i)) {
+        dp[i] = 0;
+        fr({ ['1,' + i]: 'cur' }, `Ступенька ${i} сломана: <code>dp[${i}] = 0</code>. Никакой путь через неё не пройдёт, и дальше этот 0 просто ничего не добавит.`);
+        continue;
+      }
+      const src = steps.map(s => i - s).filter(j => j >= 0);
+      dp[i] = src.reduce((a, j) => a + dp[j], 0);
+      const m = { ['1,' + i]: 'cur' };
+      src.forEach(j => { m['1,' + j] = 'dep'; });
+      fr(m, `Последний шаг на ${i} — с ${src.join(', ')}: <code>dp[${i}] = ${src.map(j => `dp[${j}]`).join(' + ')} = ${src.map(j => dp[j]).join(' + ')} = ${dp[i]}</code>.`);
+    }
+    fr({ ['1,' + n]: 'path' }, `Ответ: <code>dp[${n}] = ${dp[n]}</code> способов. Без сломанных ступенек было бы 44 — проверь запуском кода ниже.`);
+    run('#st-stairs', 'Лестница: шаги 1, 2, 3; ступеньки 3 и 5 сломаны', F);
+  })();
+
+  /* Разбор 2: монеты */
+  (function () {
+    const coins = [1, 4, 6], S = 8;
+    const cols = [...Array(S + 1).keys()];
+    const dp = Array(S + 1).fill(Infinity), last = Array(S + 1).fill(null);
+    const F = [];
+    const fr = (m, note) => F.push({ cols, rows: [{ h: 'dp', v: dp.map(show) }, { h: 'последняя', v: last }], m, note });
+    dp[0] = 0; last[0] = '—';
+    fr({ '0,0': 'cur' }, 'База: <code>dp[0] = 0</code> — сумма 0 набирается без монет. Остальные клетки пока ∞ («набрать нельзя»).');
+    for (let s = 1; s <= S; s++) {
+      let best = Infinity, bc = null;
+      const src = coins.filter(c => c <= s);
+      for (const c of src) if (dp[s - c] + 1 < best) { best = dp[s - c] + 1; bc = c; }
+      dp[s] = best; last[s] = bc;
+      const m = { ['0,' + s]: 'cur' };
+      src.forEach(c => { m['0,' + (s - c)] = 'dep'; });
+      m['0,' + (s - bc)] = 'win';
+      fr(m, `Последней положили ${src.join(' или ')}: <code>dp[${s}] = 1 + min(${src.map(c => `dp[${s - c}]=${show(dp[s - c])}`).join(', ')}) = ${dp[s]}</code>, последняя монета ${bc}.`);
+    }
+    const m = {};
+    let s = S;
+    for (;;) { m['0,' + s] = 'path'; if (!s) break; s -= last[s]; }
+    fr(m, `Ответ <b>${dp[S]}</b>. Восстановление по строке «последняя»: 8 − 4 = 4, 4 − 4 = 0, то есть 4 + 4. Жадный взял бы 6, потом 1 и 1 — три монеты.`);
+    run('#st-coins', 'Минимум монет: номиналы 1, 4, 6, сумма 8', F);
+  })();
+
+  /* Разбор 3: смены с отдыхом */
+  (function () {
+    const pay = [5, 6, 2, 8, 4, 3, 7], n = pay.length;
+    const cols = [...Array(n + 1).keys()];
+    const dp = Array(n + 1).fill(null);
+    const top = { h: 'оплата дня', v: ['—', ...pay], c: cols.map(() => 'inp') };
+    const F = [];
+    const fr = (m, note) => F.push({ cols, rows: [top, { h: 'dp', v: dp.slice() }], m, note });
+    dp[0] = 0;
+    fr({ '1,0': 'cur' }, 'База: <code>dp[0] = 0</code> — за ноль дней ничего не заработать. Столбец i — «первые i дней».');
+    for (let i = 1; i <= n; i++) {
+      const k = Math.max(0, i - 3), skip = dp[i - 1], take = pay[i - 1] + dp[k];
+      dp[i] = Math.max(skip, take);
+      const m = { ['1,' + i]: 'cur', ['0,' + i]: 'dep', ['1,' + (i - 1)]: 'dep', ['1,' + k]: 'dep' };
+      if (take > skip) { m['1,' + k] = 'win'; m['0,' + i] = 'win'; } else m['1,' + (i - 1)] = 'win';
+      fr(m, `День ${i}: не дежурить — <code>dp[${i - 1}] = ${skip}</code>; дежурить — <code>${pay[i - 1]} + dp[${k}] = ${take}</code>${i - 3 < 0 ? ' (раньше дня 1 ничего нет — берём dp[0])' : ` (дни ${i - 2}, ${i - 1} — отдых)`}. Максимум: <b>${dp[i]}</b>.`);
+    }
+    const m = {}, days = [];
+    let i = n;
+    while (i > 0) {
+      if (dp[i] === dp[i - 1]) i--;
+      else { days.push(i); m['0,' + i] = 'path'; m['1,' + i] = 'path'; i = Math.max(0, i - 3); }
+    }
+    fr(m, `Ответ <b>${dp[n]}</b>. Идём с конца: где <code>dp[i] ≠ dp[i−1]</code>, день i брали, и прыгаем через два дня отдыха. Дни: ${days.reverse().join(', ')}.`);
+    run('#st-shifts', 'Смены с двумя днями отдыха', F);
+  })();
+
+  /* Разбор 4: сетка с диагональю */
+  (function () {
+    const field = ['...#', '.#..', '....'], R = field.length, C = field[0].length;
+    const cols = [...Array(C).keys()];
+    const dp = Array.from({ length: R }, () => Array(C).fill(null));
+    const wall = (i, j) => field[i][j] === '#';
+    const F = [];
+    const rows = () => dp.map((r, i) => ({ h: 'строка ' + i, v: r.map((v, j) => wall(i, j) ? '#' : v), c: r.map((_, j) => wall(i, j) ? 'wall' : null) }));
+    const fr = (m, note) => F.push({ cols, rows: rows(), m, note });
+    dp[0][0] = 1;
+    fr({ '0,0': 'cur' }, 'База: <code>dp[0][0] = 1</code>. Красные — стены. Обход: по строкам сверху вниз, в строке слева направо.');
+    for (let i = 0; i < R; i++) for (let j = 0; j < C; j++) {
+      if (i === 0 && j === 0) continue;
+      if (wall(i, j)) { dp[i][j] = 0; continue; }
+      const src = [['сверху', i - 1, j], ['слева', i, j - 1], ['по диагонали', i - 1, j - 1]].filter(([, a, b]) => a >= 0 && b >= 0);
+      dp[i][j] = src.reduce((s, [, a, b]) => s + dp[a][b], 0);
+      const m = { [i + ',' + j]: 'cur' };
+      src.forEach(([, a, b]) => { m[a + ',' + b] = 'dep'; });
+      fr(m, `Клетка (${i}, ${j}): ${src.map(([t, a, b]) => `${t} ${wall(a, b) ? 'стена → 0' : dp[a][b]}`).join(', ')}. Итого <b>${dp[i][j]}</b>.`);
+    }
+    fr({ [(R - 1) + ',' + (C - 1)]: 'path' }, `Ответ в правом нижнем углу: <b>${dp[R - 1][C - 1]}</b> путей.`);
+    run('#st-grid', 'Пути в сетке: →, ↓, ↘; # — стена', F);
+  })();
+
+  /* Разбор 5: толкаем вперёд */
+  (function () {
+    const a = [1, 2, 1, 1, 0, 2, 1, 0], n = a.length;
+    const cols = [...Array(n).keys()];
+    const ways = Array(n).fill(0);
+    ways[0] = 1;
+    const top = { h: 'прыжок a[i]', v: a, c: a.map(x => x === 0 ? 'wall' : 'inp') };
+    const F = [];
+    const fr = (m, note) => F.push({ cols, rows: [top, { h: 'ways', v: ways.slice() }], m, note });
+    fr({ '1,0': 'cur' }, 'База: <code>ways[0] = 1</code>, остальные 0. Здесь клетка не «тянет», а «толкает»: синие — куда отправляем её значение.');
+    for (let i = 0; i < n; i++) {
+      if (a[i] === 0) {
+        fr({ ['1,' + i]: 'cur' }, `Кочка ${i} — болото (a = 0): прыжок длины 0 ведёт в саму себя. Пропускаем${i === n - 1 ? ' — иначе ways[7] прибавит себя к себе дважды и станет 12' : ''}.`);
+        continue;
+      }
+      if (!ways[i]) { fr({ ['1,' + i]: 'cur' }, `ways[${i}] = 0: сюда не попасть, толкать нечего.`); continue; }
+      const t = [i + a[i], i + 2 * a[i]].filter(x => x < n);
+      t.forEach(x => { ways[x] += ways[i]; });
+      const m = { ['1,' + i]: 'cur' };
+      t.forEach(x => { m['1,' + x] = 'dep'; });
+      fr(m, `Из ${i} прыжки на ${a[i]} и ${2 * a[i]}: ${t.length ? t.map(x => `ways[${x}] += ${ways[i]}`).join(', ') : 'оба за краем'}${t.length === 1 ? ' (второй — за краем)' : ''}.`);
+    }
+    fr({ ['1,' + (n - 1)]: 'path' }, `Ответ: <code>ways[${n - 1}] = ${ways[n - 1]}</code>. Каждую кочку мы обработали, когда в неё уже всё «натолкали»: прыжки идут только вперёд.`);
+    run('#st-push', 'Кочки: прыжок на a[i] или 2·a[i]', F, 'Жёлтая — кочка, из которой толкаем; синие — кочки, которые получили её значение; красные a[i] — болота.');
+  })();
+
+  /* Разбор 6: возрастающая с максимальной суммой */
+  (function () {
+    const a = [3, 1, 8, 2, 5, 9, 4], n = a.length;
+    const cols = [...Array(n).keys()];
+    const dp = Array(n).fill(null), prev = Array(n).fill(null);
+    const F = [];
+    const fr = (m, note) => F.push({ cols, rows: [{ h: 'a', v: a, c: a.map(() => 'inp') }, { h: 'dp', v: dp.slice() }, { h: 'prev', v: prev.map(p => p == null ? null : p < 0 ? '—' : p) }], m, note });
+    fr({}, '<code>dp[i]</code> — лучшая сумма возрастающей подпоследовательности, которая <b>кончается</b> на a[i]. Для каждого i смотрим все j левее с a[j] &lt; a[i].');
+    for (let i = 0; i < n; i++) {
+      dp[i] = a[i]; prev[i] = -1;
+      const ok = [];
+      for (let j = 0; j < i; j++) if (a[j] < a[i]) { ok.push(j); if (dp[j] + a[i] > dp[i]) { dp[i] = dp[j] + a[i]; prev[i] = j; } }
+      const m = { ['1,' + i]: 'cur', ['0,' + i]: 'cur' };
+      ok.forEach(j => { m['1,' + j] = 'dep'; });
+      if (prev[i] >= 0) m['1,' + prev[i]] = 'win';
+      fr(m, ok.length
+        ? `a[${i}] = ${a[i]}. Меньше него левее: ${ok.map(j => `a[${j}]=${a[j]} (dp ${dp[j]})`).join(', ')}. <code>dp[${i}] = ${a[i]} + ${dp[i] - a[i]} = ${dp[i]}</code>.`
+        : `a[${i}] = ${a[i]}: левее нет меньших — подпоследовательность из одного элемента, <code>dp[${i}] = ${a[i]}</code>.`);
+    }
+    let e = 0;
+    for (let i = 1; i < n; i++) if (dp[i] > dp[e]) e = i;
+    const m = {}, seq = [], idx = [];
+    let x = e;
+    while (x >= 0) { m['0,' + x] = 'path'; m['1,' + x] = 'path'; seq.push(a[x]); idx.push(x); x = prev[x]; }
+    fr(m, `Ответ — <b>max(dp) = ${dp[e]}</b>, а не dp[-1] = ${dp[n - 1]}. По prev назад: ${idx.join(' → ')}, то есть ${seq.reverse().join(', ')}.`);
+    run('#st-inc', 'Возрастающая подпоследовательность с максимальной суммой', F);
+  })();
+
+  /* Разбор 7: рюкзак */
+  (function () {
+    const P = [['ЭКГ', 1, 2], ['УЗИ', 3, 5], ['анализы', 2, 3], ['консультация', 2, 4]], W = 5, n = P.length;
+    const cols = [...Array(W + 1).keys()];
+    const dp = Array.from({ length: n + 1 }, () => Array(W + 1).fill(null));
+    const F = [];
+    const rows = () => dp.map((r, i) => ({ h: i ? `${P[i - 1][0]} (${P[i - 1][1]}; ${P[i - 1][2]})` : 'нет процедур', v: r.slice() }));
+    const fr = (m, note) => F.push({ cols, rows: rows(), m, note });
+    dp[0].fill(0);
+    const m0 = {};
+    cols.forEach(w => { m0['0,' + w] = 'cur'; });
+    fr(m0, 'База: строка «нет процедур» — нули при любом времени w. Столбцы — время w в единицах по 10 минут; в скобках у процедуры (время; польза).');
+    for (let i = 1; i <= n; i++) {
+      const [nm, t, g] = P[i - 1];
+      for (let w = 0; w <= W; w++) {
+        const up = dp[i - 1][w];
+        const m = { [i + ',' + w]: 'cur', [(i - 1) + ',' + w]: 'dep' };
+        if (t > w) {
+          dp[i][w] = up;
+          m[(i - 1) + ',' + w] = 'win';
+          fr(m, `«${nm}» (время ${t}) не помещается в w = ${w}: берём сверху, <b>${up}</b>.`);
+          continue;
+        }
+        const take = dp[i - 1][w - t] + g;
+        dp[i][w] = Math.max(up, take);
+        m[(i - 1) + ',' + (w - t)] = 'dep';
+        m[take > up ? (i - 1) + ',' + (w - t) : (i - 1) + ',' + w] = 'win';
+        fr(m, `w = ${w}: не делать «${nm}» — сверху ${up}; делать — <code>dp[${i - 1}][${w - t}] + ${g} = ${take}</code>. Максимум: <b>${dp[i][w]}</b>.`);
+      }
+    }
+    const m = {}, ch = [];
+    let w = W;
+    for (let i = n; i >= 0; i--) {
+      m[i + ',' + w] = 'path';
+      if (i && dp[i][w] !== dp[i - 1][w]) { ch.push(P[i - 1][0]); w -= P[i - 1][1]; }
+    }
+    fr(m, `Ответ <b>${dp[n][W]}</b>. Восстановление снизу вверх: если значение отличается от клетки сверху, процедуру брали и сдвигаемся влево на её время. Выбрано: ${ch.reverse().join(' + ')}.`);
+    run('#st-knap', 'Рюкзак 0/1: 5 единиц времени на приём', F);
+  })();
+})();
+</script>
+</body>
+</html>

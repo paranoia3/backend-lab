@@ -1,0 +1,1572 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQL и PostgreSQL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  /* только для этого урока */
+  .jt { border-collapse: collapse; font: 13px var(--mono); margin: 0; width: auto; }
+  .jt th, .jt td { padding: 4px 8px; border: 1px solid var(--border); text-transform: none; letter-spacing: 0; }
+  .jt th { background: var(--surface-2); font-size: 12px; }
+  .jt tr.hl td { background: var(--accent-soft); }
+  .jt tr.ok td { background: var(--ok-soft); }
+  .jt tr.dim td { opacity: .35; }
+  .jt tr.bad td { background: var(--bad-soft); text-decoration: line-through; }
+  .jt td.null { color: var(--bad); font-style: italic; }
+  .jt tr.g0 td { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+  .jt tr.g1 td { background: color-mix(in srgb, var(--ok) 18%, transparent); }
+  .jt tr.g2 td { background: color-mix(in srgb, var(--warn) 20%, transparent); }
+  .jt tr.g3 td { background: color-mix(in srgb, var(--algo) 18%, transparent); }
+  .join-wrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, max-content)); gap: 16px; justify-content: center; width: 100%; }
+  .join-wrap h4 { margin: 0 0 6px; font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .mode-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .mode-btns .btn.on { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+  .sql-line { font: 600 13px var(--mono); background: var(--code-bg); color: var(--code-text); padding: 8px 12px; border-radius: 8px; margin-bottom: 10px; white-space: pre-wrap; }
+  .order { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; justify-content: center; }
+  .order span { font: 600 12px var(--mono); padding: 3px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); }
+  .order span.on { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+  .order span.done { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+  .er-wrap { overflow-x: auto; }
+  .er-wrap svg { min-width: 760px; }
+  .er-edge { stroke: var(--faint); stroke-width: 1.6; fill: none; }
+  .er-edge.opt { stroke-dasharray: 5 4; }
+  .er-edge.hl { stroke: var(--accent); stroke-width: 3; }
+  .er-card { font: 600 10px var(--mono); fill: var(--muted); }
+  .er-card.hl { fill: var(--accent); }
+  .er-box { cursor: pointer; }
+  .er-box rect { fill: var(--surface); stroke: var(--border); stroke-width: 2; }
+  .er-box text { font: 700 12px var(--mono); fill: var(--text); }
+  .er-box text.mod { font: 500 10px var(--font); fill: var(--muted); }
+  .er-box.core rect { stroke: var(--dip); }
+  .er-box:hover rect { stroke: var(--accent); }
+  .er-box.sel rect { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 3; }
+  .er-box.rel rect { stroke: var(--accent); }
+  .er-info { background: var(--surface-2); border-radius: 8px; padding: 10px 14px; margin-top: 10px; min-height: 7em; }
+  .er-info table { margin: 6px 0; font-size: .88rem; }
+  .er-info td, .er-info th { padding: 3px 8px; }
+  .sqlbox textarea { min-height: 130px; }
+  .sql-note { font-size: .85rem; color: var(--muted); margin: 4px 0 8px; }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ============================ ЗАЧЕМ ============================ -->
+<section data-tab="why" data-title="Зачем">
+  <h2>Что ты получишь после этого урока</h2>
+  <p>На Web2 база была в MongoDB: документы, коллекции, <code>find()</code>. Диплом стоит на <b>PostgreSQL</b>, и это не случайный выбор: запись к врачу — это связи (пациент ↔ запись ↔ врач ↔ клиника ↔ направление), строгие правила (одна активная запись на интервал у врача) и транзакции. В Django ты будешь писать запросы через ORM, но ORM лишь генерирует SQL. Не понимая SQL, нельзя ни отладить медленный запрос, ни объяснить на защите, как работает защита от двойной записи.</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="mt0">Сможешь</h3>
+      <ul>
+        <li>спроектировать таблицы с ключами и ограничениями, выбрать типы PostgreSQL;</li>
+        <li>разложить данные по 3НФ и объяснить, почему адрес клиники не хранится в записи;</li>
+        <li>писать SELECT с JOIN, GROUP BY / HAVING, подзапросами; INSERT / UPDATE / DELETE;</li>
+        <li>понять, ускорит ли индекс запрос, и проверить это через EXPLAIN;</li>
+        <li>объяснить ACID и что делает BEGIN / COMMIT / ROLLBACK;</li>
+        <li>поднять PostgreSQL 17 в Docker и подключиться через psql и DBeaver.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="mt0">Сдашь</h3>
+      <ul>
+        <li>16 задач на учебной базе клиники (ответы проверяешь по числу строк) и 8 задач LeetCode SQL;</li>
+        <li>проект: <code>schema.sql</code> — схема БД диплома для всех 13 сущностей из ТЗ на чистом SQL, с ключами, ограничениями, exclusion constraint и индексами.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout diploma">
+    <span class="ct">Где это в дипломе</span>
+    <p>Раздел 7 ТЗ — модель данных из 13 сущностей, центральная — <b>Appointment</b>. Там же: «на таблице Appointment стоит exclusion constraint: у одного врача не может быть двух активных записей с пересекающимся временем» — это чистый PostgreSQL (<code>tstzrange</code> + <code>btree_gist</code>). Алгоритм 4.2 (защита от двойной записи): транзакция с <code>SELECT … FOR UPDATE</code>. Нефункциональное требование «поиск слота до 1 с при 100 врачах» — это индексы. Схему из этого урока в BE 5 ты переведёшь в модели Django и сравнишь с тем, что сгенерирует <code>sqlmigrate</code>.</p>
+  </div>
+
+  <div class="callout lecture"><span class="ct">Связь с лекциями</span>
+    <p>Web2 W5 «Nodejs + Databases» (СУБД, таблицы, строки и столбцы, модели данных, целостность) и W6 «noSQL» (MongoDB, документы, BSON, моделирование). Здесь — реляционная часть всерьёз и честное сравнение с MongoDB.</p>
+  </div>
+
+  <h3>Как проходить урок</h3>
+  <ol>
+    <li><b>Визуально</b>: покликай JOIN в трёх режимах, пройди GROUP BY по шагам, открой каждую сущность в ER-схеме диплома.</li>
+    <li><b>Теория</b>: SQL-примеры с кнопкой «▶ Выполнить» запускаются прямо в браузере на учебной базе (SQLite). Меняй их и смотри, что получится. Параллельно подними PostgreSQL в Docker (раздел 14) и повтори там то же самое.</li>
+    <li><b>Практика</b>: задачи на учебной базе — в песочнице или в psql. Ответ проверяй по числу строк. Потом LeetCode.</li>
+    <li><b>Проект</b>: <code>schema.sql</code> диплома, прогон в PostgreSQL, ревью.</li>
+  </ol>
+</section>
+
+<!-- ============================ ВИЗУАЛЬНО ============================ -->
+<section data-tab="viz" data-title="Визуально">
+  <h2>JOIN: как склеиваются две таблицы</h2>
+  <div class="viz">
+    <div class="viz-title">doctors ⋈ appointments</div>
+    <div class="viz-sub">Выбери вид соединения. Ползунком выбирай врача — подсветятся записи, которые для него «нашёл» JOIN по условию <code>a.doctor_id = d.id</code>. У врача Петрова записей нет — следи, что с ним происходит в каждом режиме.</div>
+    <div class="mode-btns" id="j-modes"></div>
+    <div class="sql-line" id="j-sql"></div>
+    <label class="small muted">Строка doctors: <input type="range" id="j-row" min="0" max="3" value="0"> <b id="j-row-v"></b></label>
+    <div class="join-wrap" id="j-stage" style="margin-top:10px"></div>
+    <div class="viz-note" id="j-note"></div>
+  </div>
+
+  <h2>GROUP BY по шагам: в каком порядке выполняется запрос</h2>
+  <p>Запрос пишется в порядке <code>SELECT … FROM … WHERE … GROUP BY … HAVING … ORDER BY</code>, а выполняется (логически) в другом. Понимание этого порядка объясняет половину ошибок: почему в <code>WHERE</code> нельзя написать <code>COUNT(*)</code>, а в <code>ORDER BY</code> можно использовать псевдоним из <code>SELECT</code>.</p>
+  <div id="viz-group"></div>
+
+  <h2>ER-схема диплома: 13 сущностей из ТЗ</h2>
+  <div class="viz">
+    <div class="viz-title">Кликни по сущности</div>
+    <div class="viz-sub">Поля взяты из <code>diagrams/src/er.mmd</code> репозитория диплома. Оранжевая рамка — центральная сущность Appointment. Пунктир — необязательная связь (FK может быть NULL). Подписи на линиях — кратность «1 : N» со стороны первой сущности.</div>
+    <div class="er-wrap" id="er-svg"></div>
+    <div class="er-info" id="er-info"></div>
+  </div>
+</section>
+
+<!-- ============================ ТЕОРИЯ ============================ -->
+<section data-tab="theory" data-title="Теория">
+  <div class="callout tip"><span class="ct">Как запускать примеры</span>
+    <p>Кнопка «▶ Выполнить» под SQL-примером запускает его в браузере на учебной базе клиники (схема и данные — в разделе «Практика»). Внутри — SQLite через Python, первый запуск грузится несколько секунд. База создаётся заново при каждом запуске, так что UPDATE и DELETE ничего не ломают. Синтаксис SQLite и PostgreSQL почти совпадает; где отличается — сказано отдельно, а такие примеры без кнопки. Свободная песочница — в конце теории.</p>
+  </div>
+
+  <h2 id="t1">1. Реляционная модель</h2>
+  <p>Реляционная БД хранит данные в <b>таблицах</b> (отношениях). У таблицы фиксированный набор <b>столбцов</b> (атрибутов) с типами, а <b>строки</b> (записи, кортежи) — это отдельные факты: «врач Ким работает кардиологом в поликлинике №4». Порядок строк не определён: если нужен порядок, его задают явно через <code>ORDER BY</code>.</p>
+  <p>Почему не списки в памяти, как в мини-API из BE 1, и не JSON-файл: БД переживает перезапуск, работает с данными больше оперативной памяти, обслуживает много клиентов одновременно, <b>сама проверяет правила</b> (ограничения) и даёт транзакции. Язык общения с ней — <b>SQL</b>: ты описываешь, <i>что</i> нужно получить, а СУБД сама решает, <i>как</i> (планировщик запросов).</p>
+<pre data-lang="text" data-sql>
+SELECT id, full_name, slot_minutes FROM doctors WHERE clinic_id = 1;
+</pre>
+
+  <h2 id="t2">2. Типы данных PostgreSQL</h2>
+  <table>
+    <tr><th>Тип</th><th>Что хранит</th><th>В дипломе</th></tr>
+    <tr><td><code>integer</code> (<code>int</code>), <code>bigint</code></td><td>целые 4 и 8 байт</td><td><code>slot_minutes</code>, <code>result_ready_hours</code>; <code>bigint</code> — для id, если не uuid</td></tr>
+    <tr><td><code>bigint GENERATED ALWAYS AS IDENTITY</code></td><td>автоинкремент (современная замена <code>serial</code>)</td><td>первичные ключи</td></tr>
+    <tr><td><code>uuid</code></td><td>128-битный идентификатор, <code>gen_random_uuid()</code></td><td>в <code>er.mmd</code> все id — uuid: их нельзя перебрать в URL (<code>/appointments/1</code>, <code>/2</code>, …)</td></tr>
+    <tr><td><code>text</code>, <code>varchar(n)</code></td><td>строки; в PostgreSQL <code>text</code> не медленнее <code>varchar</code></td><td>ФИО, адрес; <code>varchar(12)</code> для ИИН — ограничение длины как проверка</td></tr>
+    <tr><td><code>boolean</code></td><td><code>TRUE</code> / <code>FALSE</code> / <code>NULL</code></td><td><code>referral_required</code>, <code>is_family_member</code></td></tr>
+    <tr><td><code>timestamptz</code></td><td>момент времени; хранится в UTC, показывается в поясе сессии</td><td>любое «когда»: <code>created_at</code>, <code>send_at</code></td></tr>
+    <tr><td><code>timestamp</code></td><td>дата и время <b>без</b> пояса</td><td>не используем для событий: неясно, в каком это поясе</td></tr>
+    <tr><td><code>date</code>, <code>time</code></td><td>дата; время суток</td><td><code>birth_date</code>, <code>valid_until</code>; <code>start_time</code> в шаблоне графика</td></tr>
+    <tr><td><code>numeric(10, 2)</code></td><td>точное десятичное</td><td>деньги. <b>Никогда не float</b>: 0.1 + 0.2 ≠ 0.3</td></tr>
+    <tr><td><code>real</code> / <code>double precision</code></td><td>приближённые числа</td><td>координаты <code>lat</code>/<code>lon</code>, <code>no_show_risk</code></td></tr>
+    <tr><td><code>jsonb</code></td><td>JSON в двоичном виде, с индексами</td><td>часы работы клиники, произвольные данные уведомления</td></tr>
+    <tr><td><code>text[]</code></td><td>массив</td><td>языки приёма врача <code>{kk,ru}</code> (или отдельная таблица, раздел 4)</td></tr>
+    <tr><td><code>tstzrange</code>, <code>daterange</code></td><td>интервал <code>[начало, конец)</code></td><td><code>Appointment.time_range</code>, <code>ScheduleException.period</code></td></tr>
+  </table>
+  <div class="callout warn"><span class="ct">Учебная база — с упрощениями</span>
+    <p>В учебной базе клиники время хранится как <code>timestamp</code> (без пояса), а id — простые <code>integer</code>. Так скрипт работает одинаково в PostgreSQL и в SQLite песочницы. В дипломе — <code>timestamptz</code> и <code>uuid</code>, как в <code>er.mmd</code>.</p>
+  </div>
+
+  <h2 id="t3">3. Ключи и ограничения</h2>
+  <p>Ограничения (constraints) — правила, которые БД проверяет <b>сама</b> при каждой вставке и изменении. Код Django может ошибиться, может появиться второй клиент (бот, скрипт импорта), но БД не пропустит неверные данные. Это последняя линия обороны.</p>
+<pre data-lang="text" data-label="PostgreSQL">
+CREATE TABLE doctor (
+    id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id       uuid NOT NULL UNIQUE REFERENCES app_user (id) ON DELETE CASCADE,  -- 1:1
+    clinic_id     uuid NOT NULL REFERENCES clinic (id) ON DELETE RESTRICT,
+    specialty_id  uuid NOT NULL REFERENCES specialty (id) ON DELETE RESTRICT,
+    room          varchar(10),
+    slot_minutes  integer NOT NULL DEFAULT 20 CHECK (slot_minutes BETWEEN 5 AND 120),
+    languages     text[]  NOT NULL DEFAULT '{ru}'
+);
+</pre>
+  <table>
+    <tr><th>Ограничение</th><th>Смысл</th></tr>
+    <tr><td><code>PRIMARY KEY</code></td><td>уникальный и не NULL идентификатор строки; по нему автоматически строится индекс</td></tr>
+    <tr><td><code>FOREIGN KEY … REFERENCES</code></td><td>значение должно существовать в другой таблице: нельзя записаться к врачу, которого нет</td></tr>
+    <tr><td><code>NOT NULL</code></td><td>поле обязательно</td></tr>
+    <tr><td><code>UNIQUE</code></td><td>значение не повторяется (ИИН, телефон). <code>UNIQUE (a, b)</code> — уникальна пара</td></tr>
+    <tr><td><code>CHECK (…)</code></td><td>произвольное условие на строку: статус из списка, конец позже начала</td></tr>
+    <tr><td><code>DEFAULT</code></td><td>значение, если его не передали</td></tr>
+    <tr><td><code>EXCLUDE</code></td><td>обобщение UNIQUE: «никакие две строки не удовлетворяют условию» (см. ниже)</td></tr>
+  </table>
+  <h3>ON DELETE: что делать с зависимыми строками</h3>
+  <table>
+    <tr><th>Вариант</th><th>Что происходит при удалении родителя</th><th>Где уместно</th></tr>
+    <tr><td><code>CASCADE</code></td><td>удаляются и зависимые строки</td><td><code>referral_step</code> при удалении <code>referral</code>: шаги без направления бессмысленны</td></tr>
+    <tr><td><code>RESTRICT</code> / <code>NO ACTION</code></td><td>удаление запрещено, пока есть ссылки</td><td>нельзя удалить врача, у которого есть записи — история нужна для аналитики</td></tr>
+    <tr><td><code>SET NULL</code></td><td>ссылка обнуляется (поле должно допускать NULL)</td><td><code>appointment.referral_id</code>: запись остаётся, если направление удалили</td></tr>
+  </table>
+  <p>Попробуй нарушить ограничения учебной базы — каждый из запросов упадёт со своей ошибкой:</p>
+<pre data-lang="text" data-sql>
+INSERT INTO appointments (id, patient_id, doctor_id, starts_at, ends_at, status)
+VALUES (100, 1, 999, '2026-12-11 09:00', '2026-12-11 09:20', 'booked');   -- врача 999 нет
+</pre>
+<pre data-lang="text" data-sql>
+INSERT INTO patients (id, full_name, birth_date, phone, city)
+VALUES (11, 'Тест', '2000-01-01', '+77010000001', 'Астана');                -- телефон уже есть
+</pre>
+<pre data-lang="text" data-sql>
+UPDATE appointments SET status = 'done' WHERE id = 1;                         -- нет такого статуса
+</pre>
+  <h3>Exclusion constraint: защита от двойной записи на уровне БД</h3>
+  <p>UNIQUE не спасёт от пересечений: записи 10:00–10:30 и 10:20–10:50 разные, но накладываются. В PostgreSQL для этого есть <code>EXCLUDE</code>: «нельзя двух строк, у которых <code>doctor_id</code> равен <b>и</b> интервалы пересекаются (<code>&amp;&amp;</code>)».</p>
+<pre data-lang="text" data-label="PostgreSQL — этого нет в SQLite">
+CREATE EXTENSION IF NOT EXISTS btree_gist;   -- чтобы в одном GiST-индексе были uuid и range
+
+ALTER TABLE appointment
+    ADD CONSTRAINT appointment_no_overlap
+    EXCLUDE USING gist (doctor_id WITH =, time_range WITH &amp;&amp;)
+    WHERE (status IN ('booked', 'in_progress'));   -- отменённые не мешают
+
+-- вторая вставка упадёт:
+-- ERROR:  conflicting key value violates exclusion constraint "appointment_no_overlap"
+</pre>
+  <p>Интервал <code>tstzrange('2026-12-07 10:00+05', '2026-12-07 10:30+05')</code> по умолчанию полуоткрытый <code>[)</code>: конец не входит, поэтому соседние приёмы 10:00–10:30 и 10:30–11:00 <b>не</b> пересекаются. Это та же формула <code>a &lt; d and c &lt; b</code> из проекта PY 1. В BE 10 Django поймает эту ошибку и превратит её в ответ <code>409 Conflict</code>.</p>
+
+  <h2 id="t4">4. Связи: 1:1, 1:N, N:M</h2>
+  <ul>
+    <li><b>1 : N</b> — внешний ключ на стороне «многих»: у врача много записей → <code>appointment.doctor_id</code>. Самая частая связь: в ER-схеме диплома их больше десятка.</li>
+    <li><b>1 : 1</b> — внешний ключ + <code>UNIQUE</code>: у пользователя не больше одной карточки врача → <code>doctor.user_id UNIQUE</code>.</li>
+    <li><b>N : M</b> — через <b>связующую таблицу</b> с двумя FK. Если язык приёма сделать справочником, связь «врач ↔ язык» будет N:M:</li>
+  </ul>
+<pre data-lang="text" data-label="N:M через связующую таблицу">
+CREATE TABLE language (
+    code varchar(2) PRIMARY KEY,           -- 'kk', 'ru', 'en'
+    name text NOT NULL
+);
+CREATE TABLE doctor_language (
+    doctor_id     uuid       NOT NULL REFERENCES doctor (id) ON DELETE CASCADE,
+    language_code varchar(2) NOT NULL REFERENCES language (code),
+    PRIMARY KEY (doctor_id, language_code)  -- составной ключ: пара не повторяется
+);
+-- врачи, принимающие на казахском:
+SELECT d.* FROM doctor d JOIN doctor_language dl ON dl.doctor_id = d.id WHERE dl.language_code = 'kk';
+</pre>
+  <p>Это то, что в Django делает <code>ManyToManyField</code> (BE 5): он сам создаёт такую таблицу. Альтернатива для простого списка — массив <code>text[]</code>: проще, но по нему хуже работают FK и аналитика.</p>
+  <div class="callout js"><span class="ct">Как это было в MongoDB</span>
+    <p>В Mongo ты либо вкладывал данные внутрь документа (<code>{ name: "Ким", languages: ["kk", "ru"], schedule: [...] }</code>), либо хранил <code>ObjectId</code> и делал <code>.populate('doctor')</code> в Mongoose. <code>populate</code> — это JOIN, только выполняется отдельными запросами на стороне приложения. В SQL связь — часть схемы, и БД гарантирует, что ссылка ведёт на существующую строку.</p>
+  </div>
+
+  <h2 id="t5">5. Нормализация на примере записи к врачу</h2>
+  <p>Представь, что регистратура ведёт всё в одной таблице Excel:</p>
+  <div class="table-wrap"><table class="jt">
+    <tr><th>запись</th><th>пациент</th><th>телефон</th><th>врач</th><th>специальность</th><th>клиника</th><th>адрес клиники</th><th>языки врача</th><th>время</th></tr>
+    <tr><td>16</td><td>Ермеков А.</td><td>+7701…01</td><td>Ким С.</td><td>Кардиолог</td><td>Поликлиника №4</td><td>пр. Республики, 15</td><td>kk, ru</td><td>07.12 10:00</td></tr>
+    <tr><td>17</td><td>Смагулов Т.</td><td>+7701…03</td><td>Ким С.</td><td>Кардиолог</td><td>Поликлиника №4</td><td>пр. Республики, 15</td><td>kk, ru</td><td>07.12 10:20</td></tr>
+    <tr><td>23</td><td>Смагулов Т.</td><td>+7701…03</td><td>Ахметова А.</td><td>Терапевт</td><td>Поликлиника №4</td><td>пр. Республики 15</td><td>ru</td><td>08.12 09:00</td></tr>
+  </table></div>
+  <p>Проблемы (аномалии): адрес клиники повторяется в каждой записи, и в третьей строке он уже написан иначе; чтобы поменять телефон пациента, надо обновить все его записи; нельзя добавить врача, пока к нему никто не записался. Нормальные формы убирают эти проблемы по шагам:</p>
+  <table>
+    <tr><th>Форма</th><th>Правило</th><th>Что делаем здесь</th></tr>
+    <tr><td><b>1НФ</b></td><td>каждое поле атомарно, нет списков в ячейке и повторяющихся групп</td><td>«kk, ru» → отдельные строки в <code>doctor_language</code> (или осознанно <code>text[]</code>)</td></tr>
+    <tr><td><b>2НФ</b></td><td>1НФ + каждое неключевое поле зависит от <b>всего</b> ключа, а не от его части</td><td>в <code>doctor_language (doctor_id, language_code)</code> нельзя хранить ФИО врача: оно зависит только от <code>doctor_id</code></td></tr>
+    <tr><td><b>3НФ</b></td><td>2НФ + нет транзитивных зависимостей: неключевое поле не зависит от другого неключевого</td><td>адрес зависит от клиники, клиника — от врача, а не от записи → таблицы <code>clinic</code>, <code>doctor</code>, <code>patient</code>; в записи только <code>doctor_id</code>, <code>patient_id</code>, время</td></tr>
+  </table>
+  <p>Итог — ровно учебная база из практики: пять таблиц, каждый факт хранится один раз. Иногда от 3НФ отступают сознательно (денормализация ради скорости: например, хранить <code>clinic_id</code> прямо в записи для быстрой аналитики), но это решение, а не случайность.</p>
+
+  <h2 id="t6">6. SELECT: выборка, фильтр, сортировка, лимит</h2>
+<pre data-lang="text" data-sql>
+SELECT full_name, experience_years AS exp       -- AS — псевдоним столбца
+FROM doctors
+WHERE clinic_id IN (1, 2)                        -- IN — одно из значений
+  AND experience_years BETWEEN 5 AND 20          -- включительно с обеих сторон
+  AND full_name LIKE '%а%'                       -- % — любые символы, _ — один символ
+ORDER BY exp DESC, full_name                     -- сначала по стажу убыв., при равенстве по имени
+LIMIT 3;
+</pre>
+<pre data-lang="text" data-sql>
+SELECT id, starts_at, status FROM appointments
+WHERE starts_at &gt;= '2026-12-07' AND starts_at &lt; '2026-12-08'   -- полуоткрытый интервал: весь день
+ORDER BY starts_at
+LIMIT 5 OFFSET 0;                                -- пагинация: страница 1 по 5 записей
+</pre>
+  <div class="callout bug"><span class="ct">NULL — это «неизвестно», а не «пусто»</span>
+    <p>Сравнение с NULL через <code>=</code> всегда даёт NULL (не true), поэтому <code>WHERE referral_id = NULL</code> не найдёт ничего. Правильно: <code>IS NULL</code> / <code>IS NOT NULL</code>. А <code>COUNT(column)</code> не считает NULL, в отличие от <code>COUNT(*)</code>.</p>
+  </div>
+  <div class="callout tip"><span class="ct">PostgreSQL против SQLite</span>
+    <p>В PostgreSQL <code>LIKE</code> чувствителен к регистру, для поиска без учёта регистра есть <code>ILIKE</code>. В SQLite <code>LIKE</code> по умолчанию без учёта регистра только для латиницы, а <code>ILIKE</code> нет вовсе. В Django это скроет <code>__icontains</code>.</p>
+  </div>
+
+  <h2 id="t7">7. JOIN</h2>
+  <p>JOIN соединяет строки двух таблиц по условию. Покрути визуализацию во вкладке «Визуально» — там видно, откуда берутся строки результата.</p>
+  <ul>
+    <li><code>INNER JOIN</code> (или просто <code>JOIN</code>) — только пары, где условие выполнилось. Врач без записей пропадает.</li>
+    <li><code>LEFT JOIN</code> — все строки левой таблицы; если пары нет, столбцы правой заполняются NULL.</li>
+    <li><code>LEFT JOIN … WHERE правая.id IS NULL</code> — «анти-соединение»: строки слева, у которых пары <b>нет</b>.</li>
+  </ul>
+<pre data-lang="text" data-sql>
+SELECT a.id, a.starts_at, p.full_name AS patient, d.full_name AS doctor, s.name AS specialty
+FROM appointments a
+JOIN patients    p ON p.id = a.patient_id
+JOIN doctors     d ON d.id = a.doctor_id
+JOIN specialties s ON s.id = d.specialty_id
+WHERE a.status = 'booked'
+ORDER BY a.starts_at;
+</pre>
+<pre data-lang="text" data-sql>
+SELECT d.full_name, a.id AS appointment_id       -- врачи и их записи, включая врачей без записей
+FROM doctors d
+LEFT JOIN appointments a ON a.doctor_id = d.id
+WHERE d.clinic_id = 4;
+</pre>
+  <div class="callout bug"><span class="ct">Условие LEFT JOIN — в ON, а не в WHERE</span>
+    <p><code>LEFT JOIN appointments a ON a.doctor_id = d.id WHERE a.status = 'booked'</code> снова превращается в INNER: у врача без записей <code>a.status</code> равен NULL, и WHERE его выкинет. Если нужны «все врачи и их активные записи», условие на правую таблицу пиши в <code>ON</code>: <code>ON a.doctor_id = d.id AND a.status = 'booked'</code>.</p>
+  </div>
+  <p>Таблицу можно соединить саму с собой (self-join): одна таблица под двумя псевдонимами, как две копии. Так сравнивают строки одной таблицы между собой. Пример: пары врачей одной клиники с одинаковой длительностью приёма.</p>
+<pre data-lang="text" data-sql>
+SELECT d1.full_name, d2.full_name, d1.slot_minutes, d1.clinic_id
+FROM doctors d1
+JOIN doctors d2
+  ON d2.clinic_id = d1.clinic_id
+ AND d2.slot_minutes = d1.slot_minutes
+ AND d2.id &gt; d1.id;               -- без этого: пара с самим собой и каждая пара дважды
+</pre>
+  <p>Условие <code>d2.id &gt; d1.id</code> — главный трюк self-join. Без него каждый врач «совпадёт» сам с собой, а пара (A, B) выведется ещё и как (B, A). С <code>&lt;&gt;</code> вместо <code>&gt;</code> останутся оба порядка. Тем же приёмом ищутся пересекающиеся записи одного врача: вместо равенства длительностей — условие пересечения интервалов.</p>
+
+  <h2 id="t8">8. GROUP BY, HAVING и агрегаты</h2>
+  <p>Агрегатные функции сворачивают много строк в одно значение: <code>COUNT</code>, <code>SUM</code>, <code>AVG</code>, <code>MIN</code>, <code>MAX</code>. <code>GROUP BY</code> разбивает строки на группы, и агрегат считается для каждой. <code>WHERE</code> фильтрует <b>строки до</b> группировки, <code>HAVING</code> — <b>группы после</b>.</p>
+<pre data-lang="text" data-sql>
+SELECT d.full_name,
+       COUNT(*) AS total,
+       SUM(CASE WHEN a.status = 'no_show' THEN 1 ELSE 0 END) AS no_shows
+FROM doctors d
+JOIN appointments a ON a.doctor_id = d.id
+WHERE a.status &lt;&gt; 'cancelled'
+GROUP BY d.id, d.full_name
+HAVING COUNT(*) &gt;= 3
+ORDER BY total DESC;
+</pre>
+  <p>Логический порядок выполнения: <code>FROM / JOIN → WHERE → GROUP BY → HAVING → SELECT → ORDER BY → LIMIT</code> (пошагово — в анимации <a href="#viz">«GROUP BY по шагам»</a>). Поэтому:</p>
+  <ul>
+    <li>в <code>WHERE</code> нельзя агрегат (<code>WHERE COUNT(*) &gt; 2</code> — ошибка): группировки ещё нет;</li>
+    <li>в <code>SELECT</code> при группировке можно только столбцы из <code>GROUP BY</code> и агрегаты — иначе непонятно, чьё ФИО показывать из группы;</li>
+    <li>в <code>ORDER BY</code> можно псевдоним <code>total</code>: SELECT уже выполнен.</li>
+  </ul>
+  <p>Это готовый кусок дашборда F19 «процент неявок»: в PostgreSQL долю удобно считать через <code>COUNT(*) FILTER (WHERE status = 'no_show')</code> — этого синтаксиса в старых SQLite нет, поэтому выше <code>SUM(CASE …)</code>, он работает везде.</p>
+
+  <h2 id="t9">9. Подзапросы и CTE</h2>
+  <p><b>Подзапрос</b> — SELECT внутри другого запроса в скобках. Самый простой — <b>скалярный</b>: возвращает одно значение, и его можно поставить туда, где ждут число или строку.</p>
+<pre data-lang="text" data-sql>
+-- скалярный подзапрос: врачи со стажем больше среднего
+SELECT full_name, experience_years FROM doctors
+WHERE experience_years &gt; (SELECT AVG(experience_years) FROM doctors)
+ORDER BY experience_years DESC;
+</pre>
+  <p>Сначала выполняется подзапрос (средний стаж ≈ 12.25), потом внешний запрос сравнивает с этим числом каждую строку. Напрямую <code>WHERE experience_years &gt; AVG(experience_years)</code> написать нельзя: агрегат в WHERE запрещён (раздел 8).</p>
+<pre data-lang="text" data-sql>
+-- EXISTS: врачи, у которых есть хотя бы одна неявка
+SELECT d.full_name FROM doctors d
+WHERE EXISTS (SELECT 1 FROM appointments a WHERE a.doctor_id = d.id AND a.status = 'no_show');
+</pre>
+<pre data-lang="text" data-sql>
+-- CTE (WITH): именованный промежуточный результат, читается сверху вниз
+-- клиники, где записей больше, чем в среднем по клиникам
+WITH per_clinic AS (
+    SELECT d.clinic_id, COUNT(*) AS cnt
+    FROM appointments a JOIN doctors d ON d.id = a.doctor_id
+    GROUP BY d.clinic_id
+)
+SELECT c.name, per_clinic.cnt
+FROM per_clinic JOIN clinics c ON c.id = per_clinic.clinic_id
+WHERE per_clinic.cnt &gt; (SELECT AVG(cnt) FROM per_clinic);
+</pre>
+  <p>CTE — как переменная внутри запроса: шаг 1 посчитал таблицу «клиника → число записей» и назвал её <code>per_clinic</code>, шаг 2 пользуется ею <b>дважды</b> — во FROM и в подзапросе. Без CTE пришлось бы писать одну и ту же группировку два раза. Сравнение с агрегатом от агрегата («больше среднего», «равно максимуму») — типичное место для CTE.</p>
+  <div class="callout bug"><span class="ct">NOT IN и NULL</span>
+    <p><code>WHERE id NOT IN (SELECT referral_id FROM appointment)</code> вернёт <b>пустой результат</b>, если среди <code>referral_id</code> есть хоть один NULL (а он есть: запись без направления). Для «нет связанных строк» используй <code>NOT EXISTS</code> или <code>LEFT JOIN … IS NULL</code>.</p>
+  </div>
+
+  <h2 id="t10">10. INSERT, UPDATE, DELETE</h2>
+<pre data-lang="text" data-sql>
+INSERT INTO appointments (id, patient_id, doctor_id, starts_at, ends_at)
+VALUES (29, 9, 12, '2026-12-11 09:00', '2026-12-11 09:30');   -- status и price — по DEFAULT
+
+UPDATE appointments SET status = 'cancelled'
+WHERE doctor_id = 1 AND starts_at &gt;= '2026-12-07' AND status = 'booked';
+
+DELETE FROM appointments WHERE id = 29;
+
+SELECT id, doctor_id, status FROM appointments WHERE doctor_id IN (1, 12);
+</pre>
+  <p>В PostgreSQL (и в новых SQLite) после изменения можно сразу получить затронутые строки через <code>RETURNING</code>, не делая второй SELECT. Django использует это при <code>create()</code>, чтобы узнать id новой строки:</p>
+<pre data-lang="text" data-sql>
+INSERT INTO appointments (id, patient_id, doctor_id, starts_at, ends_at)
+VALUES (30, 9, 12, '2026-12-11 10:00', '2026-12-11 10:30')
+RETURNING id, status;
+</pre>
+  <div class="callout warn"><span class="ct">UPDATE и DELETE без WHERE</span>
+    <p><code>UPDATE appointments SET status = 'cancelled';</code> отменит <b>все</b> записи. Привычка: сначала напиши <code>SELECT</code> с тем же <code>WHERE</code>, посмотри, что выбралось, потом замени SELECT на UPDATE. В psql опасные изменения делай внутри <code>BEGIN; … ROLLBACK;</code>, пока не убедишься.</p>
+  </div>
+
+  <h2 id="t11">11. Индексы и EXPLAIN</h2>
+  <p>Без индекса БД ищет строки полным перебором таблицы (Seq Scan) — O(n). <b>Индекс B-tree</b> — отсортированное дерево по значению столбца (то самое сбалансированное дерево поиска из ADS): поиск по равенству и диапазону за O(log n), и ещё он отдаёт строки уже отсортированными. PRIMARY KEY и UNIQUE создают индекс сами.</p>
+<pre data-lang="text">
+CREATE INDEX appointment_patient_idx ON appointment (patient_id);
+CREATE INDEX appointments_doctor_starts_idx ON appointments (doctor_id, starts_at);   -- составной
+</pre>
+  <p><b>Составной индекс</b> работает как телефонный справочник «фамилия, имя»: помогает при поиске по <code>doctor_id</code> и по <code>doctor_id + starts_at</code>, но <b>не</b> по одному <code>starts_at</code> (правило левого префикса). Порядок столбцов выбирают под реальные запросы: в дипломе почти всегда «записи этого врача в этот период».</p>
+  <p>Проверить, использует ли запрос индекс, можно через план. В SQLite — <code>EXPLAIN QUERY PLAN</code>:</p>
+<pre data-lang="text" data-sql>
+EXPLAIN QUERY PLAN SELECT * FROM appointments WHERE doctor_id = 8 AND starts_at &gt;= '2026-12-07';
+EXPLAIN QUERY PLAN SELECT * FROM appointments WHERE starts_at &gt;= '2026-12-07';
+EXPLAIN QUERY PLAN SELECT * FROM appointments WHERE status = 'booked';
+</pre>
+  <p>В PostgreSQL — <code>EXPLAIN ANALYZE</code>: он <b>выполняет</b> запрос и показывает реальное время. На таблице в 100 000 записей картина будет примерно такая:</p>
+<pre class="out" data-label="psql, примерно">
+EXPLAIN ANALYZE SELECT * FROM appointments WHERE doctor_id = 8 AND starts_at &gt;= '2026-12-07';
+
+-- без индекса:
+ Seq Scan on appointments  (cost=0.00..2341.00 rows=40 width=52) (actual time=0.031..14.902 rows=38 loops=1)
+   Filter: ((starts_at &gt;= '2026-12-07 00:00:00'::timestamp) AND (doctor_id = 8))
+   Rows Removed by Filter: 99962
+ Execution Time: 14.950 ms
+
+-- с индексом (doctor_id, starts_at):
+ Index Scan using appointments_doctor_starts_idx on appointments  (cost=0.42..48.10 rows=40 width=52) (actual time=0.020..0.061 rows=38 loops=1)
+   Index Cond: ((doctor_id = 8) AND (starts_at &gt;= '2026-12-07 00:00:00'::timestamp))
+ Execution Time: 0.085 ms
+</pre>
+  <div class="callout warn"><span class="ct">Индекс — не бесплатно</span>
+    <p>Каждый индекс замедляет INSERT/UPDATE (его тоже нужно обновить) и занимает место. Индекс по столбцу с двумя-тремя значениями (<code>status</code>) обычно бесполезен. На крошечной таблице PostgreSQL выберет Seq Scan даже при наличии индекса — так быстрее. Индексы добавляют под конкретные медленные запросы, которые видно в EXPLAIN (подробно в BE 15).</p>
+  </div>
+
+  <h2 id="t12">12. Транзакции и ACID</h2>
+  <p>Транзакция — группа операций, которая выполняется <b>целиком или никак</b>. Запись к узкому специалисту в дипломе — это две операции: вставить <code>appointment</code> и перевести <code>referral</code> в статус «использовано». Если вторая упадёт, а первая останется, направлением можно будет воспользоваться дважды.</p>
+  <table>
+    <tr><th>Буква</th><th>Свойство</th><th>На примере записи</th></tr>
+    <tr><td><b>A</b>tomicity</td><td>атомарность: всё или ничего</td><td>запись и смена статуса направления либо обе применились, либо обе откатились</td></tr>
+    <tr><td><b>C</b>onsistency</td><td>согласованность: после транзакции все ограничения выполнены</td><td>не может остаться пересекающихся записей: COMMIT упадёт на exclusion constraint</td></tr>
+    <tr><td><b>I</b>solation</td><td>изоляция: параллельные транзакции не видят «половину» друг друга</td><td>два пациента бронируют один слот одновременно — один подождёт или получит ошибку (BE 10)</td></tr>
+    <tr><td><b>D</b>urability</td><td>долговечность: после COMMIT данные не пропадут даже при сбое питания</td><td>пациент получил «Вы записаны» — запись уже на диске</td></tr>
+  </table>
+<pre data-lang="text" data-sql>
+BEGIN;
+UPDATE appointments SET status = 'cancelled' WHERE doctor_id = 10 AND status = 'booked';
+SELECT id, status FROM appointments WHERE doctor_id = 10;   -- внутри транзакции видно изменение
+ROLLBACK;                                                    -- передумали: всё как было
+SELECT id, status FROM appointments WHERE doctor_id = 10;
+</pre>
+<pre data-lang="text" data-label="PostgreSQL: бронирование с блокировкой (алгоритм 4.2, уровень 2)">
+BEGIN;
+SELECT id FROM doctor WHERE id = '…' FOR UPDATE;   -- заблокировать строку врача до конца транзакции
+-- проверить, что слот свободен; вставить запись; отметить направление
+INSERT INTO appointment (…) VALUES (…);
+UPDATE referral SET status = 'used' WHERE id = '…' AND status = 'issued';
+COMMIT;
+</pre>
+  <p>В Django это будет <code>with transaction.atomic():</code> и <code>select_for_update()</code> — всё то же самое, но в Python (BE 10).</p>
+
+  <h2 id="t13">13. SQL против NoSQL, и где Redis</h2>
+  <table>
+    <tr><th></th><th>PostgreSQL (реляционная)</th><th>MongoDB (документная)</th></tr>
+    <tr><td>Структура</td><td>строгая схема, таблицы и связи</td><td>гибкие документы JSON/BSON, схема в коде (Mongoose)</td></tr>
+    <tr><td>Связи</td><td>FK и JOIN — сильная сторона</td><td>вложение или ссылки + <code>populate</code>/<code>$lookup</code></td></tr>
+    <tr><td>Ограничения</td><td>NOT NULL, UNIQUE, CHECK, FK, EXCLUDE в самой БД</td><td>валидация в основном в приложении</td></tr>
+    <tr><td>Транзакции</td><td>ACID всегда</td><td>есть с версии 4.0, но модель строится вокруг атомарности одного документа</td></tr>
+    <tr><td>Масштабирование</td><td>в основном вертикальное, реплики на чтение</td><td>горизонтальное (шардирование) из коробки</td></tr>
+    <tr><td>Когда брать</td><td>деньги, записи, бронирования, отчёты — связанные данные с правилами</td><td>логи, каталоги с разной структурой, быстро меняющаяся схема</td></tr>
+  </table>
+  <p>Для диплома ответ однозначный: сущности тесно связаны, нужны транзакции и запрет пересечений на уровне БД, а аналитика (F19) — это GROUP BY по нескольким таблицам. Если на защите спросят «почему не MongoDB» — вот аргументы.</p>
+  <p><b>Redis</b> — третий тип: key-value хранилище <b>в памяти</b>, очень быстрое, но не для основных данных. В дипломе у него три роли (<code>docs/07-architecture.md</code>): удержание слота на 5 минут (<code>SET hold:doctor:start … NX EX 300</code> — «записать, только если ключа нет, и удалить через 300 секунд»), кэш результатов поиска слотов, брокер задач Celery и слой для WebSocket. Это BE 10 и BE 13.</p>
+  <div class="callout js"><span class="ct">Как это было на Node + MongoDB</span>
+    <p><code>await Appointment.find({ status: 'booked', doctor: id }).sort({ startsAt: 1 }).limit(5)</code> — это <code>SELECT * FROM appointments WHERE status = 'booked' AND doctor_id = … ORDER BY starts_at LIMIT 5</code>. А <code>Appointment.aggregate([{ $match }, { $group: { _id: '$doctor', cnt: { $sum: 1 } } }])</code> — это <code>WHERE … GROUP BY doctor_id</code>. Мышление то же, синтаксис другой.</p>
+  </div>
+
+  <h2 id="t14">14. PostgreSQL 17 в Docker, psql и DBeaver</h2>
+  <p>Ставить PostgreSQL прямо в Windows не нужно: проще поднять его в контейнере (Docker Desktop должен быть запущен). Подробно Docker будет в BE 12, сейчас достаточно этих команд:</p>
+<pre data-lang="sh">
+docker run --name pg -e POSTGRES_PASSWORD=devpass -p 5432:5432 \
+       -v pgdata:/var/lib/postgresql/data -d postgres:17
+docker ps                                   # контейнер pg в статусе Up
+docker logs pg | tail -5                    # "database system is ready to accept connections"
+
+docker exec -it pg createdb -U postgres clinic
+docker exec -i  pg psql -U postgres -d clinic &lt; clinic.sql    # залить учебную базу из файла
+docker exec -it pg psql -U postgres -d clinic                 # интерактивная консоль psql
+
+docker stop pg      # остановить (данные сохранятся в томе pgdata)
+docker start pg     # запустить снова
+</pre>
+  <p>Что значат флаги: <code>--name pg</code> — имя контейнера; <code>-e</code> — переменная окружения (пароль суперпользователя <code>postgres</code>); <code>-p 5432:5432</code> — порт Windows → порт контейнера; <code>-v pgdata:…</code> — данные в именованном томе, переживут удаление контейнера; <code>-d</code> — в фоне.</p>
+  <h3>Команды psql</h3>
+<pre data-lang="text" data-label="psql">
+\l              -- список баз
+\c clinic       -- подключиться к базе
+\dt             -- таблицы
+\d doctors      -- структура таблицы: столбцы, ограничения, индексы
+\di             -- индексы
+\x              -- вертикальный вывод широких строк (вкл/выкл)
+\timing         -- показывать время выполнения запросов
+\q              -- выйти
+SELECT version();
+</pre>
+  <div class="callout bug"><span class="ct">Git Bash и docker exec -it</span>
+    <p>Если Git Bash пишет <i>the input device is not a TTY</i>, добавь в начало <code>winpty</code>: <code>winpty docker exec -it pg psql -U postgres</code>. Для <code>-i</code> с перенаправлением файла (<code>&lt; clinic.sql</code>) <code>-t</code> не нужен и <code>winpty</code> тоже. Если порт 5432 занят (на Windows уже стоит PostgreSQL), используй <code>-p 5433:5432</code> и подключайся к 5433.</p>
+  </div>
+  <p><b>DBeaver</b> (или pgAdmin) — графический клиент: New Connection → PostgreSQL, host <code>localhost</code>, port <code>5432</code>, database <code>clinic</code>, user <code>postgres</code>, пароль из <code>docker run</code>. В нём удобно смотреть ER-диаграмму существующей базы (вкладка ER Diagram у схемы) и строить план запроса. Но запросы для задач пиши руками — на защите DBeaver не будет.</p>
+
+  <h2 id="t15">15. DISTINCT, COUNT(DISTINCT) и NULL в агрегатах</h2>
+  <p>JOIN часто размножает строки: у пациента пять записей — после соединения он встретится пять раз. Чтобы показать каждое значение один раз, есть <code>DISTINCT</code>.</p>
+<pre data-lang="text" data-sql>
+SELECT city FROM patients ORDER BY city;            -- 10 строк, города повторяются
+SELECT DISTINCT city FROM patients ORDER BY city;   -- каждый город один раз
+SELECT COUNT(*) AS all_rows, COUNT(DISTINCT city) AS cities FROM patients;
+</pre>
+<pre class="out" data-label="результат (последний запрос)">
+all_rows | cities
+---------+-------
+10       | 3
+</pre>
+  <ul>
+    <li><code>SELECT DISTINCT</code> убирает повторы <b>целых строк</b> результата. <code>SELECT DISTINCT a, b</code> — уникальные пары, а не уникальные <code>a</code>.</li>
+    <li><code>COUNT(DISTINCT столбец)</code> внутри группы считает различные значения: «у скольких разных врачей был пациент», «в скольких разных городах живут пациенты».</li>
+  </ul>
+<pre data-lang="text" data-sql>
+-- DISTINCT действует на всю строку целиком, а не на первый столбец
+SELECT DISTINCT d.clinic_id, d.slot_minutes
+FROM doctors d
+ORDER BY d.clinic_id, d.slot_minutes;
+</pre>
+  <div class="callout bug"><span class="ct">DISTINCT как пластырь</span>
+    <p>Если повторы появились неожиданно, сначала пойми, <b>какой JOIN их размножил</b>. DISTINCT может спрятать ошибку в условии соединения. Ставь его, когда повторы ожидаемы по смыслу («пациенты, у которых была хоть одна запись к …»).</p>
+  </div>
+
+  <h3>NULL в агрегатах и COALESCE</h3>
+  <p>После <code>LEFT JOIN</code> у строк без пары столбцы правой таблицы равны NULL. Агрегаты обращаются с ними так:</p>
+  <table>
+    <tr><th>Выражение</th><th>Если пар нет (одни NULL)</th></tr>
+    <tr><td><code>COUNT(*)</code></td><td><b>1</b> — считает строку левой таблицы</td></tr>
+    <tr><td><code>COUNT(a.id)</code></td><td><b>0</b> — NULL не считается</td></tr>
+    <tr><td><code>SUM(a.price)</code>, <code>AVG</code>, <code>MAX</code></td><td><b>NULL</b>, а не 0</td></tr>
+    <tr><td><code>COALESCE(SUM(a.price), 0)</code></td><td><b>0</b> — первое не-NULL значение из списка</td></tr>
+  </table>
+<pre data-lang="text" data-sql>
+-- сколько денег «потеряно» на отменённых записях у врачей клиники 2
+SELECT d.full_name,
+       COUNT(a.id)               AS cancelled,
+       SUM(a.price)              AS lost_sum,       -- NULL, если строк нет
+       COALESCE(SUM(a.price), 0) AS lost_sum_0     -- NULL заменён нулём
+FROM doctors d
+LEFT JOIN appointments a ON a.doctor_id = d.id AND a.status = 'cancelled'
+WHERE d.clinic_id = 2
+GROUP BY d.id, d.full_name
+ORDER BY d.id;
+</pre>
+<pre class="out" data-label="результат">
+full_name      | cancelled | lost_sum | lost_sum_0
+---------------+-----------+----------+-----------
+Омарова Динара | 1         | 0        | 0
+Сейткали Арман | 0         | NULL     | 0
+Иванова Елена  | 0         | NULL     | 0
+</pre>
+  <p>Обрати внимание на три вещи: условие на статус стоит в <code>ON</code>, а не в WHERE (иначе врачи без отмен пропадут, раздел 7); считаем <code>COUNT(a.id)</code>, а не <code>COUNT(*)</code>; сумму оборачиваем в <code>COALESCE</code>. Если соединяешь цепочку из трёх таблиц и нужны все строки первой, <code>LEFT JOIN</code> нужен на <b>каждом</b> шаге цепочки: один обычный JOIN в середине снова выкинет строки без пары.</p>
+
+  <h2 id="t16">16. Даты и время</h2>
+  <p>Даты сравниваются как обычные значения: раньше — меньше. Литерал даты пишется в одинарных кавычках в формате ISO: <code>'2026-12-01'</code>, с временем <code>'2026-12-01 09:00'</code>.</p>
+  <h3>В песочнице (SQLite)</h3>
+  <p>В SQLite нет отдельного типа даты: это текст <code>'ГГГГ-ММ-ДД ЧЧ:ММ'</code>. Формат подобран так, что сравнение строк совпадает со сравнением дат. Для арифметики есть функции <code>date()</code>, <code>julianday()</code>, <code>strftime()</code>:</p>
+<pre data-lang="text" data-sql>
+SELECT id, starts_at FROM appointments WHERE starts_at &lt; '2026-12-02' ORDER BY starts_at;
+SELECT date('2026-12-01', '+1 day')    AS next_day,
+       date('2026-03-01', '-1 day')    AS prev_day,
+       date('2026-12-01', '-18 years') AS minus_18y,
+       julianday('2026-12-10') - julianday('2026-12-01') AS days_between;
+SELECT full_name, birth_date, strftime('%Y', birth_date) AS year
+FROM patients WHERE strftime('%m', birth_date) = '12';
+</pre>
+<pre class="out" data-label="результат второго запроса">
+next_day   | prev_day   | minus_18y  | days_between
+-----------+------------+------------+-------------
+2026-12-02 | 2026-02-28 | 2008-12-01 | 9
+</pre>
+  <p><code>'-18 years'</code> отвечает на вопрос «когда родился человек, которому сегодня ровно 18»: всё, что раньше или равно этой дате, — совершеннолетние. Возраст при этом считать не нужно.</p>
+  <h3>В PostgreSQL (и на LeetCode)</h3>
+<pre data-lang="text" data-label="PostgreSQL — в песочнице не работает">
+SELECT DATE '2026-12-01' + 1;                        -- 2026-12-02  (date + целое = плюс дни)
+SELECT DATE '2026-12-01' + INTERVAL '1 day';         -- 2026-12-02 00:00:00  (уже timestamp!)
+SELECT DATE '2026-12-02' - DATE '2026-12-01';        -- 1  (разность дат — целое число дней)
+SELECT EXTRACT(YEAR FROM DATE '2026-12-01');         -- 2026
+SELECT age(DATE '2026-12-01', DATE '2004-03-15');    -- 22 years 8 mons 16 days
+SELECT starts_at::date FROM appointments;            -- отрезать время: timestamp → date
+SELECT CURRENT_DATE, now();                          -- сегодня; текущий момент (timestamptz)
+</pre>
+  <div class="callout bug"><span class="ct">«Следующий день» — это не «следующий id»</span>
+    <p>Строки в таблице не обязаны идти по порядку дат, а между датами бывают пропуски. Чтобы найти «вчера» для строки, соединяй таблицу саму с собой по условию на <b>даты</b> (раздел 7 + арифметика выше), а не по <code>id - 1</code>. <code>LAG()</code> из раздела 18 вернёт <b>предыдущую строку</b>, а не предыдущий день: если день пропущен, ответ будет неверным.</p>
+  </div>
+  <div class="callout warn"><span class="ct">Типы при сравнении</span>
+    <p>В PostgreSQL <code>starts_at = '2026-12-03'</code> для <code>timestamp</code> сравнит с полуночью 3 декабря и почти ничего не найдёт. Для «весь день» — полуоткрытый интервал из раздела 6 или <code>starts_at::date = '2026-12-03'</code> (второй вариант не использует обычный индекс по <code>starts_at</code>).</p>
+  </div>
+
+  <h2 id="t17">17. Коррелированный подзапрос</h2>
+  <p>Обычный подзапрос выполняется один раз. <b>Коррелированный</b> ссылается на столбец внешнего запроса и поэтому логически выполняется <b>заново для каждой внешней строки</b>. Так сравнивают строку не со всей таблицей, а со «своей» группой.</p>
+<pre data-lang="text" data-sql>
+-- записи дороже средней цены ЭТОГО ЖЕ врача
+SELECT a.id, a.doctor_id, a.price
+FROM appointments a
+WHERE a.price &gt; (SELECT AVG(a2.price)
+                 FROM appointments a2
+                 WHERE a2.doctor_id = a.doctor_id)   -- a.doctor_id берётся из внешней строки
+ORDER BY a.doctor_id, a.id;
+</pre>
+  <div id="viz-corr"></div>
+  <p>Псевдонимы обязательны: внутри подзапроса <code>a2</code> — «другие записи», <code>a</code> — текущая внешняя строка. Если написать <code>WHERE doctor_id = doctor_id</code>, оба имени будут из внутренней таблицы, условие всегда истинно, и подзапрос станет обычным средним по всем.</p>
+  <p>Коррелированный подзапрос можно поставить и в <code>SELECT</code> — посчитать что-то для каждой строки:</p>
+<pre data-lang="text" data-sql>
+SELECT d.full_name,
+       (SELECT COUNT(*) FROM appointments a WHERE a.doctor_id = d.id) AS total
+FROM doctors d
+WHERE d.clinic_id = 3;
+</pre>
+  <table>
+    <tr><th>Задача «для каждой группы»</th><th>Способы</th></tr>
+    <tr><td>строки, где значение = максимум / минимум своей группы</td><td>коррелированный подзапрос с <code>MAX</code>; или <code>(группа, значение) IN (SELECT группа, MAX(...) ... GROUP BY группа)</code>; или оконная функция (раздел 18)</td></tr>
+    <tr><td>есть / нет связанных строк</td><td><code>EXISTS</code> / <code>NOT EXISTS</code> (раздел 9) — это тоже коррелированный подзапрос</td></tr>
+    <tr><td>число связанных строк рядом с каждой</td><td>подзапрос в SELECT или <code>LEFT JOIN</code> + <code>GROUP BY</code></td></tr>
+  </table>
+
+  <h2 id="t18">18. Оконные функции: ROW_NUMBER, RANK, DENSE_RANK</h2>
+  <p>GROUP BY сворачивает группу в одну строку. <b>Оконная функция</b> считает что-то по группе, но строки <b>не сворачивает</b>: к каждой строке добавляется столбец. Синтаксис: <code>функция() OVER (PARTITION BY группа ORDER BY порядок)</code>. <code>PARTITION BY</code> необязателен: без него окно — вся таблица.</p>
+<pre data-lang="text" data-sql>
+SELECT full_name, slot_minutes,
+       ROW_NUMBER() OVER (ORDER BY slot_minutes DESC, full_name) AS row_num,
+       RANK()       OVER (ORDER BY slot_minutes DESC)            AS rnk,
+       DENSE_RANK() OVER (ORDER BY slot_minutes DESC)            AS dense
+FROM doctors
+ORDER BY slot_minutes DESC, full_name;
+</pre>
+  <div id="viz-rank"></div>
+  <table>
+    <tr><th>Функция</th><th>При равных значениях</th><th>Пример для 40, 30, 30, 20</th></tr>
+    <tr><td><code>ROW_NUMBER()</code></td><td>разные номера, порядок среди равных — как получится (добавь второй столбец в ORDER BY)</td><td>1, 2, 3, 4</td></tr>
+    <tr><td><code>RANK()</code></td><td>одинаковое место, потом <b>пропуск</b></td><td>1, 2, 2, 4</td></tr>
+    <tr><td><code>DENSE_RANK()</code></td><td>одинаковое место, <b>без пропусков</b></td><td>1, 2, 2, 3</td></tr>
+  </table>
+  <p><code>DENSE_RANK</code> отвечает на вопрос «какое по величине <b>различное</b> значение», <code>RANK</code> — «какое место в рейтинге». С <code>PARTITION BY</code> нумерация начинается заново в каждой группе:</p>
+<pre data-lang="text" data-sql>
+SELECT d.clinic_id, d.full_name, d.experience_years,
+       DENSE_RANK() OVER (PARTITION BY d.clinic_id ORDER BY d.experience_years DESC) AS place
+FROM doctors d
+ORDER BY d.clinic_id, place;
+</pre>
+  <h3>Как отфильтровать по номеру</h3>
+  <p>Оконные функции считаются на шаге SELECT, то есть <b>после</b> WHERE. Поэтому <code>WHERE rn = 1</code> в том же запросе — ошибка. Сначала пронумеруй в CTE или подзапросе, потом фильтруй снаружи:</p>
+<pre data-lang="text" data-sql>
+-- последняя по времени запись каждого пациента из Караганды
+WITH numbered AS (
+    SELECT a.patient_id, a.id, a.starts_at,
+           ROW_NUMBER() OVER (PARTITION BY a.patient_id ORDER BY a.starts_at DESC) AS rn
+    FROM appointments a
+    JOIN patients p ON p.id = a.patient_id
+    WHERE p.city = 'Караганда'
+)
+SELECT patient_id, id, starts_at
+FROM numbered
+WHERE rn = 1;
+</pre>
+  <p>Ещё полезные оконные функции: <code>LAG(x) OVER (ORDER BY ...)</code> — значение из предыдущей строки, <code>LEAD(x)</code> — из следующей, <code>SUM(x) OVER (...)</code> — накопленная сумма. В дипломе <code>ROW_NUMBER</code> пригодится для «ближайшего свободного слота у каждого врача».</p>
+
+  <h3>Пустой результат или NULL</h3>
+  <p>Тонкость, на которой спотыкаются в задачах «вернуть значение или NULL, если его нет»: запрос с WHERE, которому ничего не подошло, возвращает <b>0 строк</b>. А скалярный подзапрос без строк и агрегат по пустому набору возвращают <b>одну строку с NULL</b>:</p>
+<pre data-lang="text" data-sql>
+SELECT full_name FROM doctors WHERE experience_years &gt; 100;                       -- 0 строк
+SELECT (SELECT full_name FROM doctors WHERE experience_years &gt; 100) AS nobody;    -- 1 строка с NULL
+SELECT MAX(price) AS max_price FROM appointments WHERE price &gt; 100000;            -- 1 строка с NULL
+SELECT DISTINCT slot_minutes FROM doctors ORDER BY slot_minutes DESC;             -- все различные
+SELECT DISTINCT slot_minutes FROM doctors ORDER BY slot_minutes DESC LIMIT 1 OFFSET 2;  -- третье по величине
+</pre>
+  <p><code>OFFSET n</code> пропускает первые n строк. С <code>DISTINCT</code> равные значения считаются один раз — так получаются «различные по величине».</p>
+
+  <h2 id="t19">19. UPDATE и DELETE по условию из другой таблицы</h2>
+  <p>В <code>UPDATE</code> и <code>DELETE</code> нельзя написать <code>JOIN</code> так, как в SELECT. Условие на другую таблицу (или на другие строки той же) пишется подзапросом в WHERE. Порядок работы всегда один: <b>сначала SELECT с тем же WHERE</b>, проверил строки глазами — потом меняешь SELECT на UPDATE или DELETE.</p>
+<pre data-lang="text" data-sql>
+-- отменить активные записи пациента, которого знаем только по телефону
+SELECT id, patient_id, status FROM appointments
+WHERE status = 'booked'
+  AND patient_id = (SELECT id FROM patients WHERE phone = '+77010000008');
+
+UPDATE appointments SET status = 'cancelled'
+WHERE status = 'booked'
+  AND patient_id = (SELECT id FROM patients WHERE phone = '+77010000008');
+
+SELECT id, patient_id, status FROM appointments WHERE patient_id = 8;
+</pre>
+  <div class="callout bug"><span class="ct"><code>=</code> или <code>IN</code></span>
+    <p>Если подзапрос может вернуть <b>несколько</b> строк (двух врачей с похожим именем), PostgreSQL упадёт: <code>more than one row returned by a subquery used as an expression</code>. SQLite в этом случае молча возьмёт первую строку — ещё опаснее. Для «одного из» пиши <code>IN (SELECT ...)</code>.</p>
+  </div>
+
+  <h3>Удаление дубликатов</h3>
+  <p>Дубликат — строка, для которой <b>существует</b> другая строка с теми же значениями. Какую из них оставить, решаешь условием на id. Пример: таблица подписок на напоминания, оставляем самую новую подписку (с наибольшим id):</p>
+<pre data-lang="text" data-sql>
+CREATE TABLE reminders (id integer PRIMARY KEY, patient_id integer, channel text);
+INSERT INTO reminders VALUES (1, 1, 'sms'), (2, 2, 'telegram'), (3, 1, 'sms'),
+                             (4, 3, 'email'), (5, 2, 'telegram'), (6, 1, 'telegram');
+
+-- шаг 1: SELECT — какие строки лишние? Те, для которых есть такая же пара с БОЛЬШИМ id
+SELECT r.* FROM reminders r
+WHERE EXISTS (SELECT 1 FROM reminders r2
+              WHERE r2.patient_id = r.patient_id
+                AND r2.channel = r.channel
+                AND r2.id &gt; r.id);
+
+-- шаг 2: тот же WHERE, но DELETE
+DELETE FROM reminders
+WHERE EXISTS (SELECT 1 FROM reminders r2
+              WHERE r2.patient_id = reminders.patient_id
+                AND r2.channel = reminders.channel
+                AND r2.id &gt; reminders.id);
+
+SELECT * FROM reminders ORDER BY id;
+</pre>
+<pre class="out" data-label="результат последнего SELECT">
+id | patient_id | channel
+---+------------+---------
+3  | 1          | sms
+4  | 3          | email
+5  | 2          | telegram
+6  | 1          | telegram
+</pre>
+  <p>В PostgreSQL то же самое короче: у DELETE есть <code>USING</code> — список таблиц для соединения (здесь — та же таблица под другим псевдонимом). Строка удаляется, если для неё нашлась хотя бы одна пара, подходящая под WHERE:</p>
+<pre data-lang="text" data-label="PostgreSQL — в песочнице не работает">
+DELETE FROM reminders r
+USING reminders r2
+WHERE r2.patient_id = r.patient_id
+  AND r2.channel = r.channel
+  AND r2.id &gt; r.id;
+
+-- UPDATE с соединением в PostgreSQL — через FROM:
+UPDATE appointments a SET status = 'cancelled'
+FROM doctors d
+WHERE d.id = a.doctor_id AND d.full_name = '...' AND a.status = 'booked';
+</pre>
+
+  <h2 id="t20">20. Схема для проекта: CREATE TABLE без сюрпризов</h2>
+  <p>Что пригодится, когда пишешь <code>schema.sql</code> из проекта.</p>
+  <ul>
+    <li><b>Порядок.</b> Таблица, на которую ссылается FK, должна существовать раньше. Иначе <code>ERROR: relation "clinic" does not exist</code>.</li>
+    <li><b>Повторный прогон.</b> В начале — <code>DROP TABLE IF EXISTS имя CASCADE;</code> для каждой таблицы. <code>CASCADE</code> удалит и FK, которые на неё ссылаются, поэтому порядок DROP неважен.</li>
+    <li><b>Остановка на первой ошибке.</b> По умолчанию psql, встретив ошибку в файле, идёт дальше, и ты увидишь лавину вторичных ошибок. <code>-v ON_ERROR_STOP=1</code> останавливает выполнение на первой — её и чини.</li>
+    <li><b>Зарезервированные слова.</b> <code>user</code>, <code>order</code>, <code>group</code> как имя таблицы дают <code>syntax error at or near "user"</code>. Возьми другое имя (<code>app_user</code>).</li>
+  </ul>
+  <h3>Имена ограничений</h3>
+  <p>Если ограничению не дать имя, PostgreSQL придумает его сам по шаблону. Эти имена ты увидишь в ошибках и в <code>\d таблица</code>:</p>
+  <table>
+    <tr><th>Ограничение</th><th>Имя по умолчанию</th></tr>
+    <tr><td><code>PRIMARY KEY</code></td><td><code>clinic_pkey</code></td></tr>
+    <tr><td><code>UNIQUE</code> на столбце <code>phone</code></td><td><code>clinic_phone_key</code></td></tr>
+    <tr><td><code>REFERENCES</code> в столбце <code>city_id</code></td><td><code>clinic_city_id_fkey</code></td></tr>
+    <tr><td><code>CHECK</code> по одному столбцу <code>rating</code></td><td><code>clinic_rating_check</code></td></tr>
+  </table>
+  <p>Своё имя — через <code>CONSTRAINT имя ...</code>. Его стоит давать важным ограничениям: оно появится в сообщении об ошибке, и в BE 10 Django будет узнавать конфликт именно по нему.</p>
+<pre data-lang="text" data-label="PostgreSQL: пример на другой таблице">
+CREATE TABLE pharmacy (
+    id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    name        text NOT NULL,
+    postal_code varchar(6) NOT NULL CHECK (postal_code ~ '^[0-9]{6}$'),   -- ровно 6 цифр
+    kind        text NOT NULL DEFAULT 'state'
+                CONSTRAINT pharmacy_kind_allowed CHECK (kind IN ('state', 'private')),
+    opens_at    time NOT NULL,
+    closes_at   time NOT NULL,
+    extra       jsonb NOT NULL DEFAULT '{}'::jsonb,
+    CHECK (closes_at &gt; opens_at)                                        -- условие на два столбца
+);
+</pre>
+  <p><code>~</code> — проверка по регулярному выражению в PostgreSQL: <code>^</code> — начало строки, <code>[0-9]{6}</code> — ровно шесть цифр, <code>$</code> — конец. Без <code>^</code> и <code>$</code> пройдёт и «abc123456xyz». В SQLite оператора <code>~</code> нет, этот пример — только для psql.</p>
+  <div class="callout tip"><span class="ct">Как проверить, что ограничение работает</span>
+    <p>Для каждого CHECK, UNIQUE и EXCLUDE напиши один INSERT, который <b>должен</b> упасть, и прочитай текст ошибки: в нём будет имя ограничения. Если INSERT прошёл — ограничение не делает то, что ты думаешь. Это и есть <code>checks.sql</code> из проекта.</p>
+  </div>
+
+  <h2 id="t21">21. Частые ошибки: SQL, psql и Docker</h2>
+  <p>Ошибки PostgreSQL начинаются с <code>ERROR:</code>, часто ниже есть <code>LINE 1: ...</code> со стрелкой <code>^</code> под местом ошибки и <code>HINT:</code> с советом. Читай все три строки.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Что видишь</th><th>Что это значит</th><th>Что делать</th></tr>
+    <tr><td><code>column "d.full_name" must appear in the GROUP BY clause or be used in an aggregate function</code></td><td>при группировке в SELECT есть столбец, которого нет в GROUP BY</td><td>добавь его в GROUP BY (обычно вместе с id) или оберни в агрегат</td></tr>
+    <tr><td><code>aggregate functions are not allowed in WHERE</code> (SQLite: <code>misuse of aggregate: COUNT()</code>)</td><td>агрегат в WHERE: группировки ещё нет</td><td>условие на группу — в HAVING; сравнение с общим средним — подзапрос</td></tr>
+    <tr><td><code>column "total" does not exist</code> в WHERE или HAVING</td><td>псевдоним из SELECT ещё не создан на этом шаге</td><td>повтори выражение (<code>HAVING COUNT(*) &gt; 2</code>) или вынеси в CTE</td></tr>
+    <tr><td><code>window functions are not allowed in WHERE</code> (SQLite: <code>misuse of aliased window function</code>)</td><td>оконная функция считается после WHERE</td><td>CTE + фильтр снаружи (раздел <a href="#theory:t18">18</a>)</td></tr>
+    <tr><td><code>column reference "id" is ambiguous</code> (SQLite: <code>ambiguous column name: id</code>)</td><td><code>id</code> есть в обеих соединённых таблицах</td><td>пиши с псевдонимом: <code>d.id</code></td></tr>
+    <tr><td><code>column "Астана" does not exist</code></td><td>строка в <b>двойных</b> кавычках — для PostgreSQL это имя столбца</td><td>строки — только в одинарных: <code>'Астана'</code>. SQLite такое иногда прощает, PostgreSQL и LeetCode — нет</td></tr>
+    <tr><td><code>relation "doctor" does not exist</code></td><td>нет такой таблицы: опечатка, не та база или таблица ещё не создана</td><td><code>\dt</code> — какие таблицы есть; <code>\c база</code> — та ли база</td></tr>
+    <tr><td><code>more than one row returned by a subquery used as an expression</code></td><td>подзапрос после <code>=</code> вернул несколько строк</td><td><code>IN (...)</code> или уточни условие (раздел <a href="#theory:t19">19</a>)</td></tr>
+    <tr><td><code>current transaction is aborted, commands ignored until end of transaction block</code></td><td>внутри BEGIN была ошибка, транзакция сломана</td><td><code>ROLLBACK;</code> и начни заново</td></tr>
+    <tr><td><code>data type uuid has no default operator class for access method "gist"</code></td><td>EXCLUDE с uuid без расширения</td><td><code>CREATE EXTENSION IF NOT EXISTS btree_gist;</code> до таблицы</td></tr>
+    <tr><td>psql: приглашение <code>clinic-#</code> вместо <code>clinic=#</code>, запрос «не выполняется»</td><td>psql ждёт продолжения: не хватает <code>;</code> или закрывающей скобки/кавычки</td><td>допиши <code>;</code> и Enter. Сбросить ввод — <code>\r</code> или <kbd>Ctrl</kbd>+<kbd>C</kbd></td></tr>
+    <tr><td>psql: приглашение <code>clinic=*#</code> / <code>clinic=!#</code></td><td><code>*</code> — открыта транзакция, <code>!</code> — транзакция сломана ошибкой</td><td><code>COMMIT;</code> или <code>ROLLBACK;</code></td></tr>
+    <tr><td>длинный результат открылся «в окне», внизу <code>(END)</code> или <code>:</code></td><td>пейджер, как в git log</td><td><kbd>q</kbd> — выйти; <code>\x</code> — вертикальный вывод для широких строк</td></tr>
+    <tr><td><code>psql: error: connection to server on socket "/var/run/postgresql/.s.PGSQL.5432" failed: FATAL:  database "clinic" does not exist</code></td><td>базы ещё нет</td><td><code>docker exec -it pg createdb -U postgres clinic</code> (раздел <a href="#theory:t14">14</a>)</td></tr>
+    <tr><td><code>failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine ...</code> (в старых версиях: <code>Is the docker daemon running?</code>)</td><td>Docker Desktop не запущен</td><td>запусти Docker Desktop, дождись зелёного статуса Engine running, повтори</td></tr>
+    <tr><td><code>Conflict. The container name "/pg" is already in use</code></td><td>контейнер с таким именем уже создан (ты уже делал <code>docker run</code>)</td><td>не создавай заново, а запусти: <code>docker start pg</code></td></tr>
+    <tr><td><code>Bind for 0.0.0.0:5432 failed: port is already allocated</code> / <code>ports are not available</code></td><td>порт 5432 занят: другой контейнер или PostgreSQL, установленный в Windows</td><td><code>docker ps</code>; или <code>-p 5433:5432</code> и подключение к 5433</td></tr>
+    <tr><td><code>the input device is not a TTY</code></td><td>Git Bash и <code>-it</code></td><td><code>winpty docker exec -it ...</code> (раздел <a href="#theory:t14">14</a>)</td></tr>
+  </table></div>
+
+  <h2>Песочница SQL</h2>
+  <p>Учебная база клиники уже загружена. Пиши любые запросы через <code>;</code>. Схема — в разделе «Практика».</p>
+  <div class="sqlbox" id="sqlbox-theory"></div>
+</section>
+
+<!-- ============================ ПРАКТИКА ============================ -->
+<section data-tab="practice" data-title="Практика">
+  <h2>Учебная база «Клиника»</h2>
+  <p>Создай базу в своём PostgreSQL: сохрани скрипт в <code>practice/be-03/clinic.sql</code> и залей командой <code>docker exec -i pg psql -U postgres -d clinic &lt; practice/be-03/clinic.sql</code> (раздел 14 теории). Тот же скрипт загружен в песочницу ниже. Решения задач сохраняй в <code>practice/be-03/tasks.sql</code> с номером задачи в комментарии.</p>
+  <details class="hint"><summary>Показать скрипт clinic.sql (схема и данные)</summary><div>
+<pre data-lang="text" data-label="practice/be-03/clinic.sql" id="clinic-sql">
+-- Учебная база «Клиника» для BE 3. Работает в PostgreSQL 17 и в SQLite.
+DROP TABLE IF EXISTS appointments;
+DROP TABLE IF EXISTS patients;
+DROP TABLE IF EXISTS doctors;
+DROP TABLE IF EXISTS specialties;
+DROP TABLE IF EXISTS clinics;
+
+CREATE TABLE clinics (
+    id      integer      PRIMARY KEY,
+    name    varchar(100) NOT NULL UNIQUE,
+    city    varchar(50)  NOT NULL,
+    address text         NOT NULL
+);
+
+CREATE TABLE specialties (
+    id                integer     PRIMARY KEY,
+    name              varchar(60) NOT NULL UNIQUE,
+    referral_required boolean     NOT NULL DEFAULT FALSE
+);
+
+CREATE TABLE doctors (
+    id               integer      PRIMARY KEY,
+    full_name        varchar(100) NOT NULL,
+    clinic_id        integer      NOT NULL REFERENCES clinics (id) ON DELETE CASCADE,
+    specialty_id     integer      NOT NULL REFERENCES specialties (id) ON DELETE RESTRICT,
+    slot_minutes     integer      NOT NULL DEFAULT 20 CHECK (slot_minutes BETWEEN 5 AND 120),
+    experience_years integer      NOT NULL CHECK (experience_years &gt;= 0)
+);
+
+CREATE TABLE patients (
+    id         integer      PRIMARY KEY,
+    full_name  varchar(100) NOT NULL,
+    birth_date date         NOT NULL,
+    phone      varchar(20)  NOT NULL UNIQUE,
+    city       varchar(50)  NOT NULL
+);
+
+CREATE TABLE appointments (
+    id         integer       PRIMARY KEY,
+    patient_id integer       NOT NULL REFERENCES patients (id) ON DELETE CASCADE,
+    doctor_id  integer       NOT NULL REFERENCES doctors (id) ON DELETE RESTRICT,
+    starts_at  timestamp     NOT NULL,
+    ends_at    timestamp     NOT NULL,
+    status     varchar(12)   NOT NULL DEFAULT 'booked'
+               CHECK (status IN ('booked', 'cancelled', 'completed', 'no_show')),
+    price      numeric(8, 2) NOT NULL DEFAULT 0,
+    CHECK (ends_at &gt; starts_at)
+);
+CREATE INDEX appointments_doctor_starts_idx ON appointments (doctor_id, starts_at);
+
+INSERT INTO clinics (id, name, city, address) VALUES
+    (1, 'Городская поликлиника №4', 'Астана',    'пр. Республики, 15'),
+    (2, 'Медцентр Шипагер',         'Астана',    'ул. Кенесары, 40'),
+    (3, 'Поликлиника №1',           'Алматы',    'ул. Абая, 120'),
+    (4, 'Клиника Мейірім',          'Караганда', 'пр. Бухар-Жырау, 7');
+
+INSERT INTO specialties (id, name, referral_required) VALUES
+    (1, 'Терапевт',     FALSE),
+    (2, 'Кардиолог',    TRUE),
+    (3, 'Эндокринолог', TRUE),
+    (4, 'Педиатр',      FALSE),
+    (5, 'Невролог',     TRUE),
+    (6, 'Офтальмолог',  FALSE),
+    (7, 'Аллерголог',   TRUE);
+
+INSERT INTO doctors (id, full_name, clinic_id, specialty_id, slot_minutes, experience_years) VALUES
+    (1,  'Ахметова Айгуль',       1, 1, 20, 12),
+    (2,  'Ким Сергей',            1, 2, 30, 20),
+    (3,  'Нурланов Ерлан',        1, 4, 20, 3),
+    (4,  'Омарова Динара',        2, 1, 15, 7),
+    (5,  'Сейткали Арман',        2, 3, 30, 15),
+    (6,  'Иванова Елена',         2, 2, 30, 25),
+    (7,  'Жумабаев Нурлан',       3, 1, 20, 1),
+    (8,  'Ли Марина',             3, 5, 40, 9),
+    (9,  'Бекова Сауле',          3, 6, 20, 18),
+    (10, 'Тлеуов Данияр',         4, 1, 20, 5),
+    (11, 'Абдрахманова Гульнара', 4, 4, 20, 30),
+    (12, 'Петров Алексей',        4, 3, 30, 2);
+
+INSERT INTO patients (id, full_name, birth_date, phone, city) VALUES
+    (1,  'Ермеков Алибек',    '2004-03-15', '+77010000001', 'Астана'),
+    (2,  'Абилова Жанна',     '2003-07-02', '+77010000002', 'Астана'),
+    (3,  'Смагулов Тимур',    '1958-11-20', '+77010000003', 'Астана'),
+    (4,  'Касымова Алия',     '1990-01-09', '+77010000004', 'Алматы'),
+    (5,  'Нуржанов Бауыржан', '2019-05-30', '+77010000005', 'Астана'),
+    (6,  'Ким Виктория',      '1975-09-12', '+77010000006', 'Алматы'),
+    (7,  'Оспанов Марат',     '1983-04-25', '+77010000007', 'Караганда'),
+    (8,  'Жанибекова Дана',   '2001-12-01', '+77010000008', 'Караганда'),
+    (9,  'Мусин Арсен',       '1966-06-18', '+77010000009', 'Астана'),
+    (10, 'Тулегенова Гаухар', '1999-02-14', '+77010000010', 'Алматы');
+
+INSERT INTO appointments (id, patient_id, doctor_id, starts_at, ends_at, status, price) VALUES
+    (1,  1, 1,  '2026-12-01 09:00', '2026-12-01 09:20', 'completed', 0),
+    (2,  3, 1,  '2026-12-01 09:20', '2026-12-01 09:40', 'completed', 0),
+    (3,  3, 2,  '2026-12-02 10:00', '2026-12-02 10:30', 'completed', 8000),
+    (4,  2, 1,  '2026-12-02 11:00', '2026-12-02 11:20', 'no_show',   0),
+    (5,  5, 3,  '2026-12-02 09:00', '2026-12-02 09:20', 'completed', 0),
+    (6,  1, 4,  '2026-12-03 14:00', '2026-12-03 14:15', 'cancelled', 0),
+    (7,  2, 4,  '2026-12-03 14:15', '2026-12-03 14:30', 'completed', 5000),
+    (8,  3, 5,  '2026-12-03 15:00', '2026-12-03 15:30', 'completed', 12000),
+    (9,  6, 6,  '2026-12-03 10:00', '2026-12-03 10:30', 'no_show',   10000),
+    (10, 4, 7,  '2026-12-03 09:00', '2026-12-03 09:20', 'completed', 0),
+    (11, 6, 8,  '2026-12-04 11:00', '2026-12-04 11:40', 'completed', 15000),
+    (12, 4, 9,  '2026-12-04 12:00', '2026-12-04 12:20', 'completed', 7000),
+    (13, 7, 10, '2026-12-04 09:00', '2026-12-04 09:20', 'completed', 0),
+    (14, 8, 11, '2026-12-04 10:00', '2026-12-04 10:20', 'no_show',   0),
+    (15, 7, 10, '2026-12-07 09:00', '2026-12-07 09:20', 'booked',    0),
+    (16, 1, 2,  '2026-12-07 10:00', '2026-12-07 10:30', 'booked',    8000),
+    (17, 3, 2,  '2026-12-07 10:20', '2026-12-07 10:50', 'booked',    8000),
+    (18, 6, 8,  '2026-12-07 11:00', '2026-12-07 11:40', 'booked',    15000),
+    (19, 4, 8,  '2026-12-07 11:40', '2026-12-07 12:20', 'booked',    15000),
+    (20, 2, 6,  '2026-12-08 10:00', '2026-12-08 10:30', 'booked',    10000),
+    (21, 5, 3,  '2026-12-08 09:00', '2026-12-08 09:20', 'cancelled', 0),
+    (22, 8, 10, '2026-12-08 09:20', '2026-12-08 09:40', 'booked',    0),
+    (23, 3, 1,  '2026-12-08 09:00', '2026-12-08 09:20', 'booked',    0),
+    (24, 1, 1,  '2026-12-09 09:00', '2026-12-09 09:20', 'booked',    0),
+    (25, 7, 11, '2026-12-09 10:00', '2026-12-09 10:20', 'booked',    0),
+    (26, 4, 7,  '2026-12-09 09:00', '2026-12-09 09:20', 'no_show',   0),
+    (27, 6, 9,  '2026-12-10 12:00', '2026-12-10 12:20', 'booked',    7000),
+    (28, 2, 5,  '2026-12-10 15:00', '2026-12-10 15:30', 'booked',    12000);
+</pre>
+  </div></details>
+
+  <div class="sqlbox" id="sqlbox-practice"></div>
+
+  <h3>Перед задачами</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Группа задач</th><th>Перечитай в теории</th><th>Главный приём</th></tr>
+    <tr><td>1–6: выборка и фильтр</td><td><a href="#theory:t6">6</a>, <a href="#theory:t7">7</a>, <a href="#theory:t8">8</a>, <a href="#theory:t16">16</a></td><td>WHERE / ORDER BY / LIMIT; дата — полуоткрытым интервалом или сравнением с границей; COUNT + GROUP BY</td></tr>
+    <tr><td>7–9: соединения и «нет записей»</td><td><a href="#theory:t7">7</a>, <a href="#theory:t9">9</a>, <a href="#theory:t15">15</a></td><td>цепочка JOIN; DISTINCT; <code>LEFT JOIN … IS NULL</code> и <code>NOT EXISTS</code></td></tr>
+    <tr><td>10–14: группы и подзапросы</td><td><a href="#theory:t8">8</a>, <a href="#theory:t9">9</a>, <a href="#theory:t15">15</a>, <a href="#theory:t17">17</a></td><td>HAVING; <code>SUM(CASE …)</code>; COALESCE после LEFT JOIN; «больше среднего» и «равно максимуму» через подзапрос или CTE; <code>COUNT(DISTINCT)</code></td></tr>
+    <tr><td>15–16: self-join и изменение данных</td><td><a href="#theory:t7">7</a>, <a href="#theory:t10">10</a>, <a href="#theory:t12">12</a>, <a href="#theory:t19">19</a></td><td><code>a2.id &gt; a1.id</code> против дублей пар; UPDATE с подзапросом; BEGIN / ROLLBACK</td></tr>
+    <tr><td>LeetCode 175, 181, 182, 183</td><td><a href="#theory:t7">7</a>, <a href="#theory:t8">8</a>, <a href="#theory:t9">9</a></td><td>LEFT JOIN, self-join, HAVING, анти-соединение</td></tr>
+    <tr><td>LeetCode 196, 197</td><td><a href="#theory:t16">16</a>, <a href="#theory:t19">19</a></td><td>DELETE по условию «есть такая же строка с …»; арифметика дат в PostgreSQL</td></tr>
+    <tr><td>LeetCode 176, 184</td><td><a href="#theory:t17">17</a>, <a href="#theory:t18">18</a></td><td>DENSE_RANK / RANK; пустой результат против NULL; максимум внутри группы</td></tr>
+    <tr><td>Проект</td><td><a href="#theory:t2">2</a>–<a href="#theory:t4">4</a>, <a href="#theory:t14">14</a>, <a href="#theory:t20">20</a>, <a href="#theory:t21">21</a></td><td>порядок CREATE по FK; CHECK со списком и регуляркой; EXCLUDE; ON_ERROR_STOP</td></tr>
+  </table></div>
+
+  <h3>Задачи на учебной базе</h3>
+  <p>Ответ — это запрос. Проверяй себя по числу строк результата (и по подсказке, если есть). Если число совпало — посмотри глазами, те ли это строки. Решение, где число строк подогнано через <code>LIMIT</code>, не засчитывается.</p>
+  <div class="tasks">
+    <div class="task" data-id="sql-01">
+      <span class="task-title">1 · Врачи поликлиники №4</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>ФИО и название специальности всех врачей клиники «Городская поликлиника №4» (ищи по названию клиники, а не по id). <b>Ожидается 3 строки.</b></p>
+      <a class="theory-link" href="#theory:t7">Теория: раздел 7</a>
+      <details class="hint"><summary>Подсказка</summary><div>Нужны три таблицы: где лежит название клиники, где ФИО, где название специальности? Соедини их по внешним ключам, фильтр — по названию в одинарных кавычках.</div></details>
+    </div>
+    <div class="task" data-id="sql-02">
+      <span class="task-title">2 · Расписание на день</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Все записи на 3 декабря 2026 года, по времени начала. <b>5 строк</b>, первая — в 09:00.</p>
+      <a class="theory-link" href="#theory:t6">Теория: раздел 6</a> <a class="theory-link" href="#theory:t16">раздел 16</a>
+      <details class="hint"><summary>Подсказка</summary><div>Сравнивать <code>starts_at = '2026-12-03'</code> нельзя: там ещё и время. Возьми полуоткрытый интервал «от начала дня до начала следующего» — он работает и в PostgreSQL, и в SQLite, и использует индекс.</div></details>
+    </div>
+    <div class="task" data-id="sql-03">
+      <span class="task-title">3 · Самые опытные</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Пять врачей с наибольшим стажем: ФИО и стаж. <b>5 строк</b>, у первого 30 лет.</p>
+      <a class="theory-link" href="#theory:t6">Теория: раздел 6</a>
+      <details class="hint"><summary>Подсказка</summary><div>Отсортировать в нужную сторону и ограничить число строк. Какое слово делает сортировку убывающей?</div></details>
+    </div>
+    <div class="task" data-id="sql-04">
+      <span class="task-title">4 · Только по направлению</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Специальности, к которым можно записаться только по направлению (правило F9 ТЗ). <b>4 строки.</b></p>
+      <a class="theory-link" href="#theory:t6">Теория: раздел 6</a> <a class="theory-link" href="#theory:t2">раздел 2</a>
+      <details class="hint"><summary>Подсказка</summary><div>Посмотри на схему таблицы <code>specialties</code>: какой столбец типа <code>boolean</code> отвечает за направление? Булево значение сравнивается с <code>TRUE</code> (или пишется само как условие).</div></details>
+    </div>
+    <div class="task" data-id="sql-05">
+      <span class="task-title">5 · Записи по статусам</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Сколько записей в каждом статусе. <b>4 строки</b>, сумма по всем — 28.</p>
+      <a class="theory-link" href="#theory:t8">Теория: раздел 8</a>
+      <details class="hint"><summary>Подсказка</summary><div>Одна таблица, одна группировка, один агрегат. По какому столбцу группировать?</div></details>
+    </div>
+    <div class="task" data-id="sql-06">
+      <span class="task-title">6 · Пациенты старше 60</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Пациенты, которым на 1 декабря 2026 года уже исполнилось 60 лет. <b>2 строки.</b></p>
+      <a class="theory-link" href="#theory:t16">Теория: раздел 16</a>
+      <details class="hint"><summary>Подсказка 1</summary><div>Считать возраст не обязательно: какая дата рождения должна быть у человека, которому ровно 60 на 1 декабря 2026? Сравни с ней.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Родился раньше — значит, старше. «Уже исполнилось» включает сам день рождения: <code>&lt;</code> или <code>&lt;=</code>? В песочнице границу можно получить и функцией <code>date(..., '-60 years')</code>.</div></details>
+    </div>
+    <div class="task" data-id="sql-07">
+      <span class="task-title">7 · Пациенты кардиологов</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Все пациенты, у которых была или есть запись к кардиологу (любой клиники), без повторов. <b>4 строки.</b></p>
+      <a class="theory-link" href="#theory:t7">Теория: раздел 7</a> <a class="theory-link" href="#theory:t15">раздел 15</a>
+      <details class="hint"><summary>Подсказка</summary><div>Четыре таблицы через JOIN, а повторы убирает одно слово после <code>SELECT</code> (раздел 15). Почему повторы вообще появляются? У кого-то несколько записей к кардиологу.</div></details>
+    </div>
+    <div class="task" data-id="sql-08">
+      <span class="task-title">8 · Специальность без врачей</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Специальности, по которым в базе нет ни одного врача. <b>1 строка.</b></p>
+      <a class="theory-link" href="#theory:t7">Теория: раздел 7</a>
+      <details class="hint"><summary>Подсказка</summary><div>Анти-соединение: третий режим в визуализации JOIN. Какая таблица должна быть слева, чтобы специальность без врачей вообще попала в результат?</div></details>
+    </div>
+    <div class="task" data-id="sql-09">
+      <span class="task-title">9 · Пациенты без записей</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Пациенты, которые ни разу не записывались. Реши двумя способами: через <code>LEFT JOIN</code> и через <code>NOT EXISTS</code>. <b>2 строки.</b></p>
+      <a class="theory-link" href="#theory:t7">Теория: раздел 7</a> <a class="theory-link" href="#theory:t9">раздел 9</a>
+      <details class="hint"><summary>Подсказка 1</summary><div>LEFT JOIN: после соединения у пациента без записей все столбцы <code>appointments</code> — NULL. Какой из них надёжно проверять на <code>IS NULL</code>? (Тот, что NOT NULL в схеме, — например, первичный ключ.)</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>NOT EXISTS: возьми пример с EXISTS из раздела 9, поменяй таблицы и добавь NOT. Внутри подзапроса связь с внешней строкой — по <code>patient_id</code>.</div></details>
+    </div>
+    <div class="task" data-id="sql-10">
+      <span class="task-title">10 · Врачи с неявками</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Для врачей, у которых была хотя бы одна неявка (<code>no_show</code>): ФИО, всего записей (все статусы), число неявок. <b>4 строки</b>, у Ахметовой 5 записей.</p>
+      <a class="theory-link" href="#theory:t8">Теория: раздел 8</a>
+      <details class="hint"><summary>Подсказка</summary><div>Условие на группу — в <code>HAVING</code>. Число неявок внутри группы — <code>SUM(CASE …)</code> или в PostgreSQL <code>COUNT(*) FILTER (WHERE …)</code>. Отличие от примера в разделе 8: там отменённые выброшены в WHERE, а здесь «всего записей» — по всем статусам.</div></details>
+    </div>
+    <div class="task" data-id="sql-11">
+      <span class="task-title">11 · Выручка клиник</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Сумма <code>price</code> по состоявшимся (<code>completed</code>) приёмам для каждой клиники, по убыванию. Клиники без выручки тоже должны быть видны (с нулём). <b>4 строки</b>, первая — 22000.</p>
+      <a class="theory-link" href="#theory:t15">Теория: раздел 15</a> <a class="theory-link" href="#theory:t7">раздел 7</a>
+      <details class="hint"><summary>Подсказка 1</summary><div>Цепочка клиники → врачи → записи. Чтобы ни одна клиника не пропала, на каком шаге нужен LEFT JOIN? (Ответ в конце раздела 15.)</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Где поставить условие <code>status = 'completed'</code>, чтобы не превратить LEFT JOIN обратно в INNER? Что вернёт SUM, если записей нет, и чем заменить NULL на 0?</div></details>
+    </div>
+    <div class="task" data-id="sql-12">
+      <span class="task-title">12 · Длинные приёмы</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Врачи, у которых длительность приёма больше средней по всем врачам. <b>5 строк.</b></p>
+      <a class="theory-link" href="#theory:t9">Теория: раздел 9</a>
+      <details class="hint"><summary>Подсказка</summary><div>Почему нельзя написать <code>WHERE slot_minutes &gt; AVG(slot_minutes)</code>? Что подставить вместо <code>AVG(...)</code>, чтобы получилось одно число?</div></details>
+    </div>
+    <div class="task" data-id="sql-13">
+      <span class="task-title">13 · Самый загруженный врач</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Врач (или врачи, если ничья) с максимальным числом записей, не считая отменённых. Решение не должно опираться на <code>LIMIT 1</code> — при ничьей нужны все. <b>1 строка</b>, 5 записей.</p>
+      <a class="theory-link" href="#theory:t9">Теория: раздел 9</a> <a class="theory-link" href="#theory:t18">раздел 18</a>
+      <details class="hint"><summary>Подсказка 1</summary><div>Два шага: (1) число неотменённых записей на каждого врача; (2) оставить тех, у кого это число равно максимуму из шага 1. Пример с CTE в разделе 9 делает похожее, только сравнивает со средним.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Другой путь — оконная функция: <code>RANK()</code> по числу записей и фильтр снаружи (раздел 18). Почему тут годится RANK или DENSE_RANK, но не ROW_NUMBER?</div></details>
+    </div>
+    <div class="task" data-id="sql-14">
+      <span class="task-title">14 · Пациенты нескольких клиник</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Пациенты, записывавшиеся как минимум в две разные клиники, и число этих клиник. <b>4 строки.</b></p>
+      <a class="theory-link" href="#theory:t15">Теория: раздел 15</a> <a class="theory-link" href="#theory:t8">раздел 8</a>
+      <details class="hint"><summary>Подсказка 1</summary><div>Клиника записи — не в таблице записей. Через какую таблицу до неё дойти?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Внутри агрегата тоже можно написать <code>DISTINCT</code> (раздел 15). Условие «как минимум две» — на группу, значит, в HAVING.</div></details>
+    </div>
+    <div class="task" data-id="sql-15">
+      <span class="task-title">15 · Двойная бронь</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Найди пары неотменённых записей одного врача, которые пересекаются по времени. Каждая пара — один раз. <b>1 строка.</b> Объясни, какой уровень защиты из алгоритма 4.2 ТЗ не дал бы ей появиться.</p>
+      <a class="theory-link" href="#theory:t7">Теория: раздел 7</a> <a class="theory-link" href="#theory:t3">раздел 3</a>
+      <details class="hint"><summary>Подсказка 1</summary><div>Self-join таблицы записей. Как сделать, чтобы пара (A, B) не выводилась ещё и как (B, A), и запись не «пересекалась сама с собой»? Трюк — в примере self-join раздела 7.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Интервалы [s1, e1) и [s2, e2) пересекаются, когда <code>s1 &lt; e2 AND s2 &lt; e1</code>.</div></details>
+    </div>
+    <div class="task" data-id="sql-16">
+      <span class="task-title">16 · Врач заболела: отмена в транзакции</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Врач Ли Марина заболела 7 декабря. Внутри транзакции отмени её активные (<code>booked</code>) записи на этот день, проверь SELECT-ом, откати. Затем повтори с <code>COMMIT</code> (в psql). <b>UPDATE должен затронуть 2 строки</b>; врача ищи по имени, а не по id. В дипломе это начало сценария F18 «автоматический перенос записей».</p>
+      <a class="theory-link" href="#theory:t19">Теория: раздел 19</a> <a class="theory-link" href="#theory:t12">раздел 12</a> <a class="theory-link" href="#theory:t16">раздел 16</a>
+      <details class="hint"><summary>Подсказка 1</summary><div>В <code>UPDATE</code> нельзя написать JOIN как в SELECT, но можно условие <code>doctor_id = (SELECT id FROM doctors WHERE …)</code> или <code>IN (…)</code> (раздел 19).</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Сначала SELECT с тем же WHERE — должно быть 2 строки. «На 7 декабря» — полуоткрытый интервал по <code>starts_at</code>. В песочнице база пересоздаётся на каждый запуск, поэтому BEGIN … ROLLBACK и проверку пиши одним блоком; COMMIT проверяй в psql.</div></details>
+    </div>
+  </div>
+
+  <h3>LeetCode SQL</h3>
+  <p>На LeetCode выбирай диалект <b>PostgreSQL</b>. Это классические задачи из подборки SQL 50: они короткие, но каждая тренирует одну идею.</p>
+  <div class="tasks">
+    <div class="task" data-id="lc-175">
+      <a class="task-title" href="https://leetcode.com/problems/combine-two-tables/" target="_blank" rel="noopener">LeetCode 175 · Combine Two Tables</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Для каждого человека вывести город и штат, даже если адреса нет.</p>
+      <a class="theory-link" href="#theory:t7">Теория: раздел 7</a>
+      <details class="hint"><summary>Подсказка</summary><div>«Даже если нет» = какой JOIN? Какая таблица должна стоять слева?</div></details>
+    </div>
+    <div class="task" data-id="lc-181">
+      <a class="task-title" href="https://leetcode.com/problems/employees-earning-more-than-their-managers/" target="_blank" rel="noopener">LeetCode 181 · Employees Earning More Than Their Managers</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Сотрудники, получающие больше своего менеджера (менеджер — в той же таблице).</p>
+      <a class="theory-link" href="#theory:t7">Теория: раздел 7</a>
+      <details class="hint"><summary>Подсказка</summary><div>Self-join: одна и та же таблица под двумя псевдонимами. Одна копия — «сотрудник», другая — «его менеджер». По какому столбцу их соединить?</div></details>
+    </div>
+    <div class="task" data-id="lc-182">
+      <a class="task-title" href="https://leetcode.com/problems/duplicate-emails/" target="_blank" rel="noopener">LeetCode 182 · Duplicate Emails</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Найти email, которые встречаются больше одного раза.</p>
+      <a class="theory-link" href="#theory:t8">Теория: раздел 8</a>
+      <details class="hint"><summary>Подсказка</summary><div>Условие на количество в группе — в WHERE или в HAVING?</div></details>
+    </div>
+    <div class="task" data-id="lc-183">
+      <a class="task-title" href="https://leetcode.com/problems/customers-who-never-order/" target="_blank" rel="noopener">LeetCode 183 · Customers Who Never Order</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Клиенты без единого заказа — та же задача, что «пациенты без записей».</p>
+      <a class="theory-link" href="#theory:t7">Теория: раздел 7</a> <a class="theory-link" href="#theory:t9">раздел 9</a>
+      <details class="hint"><summary>Подсказка</summary><div>Любой из двух способов задачи 9. Если выберешь <code>NOT IN</code>, перечитай ловушку с NULL в разделе 9.</div></details>
+    </div>
+    <div class="task" data-id="lc-196">
+      <a class="task-title" href="https://leetcode.com/problems/delete-duplicate-emails/" target="_blank" rel="noopener">LeetCode 196 · Delete Duplicate Emails</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Удалить дубликаты email, оставив строку с наименьшим id. Это DELETE, а не SELECT.</p>
+      <a class="theory-link" href="#theory:t19">Теория: раздел 19</a>
+      <details class="hint"><summary>Подсказка 1</summary><div>Сначала напиши SELECT, который выбирает именно лишние строки. Какую из дублей оставляем — и, значит, у лишней строки существует «близнец» с каким id: большим или меньшим?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>В PostgreSQL у DELETE есть <code>USING</code> для соединения с другой таблицей (или с той же самой). Как выглядит условие «есть строка с тем же email и меньшим id»? Сравни с примером подписок в разделе 19: там оставляли наибольший id.</div></details>
+    </div>
+    <div class="task" data-id="lc-197">
+      <a class="task-title" href="https://leetcode.com/problems/rising-temperature/" target="_blank" rel="noopener">LeetCode 197 · Rising Temperature</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Дни, когда температура выше, чем накануне.</p>
+      <a class="theory-link" href="#theory:t16">Теория: раздел 16</a> <a class="theory-link" href="#theory:t7">раздел 7</a>
+      <details class="hint"><summary>Подсказка</summary><div>Self-join по условию «дата одной строки = дата другой + 1 день». В PostgreSQL к <code>date</code> можно прибавить <code>INTERVAL '1 day'</code> (или просто целое число дней). Не полагайся на то, что id идут подряд.</div></details>
+    </div>
+    <div class="task" data-id="lc-176">
+      <a class="task-title" href="https://leetcode.com/problems/second-highest-salary/" target="_blank" rel="noopener">LeetCode 176 · Second Highest Salary</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Вторая по величине различная зарплата или NULL, если её нет.</p>
+      <a class="theory-link" href="#theory:t18">Теория: раздел 18</a>
+      <details class="hint"><summary>Подсказка 1</summary><div>Главная сложность — вернуть NULL, а не пустой результат. Что возвращает скалярный подзапрос, если строк нет? А <code>MAX</code> от пустого набора? (Последний пример раздела 18.)</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Три рабочих пути: (а) «максимум среди тех, кто меньше максимума»; (б) <code>DISTINCT … ORDER BY … OFFSET</code>, обёрнутый в скалярный подзапрос; (в) <code>DENSE_RANK</code> в CTE. Почему здесь не годится <code>RANK</code>, если у двух людей одинаковая наибольшая зарплата?</div></details>
+    </div>
+    <div class="task" data-id="lc-184">
+      <a class="task-title" href="https://leetcode.com/problems/department-highest-salary/" target="_blank" rel="noopener">LeetCode 184 · Department Highest Salary</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Сотрудники с максимальной зарплатой в своём отделе (при ничьей — все).</p>
+      <a class="theory-link" href="#theory:t17">Теория: раздел 17</a> <a class="theory-link" href="#theory:t18">раздел 18</a>
+      <details class="hint"><summary>Подсказка 1</summary><div>Это задача 13 учебной базы, только «максимум внутри каждой группы»: подзапрос с GROUP BY и сравнение по паре (отдел, зарплата). В таблице раздела 17 есть три способа.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Коррелированный вариант: зарплата сотрудника равна максимуму в <b>его</b> отделе — во внутреннем запросе условие связывает отдел внутренней строки с отделом внешней. Название отдела — отдельный JOIN.</div></details>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ ПРОЕКТ ============================ -->
+<section data-tab="project" data-title="Проект">
+  <h2>Проект: схема БД диплома на чистом SQL</h2>
+  <div class="mission">
+    <div class="mission-head">Задание BE-03 <span class="pill">≈ 4 ч</span> <span class="pill">practice/be-03/schema.sql</span> <span class="pill">PostgreSQL 17</span></div>
+    <div class="mission-body">
+      <p>Напиши <code>schema.sql</code>, который создаёт в пустой базе <code>diploma</code> таблицы для всех 13 сущностей раздела 7 ТЗ. Опирайся на <code>diagrams/src/er.mmd</code> и ER-схему во вкладке «Визуально», но каждое решение (тип, NULL или NOT NULL, ON DELETE, индекс) принимаешь сам и коротко объясняешь комментарием в SQL. Это пока учебный файл: в BE 5 ту же схему опишут модели Django, и ты сравнишь их с этим файлом.</p>
+      <p>Каркас (одна таблица для примера формата, остальное — твоё):</p>
+<pre data-lang="text" data-label="practice/be-03/schema.sql (каркас)">
+-- Схема БД «Онлайн-запись к врачу». PostgreSQL 17.
+-- Запуск: docker exec -i pg psql -U postgres -d diploma -v ON_ERROR_STOP=1 &lt; schema.sql
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+
+DROP TABLE IF EXISTS ... CASCADE;     -- чтобы скрипт можно было прогнать повторно
+
+CREATE TABLE clinic (
+    id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    name          text NOT NULL,
+    ...                                 -- адрес, координаты, часы работы: какие типы?
+);
+
+CREATE TABLE app_user (...);            -- "user" — зарезервированное слово в PostgreSQL
+CREATE TABLE patient_profile (...);
+-- specialty, doctor, schedule_template, schedule_exception,
+-- appointment, referral, referral_step, waitlist_entry, notification, audit_log
+
+-- индексы под основные запросы
+CREATE INDEX ... ;
+</pre>
+      <p>Рядом — <code>practice/be-03/checks.sql</code>: несколько корректных INSERT и по одному <b>некорректному</b> на каждое важное ограничение, которые должны упасть. Пример ожидаемого результата прогона:</p>
+<pre class="out" data-label="вывод checks.sql (фрагмент)">
+INSERT 0 1
+INSERT 0 1
+ERROR:  conflicting key value violates exclusion constraint "appointment_no_overlap"
+ERROR:  duplicate key value violates unique constraint "app_user_iin_key"
+ERROR:  new row for relation "appointment" violates check constraint "appointment_status_check"
+</pre>
+      <h3>Критерии приёмки</h3>
+      <ul class="accept">
+        <li>13 таблиц, названия и поля соответствуют ТЗ и <code>er.mmd</code>; ключи — <code>uuid</code> с <code>gen_random_uuid()</code>; таблица пользователя не называется <code>user</code>.</li>
+        <li>Все связи из ER-схемы — внешние ключи; для каждого FK осознанно выбран <code>ON DELETE</code> (CASCADE / RESTRICT / SET NULL) и есть комментарий, почему.</li>
+        <li><code>doctor.user_id</code> уникален (1:1), <code>app_user.iin</code> и <code>app_user.phone</code> уникальны; ИИН — ровно 12 цифр (CHECK).</li>
+        <li>Статусы и перечисления (<code>role</code>, <code>status</code> записи и направления, <code>kind</code> исключения, <code>channel</code>) ограничены CHECK со списком значений из <code>er.mmd</code>; <code>weekday</code> от 0 до 6; конец позже начала в графике.</li>
+        <li><code>appointment.time_range</code> — <code>tstzrange</code>, есть exclusion constraint с <code>btree_gist</code>, который действует только для активных статусов; <code>referral_id</code> допускает NULL.</li>
+        <li>Все моменты времени — <code>timestamptz</code>; деньги (если добавишь) — <code>numeric</code>; координаты — <code>double precision</code>.</li>
+        <li>Не меньше 4 индексов под реальные запросы диплома (мои записи пациента, направления пациента по статусу, врачи по специальности, уведомления к отправке) — с комментарием, какой запрос ускоряет каждый.</li>
+        <li>Скрипт проходит дважды подряд с <code>-v ON_ERROR_STOP=1</code> без ошибок; <code>\dt</code> показывает 13 таблиц; <code>checks.sql</code> даёт ожидаемые ошибки на каждом некорректном INSERT.</li>
+      </ul>
+      <p><a class="theory-link" href="#theory:t3">Теория: раздел 3 (ограничения)</a> <a class="theory-link" href="#theory:t20">раздел 20 (CREATE TABLE)</a> <a class="theory-link" href="#theory:t21">раздел 21 (ошибки)</a> <a class="theory-link" href="#theory:t14">раздел 14 (psql)</a></p>
+      <details class="hint"><summary>С чего начать</summary><div>Порядок создания таблиц определяют внешние ключи: сначала те, что ни на кого не ссылаются (<code>clinic</code>, <code>specialty</code>, <code>app_user</code>), в конце — <code>appointment</code> и то, что ссылается на неё. Нарисуй на бумаге стрелки FK и иди от листьев. Сначала сделай 4 таблицы и прогони, потом добавляй по одной.</div></details>
+      <details class="hint"><summary>Как сделать базу diploma и прогнать файл</summary><div>Как с базой <code>clinic</code> в разделе 14: <code>createdb</code> внутри контейнера, затем <code>psql ... -d diploma -v ON_ERROR_STOP=1 &lt; schema.sql</code>. Упало — читай первую ошибку и строку <code>LINE</code> под ней (раздел 21), чини, прогоняй снова: DROP в начале файла это позволяет.</div></details>
+      <details class="hint"><summary>ИИН — ровно 12 цифр</summary><div>Две проверки дают разное: <code>char_length(iin) = 12</code> пропустит буквы, регулярное выражение с <code>^</code> и <code>$</code> — нет (раздел 20, пример с почтовым индексом).</div></details>
+      <details class="hint"><summary>Если застрял на exclusion constraint</summary><div>Перечитай подраздел «Exclusion constraint» в разделе 3 теории. Проверь, что расширение создано до таблицы и что в условии <code>WHERE</code> те статусы, которые занимают время врача.</div></details>
+      <div class="task" data-id="project" style="margin-top:14px">
+        <span class="task-title">Схема прогоняется, проверки падают где надо, ревью пройдено</span>
+        <p>Отмечай, когда оба файла работают в PostgreSQL 17, ИИ сделал ревью и ты исправил замечания.</p>
+      </div>
+      <p data-review="Схема БД диплома на SQL (practice/be-03/schema.sql и checks.sql)"></p>
+    </div>
+  </div>
+
+  <div class="callout diploma"><span class="ct">Что дальше</span>
+    <p>В BE 4 Django-проект подключится к этому же PostgreSQL через переменные окружения. В BE 5 ты опишешь 13 сущностей моделями Django, сделаешь миграции и сравнишь вывод <code>python manage.py sqlmigrate</code> со своим <code>schema.sql</code>: где ORM поставил индекс сам, где нет, как он назвал ограничения. Exclusion constraint из этого проекта в Django описывается через <code>ExclusionConstraint</code> — он понадобится в BE 10.</p>
+  </div>
+</section>
+
+</main>
+
+<script src="../assets/registry.js"></script>
+<script src="../assets/lab.js"></script>
+<script>
+Lab.init({ id: 'back-03' });
+
+/* ---------- данные учебной базы для визуализаций ---------- */
+const DOCS = [
+  { id: 1, full_name: 'Ахметова Айгуль' },
+  { id: 2, full_name: 'Ким Сергей' },
+  { id: 3, full_name: 'Нурланов Ерлан' },
+  { id: 12, full_name: 'Петров Алексей' },
+];
+const APPS = [
+  { id: 1, doctor_id: 1, starts_at: '12-01 09:00', status: 'completed', price: 0 },
+  { id: 2, doctor_id: 1, starts_at: '12-01 09:20', status: 'completed', price: 0 },
+  { id: 3, doctor_id: 2, starts_at: '12-02 10:00', status: 'completed', price: 8000 },
+  { id: 4, doctor_id: 1, starts_at: '12-02 11:00', status: 'no_show', price: 0 },
+  { id: 5, doctor_id: 3, starts_at: '12-02 09:00', status: 'completed', price: 0 },
+  { id: 16, doctor_id: 2, starts_at: '12-07 10:00', status: 'booked', price: 8000 },
+  { id: 17, doctor_id: 2, starts_at: '12-07 10:20', status: 'booked', price: 8000 },
+  { id: 21, doctor_id: 3, starts_at: '12-08 09:00', status: 'cancelled', price: 0 },
+  { id: 23, doctor_id: 1, starts_at: '12-08 09:00', status: 'booked', price: 0 },
+  { id: 24, doctor_id: 1, starts_at: '12-09 09:00', status: 'booked', price: 0 },
+];
+
+/* ---- 1. JOIN ---- */
+(function () {
+  const $ = Lab.$;
+  const MODES = [
+    ['inner', 'INNER JOIN', 'SELECT d.id, d.full_name, a.id, a.starts_at\nFROM doctors d\nINNER JOIN appointments a ON a.doctor_id = d.id;'],
+    ['left', 'LEFT JOIN', 'SELECT d.id, d.full_name, a.id, a.starts_at\nFROM doctors d\nLEFT JOIN appointments a ON a.doctor_id = d.id;'],
+    ['anti', 'LEFT JOIN … IS NULL', 'SELECT d.id, d.full_name\nFROM doctors d\nLEFT JOIN appointments a ON a.doctor_id = d.id\nWHERE a.id IS NULL;'],
+  ];
+  let mode = 'inner';
+  const box = $('#j-modes');
+  MODES.forEach(([k, t]) => box.append(Lab.h('button', { class: 'btn', 'data-k': k, onclick: () => { mode = k; draw(); } }, t)));
+  const slider = $('#j-row');
+  slider.addEventListener('input', draw);
+  function result() {
+    const rows = [];
+    DOCS.forEach(d => {
+      const m = APPS.filter(a => a.doctor_id === d.id);
+      if (mode === 'inner') m.forEach(a => rows.push({ d, a }));
+      if (mode === 'left') (m.length ? m : [null]).forEach(a => rows.push({ d, a }));
+      if (mode === 'anti' && !m.length) rows.push({ d, a: null });
+    });
+    return rows;
+  }
+  function draw() {
+    Lab.$$('button', box).forEach(b => b.classList.toggle('on', b.dataset.k === mode));
+    $('#j-sql').textContent = MODES.find(m => m[0] === mode)[2];
+    const cur = DOCS[+slider.value];
+    $('#j-row-v').textContent = `d.id = ${cur.id} (${cur.full_name})`;
+    const match = APPS.filter(a => a.doctor_id === cur.id);
+    const tDocs = '<table class="jt"><tr><th>id</th><th>full_name</th></tr>' + DOCS.map(d =>
+      `<tr class="${d === cur ? 'hl' : ''}"><td>${d.id}</td><td>${Lab.esc(d.full_name)}</td></tr>`).join('') + '</table>';
+    const tApps = '<table class="jt"><tr><th>id</th><th>doctor_id</th><th>starts_at</th></tr>' + APPS.map(a =>
+      `<tr class="${a.doctor_id === cur.id ? 'ok' : ''}"><td>${a.id}</td><td>${a.doctor_id}</td><td>${a.starts_at}</td></tr>`).join('') + '</table>';
+    const res = result();
+    const cols = mode === 'anti' ? ['d.id', 'd.full_name'] : ['d.id', 'd.full_name', 'a.id', 'a.starts_at'];
+    const cell = v => v == null ? '<td class="null">NULL</td>' : `<td>${Lab.esc(String(v))}</td>`;
+    const tRes = '<table class="jt"><tr>' + cols.map(c => `<th>${c}</th>`).join('') + '</tr>' + (res.length ? res.map(r =>
+      `<tr class="${r.d === cur ? 'hl' : ''}">${cell(r.d.id)}${cell(r.d.full_name)}${mode === 'anti' ? '' : cell(r.a && r.a.id) + cell(r.a && r.a.starts_at)}</tr>`).join('')
+      : `<tr><td colspan="${cols.length}" class="muted">пусто</td></tr>`) + '</table>';
+    $('#j-stage').innerHTML = `<div><h4>doctors d</h4>${tDocs}</div><div><h4>appointments a</h4>${tApps}</div><div><h4>результат: ${res.length} строк</h4>${tRes}</div>`;
+    const notes = {
+      inner: `Для врача <b>${Lab.esc(cur.full_name)}</b> нашлось записей: ${match.length}. Каждая пара (врач, запись) — отдельная строка результата. ${match.length ? '' : 'Пар нет — врача <b>нет</b> в результате INNER JOIN.'} Всего строк = число записей, у которых есть врач (${res.length}).`,
+      left: `LEFT JOIN сохраняет <b>все</b> строки doctors. ${match.length ? `У врача ${match.length} записей — ${match.length} строк.` : 'У этого врача записей нет, поэтому он попадает в результат одной строкой, а столбцы appointments заполнены <b>NULL</b>.'} Строк: ${res.length} = 10 пар + 1 врач без пары.`,
+      anti: `Остаются только строки, где пары не нашлось (<code>a.id IS NULL</code>). ${match.length ? 'У этого врача записи есть — его в результате нет.' : 'Этот врач — как раз такой.'} Так ищут «врачей без записей», «пациентов без визитов», «специальности без врачей».`,
+    };
+    $('#j-note').innerHTML = notes[mode];
+  }
+  draw();
+})();
+
+/* ---- 2. GROUP BY по шагам ---- */
+(function () {
+  const ORDER = ['FROM', 'WHERE', 'GROUP BY', 'HAVING', 'SELECT', 'ORDER BY'];
+  const SQL = "SELECT doctor_id, COUNT(*) AS cnt, SUM(price) AS total\nFROM appointments\nWHERE status <> 'cancelled'\nGROUP BY doctor_id\nHAVING COUNT(*) >= 2\nORDER BY total DESC;";
+  const all = APPS.slice().sort((a, b) => a.id - b.id);
+  const kept = all.filter(a => a.status !== 'cancelled');
+  const ids = [...new Set(kept.map(a => a.doctor_id))];
+  const gi = id => ids.indexOf(id);
+  const groups = ids.map(id => { const rs = kept.filter(a => a.doctor_id === id); return { id, cnt: rs.length, total: rs.reduce((s, a) => s + a.price, 0) }; });
+  const having = groups.filter(g => g.cnt >= 2);
+  const sorted = having.slice().sort((a, b) => b.total - a.total);
+  const rowsT = (rows, cls) => '<table class="jt"><tr><th>id</th><th>doctor_id</th><th>status</th><th>price</th></tr>' +
+    rows.map(a => `<tr class="${cls(a)}"><td>${a.id}</td><td>${a.doctor_id}</td><td>${a.status}</td><td>${a.price}</td></tr>`).join('') + '</table>';
+  const grpT = (gs, cls) => '<table class="jt"><tr><th>doctor_id</th><th>cnt</th><th>total</th></tr>' +
+    gs.map(g => `<tr class="${cls ? cls(g) : 'g' + gi(g.id)}"><td>${g.id}</td><td>${g.cnt}</td><td>${g.total}</td></tr>`).join('') + '</table>';
+  const steps = [
+    { k: 0, note: '<b>FROM</b>: берём все строки таблицы (здесь — 10 записей трёх врачей, часть учебной базы).', html: rowsT(all, () => '') },
+    { k: 1, note: '<b>WHERE</b> фильтрует <b>отдельные строки</b> до группировки: отменённая запись 21 выбывает. Здесь ещё нельзя писать COUNT — групп пока нет.', html: rowsT(all, a => a.status === 'cancelled' ? 'bad' : '') },
+    { k: 2, note: `<b>GROUP BY doctor_id</b> раскладывает оставшиеся строки по корзинам: одна корзина на каждое значение doctor_id. Корзин: ${ids.length}.`, html: rowsT(kept.slice().sort((a, b) => gi(a.doctor_id) - gi(b.doctor_id)), a => 'g' + gi(a.doctor_id)) },
+    { k: 3, note: 'Для каждой корзины считаются агрегаты: <code>COUNT(*)</code> и <code>SUM(price)</code>. Из каждой группы получается <b>одна</b> строка.', html: grpT(groups) },
+    { k: 3, note: '<b>HAVING COUNT(*) &gt;= 2</b> фильтрует уже <b>группы</b>: у врача 3 после WHERE осталась одна запись — группа выбывает.', html: grpT(groups, g => g.cnt >= 2 ? 'g' + gi(g.id) : 'bad') },
+    { k: 4, note: '<b>SELECT</b> выбирает столбцы результата и даёт псевдонимы <code>cnt</code>, <code>total</code>. Только теперь эти имена появились.', html: grpT(having) },
+    { k: 5, note: '<b>ORDER BY total DESC</b> сортирует готовый результат — поэтому здесь можно использовать псевдоним из SELECT. Дальше применился бы LIMIT.', html: grpT(sorted, () => 'ok') },
+  ];
+  Lab.stepper('#viz-group', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      stage.innerHTML = `<div style="width:100%"><div class="sql-line">${Lab.esc(SQL)}</div>
+        <div class="order">${ORDER.map((o, i) => `<span class="${i === s.k ? 'on' : i < s.k ? 'done' : ''}">${i + 1}. ${o}</span>`).join('')}</div>
+        <div style="display:flex;justify-content:center">${s.html}</div></div>`;
+    },
+  })), { title: 'Логический порядок выполнения SELECT', sub: 'Цвет строки — группа (корзина) врача.', interval: 2400 });
+})();
+
+/* ---- 3. ER-схема диплома ---- */
+(function () {
+  const E = {
+    USER: { x: 480, y: 50, name: 'User', mod: 'accounts', f: [['id', 'uuid', 'PK'], ['iin', 'string', 'UK'], ['phone', 'string', 'UK'], ['email', 'string', ''], ['password_hash', 'string', ''], ['role', 'patient | doctor | clinic_admin | superadmin', ''], ['language', 'kk | ru', '']],
+      d: 'Учётная запись. Логин по ИИН или телефону (F1). Пароль хранится только хешем.' },
+    NOTIFICATION: { x: 130, y: 50, name: 'Notification', mod: 'notifications', f: [['id', 'uuid', 'PK'], ['user_id', 'uuid', 'FK → User'], ['channel', 'email | telegram', ''], ['kind', 'string', ''], ['send_at', 'datetime', ''], ['status', 'string', '']],
+      d: 'Напоминания за 24 ч и 2 ч (F15). Celery Beat выбирает строки, у которых send_at наступил, — нужен индекс (status, send_at).' },
+    AUDIT_LOG: { x: 830, y: 50, name: 'AuditLog', mod: 'audit', f: [['id', 'uuid', 'PK'], ['user_id', 'uuid', 'FK → User'], ['action', 'string', ''], ['object_type', 'string', ''], ['object_id', 'uuid', ''], ['created_at', 'datetime', '']],
+      d: 'Журнал доступа к медданным (NFR: кто, когда, что открыл). object_type + object_id — ссылка «на что угодно», поэтому FK на объект нет.' },
+    PATIENT_PROFILE: { x: 200, y: 180, name: 'PatientProfile', mod: 'accounts', f: [['id', 'uuid', 'PK'], ['owner_id', 'uuid', 'FK → User'], ['full_name', 'string', ''], ['birth_date', 'date', ''], ['iin', 'string', ''], ['lat', 'float', ''], ['lon', 'float', ''], ['is_family_member', 'bool', '']],
+      d: 'Профиль пациента. У одного User может быть несколько профилей — семья (F2). Записи и направления принадлежат профилю, а не аккаунту.' },
+    DOCTOR: { x: 620, y: 180, name: 'Doctor', mod: 'catalog', f: [['id', 'uuid', 'PK'], ['user_id', 'uuid', 'FK → User, UNIQUE'], ['clinic_id', 'uuid', 'FK → Clinic'], ['specialty_id', 'uuid', 'FK → Specialty'], ['room', 'string', ''], ['slot_minutes', 'int', ''], ['languages', 'string', '']],
+      d: 'Карточка врача. 1:1 с User (UNIQUE на user_id), N:1 с клиникой и специальностью. slot_minutes — длительность приёма для генерации слотов.' },
+    CLINIC: { x: 880, y: 180, name: 'Clinic', mod: 'catalog', f: [['id', 'uuid', 'PK'], ['name', 'string', ''], ['address', 'string', ''], ['lat', 'float', ''], ['lon', 'float', ''], ['opening_hours', 'string', '']],
+      d: 'Клиника. Координаты нужны для сортировки по расстоянию (F6) и компоненты D в оценке слота.' },
+    WAITLIST_ENTRY: { x: 130, y: 320, name: 'WaitlistEntry', mod: 'booking', f: [['id', 'uuid', 'PK'], ['patient_id', 'uuid', 'FK → PatientProfile'], ['specialty_id', 'uuid', 'FK → Specialty'], ['doctor_id', 'uuid', 'FK → Doctor, NULL'], ['wanted_period', 'daterange', ''], ['created_at', 'datetime', '']],
+      d: 'Лист ожидания (F7, в ТЗ — Waitlist). Порядок очереди — по created_at. doctor_id необязателен: можно ждать «любого кардиолога».' },
+    APPOINTMENT: { x: 410, y: 320, name: 'Appointment', mod: 'booking', core: true, f: [['id', 'uuid', 'PK'], ['patient_id', 'uuid', 'FK → PatientProfile'], ['doctor_id', 'uuid', 'FK → Doctor'], ['referral_id', 'uuid', 'FK → Referral, NULL'], ['time_range', 'tstzrange', 'EXCLUDE overlap per doctor'], ['status', 'booked | cancelled | in_progress | completed | no_show', ''], ['no_show_risk', 'float', '']],
+      d: '<b>Центральная сущность.</b> Связывает профиль пациента, врача, время и (необязательно) направление. Exclusion constraint по (doctor_id, time_range) для активных статусов — защита от двойной записи (алгоритм 4.2).' },
+    SCHEDULE_TEMPLATE: { x: 880, y: 320, name: 'ScheduleTemplate', mod: 'scheduling', f: [['id', 'uuid', 'PK'], ['doctor_id', 'uuid', 'FK → Doctor'], ['weekday', 'int', ''], ['start_time', 'time', ''], ['end_time', 'time', ''], ['break_start', 'time', ''], ['break_end', 'time', '']],
+      d: 'Шаблон рабочей недели врача. Слоты не хранятся: генерируются из шаблона минус исключения и занятые записи (BE 9).' },
+    REFERRAL_STEP: { x: 150, y: 460, name: 'ReferralStep', mod: 'referrals', f: [['id', 'uuid', 'PK'], ['referral_id', 'uuid', 'FK → Referral'], ['position', 'int', ''], ['service', 'string', ''], ['result_ready_hours', 'int', '']],
+      d: 'Шаг маршрута пациента (F11, v2): «анализ крови, результат через 24 ч». UNIQUE (referral_id, position) — шаги не повторяются.' },
+    REFERRAL: { x: 410, y: 460, name: 'Referral', mod: 'referrals', f: [['id', 'uuid', 'PK'], ['patient_id', 'uuid', 'FK → PatientProfile'], ['issued_by', 'uuid', 'FK → Doctor'], ['specialty_id', 'uuid', 'FK → Specialty'], ['icd10_code', 'string', ''], ['status', 'issued | used | closed | expired | cancelled', ''], ['valid_until', 'date', '']],
+      d: 'Электронное направление (F8–F10). Жизненный цикл: issued → used → closed, или expired / cancelled. Истечение — ежедневная задача Celery по valid_until.' },
+    SPECIALTY: { x: 700, y: 460, name: 'Specialty', mod: 'catalog', f: [['id', 'uuid', 'PK'], ['name_kk', 'string', ''], ['name_ru', 'string', ''], ['referral_required', 'bool', '']],
+      d: 'Специальность на двух языках (F21). referral_required = true — к такому специалисту только по направлению (F9).' },
+    SCHEDULE_EXCEPTION: { x: 880, y: 460, name: 'ScheduleException', mod: 'scheduling', f: [['id', 'uuid', 'PK'], ['doctor_id', 'uuid', 'FK → Doctor'], ['period', 'daterange', ''], ['kind', 'vacation | sick_leave | day_off', '']],
+      d: 'Отпуск, больничный, выходной. При больничном — автоперенос записей (F18, v2).' },
+  };
+  const R = [
+    ['USER', 'PATIENT_PROFILE', '1:N', 'владеет профилями (семья)'],
+    ['USER', 'DOCTOR', '1:0..1', 'работает врачом'],
+    ['USER', 'NOTIFICATION', '1:N', 'получает уведомления'],
+    ['USER', 'AUDIT_LOG', '1:N', 'совершает действия'],
+    ['CLINIC', 'DOCTOR', '1:N', 'нанимает врачей'],
+    ['SPECIALTY', 'DOCTOR', '1:N', 'специальность врача'],
+    ['DOCTOR', 'SCHEDULE_TEMPLATE', '1:N', 'работает по шаблону'],
+    ['DOCTOR', 'SCHEDULE_EXCEPTION', '1:N', 'исключения графика'],
+    ['DOCTOR', 'APPOINTMENT', '1:N', 'ведёт приёмы'],
+    ['PATIENT_PROFILE', 'APPOINTMENT', '1:N', 'записывается'],
+    ['PATIENT_PROFILE', 'REFERRAL', '1:N', 'получает направления'],
+    ['DOCTOR', 'REFERRAL', '1:N', 'выписывает (issued_by)'],
+    ['SPECIALTY', 'REFERRAL', '1:N', 'направление к специальности'],
+    ['REFERRAL', 'REFERRAL_STEP', '1:N', 'состоит из шагов'],
+    ['REFERRAL', 'APPOINTMENT', '0..1:N', 'используется записью', true],
+    ['PATIENT_PROFILE', 'WAITLIST_ENTRY', '1:N', 'встаёт в лист ожидания'],
+    ['SPECIALTY', 'WAITLIST_ENTRY', '1:N', 'желаемая специальность', false, 0.25],
+    ['DOCTOR', 'WAITLIST_ENTRY', '0..1:N', 'желаемый врач (необязательно)', true],
+  ];
+  const BW = 150, BH = 40;
+  let sel = 'APPOINTMENT';
+  function draw() {
+    let s = '<svg viewBox="0 0 1000 510" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="ER-схема диплома">';
+    R.forEach(([a, b, card, , opt, t], i) => {
+      const A = E[a], B = E[b], hl = sel === a || sel === b;
+      s += `<line class="er-edge${opt ? ' opt' : ''}${hl ? ' hl' : ''}" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`;
+      const k = t || 0.5, mx = A.x + (B.x - A.x) * k, my = A.y + (B.y - A.y) * k;
+      s += `<text class="er-card${hl ? ' hl' : ''}" x="${mx + 4}" y="${my - 4}">${card}</text>`;
+    });
+    const rel = new Set(R.filter(r => r[0] === sel || r[1] === sel).flatMap(r => [r[0], r[1]]));
+    Object.entries(E).forEach(([k, e]) => {
+      const cls = ['er-box', e.core ? 'core' : '', k === sel ? 'sel' : rel.has(k) ? 'rel' : ''].join(' ');
+      s += `<g class="${cls}" data-k="${k}" tabindex="0"><rect x="${e.x - BW / 2}" y="${e.y - BH / 2}" width="${BW}" height="${BH}" rx="8"/>` +
+        `<text x="${e.x}" y="${e.y + 1}" text-anchor="middle">${e.name}</text><text class="mod" x="${e.x}" y="${e.y + 14}" text-anchor="middle">${e.mod}</text></g>`;
+    });
+    s += '</svg>';
+    Lab.$('#er-svg').innerHTML = s;
+    Lab.$$('#er-svg .er-box').forEach(g => {
+      g.addEventListener('click', () => { sel = g.dataset.k; draw(); });
+      g.addEventListener('keydown', ev => { if (ev.key === 'Enter') { sel = g.dataset.k; draw(); } });
+    });
+    const e = E[sel];
+    const rels = R.filter(r => r[0] === sel || r[1] === sel).map(([a, b, card, txt]) =>
+      `<li><code>${E[a].name}</code> ${card} <code>${E[b].name}</code> — ${txt}</li>`).join('');
+    Lab.$('#er-info').innerHTML = `<b>${e.name}</b> <span class="pill">модуль ${e.mod}</span><p class="small">${e.d}</p>
+      <div class="table-wrap"><table><tr><th>поле</th><th>тип / значения</th><th>ключ</th></tr>${e.f.map(([n, t, k]) => `<tr><td><code>${n}</code></td><td>${Lab.esc(t)}</td><td>${Lab.esc(k)}</td></tr>`).join('')}</table></div>
+      <b class="small">Связи:</b><ul class="small">${rels}</ul>`;
+  }
+  draw();
+})();
+
+/* ---------- SQL в браузере: SQLite через Pyodide ---------- */
+const SQL_PY = String.raw`
+import json
+try:
+    import sqlite3
+except ImportError:
+    import pyodide_js
+    await pyodide_js.loadPackage("sqlite3")
+    import sqlite3
+
+SCHEMA = @@SCHEMA@@
+SQL = @@SQL@@
+
+def split_sql(text):
+    out, buf, q, i, n = [], [], None, 0, len(text)
+    while i < n:
+        ch = text[i]
+        if q:
+            buf.append(ch)
+            if ch == q:
+                q = None
+        elif ch in "'\"":
+            q = ch
+            buf.append(ch)
+        elif text.startswith("--", i):
+            j = text.find("\n", i)
+            i = n if j == -1 else j
+            continue
+        elif text.startswith("/*", i):
+            j = text.find("*/", i + 2)
+            i = n if j == -1 else j + 2
+            continue
+        elif ch == ";":
+            out.append("".join(buf))
+            buf = []
+        else:
+            buf.append(ch)
+        i += 1
+    out.append("".join(buf))
+    return [s.strip() for s in out if s.strip()]
+
+def fmt(v):
+    if v is None:
+        return "NULL"
+    if isinstance(v, float):
+        return str(int(v)) if v.is_integer() else f"{v:.2f}"
+    return str(v)
+
+def show(cur, limit=100):
+    cols = [d[0] for d in cur.description]
+    rows = cur.fetchall()
+    cells = [[fmt(v) for v in r] for r in rows]
+    widths = [max([len(c)] + [len(r[i]) for r in cells]) for i, c in enumerate(cols)]
+    line = lambda vals: " | ".join(v.ljust(widths[i]) for i, v in enumerate(vals))
+    print(line(cols))
+    print("-+-".join("-" * w for w in widths))
+    for r in cells[:limit]:
+        print(line(r))
+    if len(cells) > limit:
+        print(f"... и ещё {len(cells) - limit}")
+    print(f"(строк: {len(rows)})")
+    print()
+
+con = sqlite3.connect(":memory:")
+con.isolation_level = None
+con.execute("PRAGMA foreign_keys = ON")
+con.executescript(SCHEMA)
+for stmt in split_sql(SQL):
+    try:
+        cur = con.execute(stmt)
+    except sqlite3.Error as e:
+        print("ОШИБКА:", e)
+        print("в запросе:", stmt[:160])
+        break
+    if cur.description:
+        show(cur)
+    else:
+        word = stmt.split()[0].upper()
+        print(word + ": OK" + (f", затронуто строк: {cur.rowcount}" if cur.rowcount >= 0 else ""))
+        print()
+`;
+function clinicSchema() { const p = Lab.$('#clinic-sql'); return p.dataset.raw || p.textContent; }
+async function runSQL(sql) {
+  const code = SQL_PY.replace('@@SCHEMA@@', () => JSON.stringify(clinicSchema())).replace('@@SQL@@', () => JSON.stringify(sql));
+  return Lab.runPython(code, '');
+}
+function attachRun(pre) {
+  const tools = pre.nextElementSibling && pre.nextElementSibling.classList.contains('code-tools') ? pre.nextElementSibling : null;
+  const out = Lab.h('pre', { class: 'out run-out', 'data-label': 'результат (SQLite)', hidden: '' });
+  const btn = Lab.h('button', {
+    onclick: async () => {
+      btn.disabled = true; btn.textContent = 'Выполняю…'; out.hidden = false; out.classList.remove('err'); out.textContent = '…';
+      const r = await runSQL(pre.dataset.raw || pre.textContent);
+      out.textContent = r.out || '(нет вывода)'; out.classList.toggle('err', !!r.err || /^ОШИБКА/m.test(r.out || ''));
+      btn.disabled = false; btn.textContent = '▶ Выполнить ещё раз';
+    },
+  }, '▶ Выполнить');
+  if (tools) { tools.prepend(btn); tools.after(out); } else { pre.after(out); pre.after(btn); }
+}
+Lab.$$('pre[data-sql]').forEach(attachRun);
+
+function makeSqlBox(el, initial) {
+  const ta = Lab.h('textarea', { class: 'code-edit', spellcheck: 'false', 'aria-label': 'SQL-запрос' });
+  ta.value = initial;
+  const out = Lab.h('pre', { class: 'out run-out', 'data-label': 'результат (SQLite)', hidden: '' });
+  const run = Lab.h('button', {
+    onclick: async () => {
+      run.disabled = true; run.textContent = 'Выполняю…'; out.hidden = false; out.textContent = '…';
+      const r = await runSQL(ta.value);
+      out.textContent = r.out || '(нет вывода)'; out.classList.toggle('err', !!r.err || /^ОШИБКА/m.test(r.out || ''));
+      run.disabled = false; run.textContent = '▶ Выполнить';
+    },
+  }, '▶ Выполнить');
+  const tables = Lab.h('button', { onclick: () => { ta.value = "SELECT name, sql FROM sqlite_master WHERE type = 'table';"; run.click(); } }, 'Какие таблицы есть');
+  const reset = Lab.h('button', { onclick: () => { ta.value = initial; out.hidden = true; } }, 'Сбросить');
+  ta.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run.click(); } });
+  el.append(ta, Lab.h('div', { class: 'code-tools' }, run, tables, reset), Lab.h('p', { class: 'sql-note' }, 'Ctrl+Enter — выполнить. Это SQLite: ILIKE, FILTER, tstzrange, EXCLUDE, ::date здесь не работают — их пробуй в psql.'), out);
+}
+/* ---------- Теория 17: коррелированный подзапрос по шагам ---------- */
+(function () {
+  const rows = [[3, 2, 8000], [6, 4, 0], [7, 4, 5000], [16, 2, 8000], [17, 2, 8000]];
+  const table = (mark) => '<table class="jt"><tr><th>a.id</th><th>a.doctor_id</th><th>a.price</th></tr>' +
+    rows.map((r, i) => `<tr class="${mark(i, r)}"><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('') + '</table>';
+  const done = {};
+  const steps = [{
+    note: 'Внешний запрос идёт по записям (здесь пять записей двух врачей). Для <b>каждой</b> строки подзапрос считается заново со своим <code>a.doctor_id</code>.',
+    html: `<div class="join-wrap"><div><h4>appointments a (внешний)</h4>${table(() => '')}</div></div>`,
+  }];
+  rows.forEach((r, i) => {
+    const same = rows.filter(x => x[1] === r[1]);
+    const avg = same.reduce((s, x) => s + x[2], 0) / same.length;
+    const keep = r[2] > avg;
+    const snapshot = Object.assign({}, done);
+    steps.push({
+      note: `Строка <code>a.id = ${r[0]}</code>: подзапрос получает <code>a.doctor_id = ${r[1]}</code>, находит записи этого врача (подсвечены зелёным), их средняя цена <b>${avg}</b>. ${r[2]} &gt; ${avg}? <b>${keep ? 'да — строка в результате' : 'нет — строка отброшена'}</b>.`,
+      html: `<div class="join-wrap"><div><h4>appointments a (внешний)</h4>${table((j, x) => j === i ? 'hl' : (snapshot[j] === true ? 'ok' : snapshot[j] === false ? 'bad' : ''))}</div>
+        <div><h4>подзапрос для этой строки</h4><div class="sql-line">SELECT AVG(a2.price) FROM appointments a2\nWHERE a2.doctor_id = ${r[1]}</div>
+        <table class="jt"><tr><th>a2.id</th><th>a2.price</th></tr>${same.map(x => `<tr class="g1"><td>${x[0]}</td><td>${x[2]}</td></tr>`).join('')}<tr><td>AVG</td><td><b>${avg}</b></td></tr></table></div></div>`,
+    });
+    done[i] = keep;
+  });
+  steps.push({
+    note: 'Готово: из пяти строк осталась одна — запись 7 (5000 больше средних 2500 у врача 4). У врача 2 все записи по 8000: ни одна не больше своего среднего.',
+    html: `<div class="join-wrap"><div><h4>результат</h4>${table((j) => done[j] ? 'ok' : 'dim')}</div></div>`,
+  });
+  Lab.stepper('#viz-corr', steps, { title: 'Подзапрос выполняется для каждой строки', sub: 'Синим — текущая внешняя строка, зелёным — то, что видит подзапрос.', interval: 2600 });
+})();
+
+/* ---------- Теория 18: ROW_NUMBER, RANK, DENSE_RANK по шагам ---------- */
+(function () {
+  const raw = [['Омарова', 15], ['Ким', 30], ['Ли', 40], ['Бекова', 20], ['Иванова', 30], ['Ахметова', 20]];
+  const sorted = raw.slice().sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ru'));
+  const calc = sorted.map((r, i) => {
+    const rank = sorted.findIndex(x => x[1] === r[1]) + 1;
+    const dense = new Set(sorted.slice(0, i + 1).map(x => x[1])).size;
+    return [i + 1, rank, dense];
+  });
+  const tbl = (list, upto, cur) => '<table class="jt"><tr><th>врач</th><th>slot_minutes</th><th>ROW_NUMBER</th><th>RANK</th><th>DENSE_RANK</th></tr>' +
+    list.map((r, i) => `<tr class="${i === cur ? 'hl' : ''}"><td>${r[0]}</td><td>${r[1]}</td>` +
+      (i < upto ? calc[i].map(v => `<td>${v}</td>`).join('') : '<td></td><td></td><td></td>') + '</tr>').join('') + '</table>';
+  const steps = [
+    { note: 'Исходные строки в произвольном порядке. Окно: <code>OVER (ORDER BY slot_minutes DESC)</code> — вся таблица, по убыванию длительности.', html: tbl(raw, 0, -1) },
+    { note: 'Сначала строки упорядочиваются внутри окна. Номера раздаются сверху вниз.', html: tbl(sorted, 0, -1) },
+  ];
+  const why = [
+    'Первая строка: все три функции дают 1.',
+    'Новое значение 30. ROW_NUMBER = 2, RANK = 2 (позиция), DENSE_RANK = 2 (второе различное значение).',
+    'Снова 30 — <b>ничья</b>. ROW_NUMBER всё равно 3 (порядок среди равных решил второй ключ сортировки). RANK и DENSE_RANK повторяют 2.',
+    'Новое значение 20. RANK = 4: две строки заняли место 2, поэтому место 3 <b>пропущено</b>. DENSE_RANK = 3: пропусков не бывает.',
+    'Ничья на 20: RANK = 4, DENSE_RANK = 3.',
+    'Значение 15: RANK = 6 (по позиции), DENSE_RANK = 4 (четвёртое различное).',
+  ];
+  sorted.forEach((_, i) => steps.push({ note: why[i], html: tbl(sorted, i + 1, i) }));
+  steps.push({ note: 'Итог. «Второе по величине различное значение» — это строки с <code>DENSE_RANK = 2</code>. «Призёры рейтинга с местами» — <code>RANK</code>. «Пронумеровать строки по порядку» — <code>ROW_NUMBER</code>. С <code>PARTITION BY</code> всё то же самое, но заново в каждой группе.', html: tbl(sorted, sorted.length, -1) });
+  Lab.stepper('#viz-rank', steps, { title: 'Три способа пронумеровать строки', sub: 'Смотри на строки с одинаковым значением.', interval: 2400 });
+})();
+
+makeSqlBox(Lab.$('#sqlbox-theory'),"SELECT c.name AS clinic, COUNT(d.id) AS doctors\nFROM clinics c\nLEFT JOIN doctors d ON d.clinic_id = c.id\nGROUP BY c.id, c.name\nORDER BY doctors DESC;");
+makeSqlBox(Lab.$('#sqlbox-practice'), "-- задача 1: впиши свой запрос\nSELECT * FROM doctors LIMIT 5;");
+</script>
+</body>
+</html>

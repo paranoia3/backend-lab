@@ -1,0 +1,1302 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Список, стек, очередь</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  /* только для этого урока */
+  .ll { display: flex; align-items: flex-start; gap: 0; flex-wrap: nowrap; overflow-x: auto; padding: 6px 4px 4px; max-width: 100%; }
+  .ll-col { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 64px; }
+  .ll-node { font: 600 16px var(--mono); width: 56px; height: 48px; border-radius: 10px; border: 2px solid var(--border); background: var(--surface); display: grid; place-items: center; transition: border-color .2s, background .2s; }
+  .ll-node.none { font-size: 12px; color: var(--faint); border-style: dashed; width: 50px; }
+  .ll-node.done { border-color: var(--ok); background: var(--ok-soft); }
+  .ll-node.cur { border-color: var(--accent); background: var(--accent-soft); }
+  .ll-gap { width: 44px; height: 48px; display: grid; place-items: center; font: 700 22px var(--mono); color: var(--faint); }
+  .ll-gap.rev { color: var(--ok); }
+  .ll-gap.fresh { color: var(--accent); }
+  .ll-ptrs { display: flex; flex-direction: column; gap: 2px; min-height: 58px; align-items: center; }
+  .ptr { font: 600 11px var(--mono); padding: 1px 6px; border-radius: 99px; color: #fff; }
+  .ptr.prev { background: var(--ok); }
+  .ptr.cur { background: var(--accent); }
+  .ptr.nxt { background: var(--warn); }
+  .ll-code { font: 13px/1.6 var(--mono); background: var(--surface-2); border-radius: 8px; padding: 8px 12px; width: 100%; max-width: 420px; }
+  .ll-code div { padding: 0 6px; border-radius: 4px; }
+  .ll-code div.on { background: var(--accent-soft); outline: 1px solid var(--accent); }
+  .two-col { display: grid; grid-template-columns: 1fr auto; gap: 22px; align-items: end; width: 100%; max-width: 680px; }
+  .stack { display: flex; flex-direction: column-reverse; gap: 4px; min-width: 110px; min-height: 160px; border: 2px solid var(--border); border-top: 0; border-radius: 0 0 10px 10px; padding: 6px; justify-content: flex-start; }
+  .stack .it { font: 600 14px var(--mono); padding: 6px 10px; border-radius: 7px; border: 2px solid var(--border); background: var(--surface); text-align: center; }
+  .stack .it.top { border-color: var(--accent); background: var(--accent-soft); }
+  .stack .it.bad { border-color: var(--bad); background: var(--bad-soft); }
+  .stack .it.ok { border-color: var(--ok); background: var(--ok-soft); }
+  .stack-lbl { font: 600 12px var(--mono); color: var(--faint); text-align: center; margin-top: 4px; }
+  .verdict { font: 700 15px var(--mono); text-align: center; padding: 6px 10px; border-radius: 8px; }
+  .verdict.ok { color: var(--ok); background: var(--ok-soft); }
+  .verdict.bad { color: var(--bad); background: var(--bad-soft); }
+  .ctrl-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 6px 0 10px; font-size: .92rem; color: var(--muted); }
+  .ctrl-row input[type="text"] { font-family: var(--mono); width: 200px; }
+  .mono-wrap { display: flex; flex-direction: column; gap: 14px; width: 100%; align-items: center; }
+  .mono-wrap .bars { height: 150px; }
+  .row-lbl { font: 600 12px var(--mono); color: var(--faint); }
+  .q-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; min-height: 92px; }
+  .q-door { font: 600 12px var(--mono); color: var(--muted); border: 2px dashed var(--border); border-radius: 10px; padding: 10px; text-align: center; min-width: 96px; }
+  .q-door.busy { border-color: var(--accent); border-style: solid; background: var(--accent-soft); color: var(--text); }
+  .q-p { font: 600 13px var(--mono); border: 2px solid var(--border); border-radius: 10px; padding: 6px 10px; background: var(--surface); text-align: center; min-width: 82px; }
+  .q-p small { display: block; font-weight: 400; color: var(--muted); }
+  .q-p.first { border-color: var(--ok); background: var(--ok-soft); }
+  .q-p.urgent { border-color: var(--bad); }
+  .q-p.newp { border-color: var(--accent); }
+  .q-stat { font: 13px var(--mono); color: var(--muted); display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; margin-top: 8px; }
+  .q-stat b { color: var(--text); }
+  @media (max-width: 640px) { .two-col { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ============================ ЗАЧЕМ ============================ -->
+<section data-tab="why" data-title="Зачем">
+  <h2>Что ты получишь после этого урока</h2>
+  <p>Связный список, стек и очередь — первые структуры данных из курса ADS. В Python своих классов для них почти не пишут: стек — это <code>list</code>, очередь — <code>collections.deque</code>. Но чтобы выбрать правильно и не написать очередь на <code>list.pop(0)</code> (частая ошибка, которая превращает O(n) в O(n²)), нужно понимать, как они устроены внутри. А связный список — лучший тренажёр работы с указателями, без которого не будет деревьев (ALG 7) и графов (ALG 9).</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="mt0">Сможешь</h3>
+      <ul>
+        <li>написать свой связный список на классах: вставка, удаление, разворот — и нарисовать каждый шаг;</li>
+        <li>объяснить, почему <code>list</code> — хороший стек и плохая очередь;</li>
+        <li>проверять скобочные последовательности и вложенность тегов стеком;</li>
+        <li>узнавать задачи на монотонный стек («следующий больший элемент») и решать их за O(n).</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="mt0">Сдашь</h3>
+      <ul>
+        <li>12 задач LeetCode (минимум 9; одна со звёздочкой);</li>
+        <li>проект «Живая очередь к врачу» на <code>deque</code>: позиция, прогноз времени, срочный пациент, скользящее среднее длительности приёма — с тестами pytest.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout diploma">
+    <span class="ct">Где это в дипломе</span>
+    <p><b>F14 «Живая очередь»</b>: экран с позицией пациента и прогнозом времени, эндпоинт <code>WS /ws/queue/{doctor_id}</code>. Внутри — FIFO-очередь пациентов на сегодня: врач нажимает «начал приём» / «закончил приём» (<b>F13</b>, <code>POST /api/v1/appointments/{id}/start</code> и <code>/finish</code>), первый уходит в кабинет, остальным пересчитывается прогноз.</p>
+    <p><b>F7 «Лист ожидания»</b> (сущность <code>Waitlist</code>): «при освобождении слота первый в очереди получает предложение» — снова FIFO. Сами фоновые задачи Celery лежат в очереди в Redis, а история изменений графика с кнопкой «отменить» — это стек.</p>
+  </div>
+
+  <h3>Как проходить урок</h3>
+  <ol>
+    <li><b>Визуально</b>: разворот списка пройди по шагам и <b>нарисуй на бумаге</b> то же самое для списка из трёх узлов. Это главный навык урока.</li>
+    <li><b>Теория</b>: класс <code>LinkedList</code> напиши сам с нуля, примеры — только для сверки.</li>
+    <li><b>Практика</b>: в задачах на связный список рисуй узлы и стрелки до кода. Ошибки там почти всегда — потерянная ссылка на <code>next</code>.</li>
+    <li><b>Проект</b>: тесты → код → ревью.</li>
+  </ol>
+</section>
+
+<!-- ============================ ВИЗУАЛЬНО ============================ -->
+<section data-tab="viz" data-title="Визуально">
+  <h2>1. Разворот связного списка: prev, cur, nxt</h2>
+  <p>Список <code>1 → 2 → 3 → 4 → None</code> нужно развернуть на месте, без нового списка. Три указателя и четыре строчки в цикле. Следи за подсвеченной строкой кода и за стрелками: зелёные — уже развёрнутые.</p>
+  <div id="viz-rev"></div>
+
+  <h2>2. Стек проверяет скобки</h2>
+  <p>Открывающая скобка кладётся на стек. Закрывающая должна совпасть с <b>верхней</b> — последней открытой и ещё не закрытой. В конце стек должен быть пуст. Попробуй строки <code>([)]</code>, <code>(()</code>, <code>{[()()]}</code>.</p>
+  <div class="ctrl-row">Строка: <input type="text" id="br-str" value="{[()()]}(" maxlength="16"> <button class="btn" id="br-go">Пересчитать</button></div>
+  <div id="viz-br"></div>
+
+  <h2>3. Монотонный стек: Daily Temperatures</h2>
+  <p>Для каждого дня — через сколько дней будет теплее. В стеке лежат индексы дней, которые ещё <b>ждут</b> ответа; температуры в стеке убывают снизу вверх. Новый тёплый день «разрешает» всех, кто холоднее него, снимая их со стека.</p>
+  <div id="viz-mono"></div>
+
+  <h2>4. Живая очередь на deque</h2>
+  <div class="viz">
+    <div class="viz-title">Очередь к врачу: append справа, popleft слева</div>
+    <div class="viz-sub">Добавляй пациентов, вызывай следующего, пропусти срочного вне очереди (<code>appendleft</code>). Прогноз считается как (место в очереди − 1 + занят ли кабинет) × средняя длительность приёма. Счётчик внизу показывает, сколько элементов сдвинул бы <code>list.pop(0)</code>.</div>
+    <div class="ctrl-row">
+      <button class="btn primary" id="q-add">Пациент пришёл</button>
+      <button class="btn" id="q-urgent">Срочный (вне очереди)</button>
+      <button class="btn" id="q-call">Вызвать следующего</button>
+      <button class="btn" id="q-reset">↺ Сначала</button>
+      <label>приём ≈ <b id="q-avg-v">15</b> мин <input type="range" id="q-avg" min="5" max="40" step="5" value="15"></label>
+    </div>
+    <div class="viz-stage"><div class="q-line" id="q-line"></div></div>
+    <div class="q-stat" id="q-stat"></div>
+  </div>
+</section>
+
+<!-- ============================ ТЕОРИЯ ============================ -->
+<section data-tab="theory" data-title="Теория">
+  <h2 id="t1">1. Массив и связный список</h2>
+  <p>Массив (и <code>list</code> в Python) — один непрерывный блок памяти: элемент <code>i</code> находится по адресу «начало + i × размер ячейки», поэтому <code>a[i]</code> — O(1). Но вставка в начало сдвигает все элементы — O(n).</p>
+  <p>Связный список — узлы, разбросанные по памяти, каждый хранит значение и <b>ссылку на следующий</b>. Чтобы дойти до i-го, нужно пройти i ссылок — O(n). Зато вставка и удаление, если уже стоишь на нужном месте, — O(1): переставить пару ссылок.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Операция</th><th>list (динамический массив)</th><th>Односвязный список</th><th>deque</th></tr>
+    <tr><td>Доступ по индексу</td><td>O(1)</td><td>O(n)</td><td>O(1) с краёв, O(n) в середине</td></tr>
+    <tr><td>Вставка / удаление в конце</td><td>O(1) амортизированно</td><td>O(1), если хранить tail (удаление — O(n))</td><td>O(1)</td></tr>
+    <tr><td>Вставка / удаление в начале</td><td><b>O(n)</b></td><td>O(1)</td><td>O(1)</td></tr>
+    <tr><td>Вставка после известного узла</td><td>O(n)</td><td>O(1)</td><td>O(n)</td></tr>
+    <tr><td>Память</td><td>компактно</td><td>+ ссылка на каждый узел</td><td>блоки по 64 элемента</td></tr>
+  </table></div>
+  <div class="callout lecture"><span class="ct">Лекции</span>
+    <p>ADS 3 «Physical Data Structures» — массивы и связные списки как два физических способа хранить последовательность. ADS 4 «Stack, Queue, Heap» и DAA 4 «Linear and Hierarchical Collections» — стек и очередь как абстрактные типы данных поверх них. Там же была реализация на Java со своим классом <code>Node&lt;T&gt;</code>; ниже то же на Python.</p>
+  </div>
+
+  <h2 id="t2">2. Узел и список на классах</h2>
+<pre data-run>
+class Node:
+    def __init__(self, val, next=None):
+        self.val = val
+        self.next = next          # ссылка на следующий узел или None
+
+
+class LinkedList:
+    def __init__(self):
+        self.head = None
+        self.size = 0
+
+    def push_front(self, val):    # O(1)
+        self.head = Node(val, self.head)
+        self.size += 1
+
+    def append(self, val):        # O(n): идём до хвоста
+        node = Node(val)
+        if self.head is None:
+            self.head = node
+        else:
+            cur = self.head
+            while cur.next:
+                cur = cur.next
+            cur.next = node
+        self.size += 1
+
+    def __iter__(self):           # теперь работает for x in lst, list(lst), join
+        cur = self.head
+        while cur:
+            yield cur.val
+            cur = cur.next
+
+    def __len__(self):
+        return self.size
+
+    def __repr__(self):
+        return " -&gt; ".join(map(str, self)) + " -&gt; None"
+
+
+q = LinkedList()
+for name in ["Анна", "Борис", "Вика"]:
+    q.append(name)
+q.push_front("Срочный")
+print(q, len(q))
+</pre>
+  <p><code>__iter__</code> с <code>yield</code> (генератор из PY 3) — идиоматичный способ сделать свою коллекцию перебираемой. <code>append</code> здесь O(n); если хранить ещё и <code>self.tail</code>, станет O(1).</p>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+<pre data-lang="text">class Node&lt;T&gt; {
+    T val; Node&lt;T&gt; next;
+    Node(T val, Node&lt;T&gt; next) { this.val = val; this.next = next; }
+}</pre>
+    <p>В Python нет дженериков в рантайме и модификаторов доступа: поля просто создаются в <code>__init__</code>. Вместо <code>NullPointerException</code> будет <code>AttributeError: 'NoneType' object has no attribute 'next'</code> — та же ошибка с другим названием. Ловится она одинаково: проверяй <code>cur is not None</code> перед <code>cur.next</code>.</p>
+  </div>
+
+  <h2 id="t3">3. Вставка и удаление: фиктивная голова</h2>
+  <p>Чтобы удалить узел, нужно стоять на <b>предыдущем</b> и перешагнуть: <code>prev.next = prev.next.next</code>. Особый случай — удаление головы: у неё нет предыдущего. Его убирает приём <b>dummy node</b> — фиктивный узел перед головой.</p>
+<pre data-run>
+class Node:
+    def __init__(self, val, next=None):
+        self.val, self.next = val, next
+
+def build(*vals):
+    head = None
+    for v in reversed(vals):
+        head = Node(v, head)
+    return head
+
+def show(head):
+    out = []
+    while head:
+        out.append(str(head.val))
+        head = head.next
+    return " -&gt; ".join(out) + " -&gt; None"
+
+def remove_all(head, val):
+    dummy = Node(None, head)          # фиктивный узел перед головой
+    prev = dummy
+    while prev.next:
+        if prev.next.val == val:
+            prev.next = prev.next.next   # перешагнули — узел удалён
+        else:
+            prev = prev.next
+    return dummy.next                 # новая голова (могла смениться!)
+
+def insert_after(node, val):          # O(1), если узел уже найден
+    node.next = Node(val, node.next)
+
+head = build(7, 3, 7, 5, 7)
+head = remove_all(head, 7)
+print(show(head))
+insert_after(head, 4)
+print(show(head))
+</pre>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p>Забыть вернуть новую голову: <code>remove_all(head, 7)</code> без <code>head = ...</code>. Если удалилась голова, переменная <code>head</code> снаружи по-прежнему указывает на удалённый узел. Функции, которые могут сменить голову, всегда возвращают её.</p>
+  </div>
+
+  <h2 id="t4">4. Разворот списка</h2>
+  <p>Это визуализация 1 в коде. Порядок четырёх строк важен: если сначала развернуть стрелку (<code>cur.next = prev</code>), ссылка на остаток списка потеряется. Поэтому сначала запоминаем <code>nxt</code>.</p>
+<pre data-run>
+class Node:
+    def __init__(self, val, next=None):
+        self.val, self.next = val, next
+
+def reverse(head):
+    prev, cur = None, head
+    while cur:
+        nxt = cur.next     # 1. запомнили, куда идти дальше
+        cur.next = prev    # 2. развернули стрелку
+        prev = cur         # 3. prev шагнул на cur
+        cur = nxt          # 4. cur шагнул дальше
+    return prev            # prev стоит на бывшем хвосте — это новая голова
+
+head = Node(1, Node(2, Node(3, Node(4))))
+head = reverse(head)
+vals = []
+while head:
+    vals.append(head.val)
+    head = head.next
+print(vals)
+</pre>
+  <p>O(n) времени, O(1) памяти. В практике (LeetCode 206) сделай рекурсивный вариант: он короче, но использует O(n) памяти на стек вызовов (ALG 5).</p>
+
+  <h2 id="t5">5. Быстрый и медленный указатели в списке</h2>
+  <p>В связном списке нельзя прыгнуть в середину или посмотреть длину без прохода. Приём из ALG 2 (попутные указатели) здесь выглядит так: <code>slow</code> делает шаг на 1, <code>fast</code> — на 2.</p>
+  <ul>
+    <li>Когда <code>fast</code> дошёл до конца, <code>slow</code> — в <b>середине</b> (LeetCode 876).</li>
+    <li>Если в списке есть <b>цикл</b>, <code>fast</code> догонит <code>slow</code> внутри цикла, как бегун на круговой дорожке догоняет медленного (алгоритм Флойда, LeetCode 141).</li>
+    <li>Если <code>fast</code> стартует на n шагов раньше, то когда он дойдёт до конца, <code>slow</code> будет на n-м с конца (LeetCode 19).</li>
+  </ul>
+  <p>Код этих приёмов ты напишешь сам в практике — это 5–10 строк каждый.</p>
+
+  <h2 id="t6">6. Стек: LIFO на list</h2>
+  <p>Стек — «последним пришёл, первым ушёл». Операции: положить наверх, снять сверху, посмотреть верх. У <code>list</code> конец — это и есть верх: <code>append</code> и <code>pop()</code> — O(1) (амортизированно).</p>
+<pre data-run>
+class History:
+    """Отмена и повтор действий: два стека."""
+    def __init__(self):
+        self.undo_stack, self.redo_stack = [], []
+
+    def do(self, action):
+        self.undo_stack.append(action)
+        self.redo_stack.clear()        # новое действие обнуляет «повтор»
+
+    def undo(self):
+        if not self.undo_stack:
+            return None
+        action = self.undo_stack.pop()
+        self.redo_stack.append(action)
+        return action
+
+    def redo(self):
+        if not self.redo_stack:
+            return None
+        action = self.redo_stack.pop()
+        self.undo_stack.append(action)
+        return action
+
+h = History()
+for a in ["перерыв 13:00", "отпуск 5-10 дек", "приём 20 мин"]:
+    h.do(a)
+print("отменили:", h.undo(), "|", h.undo())
+print("вернули:", h.redo())
+h.do("приём 30 мин")
+print("повтор после нового действия:", h.redo())
+print("стек отмены:", h.undo_stack)
+</pre>
+  <p>Где ещё стек: <b>стек вызовов</b> функций (ALG 5), обход в глубину DFS (ALG 9), разбор выражений, кнопка «Назад» в браузере.</p>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p>Класс <code>java.util.Stack</code> устарел (он наследует синхронизированный <code>Vector</code>); в Java стек делают на <code>ArrayDeque</code>: <code>push</code>, <code>pop</code>, <code>peek</code>. В Python отдельного класса нет: <code>stack.append(x)</code>, <code>stack.pop()</code>, верх — <code>stack[-1]</code>, пустота — <code>if not stack</code>.</p>
+  </div>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p><code>stack[-1]</code> и <code>stack.pop()</code> на пустом списке — <code>IndexError</code>. Всегда проверяй <code>if stack</code> перед снятием, особенно в задачах на скобки: строка <code>")"</code> начинается сразу с закрывающей.</p>
+  </div>
+
+  <h2 id="t7">7. Скобки и вложенность</h2>
+  <p>Если тип скобок один, хватит счётчика: <code>+1</code> на открывающую, <code>−1</code> на закрывающую, счётчик не должен уходить в минус и в конце равен 0. Для нескольких типов счётчик врёт: у <code>([)]</code> баланс правильный, а вложенность нет. Нужен стек — он помнит не только «сколько открыто», но и «что именно открыто последним».</p>
+  <p>Тот же алгоритм проверяет вложенность HTML-тегов (код задачи со скобками ты напишешь сам, LeetCode 20):</p>
+<pre data-run>
+import re
+
+def tags_ok(html):
+    stack = []
+    for closing, name in re.findall(r"&lt;(/?)(\w+)&gt;", html):
+        if not closing:
+            stack.append(name)                 # открыли тег — на стек
+        elif not stack or stack.pop() != name: # закрываем не тот, что открыт последним
+            return False
+    return not stack                           # всё ли закрыто
+
+print(tags_ok("&lt;b&gt;&lt;i&gt;текст&lt;/i&gt;&lt;/b&gt;"))
+print(tags_ok("&lt;b&gt;&lt;i&gt;текст&lt;/b&gt;&lt;/i&gt;"))
+print(tags_ok("&lt;p&gt;незакрытый"))
+</pre>
+
+  <h2 id="t8">8. Очередь: почему не list.pop(0)</h2>
+  <p>Очередь — «первым пришёл, первым ушёл» (FIFO). Добавляем в конец, забираем из начала. <code>list.pop(0)</code> забирает из начала, но после этого <b>сдвигает все остальные элементы</b> на одну ячейку влево: O(n) за операцию, O(n²) за опустошение очереди.</p>
+<pre data-run>
+import time
+from collections import deque
+
+for n in (10_000, 20_000):
+    lst = list(range(n))
+    t = time.perf_counter()
+    while lst:
+        lst.pop(0)                 # O(n) каждый раз
+    t_list = (time.perf_counter() - t) * 1000
+
+    dq = deque(range(n))
+    t = time.perf_counter()
+    while dq:
+        dq.popleft()               # O(1)
+    t_dq = (time.perf_counter() - t) * 1000
+    print(f"n={n}: list.pop(0) {t_list:7.1f} мс, deque.popleft() {t_dq:5.1f} мс")
+</pre>
+  <p>При удвоении n время <code>list.pop(0)</code> растёт примерно вчетверо (квадратичная сложность), у <code>deque</code> — вдвое. Твои цифры будут другими, важны отношения.</p>
+
+  <h2 id="t9">9. collections.deque</h2>
+  <p><code>deque</code> (double-ended queue, «дек») — двусторонняя очередь. Внутри — двусвязный список блоков по 64 элемента, поэтому оба конца O(1), а середина — O(n).</p>
+<pre data-run>
+from collections import deque
+
+q = deque(["Анна", "Борис"])
+q.append("Вика")            # в конец очереди
+q.appendleft("Срочный")     # вне очереди — в начало
+print(q)
+print("в кабинет:", q.popleft())
+print("первый в очереди:", q[0], "| последний:", q[-1], "| всего:", len(q))
+
+last_calls = deque(maxlen=3)   # хранит только 3 последних — старые выпадают сами
+for minute in [540, 555, 575, 590, 610]:
+    last_calls.append(minute)
+print(last_calls)
+</pre>
+  <table>
+    <tr><th>Нужно</th><th>Бери</th></tr>
+    <tr><td>Стек</td><td><code>list</code>: <code>append</code> / <code>pop()</code></td></tr>
+    <tr><td>Очередь, BFS (ALG 9), скользящее окно с удалением слева</td><td><code>deque</code>: <code>append</code> / <code>popleft()</code></td></tr>
+    <tr><td>«Последние k событий»</td><td><code>deque(maxlen=k)</code></td></tr>
+    <tr><td>Доступ по индексу в середине</td><td><code>list</code>, не deque</td></tr>
+    <tr><td>Очередь между потоками</td><td><code>queue.Queue</code> (потокобезопасная)</td></tr>
+    <tr><td>Очередь с приоритетом (срочные, ближайший слот)</td><td><code>heapq</code> (ALG 8)</td></tr>
+  </table>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p><code>Queue&lt;Integer&gt; q = new ArrayDeque&lt;&gt;(); q.offer(x); q.poll(); q.peek();</code> В Python: <code>q = deque(); q.append(x); q.popleft(); q[0]</code>. Разница в поведении на пустой очереди: <code>poll()</code> в Java вернёт <code>null</code>, а <code>popleft()</code> в Python бросит <code>IndexError</code>.</p>
+  </div>
+
+  <h2 id="t10">10. Монотонный стек</h2>
+  <p>Задачи вида «для каждого элемента найти <b>ближайший</b> слева или справа, который больше / меньше» решаются стеком, в котором значения всё время упорядочены (монотонны). Новый элемент снимает со стека всех, для кого он стал ответом, и ложится сверху.</p>
+  <p>Пример (не из практики): для каждого дня — сколько дней подряд, включая сегодняшний, загрузка врача была не больше сегодняшней. Это «размах» (span): если он большой, сегодня пик за долгий период.</p>
+<pre data-run>
+def load_span(loads):
+    stack = []        # индексы дней; загрузки в стеке строго убывают снизу вверх
+    span = []
+    for i, x in enumerate(loads):
+        while stack and loads[stack[-1]] &lt;= x:
+            stack.pop()                    # эти дни «перекрыты» сегодняшним
+        span.append(i - stack[-1] if stack else i + 1)
+        stack.append(i)
+    return span
+
+loads = [12, 15, 9, 18, 20, 7, 0, 14]
+print(load_span(loads))
+</pre>
+  <p>Почему O(n), хотя внутри while: каждый индекс <b>один раз</b> кладётся на стек и <b>не больше одного раза</b> снимается. Всего не больше 2n операций — тот же амортизированный аргумент, что у окна в ALG 2.</p>
+
+  <h2 id="t11">11. Очереди и стеки в бэкенде диплома</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Где</th><th>Структура</th></tr>
+    <tr><td>Живая очередь к врачу (F14, <code>/ws/queue/{doctor_id}</code>)</td><td>FIFO, <code>deque</code> в памяти или в Redis</td></tr>
+    <tr><td>Лист ожидания (F7, <code>POST /api/v1/waitlist</code>)</td><td>FIFO по специальности или врачу; в БД — сортировка по времени постановки</td></tr>
+    <tr><td>Celery: напоминания F15, истечение направлений</td><td>Очередь сообщений в Redis (брокер): веб кладёт задачу, воркер забирает</td></tr>
+    <tr><td>Отмена изменений графика в админке</td><td>Стек действий (undo / redo)</td></tr>
+    <tr><td>Рекурсия и обработка исключений</td><td>Стек вызовов Python</td></tr>
+  </table></div>
+  <div class="callout warn"><span class="ct">Память процесса — не база</span>
+    <p><code>deque</code> живёт в памяти одного процесса Django. В продакшене процессов несколько (и они перезапускаются), поэтому настоящая очередь F14 хранится в БД или Redis, а <code>deque</code> из проекта этого урока — модель логики, которую потом перенесёшь.</p>
+  </div>
+
+  <h2 id="t12">12. ListNode на LeetCode: что приходит и что возвращать</h2>
+  <p>Общий шаблон <code>class Solution</code> разобран в <a href="01-big-o.html#theory:t14">ALG 1, раздел 14</a>. В задачах на связный список над ним есть закомментированный класс узла:</p>
+<pre data-notools>
+# Definition for singly-linked list.
+# class ListNode:
+#     def __init__(self, val=0, next=None):
+#         self.val = val
+#         self.next = next
+class Solution:
+    def countNodes(self, head: Optional[ListNode]) -&gt; int:
+
+</pre>
+  <ul>
+    <li>Класс закомментирован, потому что LeetCode определяет его сам. У себя в файле раскомментируй его.</li>
+    <li><code>Optional[ListNode]</code> значит «узел или <code>None</code>». Пустой список — это <code>head = None</code>, а не <code>[]</code>.</li>
+    <li>В примерах вход записан как <code>head = [1,2,3,4,5]</code>. Это только способ показать список на экране. Тебе придёт <b>первый узел</b>, а не питоновский список: <code>len(head)</code> и <code>head[2]</code> не работают.</li>
+    <li>Если надо вернуть список, возвращай его голову (узел). Обратно в <code>[...]</code> LeetCode превратит её сам.</li>
+    <li>В задаче про цикл (141) во входе есть <code>pos</code>. Это подсказка для LeetCode, как замкнуть список при построении. В твой метод <code>pos</code> <b>не передаётся</b>.</li>
+  </ul>
+  <p>Чтобы проверять у себя, нужны два помощника: из питоновского списка построить узлы и обратно.</p>
+<pre data-run>
+from typing import List, Optional
+
+class ListNode:
+    def __init__(self, val=0, next=None):
+        self.val = val
+        self.next = next
+
+def build(values: List[int], pos: int = -1) -&gt; Optional[ListNode]:
+    """[1, 2, 3] → 1 -&gt; 2 -&gt; 3 -&gt; None. pos ≥ 0 — замкнуть хвост на узел pos, как в задаче 141."""
+    nodes = [ListNode(v) for v in values]
+    for a, b in zip(nodes, nodes[1:]):
+        a.next = b
+    if nodes and pos &gt;= 0:
+        nodes[-1].next = nodes[pos]
+    return nodes[0] if nodes else None
+
+def to_list(head: Optional[ListNode], limit: int = 20) -&gt; List[int]:
+    out = []
+    while head and len(out) &lt; limit:       # limit — защита от бесконечного цикла
+        out.append(head.val)
+        head = head.next
+    return out
+
+class Solution:
+    def countNodes(self, head: Optional[ListNode]) -&gt; int:   # придуманная задача
+        n = 0
+        while head:
+            n += 1
+            head = head.next
+        return n
+
+print(to_list(build([1, 2, 3])))                   # [1, 2, 3]
+print(Solution().countNodes(build([5, 6, 7, 8])))  # 4
+print(build([]) is None)                           # True: пустой список — это None
+print(to_list(build([3, 2, 0, -4], pos=1), limit=9))   # [3, 2, 0, -4, 2, 0, -4, 2, 0] — цикл
+print(build([1]))                                  # объект печатается некрасиво — смотри через to_list
+</pre>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p>Отладочный <code>print(to_list(head))</code> без ограничения на списке с циклом зависнет навсегда: <code>while head</code> никогда не дойдёт до <code>None</code>. Поэтому в <code>to_list</code> выше есть <code>limit</code>. И ещё: <code>print(node)</code> печатает <code>&lt;__main__.ListNode object at 0x…&gt;</code>, смотри на <code>node.val</code>.</p>
+  </div>
+
+  <h2 id="t13">13. Рекурсия на связном списке</h2>
+  <p>Связный список устроен рекурсивно: это либо <code>None</code>, либо узел, за которым идёт <b>такой же список</b> <code>head.next</code>. Поэтому многие функции пишутся по шаблону «база + доверие»:</p>
+  <ol>
+    <li><b>База:</b> что вернуть для пустого списка (иногда и для одного узла).</li>
+    <li><b>Доверие:</b> считаем, что вызов для <code>head.next</code> уже вернул правильный ответ для хвоста, и думаем только о том, как добавить к нему <code>head</code>.</li>
+  </ol>
+<pre data-run>
+class Node:
+    def __init__(self, val, next=None):
+        self.val, self.next = val, next
+
+def length(head):
+    if head is None:               # база: пустой список
+        return 0
+    return 1 + length(head.next)   # доверяем: длина хвоста уже посчитана правильно
+
+def print_backwards(head):
+    if head is None:
+        return
+    print_backwards(head.next)     # сначала весь хвост...
+    print(head.val, end=" ")       # ...потом себя: печать на обратном пути
+
+head = Node(1, Node(2, Node(3, Node(4))))
+print(length(head))                # 4
+print_backwards(head)              # 4 3 2 1
+print()
+</pre>
+  <p>Главное в <code>print_backwards</code>: код <b>после</b> рекурсивного вызова выполняется на обратном пути, когда хвост уже обработан. В этот момент у тебя в руках сразу два соседа: <code>head</code> и <code>head.next</code>. Пройди по шагам и посмотри, как растёт и снимается стек вызовов:</p>
+  <div id="viz-rec"></div>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p>Без базы <code>if head is None</code> рекурсия дойдёт до <code>None</code> и упадёт на <code>None.next</code> с <code>AttributeError</code>. Вторая проблема — глубина: каждый узел занимает кадр стека, а предел глубины в Python по умолчанию около 1000. На длинном списке будет <code>RecursionError</code>. Подробнее о рекурсии — PY 3, раздел 9 и ALG 5.</p>
+  </div>
+
+  <h2 id="t14">14. Фиктивная голова + хвост: собрать новый список из узлов</h2>
+  <p>В разделе 3 фиктивный узел помогал удалять. Он же помогает <b>строить</b>: заводим <code>dummy</code> и указатель <code>tail</code> на последний узел результата. Прицепить узел — две строки: <code>tail.next = node</code>, <code>tail = node</code>. Особого случая «результат пока пуст» нет.</p>
+  <p>Пример на другой задаче: переставить пациентов так, чтобы сначала шли срочные (номер ≥ 900), потом остальные, сохранив порядок внутри каждой группы. Новых узлов не создаём, только перецепляем старые.</p>
+<pre data-run>
+class Node:
+    def __init__(self, val, next=None):
+        self.val, self.next = val, next
+
+def build(*vals):
+    head = None
+    for v in reversed(vals):
+        head = Node(v, head)
+    return head
+
+def show(head):
+    out = []
+    while head:
+        out.append(str(head.val))
+        head = head.next
+    return " -&gt; ".join(out) + " -&gt; None"
+
+def urgent_first(head):
+    u_dummy, n_dummy = Node(None), Node(None)
+    u_tail, n_tail = u_dummy, n_dummy       # хвосты двух собираемых списков
+    cur = head
+    while cur:
+        if cur.val &gt;= 900:
+            u_tail.next = cur               # прицепили к срочным
+            u_tail = cur
+        else:
+            n_tail.next = cur               # прицепили к обычным
+            n_tail = cur
+        cur = cur.next
+    n_tail.next = None                      # обрезать старую ссылку в конце!
+    u_tail.next = n_dummy.next              # склеить: срочные, потом обычные
+    return u_dummy.next
+
+print(show(urgent_first(build(101, 901, 102, 903, 103))))   # 901 -&gt; 903 -&gt; 101 -&gt; 102 -&gt; 103 -&gt; None
+print(show(urgent_first(build(101, 102, 905))))             # 905 -&gt; 101 -&gt; 102 -&gt; None
+</pre>
+  <div class="callout bug"><span class="ct">Забытый обрез хвоста</span>
+    <p>Во втором примере последний узел срочный. Без строки <code>n_tail.next = None</code> узел 102 продолжал бы указывать на 905, а 905 после склейки — на 101. Получился бы цикл 905 → 101 → 102 → 905, и <code>show</code> зависла бы. Когда перецепляешь существующие узлы, всегда думай, куда смотрит <code>next</code> у последнего.</p>
+  </div>
+  <div class="callout tip"><span class="ct">Где ещё встречается</span>
+    <p>Слияние двух отсортированных списков (это слияние из ALG 2, раздел 4, только по узлам), разбиение списка по условию, сборка результата в задачах на сложение чисел-списков.</p>
+  </div>
+
+  <h2 id="t15">15. Быстрый и медленный указатели: каркас в коде</h2>
+  <p>Каркас: <code>fast</code> делает два шага за итерацию. Условие цикла <code>while fast and fast.next</code> проверяет, что оба шага возможны. <code>and</code> ленивый: если <code>fast</code> уже <code>None</code>, до <code>fast.next</code> дело не дойдёт, и <code>AttributeError</code> не будет.</p>
+  <p>Пример на другой задаче: чётная ли длина списка, если нельзя считать узлы. Хватает одного быстрого указателя.</p>
+<pre data-run>
+class Node:
+    def __init__(self, val, next=None):
+        self.val, self.next = val, next
+
+def build(n):
+    head = None
+    for v in range(n, 0, -1):
+        head = Node(v, head)
+    return head
+
+def is_even_length(head):
+    fast = head
+    while fast and fast.next:      # можно сделать два шага?
+        fast = fast.next.next
+    return fast is None            # упёрлись ровно в None — длина чётная
+
+for n in range(6):
+    print(n, is_even_length(build(n)))
+</pre>
+  <p>Подумай сам: если рядом пустить <code>slow</code> по одному шагу, где он будет, когда цикл закончится? Проверь на длинах 1, 2, 3, 4. А если в списке есть цикл, <code>fast</code> никогда не упрётся в <code>None</code>. Посмотри, что тогда происходит с двумя указателями:</p>
+  <div id="viz-floyd"></div>
+  <div class="callout bug"><span class="ct">is, а не ==</span>
+    <p>Встречу указателей проверяют через <code>slow is fast</code>: это один и тот же узел. <code>slow.val == fast.val</code> ошибётся, если в списке есть одинаковые значения в разных узлах.</p>
+  </div>
+
+  <h2 id="t16">16. Стек хранит снимок состояния и разворачивает порядок</h2>
+  <p>Если нужно быстро узнавать что-то про весь стек (сумму, минимум, максимум), а после <code>pop</code> это «что-то» должно откатиться, храни рядом с каждым элементом <b>снимок</b> состояния на момент его добавления. Тогда после <code>pop</code> снимок на новой вершине и есть правильный ответ.</p>
+<pre data-run>
+class Cart:
+    """Корзина платных услуг с отменой. Сумма — O(1) даже после undo."""
+    def __init__(self):
+        self.stack = []                       # пары (услуга, сумма ПОСЛЕ её добавления)
+
+    def add(self, name, price):
+        self.stack.append((name, self.total() + price))
+
+    def undo(self):
+        if self.stack:
+            self.stack.pop()
+
+    def total(self):
+        return self.stack[-1][1] if self.stack else 0
+
+c = Cart()
+c.add("приём терапевта", 5000)
+c.add("анализ крови", 3000)
+c.add("УЗИ", 8000)
+print(c.total())    # 16000
+c.undo()
+print(c.total())    # 8000 — ничего не пересчитывали
+</pre>
+  <p>Второе свойство стека: если переложить элементы из одного стека в другой, порядок развернётся. То, что пришло первым, окажется наверху.</p>
+<pre data-run>
+inbox = []
+for p in ["Анна", "Борис", "Вика"]:
+    inbox.append(p)
+outbox = []
+while inbox:
+    outbox.append(inbox.pop())    # переложить по одному
+print(outbox)                     # ['Вика', 'Борис', 'Анна']
+print(outbox[-1])                 # Анна — пришла первой, теперь на вершине
+</pre>
+  <p>Задачи 155 и 232 — классы с несколькими методами. Их формат и локальная проверка — <a href="01-big-o.html#theory:t14">ALG 1, раздел 14</a>.</p>
+
+  <h2 id="t17">17. Стек токенов и деление к нулю</h2>
+  <p>Строку часто режут на кусочки-токены и обрабатывают их по одному стеком. Пример на другой задаче: упростить путь URL, где <code>..</code> значит «на уровень выше», а <code>.</code> — «остаться здесь».</p>
+<pre data-run>
+def simplify(path):
+    stack = []
+    for part in path.split("/"):
+        if part == "..":
+            if stack:
+                stack.pop()          # подняться на уровень выше
+        elif part and part != ".":
+            stack.append(part)       # обычный кусок пути
+        # пустые куски (от "//") и "." пропускаем
+    return "/" + "/".join(stack)
+
+print(simplify("/api/v1/../v2/./doctors//7/"))   # /api/v2/doctors/7
+</pre>
+  <p>Две ловушки при разборе токенов-чисел:</p>
+<pre data-run>
+print("12".isdigit(), "-3".isdigit())   # True False — минус не цифра!
+ops = {"+", "-", "*", "/"}
+for tok in ["12", "-3", "-", "*"]:
+    print(repr(tok), "оператор" if tok in ops else "число")
+
+print(7 // 2, -7 // 2)                  # 3 -4: // округляет вниз
+print(int(7 / 2), int(-7 / 2))          # 3 -3: int() отбрасывает дробь, к нулю, как в Java
+</pre>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p>В Java <code>-7 / 2 == -3</code>: целое деление идёт к нулю. В Python <code>//</code> идёт вниз (PY 1, раздел 4). Если условие задачи требует «как в C/Java, truncate toward zero», пиши <code>int(a / b)</code>. Для чисел до 10¹⁵ точности float хватает.</p>
+  </div>
+
+  <h2 id="t18">18. Очередь по времени: выкидываем устаревшее слева</h2>
+  <p>Если события приходят в порядке времени и нужны только «последние T секунд», то устаревшие всегда лежат в <b>начале</b> очереди. Каркас: новое — <code>append</code> справа, перед ответом — <code>while q and q[0] устарел: q.popleft()</code>.</p>
+  <p>Пример на другой задаче: ограничитель запросов к API, не больше <code>limit</code> запросов за последние <code>window</code> секунд (так защищают <code>POST /api/v1/appointments</code> от ботов).</p>
+<pre data-run>
+from collections import deque
+
+class RateLimiter:
+    def __init__(self, limit, window):
+        self.limit, self.window = limit, window
+        self.times = deque()                  # время принятых запросов, по возрастанию
+
+    def allow(self, t):
+        while self.times and self.times[0] &lt;= t - self.window:   # устарели — выкинуть слева
+            self.times.popleft()
+        if len(self.times) &lt; self.limit:
+            self.times.append(t)
+            return True
+        return False
+
+rl = RateLimiter(limit=3, window=10)
+print([rl.allow(t) for t in [1, 2, 3, 4, 11, 12, 15]])
+# [True, True, True, False, True, True, True]
+</pre>
+  <p>Каждое время один раз входит в очередь и не больше одного раза выходит, поэтому <code>allow</code> амортизированно O(1). Граница окна (<code>&lt;=</code> или <code>&lt;</code>) — то место, где чаще всего ошибаются: прочитай в условии, входит ли граница, и проверь на примере руками.</p>
+
+  <h2 id="t19">19. Четыре варианта монотонного стека</h2>
+  <p>В разделе 10 стек искал ближайший больший-или-равный элемент слева. Всего вариантов четыре, и отличаются они двумя вещами: какое сравнение снимает элементы со стека и чей ответ ты узнаёшь в момент снятия.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Ищем для каждого</th><th>Снимаем со стека, пока</th><th>Когда узнаём ответ</th></tr>
+    <tr><td>ближайший больший справа</td><td><code>a[top] &lt; x</code></td><td>для <b>снимаемого</b>: x — первый, кто больше него</td></tr>
+    <tr><td>ближайший меньший справа</td><td><code>a[top] &gt; x</code></td><td>для снимаемого</td></tr>
+    <tr><td>ближайший больший слева</td><td><code>a[top] &lt;= x</code></td><td>для <b>текущего</b>: после снятий вершина и есть ответ</td></tr>
+    <tr><td>ближайший меньший слева</td><td><code>a[top] &gt;= x</code></td><td>для текущего</td></tr>
+  </table></div>
+  <p>Строгое или нестрогое сравнение решает, как обходятся равные элементы. Если нужно расстояние или ширина, в стеке храни <b>индексы</b>, если только значение — можно хранить сами значения:</p>
+<pre data-run>
+def prev_smaller(a):
+    """Для каждого элемента — ближайший строго меньший слева (или None)."""
+    stack, res = [], []
+    for x in a:
+        while stack and stack[-1] &gt;= x:   # не меньше x — для всех, кто правее, они бесполезны
+            stack.pop()
+        res.append(stack[-1] if stack else None)
+        stack.append(x)
+    return res
+
+print(prev_smaller([5, 2, 4, 6, 3, 7]))   # [None, None, 2, 4, 2, 3]
+</pre>
+  <div class="callout tip"><span class="ct">Страж в конце</span>
+    <p>В вариантах «ответ для снимаемого» после цикла на стеке могут остаться элементы без ответа. Чтобы не писать для них отдельный цикл, в конец массива добавляют «стража» — значение, которое снимет всех (например 0, если все числа положительные). Так делают в задаче 84.</p>
+  </div>
+
+  <h2 id="t20">20. Что ещё умеет deque: для проекта</h2>
+<pre data-run>
+from collections import deque
+
+q = deque([101, 102, 103])
+print(102 in q)                     # True — но это перебор, O(n)
+q.remove(102)                       # O(n); если такого нет — ValueError
+print(q)                            # deque([101, 103])
+for pos, pid in enumerate(q, start=1):
+    print(pos, pid)                 # нумерация с 1: 1 101, 2 103
+
+last = deque(maxlen=3)              # три последних длительности приёма
+for d in [10, 20, 30, 40]:
+    last.append(d)
+print(last, sum(last) / len(last))  # deque([20, 30, 40], maxlen=3) 30.0
+print(round(22.5), round(23.5))     # 22 24 — банковское округление (PY 1, раздел 2)
+</pre>
+  <p>Проверка <code>pid in q</code> — O(n). Поэтому в проекте рядом с очередью держат <code>set</code> тех, кто в ней стоит: «есть ли» за O(1) (ALG 3, раздел 8), а порядок хранит <code>deque</code>. Оба нужно менять вместе во всех методах.</p>
+
+  <h2 id="t-sandbox">Песочница</h2>
+  <p>Лист ожидания F7: пациенты встают в очередь к специальности. Когда освобождается слот, предложение получает первый в очереди этой специальности. Допиши <code>offer</code>: верни id пациента или <code>None</code>. Подумай, какая структура нужна для «очередь на каждую специальность».</p>
+  <div class="sandbox">
+    <textarea class="code-edit">
+from collections import defaultdict, deque
+
+waitlist = defaultdict(deque)
+
+def join(specialty, patient_id):
+    waitlist[specialty].append(patient_id)
+
+def offer(specialty):
+    # твой код: O(1)
+    pass
+
+join("лор", 101); join("лор", 102); join("окулист", 201)
+print(offer("лор"), offer("лор"), offer("лор"), offer("окулист"))   # ждём 101 102 None 201
+    </textarea>
+  </div>
+</section>
+
+<!-- ============================ ПРАКТИКА ============================ -->
+<section data-tab="practice" data-title="Практика">
+  <h2>Перед задачами</h2>
+  <p>Общий шаблон <code>class Solution</code> — <a href="01-big-o.html#theory:t14">ALG 1, раздел 14</a>. Что приходит в задачах на список и как проверять их у себя, — <a href="#theory:t12">раздел 12</a>: начни с него.</p>
+  <table>
+    <tr><th>Задачи</th><th>Что перечитать</th><th>Главный приём</th></tr>
+    <tr><td>Все задачи на список</td><td><a href="#theory:t12">12</a>, <a href="#theory:t2">2</a></td><td><code>ListNode</code>, <code>Optional</code>, помощники <code>build</code> / <code>to_list</code></td></tr>
+    <tr><td>206</td><td><a href="#theory:t4">4</a>, <a href="#theory:t13">13</a></td><td>разворот; рекурсия «база + доверие», действие на обратном пути</td></tr>
+    <tr><td>21</td><td><a href="#theory:t14">14</a>, <a href="02-dva-ukazatelya-okno.html#theory:t4">ALG 2, раздел 4</a></td><td>фиктивная голова + хвост, два указателя по двум спискам</td></tr>
+    <tr><td>876, 141</td><td><a href="#theory:t5">5</a>, <a href="#theory:t15">15</a></td><td>быстрый и медленный указатели, <code>while fast and fast.next</code>, <code>is</code></td></tr>
+    <tr><td>19</td><td><a href="#theory:t3">3</a>, <a href="#theory:t5">5</a></td><td>фиктивная голова, указатели с отставанием на n</td></tr>
+    <tr><td>20</td><td><a href="#theory:t6">6</a>, <a href="#theory:t7">7</a></td><td>стек открытых скобок, словарь пар</td></tr>
+    <tr><td>232</td><td><a href="#theory:t16">16</a>, <a href="01-big-o.html#theory:t14">ALG 1, раздел 14</a></td><td>перекладывание стека разворачивает порядок; задача-класс</td></tr>
+    <tr><td>933</td><td><a href="#theory:t18">18</a>, <a href="#theory:t9">9</a></td><td>deque: новое справа, устаревшее слева</td></tr>
+    <tr><td>155</td><td><a href="#theory:t16">16</a></td><td>снимок состояния рядом с каждым элементом стека</td></tr>
+    <tr><td>150</td><td><a href="#theory:t17">17</a></td><td>стек токенов, деление к нулю через <code>int(a / b)</code></td></tr>
+    <tr><td>739</td><td><a href="#theory:t10">10</a>, <a href="#theory:t19">19</a></td><td>монотонный стек индексов, ответ для снимаемого</td></tr>
+    <tr><td>84 ★</td><td><a href="#theory:t19">19</a>, <a href="#theory:t10">10</a></td><td>ближайший меньший с двух сторон, страж в конце</td></tr>
+    <tr><td>Проект</td><td><a href="#theory:t9">9</a>, <a href="#theory:t20">20</a>, <a href="03-hesh-tablicy.html#theory:t8">ALG 3, раздел 8</a></td><td><code>deque</code> + <code>set</code>, <code>deque(maxlen)</code></td></tr>
+  </table>
+
+  <h2>Задачи LeetCode</h2>
+  <p>Сдавай на <b>leetcode.com</b> на Python3, код храни в <code>practice/algo-04/</code>. В задачах на связный список LeetCode даёт класс <code>ListNode</code> с полями <code>val</code> и <code>next</code> — он такой же, как наш <code>Node</code>. Как проверять такие решения у себя — <a class="theory-link" href="#theory:t12">Теория: раздел 12</a>.</p>
+  <div class="callout warn"><span class="ct">Правило</span>
+    <p>Для задач на список: сначала нарисуй 3–4 узла и стрелки на бумаге и прогони алгоритм руками. 15 минут сам → подсказка 1 → 10 минут → подсказка 2.</p>
+  </div>
+
+  <h3>Связный список</h3>
+  <div class="tasks">
+    <div class="task" data-id="lc-206">
+      <a class="task-title" href="https://leetcode.com/problems/reverse-linked-list/" target="_blank" rel="noopener">LeetCode 206 · Reverse Linked List</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Развернуть список. Итеративный вариант разобран в теории — сдай <b>рекурсивный</b>. <a class="theory-link" href="#theory:t4">Теория: раздел 4</a> · <a class="theory-link" href="#theory:t13">Теория: раздел 13</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Предположи, что рекурсивный вызов уже развернул всё, начиная с <code>head.next</code>, и вернул новую голову. Что осталось сделать с <code>head</code>?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Бывший второй узел <code>head.next</code> теперь хвост развёрнутой части: ему нужно указать на <code>head</code>, а <code>head.next</code> обнулить. База — пустой список или один узел.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Время O(n), память O(n) на стек вызовов (итеративно — O(1)). На списке в 10⁵ узлов рекурсия упадёт с RecursionError — почему, разберём в ALG 5.</div></details>
+    </div>
+    <div class="task" data-id="lc-21">
+      <a class="task-title" href="https://leetcode.com/problems/merge-two-sorted-lists/" target="_blank" rel="noopener">LeetCode 21 · Merge Two Sorted Lists</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Слить два отсортированных списка в один отсортированный, переставляя узлы. <a class="theory-link" href="#theory:t14">Теория: раздел 14</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Это слияние двумя указателями из ALG 2, только по узлам. Как не писать отдельный случай для «первого» узла результата?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Фиктивная голова <code>dummy</code> и указатель <code>tail</code> на конец результата. Цепляй меньший узел к <code>tail</code>. Когда один список кончился, остаток второго прицепи целиком одной строкой.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Время O(n + m), память O(1).</div></details>
+    </div>
+    <div class="task" data-id="lc-876">
+      <a class="task-title" href="https://leetcode.com/problems/middle-of-the-linked-list/" target="_blank" rel="noopener">LeetCode 876 · Middle of the Linked List</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Вернуть средний узел (при чётной длине — второй из двух средних). <a class="theory-link" href="#theory:t15">Теория: раздел 15</a> · <a class="theory-link" href="#theory:t5">Теория: раздел 5</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Можно за два прохода: посчитать длину, потом дойти до середины. А за один?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>slow на 1, fast на 2 (раздел 5 теории). Проверь на списках длины 1, 2, 3, 4, какое условие цикла даёт «второй из двух средних».</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Время O(n), память O(1).</div></details>
+    </div>
+    <div class="task" data-id="lc-141">
+      <a class="task-title" href="https://leetcode.com/problems/linked-list-cycle/" target="_blank" rel="noopener">LeetCode 141 · Linked List Cycle</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Есть ли в списке цикл. <a class="theory-link" href="#theory:t15">Теория: раздел 15</a> · <a class="theory-link" href="#theory:t5">Теория: раздел 5</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Решение с <code>set</code> посещённых узлов (ALG 3) очевидно. Узлы hashable? Да: по умолчанию хеш объекта — по его идентичности. А без дополнительной памяти?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Флойд: slow и fast. Если цикла нет, fast дойдёт до <code>None</code>; если есть — они встретятся (<code>slow is fast</code>).</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>set: O(n) времени и памяти. Флойд: O(n) времени, O(1) памяти.</div></details>
+    </div>
+    <div class="task" data-id="lc-19">
+      <a class="task-title" href="https://leetcode.com/problems/remove-nth-node-from-end-of-list/" target="_blank" rel="noopener">LeetCode 19 · Remove Nth Node From End of List</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Удалить n-й узел с конца за один проход. <a class="theory-link" href="#theory:t3">Теория: раздел 3</a> · <a class="theory-link" href="#theory:t5">Теория: раздел 5</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Чтобы удалить узел, нужно стоять на предыдущем. А если удаляется голова? Вспомни раздел 3 теории.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div><code>dummy</code> перед головой; fast уходит вперёд на n + 1 шаг от dummy, потом оба идут, пока fast не станет <code>None</code>. slow окажется прямо перед удаляемым.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Время O(n), один проход, память O(1).</div></details>
+    </div>
+  </div>
+
+  <h3>Стек и очередь</h3>
+  <div class="tasks">
+    <div class="task" data-id="lc-20">
+      <a class="task-title" href="https://leetcode.com/problems/valid-parentheses/" target="_blank" rel="noopener">LeetCode 20 · Valid Parentheses</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Правильно ли расставлены скобки трёх видов. <a class="theory-link" href="#theory:t7">Теория: раздел 7</a> · <a class="theory-link" href="#theory:t6">Теория: раздел 6</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Визуализация 2 и функция <code>tags_ok</code> из теории. Как удобно узнать, какая открывающая соответствует закрывающей?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Словарь <code>{')': '(', ']': '[', '}': '{'}</code>. Не забудь два случая отказа: закрывающая при пустом стеке и непустой стек в конце.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Время O(n), память O(n).</div></details>
+    </div>
+    <div class="task" data-id="lc-232">
+      <a class="task-title" href="https://leetcode.com/problems/implement-queue-using-stacks/" target="_blank" rel="noopener">LeetCode 232 · Implement Queue using Stacks</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Очередь, у которой внутри только два стека. <a class="theory-link" href="#theory:t16">Теория: раздел 16</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Если переложить стек в другой стек, что станет с порядком элементов?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Стек <code>inbox</code> для push, стек <code>outbox</code> для pop/peek. Перекладывай из inbox в outbox <b>только когда outbox пуст</b> — в этом весь трюк.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Амортизированно O(1) на операцию: каждый элемент перекладывается ровно один раз. Худший случай одной операции — O(n).</div></details>
+    </div>
+    <div class="task" data-id="lc-933">
+      <a class="task-title" href="https://leetcode.com/problems/number-of-recent-calls/" target="_blank" rel="noopener">LeetCode 933 · Number of Recent Calls</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Сколько запросов пришло за последние 3000 мс. Времена запросов возрастают. <a class="theory-link" href="#theory:t18">Теория: раздел 18</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Старые запросы больше никогда не понадобятся. С какого конца они уходят?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div><code>deque</code>: добавляй справа, выкидывай слева всё, что старше <code>t - 3000</code>. Это скользящее окно из ALG 2 на очереди. Так же устроен rate limiting в API.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Амортизированно O(1) на вызов, память O(размер окна).</div></details>
+    </div>
+    <div class="task" data-id="lc-155">
+      <a class="task-title" href="https://leetcode.com/problems/min-stack/" target="_blank" rel="noopener">LeetCode 155 · Min Stack</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Стек, который за O(1) возвращает текущий минимум. <a class="theory-link" href="#theory:t16">Теория: раздел 16</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Одна переменная <code>min</code> не работает: что будет после <code>pop</code> минимума?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Храни рядом с каждым элементом минимум на момент его добавления: стек пар <code>(x, min_so_far)</code> или второй стек минимумов.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Все операции O(1), память O(n).</div></details>
+    </div>
+    <div class="task" data-id="lc-150">
+      <a class="task-title" href="https://leetcode.com/problems/evaluate-reverse-polish-notation/" target="_blank" rel="noopener">LeetCode 150 · Evaluate Reverse Polish Notation</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Вычислить выражение в обратной польской записи (<code>["2","1","+","3","*"]</code> = 9). <a class="theory-link" href="#theory:t17">Теория: раздел 17</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Число — на стек. Оператор — что он берёт со стека и что кладёт обратно? Важен ли порядок операндов?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Снимай <code>b</code>, потом <code>a</code>, считай <code>a op b</code>. Ловушка Python: деление должно отбрасывать дробную часть <b>к нулю</b>, как в Java, а <code>//</code> округляет вниз (PY 1). Используй <code>int(a / b)</code>.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Время O(n), память O(n).</div></details>
+    </div>
+    <div class="task" data-id="lc-739">
+      <a class="task-title" href="https://leetcode.com/problems/daily-temperatures/" target="_blank" rel="noopener">LeetCode 739 · Daily Temperatures</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Для каждого дня — через сколько дней станет теплее. <a class="theory-link" href="#theory:t10">Теория: раздел 10</a> · <a class="theory-link" href="#theory:t19">Теория: раздел 19</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Визуализация 3. Чем эта задача похожа на <code>load_span</code> из теории и чем отличается (направление поиска, строгость сравнения)?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Стек индексов, которые ждут ответа. Ответ для снятого индекса <code>j</code> — <code>i - j</code>. Кто так и не дождался — остаётся 0.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Время O(n) амортизированно, память O(n). Перебор вперёд от каждого дня — O(n²).</div></details>
+    </div>
+  </div>
+
+  <h3>Со звёздочкой</h3>
+  <div class="tasks">
+    <div class="task" data-id="lc-84">
+      <a class="task-title" href="https://leetcode.com/problems/largest-rectangle-in-histogram/" target="_blank" rel="noopener">LeetCode 84 · Largest Rectangle in Histogram</a>
+      <span class="task-meta"><span class="lvl hard">Hard</span><span class="lvl hard">*</span></span>
+      <p>Площадь наибольшего прямоугольника под гистограммой. <a class="theory-link" href="#theory:t19">Теория: раздел 19</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Пусть столбик <code>i</code> — самый низкий в прямоугольнике. Насколько далеко влево и вправо прямоугольник может растянуться?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>До ближайшего <b>меньшего</b> слева и справа — это два монотонных стека (или один проход, где ширина считается в момент снятия со стека). Добавь в конец столбик высоты 0, чтобы «вытолкнуть» всех.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Время O(n), память O(n). Перебор пар границ — O(n²).</div></details>
+    </div>
+  </div>
+
+  <div class="callout tip"><span class="ct">Если хочется ещё</span>
+    <p>LeetCode 234 · Palindrome Linked List (середина + разворот половины), LeetCode 143 · Reorder List (то же + слияние), LeetCode 2 · Add Two Numbers, LeetCode 146 · LRU Cache (словарь из ALG 3 + двусвязный список).</p>
+  </div>
+</section>
+
+<!-- ============================ ПРОЕКТ ============================ -->
+<section data-tab="project" data-title="Проект">
+  <h2>Алгоритм в дипломе: живая очередь к врачу</h2>
+  <div class="mission">
+    <div class="mission-head">Задание ALG-04 <span class="pill">≈ 2 ч</span> <span class="pill">practice/algo-04/live_queue.py</span></div>
+    <div class="mission-body">
+      <p>Класс <code>LiveQueue</code> — логика экрана F14 для одного врача на один день. Пациенты (по <code>patient_id</code>) встают в очередь, врач вызывает следующего (<b>F13</b> «начал приём») и завершает приём с фактической длительностью (<b>F13</b> «закончил приём»). Прогноз ожидания считается по <b>скользящему среднему</b> последних длительностей приёма.</p>
+      <ul>
+        <li><code>join(pid)</code> — встать в конец, вернуть позицию (с 1). Повторно встать нельзя: <code>ValueError</code>, если пациент уже в очереди или в кабинете.</li>
+        <li><code>urgent(pid)</code> — срочный пациент встаёт в начало очереди.</li>
+        <li><code>call_next()</code> — первый из очереди уходит в кабинет, вернуть его id или <code>None</code>, если очередь пуста. Если кабинет занят — <code>RuntimeError</code>.</li>
+        <li><code>finish(duration)</code> — приём окончен, кабинет свободен, длительность запоминается.</li>
+        <li><code>leave(pid)</code> — ушёл без приёма, вернуть <code>True</code>/<code>False</code>.</li>
+        <li><code>avg_minutes</code> — среднее последних <code>window</code> длительностей (округлённое до целого), пока их нет — <code>default_minutes</code>.</li>
+        <li><code>position(pid)</code>, <code>eta(pid)</code> — место и прогноз в минутах: <code>(место − 1 + (1, если кабинет занят)) × avg_minutes</code>; для того, кого нет в очереди, — <code>None</code>.</li>
+        <li><code>snapshot()</code> — список <code>(pid, position, eta)</code> по порядку: это то, что сервер разошлёт по WebSocket.</li>
+      </ul>
+<pre data-label="practice/algo-04/live_queue.py">
+from collections import deque
+
+
+class LiveQueue:
+    def __init__(self, default_minutes: int = 15, window: int = 5) -&gt; None:
+        raise NotImplementedError
+
+    def join(self, pid: int) -&gt; int:
+        raise NotImplementedError
+
+    def urgent(self, pid: int) -&gt; None:
+        raise NotImplementedError
+
+    def call_next(self) -&gt; int | None:
+        raise NotImplementedError
+
+    def finish(self, duration: int) -&gt; None:
+        raise NotImplementedError
+
+    def leave(self, pid: int) -&gt; bool:
+        raise NotImplementedError
+
+    @property
+    def avg_minutes(self) -&gt; int:
+        raise NotImplementedError
+
+    def position(self, pid: int) -&gt; int | None:
+        raise NotImplementedError
+
+    def eta(self, pid: int) -&gt; int | None:
+        raise NotImplementedError
+
+    def snapshot(self) -&gt; list[tuple[int, int, int]]:
+        raise NotImplementedError
+</pre>
+<pre data-label="practice/algo-04/test_live_queue.py">
+import pytest
+from live_queue import LiveQueue
+
+
+def make(*pids, **kw):
+    q = LiveQueue(**kw)
+    for p in pids:
+        q.join(p)
+    return q
+
+
+def test_join_returns_position():
+    q = LiveQueue()
+    assert q.join(101) == 1
+    assert q.join(102) == 2
+
+
+def test_fifo_order():
+    q = make(101, 102, 103)
+    assert q.call_next() == 101
+    q.finish(15)
+    assert q.call_next() == 102
+
+
+def test_call_next_on_empty_returns_none():
+    assert LiveQueue().call_next() is None
+
+
+def test_cannot_call_while_cabinet_busy():
+    q = make(101, 102)
+    q.call_next()
+    with pytest.raises(RuntimeError):
+        q.call_next()
+
+
+def test_double_join_is_error():
+    q = make(101)
+    with pytest.raises(ValueError):
+        q.join(101)
+    q.call_next()                 # 101 в кабинете
+    with pytest.raises(ValueError):
+        q.join(101)
+
+
+def test_urgent_goes_first():
+    q = make(101, 102)
+    q.urgent(900)
+    assert q.position(900) == 1
+    assert q.position(101) == 2
+
+
+def test_leave():
+    q = make(101, 102, 103)
+    assert q.leave(102)
+    assert not q.leave(102)
+    assert q.position(103) == 2
+    assert q.position(102) is None
+
+
+def test_eta_with_default_and_busy_cabinet():
+    q = make(101, 102, 103, default_minutes=15)
+    assert q.eta(101) == 0
+    assert q.eta(103) == 30
+    q.call_next()                 # 101 в кабинете
+    assert q.eta(102) == 15
+    assert q.eta(103) == 30
+    assert q.eta(101) is None
+
+
+def test_avg_is_moving_window():
+    q = make(*range(1, 8), default_minutes=15, window=3)
+    for d in (10, 20, 30, 40):
+        q.call_next()
+        q.finish(d)
+    assert q.avg_minutes == 30    # (20 + 30 + 40) / 3: самая старая (10) выпала
+
+
+def test_snapshot():
+    q = make(101, 102, default_minutes=10)
+    q.call_next()
+    q.join(103)
+    assert q.snapshot() == [(102, 1, 10), (103, 2, 20)]
+</pre>
+      <h3>Критерии приёмки</h3>
+      <ul class="accept">
+        <li>Все тесты зелёные: <code>python -m pytest practice/algo-04 -q</code>.</li>
+        <li>Очередь — <code>collections.deque</code>; в коде нет <code>list.pop(0)</code> и <code>list.insert(0, …)</code>.</li>
+        <li>Последние длительности хранятся в <code>deque(maxlen=window)</code>, среднее не пересчитывается по всей истории дня.</li>
+        <li>Проверка «уже в очереди» работает за O(1): рядом с очередью держи <code>set</code> (ALG 3) и поддерживай его во всех методах.</li>
+        <li>В докстринге каждого метода указана сложность; <code>position</code> и <code>leave</code> — O(n), и в комментарии написано, почему для очереди к одному врачу это приемлемо.</li>
+      </ul>
+      <h3>Усложнение (по желанию)</h3>
+      <ul>
+        <li><code>History</code> из теории как стек отмены: <code>undo()</code> отменяет последний <code>join</code>, <code>leave</code> или <code>urgent</code> (регистратор нажал не туда). Подумай, что нужно хранить в стеке, чтобы отменить <code>leave</code> и вернуть пациента на <b>то же</b> место.</li>
+      </ul>
+      <p>Что понадобится: <a class="theory-link" href="#theory:t9">Теория: раздел 9</a> (deque) · <a class="theory-link" href="#theory:t20">раздел 20</a> (<code>in</code>, <code>remove</code>, <code>enumerate</code>, <code>maxlen</code>, округление) · <a class="theory-link" href="03-hesh-tablicy.html#theory:t8">ALG 3, раздел 8</a> (set). <code>@property</code> — PY 4, раздел 10; <code>raise ValueError(...)</code> и проверка в тесте через <code>pytest.raises</code> — PY 6, раздел 3 и PY 7, раздел 10.</p>
+      <details class="hint"><summary>С чего начать</summary><div>Поля: <code>self.queue = deque()</code>, <code>self.members = set()</code>, <code>self.current = None</code>, <code>self.durations = deque(maxlen=window)</code>. Сначала сделай <code>join</code>, <code>call_next</code>, <code>finish</code> и первые четыре теста, потом остальное. <code>position</code> — перебор <code>enumerate(self.queue, start=1)</code>.</div></details>
+      <div class="task" data-id="project" style="margin-top:14px">
+        <span class="task-title">Проект сделан, ревью пройдено, замечания исправлены</span>
+        <p>Отмечай, только когда ИИ или одногруппник посмотрел код и ты исправил всё, что он нашёл.</p>
+      </div>
+      <p data-review="Живая очередь к врачу (practice/algo-04/live_queue.py)"></p>
+    </div>
+  </div>
+
+  <div class="callout diploma"><span class="ct">Что дальше</span>
+    <p>В ALG 5 стек вызовов станет главным героем: рекурсия, её глубина и почему рекурсивный разворот списка падает на длинных списках. В ALG 8 очередь получит приоритеты (<code>heapq</code>). В BE 14 логика <code>LiveQueue</code> переедет в Django Channels: <code>snapshot()</code> будет рассылаться всем подключённым к <code>/ws/queue/{doctor_id}</code> после каждого <code>start</code> и <code>finish</code>.</p>
+  </div>
+</section>
+
+</main>
+
+<script src="../assets/registry.js"></script>
+<script src="../assets/lab.js"></script>
+<script>
+Lab.init({ id: 'algo-04' });
+
+/* ---- 1. Разворот связного списка ---- */
+(function () {
+  const vals = [1, 2, 3, 4];
+  const N = vals.length; // индекс N = None справа, -1 = None слева
+  const code = ['prev, cur = None, head', 'while cur:', '    nxt = cur.next', '    cur.next = prev', '    prev = cur', '    cur = nxt', 'return prev'];
+  const steps = [];
+  let next = [1, 2, 3, 4], prev = -1, cur = 0, nxt = null;
+  const snap = (line, note, fresh) => steps.push({ next: next.slice(), prev, cur, nxt, line, note, fresh });
+  snap(0, 'Начало: <code>prev = None</code>, <code>cur</code> на голове. Все стрелки смотрят вправо.');
+  while (cur < N) {
+    nxt = next[cur];
+    snap(2, `Запоминаем <code>nxt = cur.next</code> (узел ${nxt < N ? vals[nxt] : 'None'}). Без этого после следующей строки остаток списка потеряется.`);
+    next[cur] = prev;
+    snap(3, `Разворачиваем стрелку: <code>cur.next = prev</code>. Узел ${vals[cur]} теперь указывает ${prev < 0 ? 'на None' : 'на ' + vals[prev]}. Связь ${vals[cur]} → ${nxt < N ? vals[nxt] : 'None'} разорвана, но <code>nxt</code> её помнит.`, cur);
+    prev = cur;
+    snap(4, `<code>prev = cur</code>: prev шагнул на узел ${vals[prev]}.`);
+    cur = nxt;
+    snap(5, `<code>cur = nxt</code>: cur шагнул ${cur < N ? 'на узел ' + vals[cur] : 'на None'}.` + (cur >= N ? ' Цикл закончится.' : ''));
+  }
+  nxt = null;
+  snap(6, `Возвращаем <code>prev</code> — узел ${vals[prev]}, новая голова. Список: 4 → 3 → 2 → 1 → None. Каждый узел посетили один раз: O(n), память O(1).`);
+
+  Lab.stepper('#viz-rev', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      const ptrAt = i => {
+        const p = [];
+        if (s.prev === i) p.push('<span class="ptr prev">prev</span>');
+        if (s.cur === i) p.push('<span class="ptr cur">cur</span>');
+        if (s.nxt === i) p.push('<span class="ptr nxt">nxt</span>');
+        return `<div class="ll-ptrs">${p.join('')}</div>`;
+      };
+      const col = (inner, i) => `<div class="ll-col">${inner}${ptrAt(i)}</div>`;
+      let html = col('<div class="ll-node none">None</div>', -1);
+      html += `<div class="ll-gap ${s.next[0] === -1 ? 'rev' : ''}">${s.next[0] === -1 ? '←' : ''}</div>`;
+      for (let i = 0; i < N; i++) {
+        const done = s.next[i] !== i + 1;
+        html += col(`<div class="ll-node ${s.cur === i ? 'cur' : done ? 'done' : ''}">${vals[i]}</div>`, i);
+        if (i < N - 1) {
+          let a = '', cls = '';
+          if (s.next[i] === i + 1) a = '→';
+          else if (s.next[i + 1] === i) { a = '←'; cls = 'rev'; }
+          if (s.fresh === i + 1 && a === '←') cls = 'fresh';
+          html += `<div class="ll-gap ${cls}">${a}</div>`;
+        }
+      }
+      html += `<div class="ll-gap">${s.next[N - 1] === N ? '→' : ''}</div>`;
+      html += col('<div class="ll-node none">None</div>', N);
+      const codeHtml = code.map((c, k) => `<div class="${k === s.line ? 'on' : ''}">${Lab.esc(c).replace(/ /g, '&nbsp;')}</div>`).join('');
+      stage.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center;gap:12px;width:100%"><div class="ll">${html}</div><div class="ll-code">${codeHtml}</div></div>`;
+    },
+  })), { title: 'reverse(head) для 1 → 2 → 3 → 4', sub: 'Слева и справа нарисован один и тот же None — так проще видеть, куда смотрят стрелки.', interval: 1300 });
+})();
+
+/* ---- 2. Скобки и стек ---- */
+(function () {
+  const pairs = { ')': '(', ']': '[', '}': '{' };
+  function build() {
+    const s = (Lab.$('#br-str').value || '').slice(0, 16);
+    const ch = s.split('');
+    const steps = [];
+    const st = [];
+    steps.push({ i: -1, st: [], note: 'Пустой стек. Идём по строке слева направо.' });
+    let ok = true;
+    for (let i = 0; i < ch.length; i++) {
+      const c = ch[i];
+      if ('([{'.includes(c)) {
+        st.push(c);
+        steps.push({ i, st: st.slice(), mark: 'top', note: `<code>${Lab.esc(c)}</code> — открывающая. Кладём на стек (<code>append</code>).` });
+      } else if (pairs[c]) {
+        if (!st.length) { steps.push({ i, st: [], bad: true, note: `<code>${Lab.esc(c)}</code> — закрывающая, а стек пуст: её нечем закрыть. <b>Неправильно.</b>` }); ok = false; break; }
+        const top = st[st.length - 1];
+        if (top !== pairs[c]) { steps.push({ i, st: st.slice(), mark: 'bad', bad: true, note: `<code>${Lab.esc(c)}</code> должна закрыть <code>${pairs[c]}</code>, но сверху <code>${Lab.esc(top)}</code> — открыта последней и ещё не закрыта. <b>Неправильно.</b>` }); ok = false; break; }
+        steps.push({ i, st: st.slice(), mark: 'ok', note: `<code>${Lab.esc(c)}</code> совпадает с верхней <code>${Lab.esc(top)}</code>. Снимаем со стека (<code>pop</code>).` });
+        st.pop();
+      } else {
+        steps.push({ i, st: st.slice(), note: `<code>${Lab.esc(c)}</code> — не скобка, пропускаем.` });
+      }
+    }
+    if (ok) steps.push({ i: ch.length, st: st.slice(), mark: st.length ? 'bad' : '', bad: st.length > 0, end: true, note: st.length ? `Строка кончилась, а на стеке осталось ${st.length}: не закрыты <code>${Lab.esc(st.join(''))}</code>. <b>Неправильно.</b>` : 'Строка кончилась, стек пуст. <b>Правильная скобочная последовательность.</b>' });
+    const last = steps[steps.length - 1];
+    const verdict = last.bad ? 'bad' : 'ok';
+    Lab.stepper('#viz-br', steps.map((x, k) => ({
+      note: x.note,
+      render(stage) {
+        const marks = {};
+        ch.forEach((_, j) => { if (j < x.i) marks[j] = 'dim'; });
+        if (x.i >= 0 && x.i < ch.length) marks[x.i] = x.bad ? 'bad' : 'hl';
+        const items = x.st.map((c, j) => `<div class="it ${j === x.st.length - 1 && x.mark ? x.mark : ''}">${Lab.esc(c)}</div>`).join('');
+        const fin = k === steps.length - 1 ? `<div class="verdict ${verdict}">${verdict === 'ok' ? 'True' : 'False'}</div>` : '';
+        stage.innerHTML = `<div class="two-col"><div style="display:flex;flex-direction:column;gap:14px;align-items:center">${ch.length ? Lab.cells(ch, marks) : '<span class="muted">пустая строка</span>'}<div style="height:10px"></div>${fin}</div>
+          <div><div class="stack">${items}</div><div class="stack-lbl">стек (верх сверху)</div></div></div>`;
+      },
+    })), { title: 'Проверка скобок стеком', sub: `Строка <code>${Lab.esc(s) || '(пусто)'}</code>` });
+  }
+  Lab.$('#br-go').addEventListener('click', build);
+  Lab.$('#br-str').addEventListener('change', build);
+  build();
+})();
+
+/* ---- 3. Монотонный стек ---- */
+(function () {
+  const t = [73, 74, 75, 71, 69, 72, 76, 73];
+  const ans = Array(t.length).fill('·');
+  const st = [];
+  const steps = [{ i: -1, st: [], ans: ans.slice(), note: 'Стек пуст, ответы неизвестны (·). Идём по дням слева направо.' }];
+  for (let i = 0; i < t.length; i++) {
+    while (st.length && t[i] > t[st[st.length - 1]]) {
+      const j = st.pop();
+      ans[j] = i - j;
+      steps.push({ i, st: st.slice(), ans: ans.slice(), res: j, note: `День ${i} (${t[i]}°) теплее дня ${j} (${t[j]}°) на вершине стека. Для дня ${j} ответ: <b>${i} − ${j} = ${i - j}</b>. Снимаем его.` });
+    }
+    st.push(i);
+    steps.push({ i, st: st.slice(), ans: ans.slice(), note: st.length > 1 ? `День ${i} (${t[i]}°) не теплее вершины — кладём на стек ждать. Температуры в стеке убывают: ${st.map(k => t[k] + '°').join(' &gt; ')}.` : `Кладём день ${i} (${t[i]}°) на стек.` });
+  }
+  st.forEach(j => { ans[j] = 0; });
+  steps.push({ i: t.length, st: st.slice(), ans: ans.slice(), end: true, note: `Дни, оставшиеся на стеке (${st.join(', ')}), так и не дождались потепления — ответ 0. Каждый день положен и снят не больше одного раза: O(n).` });
+  Lab.stepper('#viz-mono', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      const marks = {};
+      t.forEach((_, k) => { if (s.ans[k] !== '·' && !(s.end && s.st.includes(k))) marks[k] = 'ok'; });
+      s.st.forEach(k => { marks[k] = 'warn'; });
+      if (s.res != null) marks[s.res] = 'ok';
+      if (s.i >= 0 && s.i < t.length) marks[s.i] = 'hl';
+      const amarks = {};
+      if (s.res != null) amarks[s.res] = 'ok';
+      const stackItems = s.st.map((k, j) => `<div class="it ${j === s.st.length - 1 ? 'top' : ''}">день ${k}: ${t[k]}°</div>`).join('');
+      const tb = '<div class="bars">' + t.map((v, k) => `<div class="${marks[k] || ''}" style="height:${(v - 66) * 14}px"><span>${v}°</span></div>`).join('') + '</div>';
+      stage.innerHTML = `<div class="two-col"><div class="mono-wrap">${tb}<div style="height:8px"></div>
+        <span class="row-lbl">answer</span>${Lab.cells(s.ans, amarks)}</div>
+        <div><div class="stack">${stackItems}</div><div class="stack-lbl">стек индексов</div></div></div>`;
+    },
+  })), { title: 'Daily Temperatures: [73, 74, 75, 71, 69, 72, 76, 73]', sub: 'Синий — текущий день, жёлтые — ждут на стеке, зелёные — ответ найден.', interval: 1000 });
+})();
+
+/* ---- 4. Живая очередь ---- */
+(function () {
+  const $ = Lab.$;
+  const names = ['Анна', 'Борис', 'Вика', 'Глеб', 'Дана', 'Ерке', 'Жан', 'Зере', 'Ильяс', 'Карина', 'Лаура', 'Марат'];
+  let q, cabinet, nextName, urgentN, popShift, lastNew;
+  function reset() { q = ['Анна', 'Борис', 'Вика']; cabinet = null; nextName = 3; urgentN = 0; popShift = 0; lastNew = null; render('Утро: в очереди трое, кабинет свободен.'); }
+  function render(msg) {
+    const avg = +$('#q-avg').value;
+    $('#q-avg-v').textContent = avg;
+    const busy = cabinet ? 1 : 0;
+    const items = q.map((p, i) => {
+      const eta = (i + busy) * avg;
+      const cls = [i === 0 ? 'first' : '', p.startsWith('!') ? 'urgent' : '', p === lastNew ? 'newp' : ''].join(' ');
+      return `<div class="q-p ${cls}">${Lab.esc(p.replace('!', ''))}<small>#${i + 1} · ${eta ? '~' + eta + ' мин' : 'следующий'}</small></div>`;
+    }).join('');
+    $('#q-line').innerHTML = `<div class="q-door ${cabinet ? 'busy' : ''}">кабинет<br>${cabinet ? Lab.esc(cabinet.replace('!', '')) : 'свободен'}</div><span class="arrow">←</span>${items || '<span class="muted small">очередь пуста</span>'}`;
+    $('#q-stat').innerHTML = `<span>${Lab.esc(msg)}</span><span>len(q) = <b>${q.length}</b></span><span>list.pop(0) сдвинул бы уже <b>${popShift}</b> элементов, deque — <b>0</b></span>`;
+  }
+  $('#q-add').onclick = () => {
+    const n = names[nextName++ % names.length] + (nextName > names.length ? ' ' + Math.ceil(nextName / names.length) : '');
+    q.push(n); lastNew = n; render(`q.append('${n}')`);
+  };
+  $('#q-urgent').onclick = () => {
+    const n = '!Срочный ' + (++urgentN);
+    q.unshift(n); lastNew = n; render('q.appendleft(срочный) — O(1)');
+  };
+  $('#q-call').onclick = () => {
+    if (!q.length) { cabinet = null; render('Очередь пуста: popleft() бросил бы IndexError'); return; }
+    popShift += q.length - 1;
+    cabinet = q.shift(); lastNew = null;
+    render(`q.popleft() → ${cabinet.replace('!', '')} в кабинете`);
+  };
+  $('#q-reset').onclick = reset;
+  $('#q-avg').addEventListener('input', () => render('средняя длительность изменилась — прогноз пересчитан'));
+  reset();
+})();
+
+/* ---- Теория 13: стек вызовов print_backwards ---- */
+(function () {
+  const vals = [1, 2, 3];
+  const steps = [];
+  const frames = [];
+  let out = '';
+  const push = (v, note) => { frames.push(v); steps.push({ frames: frames.slice(), out, mark: 'top', note }); };
+  const pop = note => { frames.pop(); steps.push({ frames: frames.slice(), out, mark: '', note }); };
+  steps.push({ frames: [], out: '', note: 'Вызываем <code>print_backwards(head)</code> для списка <code>1 → 2 → 3 → None</code>. Стек вызовов пуст.' });
+  vals.forEach(v => push(v, `Вызов для узла <b>${v}</b>. Узел не <code>None</code>, поэтому сначала вызываем себя для <code>head.next</code>. Печать откладывается: кадр с узлом ${v} ждёт на стеке.`));
+  push('None', 'Вызов для <code>None</code> — база. Сразу <code>return</code>, ничего не печатаем.');
+  pop('Кадр <code>None</code> снят. Управление вернулось в кадр узла 3, на строку <b>после</b> рекурсивного вызова.');
+  [3, 2, 1].forEach((v, k) => {
+    out += v + ' ';
+    steps.push({ frames: frames.slice(), out, mark: 'ok', note: `Кадр узла ${v}: хвост уже обработан, теперь <code>print(${v})</code>. В этот момент видны и <code>head</code> (${v}), и <code>head.next</code> (${k === 0 ? 'None' : v + 1}).` });
+    pop(`Кадр узла ${v} закончил работу и снят со стека.` + (k < 2 ? ` Возвращаемся в кадр узла ${v - 1}.` : ' Стек пуст, вывод: <code>3 2 1</code>.'));
+  });
+  Lab.stepper('#viz-rec', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      const items = s.frames.map((v, j) => `<div class="it ${j === s.frames.length - 1 && s.mark ? s.mark : ''}">${v === 'None' ? 'head = None' : 'head = ' + v}</div>`).join('');
+      stage.innerHTML = `<div class="two-col"><div style="display:flex;flex-direction:column;gap:12px;align-items:center">
+        <div class="ll">${vals.map(v => `<div class="ll-col"><div class="ll-node">${v}</div></div><div class="ll-gap">→</div>`).join('')}<div class="ll-col"><div class="ll-node none">None</div></div></div>
+        <div class="verdict ok" style="min-width:160px">вывод: ${s.out || '…'}</div></div>
+        <div><div class="stack">${items}</div><div class="stack-lbl">стек вызовов (верх сверху)</div></div></div>`;
+    },
+  })), { title: 'print_backwards: печать на обратном пути', sub: 'Каждый вызов кладёт кадр на стек. Печать происходит, когда кадры снимаются.', interval: 1500 });
+})();
+
+/* ---- Теория 15: Флойд, slow и fast на списке с циклом ---- */
+(function () {
+  const vals = [1, 2, 3, 4, 5, 6];
+  const loopTo = 2;                                   // узел 6 указывает обратно на узел 3
+  const nxt = i => (i < vals.length - 1 ? i + 1 : loopTo);
+  let s = 0, f = 0;
+  const steps = [{ s, f, note: 'Список <code>1 → 2 → 3 → 4 → 5 → 6</code>, а узел 6 указывает обратно на 3: цикл. Оба указателя стартуют с головы.' }];
+  for (let k = 1; k <= 10; k++) {
+    s = nxt(s); f = nxt(nxt(f));
+    const meet = s === f;
+    steps.push({ s, f, meet, note: `Шаг ${k}: <code>slow</code> на 1 → узел ${vals[s]}, <code>fast</code> на 2 → узел ${vals[f]}.` +
+      (meet ? ' <b>Встретились:</b> <code>slow is fast</code>. Значит, цикл есть: без цикла <code>fast</code> упёрся бы в <code>None</code>.' : ' Ещё не встретились.') });
+    if (meet) break;
+  }
+  steps.push({ s, f, meet: true, note: 'Почему встреча обязательна: внутри цикла <code>fast</code> догоняет <code>slow</code> на один узел за шаг, как бегун на круговой дорожке. Расстояние между ними сокращается на 1 и не может «перепрыгнуть» ноль. Памяти — два указателя, O(1).' });
+  Lab.stepper('#viz-floyd', steps.map(st => ({
+    note: st.note,
+    render(stage) {
+      const cols = vals.map((v, i) => {
+        const ptrs = (i === st.s ? '<span class="ptr cur">slow</span>' : '') + (i === st.f ? '<span class="ptr nxt">fast</span>' : '');
+        const cls = st.meet && i === st.s ? 'done' : (i === st.s || i === st.f) ? 'cur' : '';
+        return `<div class="ll-col"><div class="ll-ptrs">${ptrs}</div><div class="ll-node ${cls}">${v}</div></div>` + (i < vals.length - 1 ? '<div class="ll-gap">→</div>' : '');
+      }).join('');
+      stage.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center;gap:6px;width:100%"><div class="ll">${cols}<div class="ll-gap fresh">↩</div><div class="ll-col"><div class="ll-ptrs"></div><div class="ll-node none">к 3</div></div></div></div>`;
+    },
+  })), { title: 'Цикл в списке: slow и fast встречаются', sub: 'Синяя метка — slow (шаг 1), жёлтая — fast (шаг 2). Зелёный узел — место встречи.', interval: 1400 });
+})();
+</script>
+</body>
+</html>

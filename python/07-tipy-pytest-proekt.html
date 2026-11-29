@@ -1,0 +1,1584 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Типы, pytest и проект</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  /* только для этого урока */
+  .codebox { background: var(--code-bg); color: var(--code-text); border-radius: 10px; padding: 10px 0; font: 12.5px/1.5 var(--mono); overflow-x: auto; }
+  .codebox .cl { padding: 0 12px; white-space: pre; }
+  .codebox .cl.new { background: rgba(130, 170, 255, .22); box-shadow: inset 3px 0 0 var(--code-fn); }
+  .codebox .cl.fail { background: rgba(240, 122, 110, .25); box-shadow: inset 3px 0 0 var(--bad); }
+  .tdd { display: grid; gap: 10px; width: 100%; }
+  .tdd-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 760px) { .tdd-cols { grid-template-columns: 1fr; } }
+  .tdd h4, .disc h4, .cov h4 { margin: 0 0 6px; font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .phases { display: flex; gap: 8px; justify-content: center; align-items: center; flex-wrap: wrap; }
+  .ph { padding: 6px 16px; border-radius: 99px; border: 2px solid var(--border); font: 700 13px var(--mono); opacity: .45; }
+  .ph.red.on { border-color: var(--bad); background: var(--bad-soft); color: var(--bad); opacity: 1; }
+  .ph.green.on { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); opacity: 1; }
+  .ph.ref.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); opacity: 1; }
+  .term { font: 12.5px/1.5 var(--mono); background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; white-space: pre-wrap; min-height: 44px; }
+  .term .r { color: var(--bad); font-weight: 600; }
+  .term .g { color: var(--ok); font-weight: 600; }
+  .disc { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 14px; width: 100%; }
+  @media (max-width: 760px) { .disc { grid-template-columns: 1fr; } }
+  .tree { font: 12.5px/1.65 var(--mono); background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; white-space: pre; overflow-x: auto; }
+  .tree .on { color: var(--accent); font-weight: 700; }
+  .tree .ok { color: var(--ok); font-weight: 700; }
+  .tree .no { opacity: .4; text-decoration: line-through; }
+  .items { font: 12px/1.6 var(--mono); }
+  .items div { padding: 1px 6px; border-radius: 5px; }
+  .items .new { background: var(--accent-soft); }
+  .items .pass { color: var(--ok); }
+  .items .fail { color: var(--bad); }
+  .cov { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 14px; }
+  @media (max-width: 760px) { .cov { grid-template-columns: 1fr; } }
+  .cov-code { background: var(--code-bg); color: var(--code-text); border-radius: 10px; padding: 8px 0; font: 12.5px/1.6 var(--mono); overflow-x: auto; }
+  .cov-code .ln { display: grid; grid-template-columns: 34px 1fr; white-space: pre; }
+  .cov-code .ln .no { text-align: right; padding-right: 8px; color: #7f8798; }
+  .cov-code .ln.hit { background: rgba(76, 195, 142, .18); box-shadow: inset 4px 0 0 var(--ok); }
+  .cov-code .ln.miss { background: rgba(240, 122, 110, .22); box-shadow: inset 4px 0 0 var(--bad); }
+  .tests-pick label { display: flex; gap: 8px; align-items: flex-start; font-size: .9rem; margin: 6px 0; cursor: pointer; }
+  .tests-pick label code { font-size: .82rem; }
+  .tests-pick small { display: block; color: var(--muted); }
+  .cov-pct { font: 700 30px var(--mono); }
+  .cov-pct.low { color: var(--bad); }
+  .cov-pct.mid { color: var(--warn); }
+  .cov-pct.hi { color: var(--ok); }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ============================ ЗАЧЕМ ============================ -->
+<section data-tab="why" data-title="Зачем">
+  <h2>Что ты получишь после этого урока</h2>
+  <p>Последний урок трека Python. После него у тебя будет не набор задачек, а <b>маленькое приложение</b>: пакет с моделями, сервисами, хранилищем и командной строкой, покрытый тестами. По сути это бэкенд диплома без Django: та же логика записи, только вместо HTTP — терминал, вместо PostgreSQL — JSON-файл. Чтобы такой код можно было менять без страха, нужны две вещи: <b>аннотации типов</b> (ошибки находятся до запуска) и <b>тесты</b> (ошибки находятся до пользователя).</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="mt0">Сможешь</h3>
+      <ul>
+        <li>аннотировать функции и классы: <code>list[int]</code>, <code>dict[str, int]</code>, <code>X | None</code>, <code>Protocol</code>, <code>TypedDict</code>;</li>
+        <li>проверить проект через mypy или pyright и прочитать их ошибки;</li>
+        <li>писать тесты pytest: <code>assert</code>, фикстуры, <code>parametrize</code>, <code>pytest.raises</code>, <code>tmp_path</code>;</li>
+        <li>мерить покрытие через pytest-cov и понимать, что оно показывает и чего не показывает;</li>
+        <li>работать по циклу TDD и держать код в порядке через ruff.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="mt0">Сдашь</h3>
+      <ul>
+        <li>12 задач ACMP, у каждой — функция <code>solve(...)</code> и тесты pytest на примеры из условия (минимум 9);</li>
+        <li>итоговый проект трека: консольное приложение «Запись к врачу» — пакет <code>clinic/</code> и папка <code>tests/</code> с не менее чем 15 тестами, покрытие ≥ 70 %.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout diploma">
+    <span class="ct">Где это в дипломе</span>
+    <p>Раздел 5 ТЗ, «Качество кода»: <b>покрытие бэкенда тестами — не менее 70 %</b>. В разделе 6 тесты бэкенда — pytest. Это требование проверят на предзащите, и выполнить его в конце не получится: тесты пишутся вместе с кодом с первой задачи DIP. Сегодняшние команды <code>list doctors / slots / book / cancel / my</code> — это будущие эндпоинты <code>GET /doctors</code>, <code>GET /doctors/{id}/slots</code>, <code>POST /appointments</code>, <code>PATCH /appointments/{id}</code>, <code>GET /appointments</code> из раздела 8 ТЗ, а <code>services.py</code> почти без изменений переедет в Django-приложение.</p>
+  </div>
+
+  <h3>Как проходить урок</h3>
+  <ol>
+    <li><b>Визуально</b>: пройди цикл TDD, посмотри, как pytest собирает тесты, и поиграй с покрытием.</li>
+    <li><b>Теория</b>: pytest в браузере не запускается, поэтому создай venv (как в PY 6), поставь <code>pytest pytest-cov ruff mypy</code> и повторяй примеры у себя.</li>
+    <li><b>Практика</b>: каждую задачу ACMP сначала покрой тестами из условия, потом решай.</li>
+    <li><b>Проект</b>: самый большой в треке, закладывай 2–3 вечера. Делай по TDD: тесты из задания уже написаны, твоя задача — сделать их зелёными.</li>
+  </ol>
+</section>
+
+<!-- ============================ ВИЗУАЛЬНО ============================ -->
+<section data-tab="viz" data-title="Визуально">
+  <h2>TDD: red → green → refactor на функции overlaps()</h2>
+  <p>Пишем функцию пересечения интервалов в минутах — ту самую, что защищает от двойной записи. Правило TDD: сначала падающий тест, потом минимальный код, чтобы он прошёл, потом уборка. Следи, как каждый красный тест «вытягивает» из тебя следующий кусок логики.</p>
+  <div id="viz-tdd"></div>
+
+  <h2>Как pytest находит и запускает тесты</h2>
+  <p>Ты пишешь <code>pytest</code> в корне проекта, и он сам находит тесты. Никакой регистрации и <code>main</code>: всё держится на соглашениях об именах.</p>
+  <div id="viz-disc"></div>
+
+  <h2>Покрытие: какие строки выполнили тесты</h2>
+  <div class="viz">
+    <div class="viz-title">pytest --cov=clinic --cov-report=term-missing</div>
+    <div class="viz-sub">Включай и выключай тесты. Зелёные строки выполнились хотя бы в одном тесте, красные — ни разу. Последний тест не добавляет ни одной зелёной строки, но ловит настоящий баг: так выглядит разница между покрытием строк и покрытием ветвлений.</div>
+    <div class="cov">
+      <div><div class="cov-code" id="cov-code"></div></div>
+      <div>
+        <h4>Тесты</h4>
+        <div class="tests-pick" id="cov-tests"></div>
+        <h4 style="margin-top:12px">Отчёт</h4>
+        <div class="cov-pct" id="cov-pct"></div>
+        <pre class="out" id="cov-report" data-label="term-missing"></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ ТЕОРИЯ ============================ -->
+<section data-tab="theory" data-title="Теория">
+  <h2 id="t1">1. Аннотации типов: что это и чего они не делают</h2>
+  <p>Аннотация — подсказка о типе после двоеточия у аргумента и после <code>-&gt;</code> у результата. Python в рантайме их <b>не проверяет</b>: это документация, которую умеют читать IDE и статические анализаторы (mypy, pyright). Поэтому в Python типы называют «подсказками» (type hints).</p>
+<pre data-run>
+def slot_count(total_minutes: int, slot_minutes: int = 20) -&gt; int:
+    return total_minutes // slot_minutes
+
+print(slot_count(130))                    # 6
+print(slot_count(130.0, 20))              # 6.0: float прошёл, аннотация не мешает
+try:
+    slot_count("130")
+except TypeError as e:
+    print("TypeError:", e)                # упало внутри функции, а не на входе
+print(slot_count.__annotations__)
+</pre>
+  <div class="callout java"><span class="ct">Отличие от Java</span>
+    <p>В Java тип — часть языка: <code>int slotCount(int total)</code> с аргументом-строкой не скомпилируется. В Python <code>def slot_count(total: int) -&gt; int</code> запустится с чем угодно, а ошибку найдёт только отдельный инструмент. Зачем тогда писать? IDE начинает подсказывать методы и подчёркивать ошибки, mypy ловит класс багов «передал не то» до запуска, а код читается как документация. В Django и DRF аннотации тоже пригодятся: drf-spectacular использует их для Swagger.</p>
+  </div>
+
+  <h2 id="t2">2. Синтаксис: коллекции, None, значения по умолчанию</h2>
+<pre>
+from datetime import date, datetime
+
+count: int = 0                               # переменная (обычно тип выводится сам)
+names: list[str] = ["Асель", "Ержан"]        # список строк
+by_id: dict[int, str] = {1: "Асель"}         # словарь id -&gt; имя
+slot: tuple[int, int] = (540, 560)           # ровно два int
+days: tuple[date, ...] = ()                  # кортеж любой длины
+taken: set[datetime] = set()
+
+def find_doctor(doctor_id: int) -&gt; str | None:        # может вернуть None
+    return by_id.get(doctor_id)
+
+def book(patient_id: int, start: datetime, note: str | None = None) -&gt; None:
+    ...                                                 # ничего не возвращает
+</pre>
+  <ul>
+    <li>С Python 3.9 пишут встроенные <code>list[int]</code>, <code>dict[str, int]</code>. Старые <code>List</code>, <code>Dict</code> из <code>typing</code> в новом коде не нужны.</li>
+    <li><code>X | None</code> (с 3.10) — то же, что <code>Optional[X]</code>: «X или ничего». Mypy заставит проверить <code>if result is None</code>, прежде чем звать методы результата: это и есть защита от NullPointerException.</li>
+    <li>Функция, которая ничего не возвращает, аннотируется <code>-&gt; None</code>.</li>
+  </ul>
+
+  <h2 id="t3">3. Функции как аргументы, итераторы, классы</h2>
+<pre>
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+
+def generate(start: datetime, end: datetime, step: timedelta) -&gt; Iterator[datetime]:
+    while start + step &lt;= end:          # генератор (PY 3) аннотируется как Iterator
+        yield start
+        start += step
+
+Clock = Callable[[], datetime]          # псевдоним типа: «функция без аргументов, вернёт datetime»
+
+class ClinicService:
+    def __init__(self, storage: "Storage", now: Clock = datetime.now) -&gt; None:
+        self.storage = storage          # "Storage" в кавычках: класс объявлен ниже или в другом модуле
+        self.now = now
+
+@dataclass
+class Doctor:
+    id: int
+    full_name: str
+    languages: tuple[str, ...] = ("ru",)
+</pre>
+  <p>Параметр <code>now: Clock = datetime.now</code> — приём для тестов: в проекте сервис спрашивает текущее время у переданной функции, а тест передаёт <code>lambda: datetime(2026, 12, 10, 12, 0)</code>. Так «сейчас» в тестах не меняется со временем (принцип D из PY 5).</p>
+
+  <h2 id="t4">4. Protocol и TypedDict (кратко)</h2>
+  <p><code>Protocol</code> — способ описать duck typing (PY 5) так, чтобы его понимал mypy: «подходит любой объект, у которого есть такие методы». Наследоваться от протокола не нужно. Это ближе всего к интерфейсу из Java, только проверка структурная.</p>
+<pre data-run>
+from typing import Protocol, runtime_checkable
+
+@runtime_checkable
+class Notifier(Protocol):
+    def send(self, to: str, text: str) -&gt; None: ...
+
+class EmailNotifier:                       # НЕ наследует Notifier
+    def send(self, to: str, text: str) -&gt; None:
+        print(f"email -&gt; {to}: {text}")
+
+class Printer:
+    def print_page(self) -&gt; None: ...
+
+def notify_all(notifiers: list[Notifier], text: str) -&gt; None:
+    for n in notifiers:
+        n.send("aliya@mail.kz", text)
+
+notify_all([EmailNotifier()], "Приём завтра в 09:20")
+print(isinstance(EmailNotifier(), Notifier), isinstance(Printer(), Notifier))
+</pre>
+  <p><code>TypedDict</code> описывает форму словаря: удобно для JSON, который ещё не превратился в объекты.</p>
+<pre data-run>
+from typing import TypedDict
+
+class SlotJSON(TypedDict):
+    doctor_id: int
+    start: str
+    end: str
+
+s: SlotJSON = {"doctor_id": 1, "start": "2026-12-14T09:00", "end": "2026-12-14T09:20"}
+print(s["start"], type(s).__name__)       # в рантайме это обычный dict
+</pre>
+  <div class="callout tip"><span class="ct">ABC или Protocol?</span>
+    <p>ABC (PY 5) — когда хочешь общую реализацию в базовом классе и проверку при создании объекта. Protocol — когда нужен только контракт для проверки типов, а классы могут быть чужими (например, фейк в тестах). В проекте этого урока хранилище описано протоколом <code>Storage</code>.</p>
+  </div>
+
+  <h2 id="t5">5. mypy и pyright: проверка до запуска</h2>
+<pre data-lang="sh">
+pip install mypy
+mypy clinic                 # проверить пакет
+</pre>
+<pre data-label="clinic/cli.py (фрагмент с ошибкой)">
+def cmd_book(service: ClinicService, args: argparse.Namespace) -&gt; int:
+    appt = service.book(args.patient, args.doctor, args.start)     # args.* — строки!
+    ...
+</pre>
+<pre class="out" data-label="вывод mypy (если в Namespace прописаны типы)">
+clinic/cli.py:41: error: Argument 2 to "book" of "ClinicService" has incompatible type "str"; expected "int"  [arg-type]
+Found 1 error in 1 file (checked 6 source files)
+</pre>
+  <p>Pyright делает то же самое и встроен в VS Code (расширение Pylance) — подчёркивает ошибки прямо в редакторе. В PyCharm своя проверка типов включена по умолчанию. Для курса достаточно одного из них; на защите полезно сказать: «mypy проходит без ошибок».</p>
+  <div class="callout warn"><span class="ct">Не воюй с анализатором</span>
+    <p>Начинай без флага <code>--strict</code>: аннотируй публичные функции сервисов и моделей, остальное — по мере сил. Комментарий <code># type: ignore</code> ставь только с объяснением, почему анализатор неправ.</p>
+  </div>
+
+  <h2 id="t6">6. pytest: первый тест</h2>
+  <p>Тест в pytest — обычная функция с именем <code>test_…</code> в файле <code>test_….py</code>, внутри — обычный <code>assert</code>. Никаких классов и <code>assertEquals</code>: pytest сам разбирает выражение и показывает, что с чем не совпало.</p>
+<pre data-label="tests/test_intervals.py">
+from clinic.intervals import overlaps
+
+def test_partial():
+    assert overlaps(540, 560, 550, 570) is True
+
+def test_touching():
+    assert overlaps(540, 560, 560, 580) is False      # 09:00-09:20 и 09:20-09:40
+</pre>
+<pre data-lang="sh">
+pip install pytest
+pytest                      # все тесты
+pytest -q tests/test_intervals.py::test_touching     # один тест
+pytest -x                   # остановиться на первом падении
+pytest -k overlaps          # тесты, в имени которых есть overlaps
+</pre>
+<pre class="out" data-label="вывод, если в overlaps стоит &lt;= вместо &lt;">
+.F                                                                   [100%]
+================================= FAILURES =================================
+______________________________ test_touching _______________________________
+
+    def test_touching():
+&gt;       assert overlaps(540, 560, 560, 580) is False
+E       assert True is False
+E        +  where True = overlaps(540, 560, 560, 580)
+
+tests/test_intervals.py:7: AssertionError
+========================= short test summary info ==========================
+FAILED tests/test_intervals.py::test_touching - assert True is False
+1 failed, 1 passed in 0.03s
+</pre>
+  <p>В браузере pytest не запустить, но его идею можно повторить в пять строк: найти функции <code>test_*</code>, вызвать каждую и поймать <code>AssertionError</code>. Именно это pytest и делает, только умнее.</p>
+<pre data-run>
+def overlaps(a1, a2, b1, b2):
+    return a1 &lt; b2 and b1 &lt; a2
+
+def test_partial():
+    assert overlaps(540, 560, 550, 570)
+
+def test_touching():
+    assert not overlaps(540, 560, 560, 580)
+
+def test_far():
+    assert overlaps(540, 560, 600, 620), "тест сам ошибочен: далёкие интервалы не пересекаются"
+
+passed = failed = 0
+for name, fn in list(globals().items()):        # «сбор» тестов по имени
+    if name.startswith("test_") and callable(fn):
+        try:
+            fn()
+            passed += 1
+            print("PASS", name)
+        except AssertionError as e:
+            failed += 1
+            print("FAIL", name, "-", e)
+print(f"{passed} passed, {failed} failed")
+</pre>
+  <div class="callout java"><span class="ct">JUnit → pytest</span>
+    <p><code>@Test</code> → имя <code>test_…</code>; <code>assertEquals(a, b)</code> → <code>assert a == b</code>; <code>@BeforeEach</code> → фикстура; <code>@ParameterizedTest</code> → <code>@pytest.mark.parametrize</code>; <code>assertThrows</code> → <code>with pytest.raises(...)</code>; JaCoCo → pytest-cov; тестовый класс не нужен (но можно: <code>class TestBooking:</code> без <code>__init__</code>).</p>
+  </div>
+
+  <h2 id="t7">7. Структура проекта и настройки</h2>
+<pre data-lang="text">
+clinic-cli/
+├── pyproject.toml          ← настройки pytest, coverage, ruff
+├── clinic/                 ← код
+│   ├── __init__.py
+│   └── ...
+└── tests/                  ← тесты отдельно от кода
+    ├── conftest.py         ← общие фикстуры, импортировать не нужно
+    ├── test_models.py
+    └── test_services.py
+</pre>
+<pre data-lang="text" data-label="pyproject.toml">
+[tool.pytest.ini_options]
+testpaths = ["tests"]       # где искать тесты
+pythonpath = ["."]          # чтобы в тестах работал import clinic
+addopts = "-q"
+</pre>
+  <ul>
+    <li>Тестовые файлы: <code>test_*.py</code> или <code>*_test.py</code>. Функции: <code>test_*</code>. Классы: <code>Test*</code>. Файл <code>helpers.py</code> в <code>tests/</code> pytest не соберёт — его можно импортировать из тестов.</li>
+    <li>Один тест — одно поведение. Имя теста — фраза: <code>test_double_booking_is_rejected</code> лучше, чем <code>test_book2</code>.</li>
+    <li>Тесты не зависят друг от друга и от порядка запуска: каждый готовит свои данные сам (через фикстуры).</li>
+  </ul>
+
+  <h2 id="t8">8. Фикстуры</h2>
+  <p>Фикстура — функция, которая готовит данные для теста. Тест просит её, просто назвав аргумент тем же именем. Pytest вызывает фикстуру заново для каждого теста (по умолчанию), поэтому тесты не портят данные друг другу.</p>
+<pre data-label="tests/conftest.py">
+import pytest
+from datetime import datetime
+from clinic.services import ClinicService
+from clinic.storage import InMemoryStorage
+
+@pytest.fixture
+def storage() -&gt; InMemoryStorage:
+    s = InMemoryStorage()
+    ...                                  # врачи, графики, пациенты
+    return s
+
+@pytest.fixture
+def service(storage: InMemoryStorage) -&gt; ClinicService:     # фикстура использует фикстуру
+    return ClinicService(storage, now=lambda: datetime(2026, 12, 10, 12, 0))
+
+@pytest.fixture
+def data_file(tmp_path):                 # tmp_path — встроенная: своя пустая папка на каждый тест
+    path = tmp_path / "clinic.json"
+    path.write_text('{"doctors": []}', encoding="utf-8")
+    yield path                           # всё после yield — уборка (teardown)
+    print("тест закончился, папку pytest удалит сам")
+</pre>
+<pre data-label="tests/test_services.py">
+def test_book_ok(service, storage):      # pytest передаст обе фикстуры
+    appt = service.book(patient_id=1, doctor_id=1, start=...)
+    assert storage.appointments == [appt]
+</pre>
+  <table>
+    <tr><th>Встроенная фикстура</th><th>Зачем</th></tr>
+    <tr><td><code>tmp_path</code></td><td>временная папка (<code>pathlib.Path</code>) для тестов с файлами</td></tr>
+    <tr><td><code>capsys</code></td><td>перехватить вывод: <code>capsys.readouterr().out</code> — для тестов CLI</td></tr>
+    <tr><td><code>monkeypatch</code></td><td>временно подменить атрибут, переменную окружения, функцию</td></tr>
+  </table>
+  <p>У фикстуры есть <code>scope</code>: <code>"function"</code> (по умолчанию), <code>"module"</code>, <code>"session"</code>. Широкий scope ускоряет тесты (например, одно подключение к базе на все тесты), но данные начинают «протекать» между тестами. Для изменяемых данных оставляй function.</p>
+
+  <h2 id="t9">9. parametrize: одна функция — много случаев</h2>
+<pre data-label="tests/test_models.py">
+import pytest
+
+@pytest.mark.parametrize(
+    "b1, b2, expected",
+    [
+        (550, 570, True),       # частично
+        (560, 580, False),      # касание справа
+        (520, 540, False),      # касание слева
+        (545, 555, True),       # внутри
+        (500, 600, True),       # накрывает
+    ],
+    ids=["partial", "touch-right", "touch-left", "inside", "covers"],
+)
+def test_overlaps(b1, b2, expected):
+    assert overlaps(540, 560, b1, b2) is expected
+</pre>
+<pre class="out" data-label="pytest -v">
+tests/test_models.py::test_overlaps[partial] PASSED
+tests/test_models.py::test_overlaps[touch-right] PASSED
+tests/test_models.py::test_overlaps[touch-left] PASSED
+tests/test_models.py::test_overlaps[inside] PASSED
+tests/test_models.py::test_overlaps[covers] PASSED
+</pre>
+  <p>Каждый набор — отдельный тест со своим именем в отчёте. Это лучший способ проверить граничные случаи: добавить случай — одна строка.</p>
+
+  <h2 id="t10">10. pytest.raises: тест на исключение</h2>
+<pre>
+import pytest
+from clinic.models import SlotAlreadyTaken
+
+def test_double_booking_is_rejected(service):
+    service.book(1, 1, at(9, 20))
+    with pytest.raises(SlotAlreadyTaken, match="09:20") as excinfo:
+        service.book(2, 1, at(9, 20))
+    assert excinfo.value.doctor_id == 1        # атрибуты своего исключения (PY 6)
+</pre>
+  <div class="callout bug"><span class="ct">Слишком широкий raises</span>
+    <p><code>pytest.raises(Exception)</code> пройдёт и от опечатки (<code>NameError</code> тоже наследник <code>Exception</code>). Тест зелёный, а проверяет не то. Указывай своё конкретное исключение, а <code>match</code> — регулярное выражение по тексту ошибки — добавляй, когда важен текст.</p>
+  </div>
+
+  <h2 id="t11">11. Покрытие: pytest-cov</h2>
+<pre data-lang="sh">
+pip install pytest-cov
+pytest --cov=clinic --cov-report=term-missing
+pytest --cov=clinic --cov-branch --cov-fail-under=70    # упасть, если меньше 70 %
+pytest --cov=clinic --cov-report=html                   # отчёт в htmlcov/index.html
+</pre>
+<pre class="out" data-label="примерно так">
+Name                 Stmts   Miss  Cover   Missing
+--------------------------------------------------
+clinic/__init__.py       0      0   100%
+clinic/cli.py           62     14    77%   48-52, 71, 90-97
+clinic/models.py        51      2    96%   58, 77
+clinic/services.py      58      3    95%   44, 101-102
+clinic/storage.py       66      9    86%   35-38, 112-116
+--------------------------------------------------
+TOTAL                  237     28    88%
+Required test coverage of 70% reached. Total coverage: 88.19%
+</pre>
+  <ul>
+    <li><b>Stmts</b> — сколько исполняемых строк, <b>Miss</b> — сколько ни разу не выполнилось, <b>Missing</b> — их номера. Это готовый список «что ещё не проверено».</li>
+    <li>Покрытие говорит, что строка <b>выполнялась</b>, а не что её результат проверили. Тест без <code>assert</code> тоже даёт покрытие. 70 % — нижняя планка, а не цель.</li>
+    <li><code>--cov-branch</code> считает ещё и ветки: выполнялись ли оба исхода каждого <code>if</code>. Посмотри последний тест на вкладке «Визуально».</li>
+  </ul>
+
+  <h2 id="t12">12. TDD: сначала тест</h2>
+  <ol>
+    <li><b>Red.</b> Напиши маленький тест на поведение, которого ещё нет. Запусти и убедись, что он падает, причём по ожидаемой причине.</li>
+    <li><b>Green.</b> Напиши минимальный код, чтобы тест прошёл. Даже «глупый». Все тесты зелёные.</li>
+    <li><b>Refactor.</b> Улучши код и тесты (имена, дубли, структуру), не меняя поведения. Тесты должны остаться зелёными.</li>
+  </ol>
+  <p>Почему это работает: ты всегда в шаге от рабочего состояния, тест сразу проверяет то, что ты только что написал, а набор тестов растёт сам. Особенно хорошо TDD ложится на бизнес-правила с граничными случаями — пересечения интервалов, статусы, сроки направлений. Для экспериментов и вёрстки он подходит хуже, там тесты пишут после.</p>
+  <div class="callout tip"><span class="ct">Баг → тест</span>
+    <p>Нашёл баг (сам, Айгерим или руководитель) — сначала напиши тест, который его воспроизводит и падает, потом чини. Баг больше не вернётся незамеченным. На защите это звучит убедительно: «на каждый найденный баг есть регрессионный тест».</p>
+  </div>
+
+  <h2 id="t13">13. ruff: линтер и форматтер</h2>
+<pre data-lang="sh">
+pip install ruff
+ruff check .                # найти проблемы: неиспользуемые импорты, опасные конструкции
+ruff check . --fix          # исправить то, что можно автоматически
+ruff format .               # отформатировать код (как black)
+ruff check . --output-format concise
+</pre>
+<pre class="out" data-label="ruff check . --output-format concise">
+clinic/storage.py:3:8: F401 [*] `os` imported but unused
+clinic/services.py:57:13: B007 Loop control variable `i` not used within loop body
+Found 2 errors.
+[*] 1 fixable with the `--fix` option.
+</pre>
+<pre data-lang="text" data-label="pyproject.toml">
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]   # pycodestyle, pyflakes, isort, bugbear, pyupgrade
+</pre>
+  <p>Ruff — это и линтер, и форматтер, работает за доли секунды. В дипломе его запускают в CI (BE 15) вместе с тестами, а PR с красным ruff не мёржат.</p>
+
+  <h2 id="t14">14. Консольное приложение: argparse, подкоманды и main(argv)</h2>
+  <p><b>Зачем:</b> итоговый проект запускается как <code>python -m clinic book --patient 1 --doctor 1 --start ...</code>. Разбирать такую строку руками через <code>sys.argv</code> (<a href="06-isklyucheniya-fayly-moduli.html#theory:t18">PY 6, раздел 18</a>) долго: нужно проверять, что аргумент есть, что это число, печатать справку. Модуль <code>argparse</code> из стандартной библиотеки делает это за тебя.</p>
+<pre data-run>
+import argparse
+
+def build_parser():
+    p = argparse.ArgumentParser(prog="notes", description="Заметки врача о пациентах")
+    p.add_argument("--file", default="notes.json", help="где хранить заметки")
+    sub = p.add_subparsers(dest="command", required=True)   # подкоманды: notes add / notes list
+
+    add = sub.add_parser("add", help="добавить заметку")
+    add.add_argument("--patient", type=int, required=True)  # type=int: argparse сам переведёт и проверит
+    add.add_argument("text")                                 # позиционный аргумент
+
+    ls = sub.add_parser("list", help="показать заметки")
+    ls.add_argument("--patient", type=int)                   # необязательный: по умолчанию None
+    return p
+
+parser = build_parser()
+args = parser.parse_args(["add", "--patient", "7", "Давление 120/80"])
+print(args)
+print(args.command, args.patient, type(args.patient).__name__, args.text, args.file)
+
+args = parser.parse_args(["--file", "x.json", "list"])
+print(args.command, args.patient, args.file)
+
+try:
+    parser.parse_args(["add", "--patient", "семь", "текст"])   # не число
+except SystemExit as e:
+    print("SystemExit, код", e.code)                          # сообщение argparse ушло в stderr
+</pre>
+  <table>
+    <tr><th>Пишешь</th><th>Что получается</th></tr>
+    <tr><td><code>add_argument("text")</code></td><td>позиционный, обязательный: <code>notes add "текст"</code></td></tr>
+    <tr><td><code>add_argument("--patient", type=int)</code></td><td>именованный, необязательный; без него — <code>None</code>; «семь» → ошибка и код 2</td></tr>
+    <tr><td><code>required=True</code>, <code>default=...</code></td><td>обязательный именованный / значение по умолчанию</td></tr>
+    <tr><td><code>add_subparsers(dest="command")</code></td><td>подкоманды; имя выбранной — в <code>args.command</code></td></tr>
+    <tr><td><code>parse_args(None)</code></td><td>берёт <code>sys.argv[1:]</code>; <code>parse_args([...])</code> — твой список (для тестов)</td></tr>
+  </table>
+  <div class="callout bug"><span class="ct">Глобальные опции — до подкоманды</span>
+    <p><code>notes --file x.json list</code> работает, а <code>notes list --file x.json</code> — нет: <code>--file</code> объявлен у главного парсера, а не у <code>list</code>. В проекте так же с <code>--data</code>. И ещё: при ошибке argparse не возвращает значение, а бросает <code>SystemExit</code>. В тестах это ловится через <code>pytest.raises(SystemExit)</code>.</p>
+  </div>
+
+  <h3>main(argv) → код возврата и словарь обработчиков</h3>
+  <p>Чтобы CLI можно было тестировать, <code>main</code> принимает список аргументов и <b>возвращает</b> код, а не печатает трейсбэк и не вызывает <code>sys.exit</code> сам. Каждая подкоманда — отдельная маленькая функция; какую вызвать, решает словарь. Длинной цепочки <code>if/elif</code> нет.</p>
+<pre data-run>
+import argparse
+
+NOTES = []                                     # «хранилище» для примера
+
+def cmd_add(args):
+    NOTES.append((args.patient, args.text))
+    print(f"Добавлено для пациента {args.patient}")
+    return 0
+
+def cmd_list(args):
+    rows = [n for n in NOTES if args.patient is None or n[0] == args.patient]
+    if not rows:
+        print("Ошибка: заметок нет")
+        return 1
+    for patient, text in rows:
+        print(f"#{patient}  {text}")
+    return 0
+
+def build_parser():
+    p = argparse.ArgumentParser(prog="notes")
+    sub = p.add_subparsers(dest="command", required=True)
+    add = sub.add_parser("add")
+    add.add_argument("--patient", type=int, required=True)
+    add.add_argument("text")
+    ls = sub.add_parser("list")
+    ls.add_argument("--patient", type=int)
+    return p
+
+HANDLERS = {"add": cmd_add, "list": cmd_list}    # подкоманда -&gt; функция
+
+def main(argv=None):                           # None -&gt; argparse возьмёт sys.argv[1:]
+    args = build_parser().parse_args(argv)
+    return HANDLERS[args.command](args)        # код возврата: 0 — успех, 1 — ошибка
+
+print("код:", main(["list"]))
+print("код:", main(["add", "--patient", "7", "Давление 120/80"]))
+print("код:", main(["add", "--patient", "9", "Жалоб нет"]))
+print("код:", main(["list", "--patient", "7"]))
+</pre>
+  <h3>python -m пакет и тест CLI через capsys</h3>
+  <p><code>python -m notes</code> запускает файл <code>notes/__main__.py</code>. В нём одна строка: взять <code>main</code> и превратить его результат в код выхода. А тест вызывает тот же <code>main</code> со списком аргументов и читает напечатанное через фикстуру <code>capsys</code> (раздел 8).</p>
+<pre data-label="notes/__main__.py">
+from notes.cli import main
+
+raise SystemExit(main())       # то же, что sys.exit(main())
+</pre>
+<pre data-label="tests/test_cli.py">
+import pytest
+
+from notes.cli import main
+
+
+def test_add_prints_message(capsys):
+    assert main(["add", "--patient", "7", "Давление"]) == 0
+    assert "пациента 7" in capsys.readouterr().out
+
+
+def test_bad_patient_is_usage_error(capsys):
+    with pytest.raises(SystemExit) as exc:
+        main(["add", "--patient", "семь", "x"])
+    assert exc.value.code == 2
+    assert "invalid int value" in capsys.readouterr().err
+</pre>
+  <div class="callout java"><span class="ct">Как это было в Java</span>
+    <p>В Java ты разбирал <code>String[] args</code> руками или брал библиотеку вроде picocli. <code>argparse</code> — встроенный аналог: описал аргументы — получил разбор, проверку типов, <code>--help</code> и сообщения об ошибках.</p>
+  </div>
+  <div class="callout tip"><span class="ct">Где ещё</span>
+    <p><code>python manage.py migrate</code>, <code>runserver</code>, <code>createsuperuser</code> в Django — это ровно подкоманды argparse. Свою команду для диплома (например, «сгенерировать слоты на 14 дней») ты напишешь в BE-треке тем же способом.</p>
+  </div>
+
+  <h2 id="t15">15. Перебор наборов: combinations, product и битовая маска</h2>
+  <p><b>Зачем:</b> «выбери несколько предметов так, чтобы…» — если предметов мало (до 15–20), можно перебрать <b>все</b> наборы. Из n предметов непустых наборов 2ⁿ − 1: для трёх это 7, для десяти — 1023. Писать вложенные циклы под каждое n неудобно, поэтому есть два стандартных способа.</p>
+<pre data-run>
+from itertools import combinations, product
+
+print(list(combinations("ABC", 2)))          # пары без повторов, порядок не важен
+print(list(product("01", repeat=2)))         # все строки длины 2 из 0 и 1
+
+# Дежурная бригада: нужно покрыть языки ru, en, de минимальным числом врачей
+doctors = [("Ким", {"ru", "kk"}), ("Ли", {"en"}), ("Ахметова", {"ru", "en"}), ("Петров", {"de"})]
+need = {"ru", "en", "de"}
+
+def smallest_team(doctors, need):
+    for r in range(1, len(doctors) + 1):     # сначала наборы из 1, потом из 2...
+        for team in combinations(doctors, r):
+            langs = set()
+            for _, spoken in team:
+                langs |= spoken
+            if need &lt;= langs:                 # need — подмножество langs?
+                return [name for name, _ in team]
+    return None
+
+print(smallest_team(doctors, need))
+
+# То же перебором маски: бит i включён — врач i в наборе
+n = len(doctors)
+count = 0
+for mask in range(1, 1 &lt;&lt; n):               # от 1 до 2**n - 1: все непустые наборы
+    team = [doctors[i][0] for i in range(n) if mask &amp; (1 &lt;&lt; i)]
+    count += 1
+    if mask in (1, 5, 15):
+        print(f"{mask:04b}", team)
+print("всего непустых наборов:", count)
+</pre>
+  <p>Маска — это число, у которого каждый бит говорит «брать / не брать» (битовые операции — в <a href="05-oop-nasledovanie.html#theory:t16">PY 5, раздел 16</a>). Посмотри, как числа от 1 до 15 превращаются в наборы:</p>
+  <div id="viz-mask"></div>
+  <div class="callout bug"><span class="ct">Частые ошибки</span>
+    <ul>
+      <li>Забыть наборы из одного предмета: <code>combinations(items, 2)</code> даёт только пары. Нужен цикл по всем размерам <code>r</code>.</li>
+      <li>Начать маску с 0: это пустой набор. Иногда он и правда подходит, но чаще в условии «выбрать хотя бы один».</li>
+      <li>Проверять не все условия: «поместятся все» <b>и</b> «вес не больше W» — оба для одного и того же набора.</li>
+    </ul>
+  </div>
+  <div class="callout tip"><span class="ct">Где ещё</span>
+    <p>Подбор набора анализов под направление, выбор комбинации фильтров в тестах, перебор параметров в <code>parametrize</code> (<code>product</code> даёт все сочетания значений). Для больших n перебор не работает — там нужна динамика (ALG-трек).</p>
+  </div>
+
+  <h2 id="t16">16. Точное округление: Decimal вместо float</h2>
+  <p><b>Зачем:</b> <code>float</code> хранит около 16 значащих цифр и не может точно записать даже 2.675. Поэтому «округлить по-школьному до сотых» через <code>round</code> иногда даёт не тот ответ, а 25 знаков после точки float просто не вместит. Для точной десятичной арифметики есть <code>decimal.Decimal</code>.</p>
+<pre data-run>
+from decimal import Decimal, ROUND_HALF_UP
+
+print(round(2.675, 2), f"{2.675:.2f}")       # 2.67 2.67 — а по-школьному должно быть 2.68
+print(Decimal(2.675))                        # вот что на самом деле лежит во float
+
+price = Decimal("2.675")                     # Decimal из СТРОКИ хранит ровно то, что написано
+print(price.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))   # 2.68 — округлили до сотых
+print(price.quantize(Decimal("1"), rounding=ROUND_HALF_UP))      # 3 — до целых, без точки
+print(Decimal("0.1") + Decimal("0.2") == Decimal("0.3"))         # True
+
+pi = "3.14159265358979323846264338"          # 27 знаков: во float влезет только ~16
+print(float(pi), Decimal(pi))
+</pre>
+  <ul>
+    <li><code>quantize(Decimal("0.01"))</code> значит «оставить столько знаков, сколько в образце»: два. Образец <code>Decimal("1")</code> — ноль знаков.</li>
+    <li><code>ROUND_HALF_UP</code> — школьное правило «пять и больше — вверх». По умолчанию в Decimal и в <code>round</code> — банковское (<code>ROUND_HALF_EVEN</code>): <code>round(2.5) == 2</code>.</li>
+  </ul>
+  <div class="callout bug"><span class="ct">Decimal из float — та же ошибка</span>
+    <p><code>Decimal(2.675)</code> честно сохранит неточный float: <code>2.67499999…</code>. Создавай Decimal из <b>строки</b>: <code>Decimal("2.675")</code>, или из <code>int</code>.</p>
+  </div>
+  <div class="callout tip"><span class="ct">Где ещё</span>
+    <p>Деньги: в Django для цен и сумм используют <code>DecimalField</code>, а DRF отдаёт его строкой <code>"1999.99"</code>, чтобы JavaScript не испортил число. Хороший тест на это — <code>parametrize</code> с краями: <code>.5</code>, <code>.49</code>, 0 знаков.</p>
+  </div>
+
+  <h2 id="t17">17. Клетки по имени: ord, chr и шахматная нотация</h2>
+  <p><b>Зачем:</b> во вводе клетка бывает записана как <code>e2</code>, а считать удобнее индексами <code>(4, 1)</code>. Буквы <code>a</code>…<code>h</code> идут в таблице символов подряд, поэтому номер столбца — это разность кодов: <code>ord("e") - ord("a") == 4</code>.</p>
+<pre data-run>
+print(ord("a"), ord("b"), ord("h"), chr(100))   # 97 98 104 d — коды символов идут подряд
+
+def parse(cell):                     # "d4" -&gt; (3, 3): столбец и строка с нуля
+    return ord(cell[0]) - ord("a"), int(cell[1]) - 1
+
+def name(c, r):                      # (3, 3) -&gt; "d4"
+    return chr(ord("a") + c) + str(r + 1)
+
+c, r = parse("d4")
+print(c, r, name(c, r), name(0, 0), name(7, 7))
+
+# Ладья на d4: все клетки её вертикали и горизонтали
+rook = [name(c, rr) for rr in range(8) if rr != r] + [name(cc, r) for cc in range(8) if cc != c]
+print(len(rook), sorted(rook))
+</pre>
+  <p>Дальше всё как с любой сеткой: ходы фигуры — это список сдвигов <code>(dc, dr)</code>, а проверка «не ушли ли за доску» — <code>0 &lt;= c &lt; 8 and 0 &lt;= r &lt; 8</code>. Этот приём подробно разобран в <a href="05-oop-nasledovanie.html#theory:t13">PY 5, раздел 13</a>.</p>
+  <div class="callout bug"><span class="ct">Тест на «произвольный порядок»</span>
+    <p>Если условие разрешает выводить ответ в любом порядке, тест не должен зависеть от порядка: сравнивай <code>sorted(result)</code> или <code>set(result)</code> с ожидаемым. Иначе честная перестановка сдвигов в списке «сломает» правильное решение.</p>
+  </div>
+
+  <h2 id="t18">18. Собрать строку по правилам: части, знак и join</h2>
+  <p><b>Зачем:</b> в задачах «напиши красиво» (без нулевых частей, без лишних плюсов, без «1» перед переменной) много маленьких правил. Если печатать сразу по ходу, правила переплетаются в клубок <code>if</code>. Проще: собрать <b>список частей</b>, а склеить в конце одним <code>join</code>.</p>
+<pre data-run>
+def duration_text(h, m, s):
+    """(1, 0, 5) -&gt; '1 ч 5 с'. Нулевые части не пишем, но совсем пустым ответ быть не может."""
+    parts = []
+    if h:
+        parts.append(f"{h} ч")
+    if m:
+        parts.append(f"{m} мин")
+    if s:
+        parts.append(f"{s} с")
+    return " ".join(parts) if parts else "0 с"
+
+for case in [(1, 0, 5), (0, 45, 0), (2, 30, 15), (0, 0, 0)]:
+    print(case, "→", duration_text(*case))
+
+# Знак числа: формат :+d всегда пишет знак, и плюс, и минус
+changes = [3, -2, 5, -1]
+print([f"{x:+d}" for x in changes])                    # ['+3', '-2', '+5', '-1']
+s = "".join(f"{x:+d}" for x in changes)
+print(s, "→", s.lstrip("+"))                            # +3-2+5-1 → 3-2+5-1
+</pre>
+  <p>Порядок работы такой: <b>сначала таблица случаев</b> (вход → точная строка ответа), потом <code>parametrize</code> из этой таблицы (раздел 9), потом код. Таблица и есть спецификация: в ней сразу видно, про какие случаи ты ещё не подумал (все нули, отрицательная единица, ноль в начале).</p>
+  <div class="callout bug"><span class="ct">Частые ошибки</span>
+    <ul>
+      <li>Правило «единица не пишется» применить к свободному члену: число без переменной пишется целиком, даже если это 1 или −1.</li>
+      <li>Вернуть пустую строку, когда все части нулевые.</li>
+      <li><code>lstrip("+")</code> убирает <b>все</b> плюсы слева, а не один. Здесь это не мешает (плюс в начале всегда один), но помни об этом.</li>
+    </ul>
+  </div>
+
+  <h2>Песочница</h2>
+  <p>Мини-раннер с параметризацией: допиши случаи в <code>CASES</code> и найди ошибку в <code>overlaps</code>.</p>
+  <div class="sandbox">
+    <textarea class="code-edit">
+def overlaps(a1: int, a2: int, b1: int, b2: int) -&gt; bool:
+    return a1 &lt;= b2 and b1 &lt;= a2          # тут ошибка
+
+CASES = [  # (b1, b2, ожидаемый результат) для интервала [540, 560)
+    (550, 570, True),
+    (560, 580, False),
+    (600, 620, False),
+]
+
+for b1, b2, expected in CASES:
+    got = overlaps(540, 560, b1, b2)
+    mark = "PASS" if got is expected else "FAIL"
+    print(f"{mark} [540, 560) vs [{b1}, {b2}): ожидали {expected}, получили {got}")
+    </textarea>
+  </div>
+</section>
+
+<!-- ============================ ПРАКТИКА ============================ -->
+<section data-tab="practice" data-title="Практика">
+  <h2>Задачи ACMP: solve() + тесты</h2>
+  <p>Правило этой недели: <b>сначала тесты, потом решение</b>. Для каждой задачи — два файла в <code>practice/py-07/acmp/</code>: решение с чистой функцией <code>solve(...)</code> (без <code>input</code> и <code>print</code> внутри) и тесты на все примеры из условия плюс свои граничные случаи. Отправляешь на ACMP только после того, как <code>pytest</code> зелёный.</p>
+  <div class="compare">
+    <div><div class="lbl">acmp_0263.py</div>
+<pre>
+def solve(n: int, i: int, j: int) -&gt; int:
+    ...
+
+
+def main() -&gt; None:
+    n, i, j = map(int, input().split())
+    print(solve(n, i, j))
+
+
+if __name__ == "__main__":
+    main()
+</pre></div>
+    <div><div class="lbl">test_acmp_0263.py</div>
+<pre>
+import pytest
+from acmp_0263 import solve
+
+@pytest.mark.parametrize("n, i, j, expected", [
+    (100, 5, 6, 0),     # пример 1
+    (10, 1, 9, 1),      # пример 2
+    (10, 9, 1, 1),      # свой: порядок станций
+])
+def test_solve(n, i, j, expected):
+    assert solve(n, i, j) == expected
+</pre></div>
+  </div>
+  <p>Запуск из папки задач: <code>cd practice/py-07/acmp &amp;&amp; pytest -q</code>. Pytest положит папку теста в <code>sys.path</code>, и <code>from acmp_0263 import solve</code> сработает. Блок <code>if __name__ == "__main__"</code> не даёт <code>input()</code> выполниться при импорте из теста.</p>
+  <div class="callout warn"><span class="ct">Правило</span>
+    <p>Тест, написанный после того, как решение прошло, не считается: сначала красный тест, потом код. Решение с чужим кодом не засчитывается.</p>
+  </div>
+
+  <h3>Перед задачами</h3>
+  <p>Задачи этой недели повторяют приёмы всего трека, а новое здесь — тесты к ним. Для каждой группы: что перечитать о самом приёме и что — о тестах.</p>
+  <table>
+    <tr><th>Группа задач</th><th>Что перечитать</th><th>Главный приём</th></tr>
+    <tr><td>Все задачи</td><td><a href="#theory:t6">6</a> (первый тест), <a href="#theory:t9">9</a> (parametrize), <a href="#theory:t12">12</a> (TDD)</td><td><code>solve()</code> без <code>input/print</code>, тесты на примеры и края</td></tr>
+    <tr><td>Проход по списку: 233, 264, 336, 272</td><td><a href="../python/01-python-posle-java.html#theory:t8">PY 1, раздел 8</a> (счётчик, максимум, серия), <a href="../python/02-stroki-i-kollekcii.html#theory:t1">PY 2, раздел 1</a> (срезы с шагом), <a href="../python/02-stroki-i-kollekcii.html#theory:t10">раздел 10</a> (<code>enumerate</code>)</td><td>«считаем на ходу», серия подряд, срез <code>[1::2]</code></td></tr>
+    <tr><td>Круг и время: 331, 263, 496</td><td><a href="../python/04-oop-klassy.html#theory:t12">PY 4, раздел 12</a> (круг суток), <a href="../python/02-stroki-i-kollekcii.html#theory:t14">PY 2, раздел 14</a> (индекс по кругу)</td><td>одно число + <code>%</code></td></tr>
+    <tr><td>Словарь и строки: 297, 277</td><td><a href="../python/02-stroki-i-kollekcii.html#theory:t7">PY 2, раздел 7</a> (dict), <a href="#theory:t18">18</a> (сборка строки)</td><td>таблица соответствий; список частей + <code>join</code></td></tr>
+    <tr><td>Точность и перебор: 46, 499</td><td><a href="#theory:t16">16</a> (Decimal), <a href="#theory:t15">15</a> (наборы)</td><td>Decimal из строки; все 2ⁿ − 1 наборов</td></tr>
+    <tr><td>Доска: 416</td><td><a href="#theory:t17">17</a> (ord/chr), <a href="../python/05-oop-nasledovanie.html#theory:t13">PY 5, раздел 13</a> (сдвиги и границы)</td><td>имя клетки ↔ индексы, сдвиги, проверка «на доске»</td></tr>
+    <tr><td>Проект</td><td><a href="#theory:t3">3</a>, <a href="#theory:t4">4</a>, <a href="#theory:t7">7</a>, <a href="#theory:t8">8</a>, <a href="#theory:t14">14</a></td><td>слои, Protocol, фикстуры, argparse + <code>main(argv)</code></td></tr>
+  </table>
+
+  <div class="tasks">
+    <div class="task" data-id="acmp-233">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=233" target="_blank" rel="noopener">ACMP 233 · Автобусная экскурсия</a>
+      <span class="task-meta"><span class="lvl easy">14%</span></span>
+      <p>Автобус высотой 437 см и N мостов. Вывести «No crash» или «Crash k» с номером первого слишком низкого моста.</p>
+      <p><a class="theory-link" href="../python/02-stroki-i-kollekcii.html#theory:t10">Теория PY 2: раздел 10 (enumerate)</a> · <a class="theory-link" href="#theory:t9">раздел 9 (parametrize)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Что должно быть напечатано, если мост ровно 437 см? Перечитай фразу «превосходит высоту автобуса». С какого номера считаются мосты?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div><code>solve(heights: list[int]) -&gt; str</code>. Проезжает, только если мост <b>строго выше</b> 437 — третий пример (мост ровно 437) это проверяет, обязательно включи его в тесты. Номер моста — с единицы: <code>enumerate(heights, 1)</code>.</div></details>
+    </div>
+    <div class="task" data-id="acmp-331">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=331" target="_blank" rel="noopener">ACMP 331 · Время прибытия</a>
+      <span class="task-meta"><span class="lvl easy">15%</span></span>
+      <p>Время отправления ЧЧ:ММ и время в пути в часах и минутах. Найти время прибытия (возможно, в другие сутки).</p>
+      <p><a class="theory-link" href="../python/04-oop-klassy.html#theory:t12">Теория PY 4: раздел 12 (круг суток)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Как прибавить 22 часа к 11:00 и получить 09:00 следующих суток? Сколько это в минутах от полуночи и что делает с результатом <code>% 1440</code>?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div><code>solve(departure: str, hours: int, minutes: int) -&gt; str</code>. Минуты от полуночи, сложение, <code>% (24 * 60)</code>, обратно через <code>divmod</code> и <code>:02d</code>. Свои тесты: ровно полночь и 120 часов в пути.</div></details>
+    </div>
+    <div class="task" data-id="acmp-263">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=263" target="_blank" rel="noopener">ACMP 263 · Метро</a>
+      <span class="task-meta"><span class="lvl easy">16%</span></span>
+      <p>Кольцевая линия из N станций. Сколько минимум промежуточных станций между i и j?</p>
+      <p><a class="theory-link" href="../python/02-stroki-i-kollekcii.html#theory:t14">Теория PY 2: раздел 14 (по кругу)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Станции 1 и 9 из 10: сколько перегонов по часовой стрелке и сколько против? Какая из дорог короче и сколько на ней промежуточных станций?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>По кольцу можно ехать в две стороны: <code>d = abs(i - j)</code> и <code>n - d</code>. Промежуточных на одну меньше, чем перегонов. Шаблон выше — это ровно эта задача.</div></details>
+    </div>
+    <div class="task" data-id="acmp-297">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=297" target="_blank" rel="noopener">ACMP 297 · Кругляши</a>
+      <span class="task-meta"><span class="lvl easy">16%</span></span>
+      <p>Посчитать «кругляши» в цифрах числа до 10¹⁰⁰.</p>
+      <p><a class="theory-link" href="../python/02-stroki-i-kollekcii.html#theory:t7">Теория PY 2: раздел 7 (dict)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Сравни первые три примера условия: какие цифры встречаются в числах с большим ответом? Составь табличку «цифра → кругляши» и проверь её на всех четырёх примерах.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Какие цифры дают кругляши и сколько — выведи из четырёх примеров условия (и проверь себя: считается ли 4?). <code>solve(number: str) -&gt; int</code> со словарём <code>{цифра: кругляши}</code>. Число читай строкой: так проще, чем делить <code>int</code> на 10.</div></details>
+    </div>
+    <div class="task" data-id="acmp-264">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=264" target="_blank" rel="noopener">ACMP 264 · Оттепель</a>
+      <span class="task-meta"><span class="lvl easy">17%</span></span>
+      <p>Самая длинная серия дней подряд с температурой выше нуля.</p>
+      <p><a class="theory-link" href="../python/01-python-posle-java.html#theory:t8">Теория PY 1: раздел 8 (серия)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Это та же «самая длинная серия», что и морозные дни в PY 1, только условие другое. Что считается «подходящим днём» — температура ≥ 0 или &gt; 0?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div><code>solve(temps: list[int]) -&gt; int</code>. Ноль — не оттепель (пример 3). Добавь тесты «все дни тёплые» и «оттепель в самом конце» — второй ловит забытое обновление максимума после цикла.</div></details>
+    </div>
+    <div class="task" data-id="acmp-496">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=496" target="_blank" rel="noopener">ACMP 496 · Сбор черники</a>
+      <span class="task-meta"><span class="lvl easy">17%</span></span>
+      <p>Кусты по кругу, модуль собирает с куста и двух соседей. Максимум за один заход.</p>
+      <p><a class="theory-link" href="../python/02-stroki-i-kollekcii.html#theory:t14">Теория PY 2: раздел 14 (индекс по кругу)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>У первого куста левый сосед — последний, у последнего правый — первый. Как получить индекс соседа, не разбирая эти два случая через <code>if</code>?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div><code>a[i - 1] + a[i] + a[(i + 1) % n]</code>: при <code>i = 0</code> отрицательный индекс сам даёт последний куст, а для правого соседа нужен остаток. Тест на N = 3: модуль собирает все кусты.</div></details>
+    </div>
+    <div class="task" data-id="acmp-336">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=336" target="_blank" rel="noopener">ACMP 336 · Лифт</a>
+      <span class="task-meta"><span class="lvl easy">20%</span></span>
+      <p>По последовательности нажатий «вверх» (1) и «вниз» (2) определить число этажей, если мальчик побывал на всех.</p>
+      <p><a class="theory-link" href="../python/01-python-posle-java.html#theory:t8">Теория PY 1: раздел 8 (минимум и максимум на ходу)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Пусть стартовый этаж — 0. Пройди пример 3 и запиши этаж после каждого нажатия. Как из этих чисел получить количество этажей?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Стартовый этаж неизвестен, поэтому считай высоту относительно старта: <code>pos</code> от 0, следи за минимумом и максимумом. Ответ — <code>max - min + 1</code>. <code>solve(presses: str) -&gt; int</code>.</div></details>
+    </div>
+    <div class="task" data-id="acmp-46">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=46" target="_blank" rel="noopener">ACMP 46 · Число E</a>
+      <span class="task-meta"><span class="lvl easy">20%</span></span>
+      <p>Вывести число e, округлённое до n знаков (n до 25), считая, что e задано 25 знаками.</p>
+      <p><a class="theory-link" href="#theory:t16">Теория: раздел 16 (Decimal)</a> · <a class="theory-link" href="#theory:t9">раздел 9</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Напиши <code>solve(n: int) -&gt; str</code> через <code>f"{math.e:.{n}f}"</code> и прогони тесты на все три примера. Какой упадёт и почему? В <code>float</code> всего около 16 значащих цифр.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Работай со строкой <code>"2.7182818284590452353602875"</code> или с <code>decimal.Decimal</code> и <code>quantize(..., rounding=ROUND_HALF_UP)</code>. При n = 0 ответ <code>3</code>, без точки. Хороший пример, когда параметризованный тест сразу ловит неверный подход.</div></details>
+    </div>
+    <div class="task" data-id="acmp-499">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=499" target="_blank" rel="noopener">ACMP 499 · Турист</a>
+      <span class="task-meta"><span class="lvl med">22%</span></span>
+      <p>Три палатки с весом и вместимостью. Можно ли выбрать палатки так, чтобы поместились K человек и общий вес не превысил W?</p>
+      <p><a class="theory-link" href="#theory:t15">Теория: раздел 15 (наборы)</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Непустых наборов из трёх палаток всего 7 — перебери все. <code>itertools.combinations(tents, r)</code> для r = 1, 2, 3 или битовая маска от 1 до 7. Тип для палатки — <code>tuple[int, int]</code>, а <code>solve(k: int, w: int, tents: list[tuple[int, int]]) -&gt; bool</code>; печатать YES/NO будет <code>main</code>.</div></details>
+    </div>
+    <div class="task" data-id="acmp-416">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=416" target="_blank" rel="noopener">ACMP 416 · Шахматный конь</a>
+      <span class="task-meta"><span class="lvl med">25%</span></span>
+      <p>Вывести все клетки, куда может пойти конь с данной клетки, в любом порядке.</p>
+      <p><a class="theory-link" href="#theory:t17">Теория: раздел 17 (ord/chr)</a> · <a class="theory-link" href="../python/05-oop-nasledovanie.html#theory:t13">PY 5, раздел 13 (сдвиги)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Как превратить букву <code>e</code> в номер столбца, а потом обратно? Сколько всего вариантов хода у коня и какие из них уводят с доски для клетки a1?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>8 смещений <code>(±1, ±2)</code> и <code>(±2, ±1)</code>, проверка, что клетка на доске. «В произвольном порядке» важно для теста: сравнивай <code>set(solve("e2")) == {"c1", "c3", ...}</code> или <code>sorted(...)</code>, иначе тест сломается при честной смене порядка обхода.</div></details>
+    </div>
+    <div class="task" data-id="acmp-272">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=272" target="_blank" rel="noopener">ACMP 272 · Сумма максимума и минимума</a>
+      <span class="task-meta"><span class="lvl med">26%</span></span>
+      <p>Максимум среди чисел с чётными номерами плюс минимум среди чисел с нечётными (нумерация с единицы).</p>
+      <p><a class="theory-link" href="../python/02-stroki-i-kollekcii.html#theory:t1">Теория PY 2: раздел 1 (срезы)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Числа с чётными номерами при нумерации с единицы — это какие индексы при нумерации с нуля? Как взять их все одним срезом?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Нумерация с единицы, а индексы с нуля: элементы с чётными номерами — это <code>nums[1::2]</code>. Срезы дают решение в одну строку. Чисел до 2·10⁵ в одной строке — <code>input().split()</code> справится. Тест на минимальный случай из двух чисел.</div></details>
+    </div>
+    <div class="task" data-id="acmp-277">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=277" target="_blank" rel="noopener">ACMP 277 · Школьная алгебра</a>
+      <span class="task-meta"><span class="lvl med">27%</span></span>
+      <p>По a, b, c записать трёхчлен a + bx + cy по школьным правилам: без единичных коэффициентов, нулевых членов и лишних плюсов.</p>
+      <p><a class="theory-link" href="#theory:t18">Теория: раздел 18 (сборка строки)</a> · <a class="theory-link" href="#theory:t9">раздел 9 (parametrize)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Идеальная задача для <code>parametrize</code>: сначала выпиши таблицу из 10–12 случаев с ожидаемыми строками, потом пиши код. Обязательно: <code>0 0 0 → 0</code>, <code>0 1 1 → x+y</code>, <code>0 -1 0 → -x</code>, <code>1 -1 -1 → 1-x-y</code>, <code>-5 0 0 → -5</code>.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Собирай список членов: каждый член — строка со знаком (<code>"+2x"</code>, <code>"-y"</code>), в конце склей и убери ведущий <code>"+"</code>. Константа <code>a</code> пишется всегда целиком: правило про единицу касается только членов с переменной.</div></details>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ ПРОЕКТ ============================ -->
+<section data-tab="project" data-title="Проект">
+  <h2>Итоговый проект трека: консольная «Запись к врачу»</h2>
+  <div class="mission">
+    <div class="mission-head">Задание PY-07 <span class="pill">≈ 8 ч</span> <span class="pill">practice/py-07/clinic-cli/</span> <span class="pill">≥ 15 тестов, покрытие ≥ 70 %</span></div>
+    <div class="mission-body">
+      <p>Собери из PY 5 и PY 6 приложение: модели — из модели клиники, слоты — из генератора, хранилище — JSON-файл. Пять команд в терминале повторяют пять будущих эндпоинтов диплома. Код разложен по слоям так же, как потом в Django: <b>модели → сервисы → хранилище → интерфейс</b>.</p>
+
+      <h3>Как это выглядит</h3>
+<pre data-lang="sh">
+python -m clinic doctors
+python -m clinic doctors --specialty Кардиолог
+python -m clinic slots --doctor 1 --date 2026-12-14
+python -m clinic book --patient 1 --doctor 1 --start 2026-12-14T09:20
+python -m clinic my --patient 1
+python -m clinic cancel --patient 1 --id 1
+</pre>
+<pre class="out" data-label="вывод">
+$ python -m clinic doctors
+1  Асель Нурланова   Терапевт    20 мин  ru, kk
+2  Ержан Касымов     Кардиолог   30 мин  ru
+
+$ python -m clinic slots --doctor 1 --date 2026-12-14
+Свободно у Асель Нурланова 14.12.2026: 09:00 09:20 09:40 10:20 10:40
+
+$ python -m clinic book --patient 1 --doctor 1 --start 2026-12-14T09:20
+Записано: #1, Асель Нурланова, 14.12.2026 09:20-09:40
+
+$ python -m clinic book --patient 2 --doctor 1 --start 2026-12-14T09:20
+Ошибка: у врача 1 время 14.12 09:20 уже занято
+
+$ python -m clinic my --patient 1
+#1  14.12.2026 09:20-09:40  Асель Нурланова (Терапевт)  booked
+</pre>
+
+      <h3>Структура</h3>
+<pre data-lang="text">
+practice/py-07/clinic-cli/
+├── pyproject.toml           ← pytest, coverage, ruff (разделы 7, 11, 13 теории)
+├── requirements-dev.txt     ← pytest, pytest-cov, ruff, mypy
+├── data/clinic.json         ← врачи, графики, пациенты, записи
+├── clinic/
+│   ├── __init__.py
+│   ├── __main__.py          ← from clinic.cli import main; raise SystemExit(main())
+│   ├── models.py            ← dataclass, Enum, исключения. Ни от кого не зависит
+│   ├── storage.py           ← Storage (Protocol), InMemoryStorage, JsonStorage
+│   ├── services.py          ← ClinicService: все бизнес-правила
+│   └── cli.py               ← argparse, печать. Никакой логики записи
+└── tests/
+    ├── conftest.py
+    ├── test_models.py
+    ├── test_services.py
+    ├── test_storage.py
+    └── test_cli.py
+</pre>
+
+      <h3>Данные: data/clinic.json</h3>
+      <p>Те же врачи и график, что в фикстурах тестов: так вывод команд совпадает с примерами выше. Шаблоны на другие дни недели добавь сам. Даты в примерах — декабрь 2026: если запускаешь позже, бери ближайший понедельник, иначе сервис честно ответит, что время в прошлом.</p>
+<pre data-lang="text" data-label="data/clinic.json">
+{
+  "specialties": [
+    {"id": 1, "name_ru": "Терапевт", "name_kk": "Терапевт", "referral_required": false},
+    {"id": 2, "name_ru": "Кардиолог", "name_kk": "Кардиолог", "referral_required": true}
+  ],
+  "clinics": [
+    {"id": 1, "name": "Поликлиника №5", "address": "Алматы, Абая 10", "lat": 43.238, "lon": 76.889}
+  ],
+  "doctors": [
+    {"id": 1, "full_name": "Асель Нурланова", "clinic_id": 1, "specialty_id": 1, "slot_minutes": 20, "languages": ["ru", "kk"]},
+    {"id": 2, "full_name": "Ержан Касымов", "clinic_id": 1, "specialty_id": 2, "slot_minutes": 30, "languages": ["ru"]}
+  ],
+  "templates": [
+    {"doctor_id": 1, "weekday": 0, "start_time": "09:00", "end_time": "11:00", "break_start": "10:00", "break_end": "10:20"},
+    {"doctor_id": 2, "weekday": 0, "start_time": "14:00", "end_time": "16:00"}
+  ],
+  "patients": [
+    {"id": 1, "full_name": "Алия Сеитова", "birth_date": "2001-05-14", "iin": "010514600123"},
+    {"id": 2, "full_name": "Тимур Ахметов", "birth_date": "1990-03-02", "iin": "900302300456"}
+  ],
+  "appointments": []
+}
+</pre>
+<pre class="out" data-label="так в файле выглядит запись после book">
+{"id": 1, "patient_id": 1, "doctor_id": 1, "start": "2026-12-14T09:20:00", "end": "2026-12-14T09:40:00", "status": "booked"}
+</pre>
+
+      <h3>Каркас: models.py</h3>
+<pre data-label="clinic/models.py">
+from dataclasses import dataclass
+from datetime import date, datetime, time
+from enum import Enum
+
+
+class ClinicError(Exception): ...
+class NotFound(ClinicError): ...             # нет врача / пациента / записи
+class SlotNotAvailable(ClinicError): ...     # время не по сетке, в перерыв, вне графика, в прошлом
+class InvalidTransition(ClinicError): ...    # смена статуса, которой нет в ALLOWED
+class AccessDenied(ClinicError): ...         # чужую запись отменить нельзя
+class StorageError(ClinicError): ...         # файл не найден или повреждён
+
+class SlotAlreadyTaken(ClinicError):
+    def __init__(self, doctor_id: int, start: datetime) -&gt; None: ...   # текст + атрибуты
+
+
+class AppointmentStatus(Enum):
+    BOOKED = "booked"
+    CANCELLED = "cancelled"
+    DONE = "done"
+    NO_SHOW = "no_show"
+
+
+@dataclass(frozen=True)
+class Specialty:
+    id: int
+    name_ru: str
+    name_kk: str
+    referral_required: bool = False
+
+
+@dataclass(frozen=True)
+class Doctor:
+    id: int
+    full_name: str
+    clinic_id: int                  # связи — через id, как внешние ключи в базе
+    specialty_id: int
+    slot_minutes: int = 20
+    languages: tuple[str, ...] = ("ru",)
+
+
+@dataclass(frozen=True)
+class ScheduleTemplate:
+    doctor_id: int
+    weekday: int
+    start_time: time
+    end_time: time
+    break_start: time | None = None
+    break_end: time | None = None
+
+
+@dataclass(frozen=True)
+class PatientProfile:
+    id: int
+    full_name: str
+    birth_date: date
+    iin: str
+
+
+@dataclass
+class Appointment:
+    id: int
+    patient_id: int
+    doctor_id: int
+    start: datetime
+    end: datetime
+    status: AppointmentStatus = AppointmentStatus.BOOKED
+
+    def __post_init__(self) -&gt; None: ...                  # end &lt;= start -&gt; ValueError
+    def is_active(self) -&gt; bool: ...
+    def overlaps(self, start: datetime, end: datetime) -&gt; bool: ...
+    def cancel(self) -&gt; None: ...                         # не из BOOKED -&gt; InvalidTransition
+</pre>
+
+      <h3>Каркас: storage.py, services.py, cli.py</h3>
+<pre data-label="clinic/storage.py">
+from pathlib import Path
+from typing import Protocol
+
+from clinic.models import Appointment, Doctor, PatientProfile, ScheduleTemplate, Specialty
+
+
+class Storage(Protocol):
+    def get_doctor(self, doctor_id: int) -&gt; Doctor: ...           # NotFound
+    def list_doctors(self) -&gt; list[Doctor]: ...                   # по id
+    def get_specialty(self, specialty_id: int) -&gt; Specialty: ...
+    def get_patient(self, patient_id: int) -&gt; PatientProfile: ...
+    def templates_for(self, doctor_id: int, weekday: int) -&gt; list[ScheduleTemplate]: ...
+    def appointments_of_doctor(self, doctor_id: int) -&gt; list[Appointment]: ...
+    def appointments_of_patient(self, patient_id: int) -&gt; list[Appointment]: ...
+    def get_appointment(self, appointment_id: int) -&gt; Appointment: ...
+    def add_appointment(self, appointment: Appointment) -&gt; None: ...
+    def next_appointment_id(self) -&gt; int: ...
+    def save(self) -&gt; None: ...
+
+
+class InMemoryStorage:
+    """Всё в словарях. Для тестов и как основа JsonStorage."""
+
+    def __init__(self) -&gt; None:
+        self.specialties: dict[int, Specialty] = {}
+        self.doctors: dict[int, Doctor] = {}
+        self.templates: list[ScheduleTemplate] = []
+        self.patients: dict[int, PatientProfile] = {}
+        self.appointments: list[Appointment] = []
+
+    # ... методы из Storage; save() ничего не делает
+
+
+class JsonStorage(InMemoryStorage):
+    """То же самое, но читает и пишет файл (UTF-8, атомарно — упражнение 4 из PY 6)."""
+
+    def __init__(self, path: Path) -&gt; None: ...
+    def load(self) -&gt; None: ...      # FileNotFoundError, JSONDecodeError -&gt; StorageError
+    def save(self) -&gt; None: ...
+</pre>
+<pre data-label="clinic/services.py">
+from collections.abc import Callable
+from datetime import date, datetime
+
+from clinic.models import Appointment, Doctor
+from clinic.storage import Storage
+
+
+class ClinicService:
+    def __init__(self, storage: Storage, now: Callable[[], datetime] = datetime.now) -&gt; None: ...
+
+    def list_doctors(self, specialty: str | None = None) -&gt; list[Doctor]: ...
+    def free_slots(self, doctor_id: int, day: date) -&gt; list[datetime]: ...     # начала свободных слотов
+    def book(self, patient_id: int, doctor_id: int, start: datetime) -&gt; Appointment: ...
+    def cancel(self, patient_id: int, appointment_id: int) -&gt; Appointment: ...
+    def my_appointments(self, patient_id: int) -&gt; list[Appointment]: ...      # активные, по времени
+</pre>
+<pre data-label="clinic/cli.py">
+import argparse
+from collections.abc import Callable
+from datetime import datetime
+
+
+def build_parser() -&gt; argparse.ArgumentParser: ...   # --data и подкоманды doctors/slots/book/cancel/my
+
+
+def main(argv: list[str] | None = None,
+         now: Callable[[], datetime] = datetime.now) -&gt; int:
+    """Разбирает аргументы, создаёт JsonStorage и ClinicService, печатает результат.
+    ClinicError -&gt; "Ошибка: ..." и код 1. Успех -&gt; код 0. После book/cancel — storage.save()."""
+    ...
+</pre>
+
+      <h3>Тесты-критерии</h3>
+      <p>Эти тесты уже написаны — скопируй их в проект и делай зелёными. Это 27 тестов в отчёте pytest (параметризованные случаи считаются отдельно).</p>
+<pre data-label="tests/conftest.py">
+from datetime import date, datetime, time
+
+import pytest
+
+from clinic.models import Doctor, PatientProfile, ScheduleTemplate, Specialty
+from clinic.services import ClinicService
+from clinic.storage import InMemoryStorage
+
+
+@pytest.fixture
+def storage() -&gt; InMemoryStorage:
+    s = InMemoryStorage()
+    s.specialties = {1: Specialty(1, "Терапевт", "Терапевт"),
+                     2: Specialty(2, "Кардиолог", "Кардиолог", referral_required=True)}
+    s.doctors = {1: Doctor(1, "Асель Нурланова", clinic_id=1, specialty_id=1, slot_minutes=20),
+                 2: Doctor(2, "Ержан Касымов", clinic_id=1, specialty_id=2, slot_minutes=30)}
+    s.templates = [ScheduleTemplate(1, 0, time(9), time(11), time(10), time(10, 20)),   # пн
+                   ScheduleTemplate(2, 0, time(14), time(16))]
+    s.patients = {1: PatientProfile(1, "Алия Сеитова", date(2001, 5, 14), "010514600123"),
+                  2: PatientProfile(2, "Тимур Ахметов", date(1990, 3, 2), "900302300456")}
+    return s
+
+
+@pytest.fixture
+def service(storage: InMemoryStorage) -&gt; ClinicService:
+    return ClinicService(storage, now=lambda: datetime(2026, 12, 10, 12, 0))   # «сейчас» — чт 10.12
+</pre>
+<pre data-label="tests/test_models.py">
+from datetime import datetime
+
+import pytest
+
+from clinic.models import Appointment, AppointmentStatus, InvalidTransition
+
+DAY = datetime(2026, 12, 14)
+
+
+def at(h: int, m: int = 0) -&gt; datetime:
+    return DAY.replace(hour=h, minute=m)
+
+
+def make(start: datetime, end: datetime,
+         status: AppointmentStatus = AppointmentStatus.BOOKED) -&gt; Appointment:
+    return Appointment(id=1, patient_id=1, doctor_id=1, start=start, end=end, status=status)
+
+
+@pytest.mark.parametrize(
+    "start, end, expected",
+    [
+        (at(9, 10), at(9, 30), True),
+        (at(9, 20), at(9, 40), False),
+        (at(8, 40), at(9, 0), False),
+        (at(9, 5), at(9, 15), True),
+        (at(8, 0), at(12, 0), True),
+        (at(10, 0), at(10, 20), False),
+    ],
+    ids=["partial", "touch-right", "touch-left", "inside", "covers", "far"],
+)
+def test_overlaps(start, end, expected):
+    assert make(at(9, 0), at(9, 20)).overlaps(start, end) is expected
+
+
+def test_end_must_be_after_start():
+    with pytest.raises(ValueError):
+        make(at(9, 20), at(9, 0))
+
+
+def test_cancel_changes_status():
+    appt = make(at(9), at(9, 20))
+    appt.cancel()
+    assert appt.status is AppointmentStatus.CANCELLED
+    assert not appt.is_active()
+
+
+@pytest.mark.parametrize("final", [AppointmentStatus.CANCELLED, AppointmentStatus.DONE,
+                                   AppointmentStatus.NO_SHOW])
+def test_cannot_cancel_final_status(final):
+    with pytest.raises(InvalidTransition):
+        make(at(9), at(9, 20), status=final).cancel()
+</pre>
+<pre data-label="tests/test_services.py">
+from datetime import date, datetime, time
+
+import pytest
+
+from clinic.models import (AccessDenied, AppointmentStatus, NotFound,
+                           SlotAlreadyTaken, SlotNotAvailable)
+
+MONDAY = date(2026, 12, 14)
+SATURDAY = date(2026, 12, 19)
+
+
+def at(h: int, m: int = 0, day: date = MONDAY) -&gt; datetime:
+    return datetime.combine(day, time(h, m))
+
+
+def test_list_doctors_all(service):
+    assert [d.id for d in service.list_doctors()] == [1, 2]
+
+
+def test_list_doctors_by_specialty(service):
+    assert [d.full_name for d in service.list_doctors(specialty="Кардиолог")] == ["Ержан Касымов"]
+
+
+def test_free_slots_skip_break(service):
+    slots = service.free_slots(1, MONDAY)
+    assert [s.strftime("%H:%M") for s in slots] == ["09:00", "09:20", "09:40", "10:20", "10:40"]
+
+
+def test_free_slots_day_without_template(service):
+    assert service.free_slots(1, SATURDAY) == []
+
+
+def test_book_ok(service, storage):
+    appt = service.book(patient_id=1, doctor_id=1, start=at(9, 20))
+    assert appt.end == at(9, 40)
+    assert appt.status is AppointmentStatus.BOOKED
+    assert storage.appointments == [appt]
+
+
+def test_booked_slot_is_not_free(service):
+    service.book(1, 1, at(9, 20))
+    assert at(9, 20) not in service.free_slots(1, MONDAY)
+
+
+def test_double_booking_is_rejected(service):
+    service.book(1, 1, at(9, 20))
+    with pytest.raises(SlotAlreadyTaken) as excinfo:
+        service.book(2, 1, at(9, 20))
+    assert excinfo.value.doctor_id == 1
+
+
+@pytest.mark.parametrize("start", [at(9, 10), at(10, 0), at(11, 0), at(8, 40)],
+                         ids=["not-on-grid", "break", "after-work", "before-work"])
+def test_book_outside_free_slots(service, start):
+    with pytest.raises(SlotNotAvailable):
+        service.book(1, 1, start)
+
+
+def test_book_in_the_past(service):
+    with pytest.raises(SlotNotAvailable):
+        service.book(1, 1, at(9, 0, day=date(2026, 12, 7)))
+
+
+def test_unknown_doctor(service):
+    with pytest.raises(NotFound):
+        service.book(1, 99, at(9, 0))
+
+
+def test_cancel_frees_slot(service):
+    appt = service.book(1, 1, at(9, 20))
+    service.cancel(patient_id=1, appointment_id=appt.id)
+    assert at(9, 20) in service.free_slots(1, MONDAY)
+    service.book(2, 1, at(9, 20))
+
+
+def test_cannot_cancel_foreign_appointment(service):
+    appt = service.book(1, 1, at(9, 20))
+    with pytest.raises(AccessDenied):
+        service.cancel(patient_id=2, appointment_id=appt.id)
+
+
+def test_my_appointments_sorted_without_cancelled(service):
+    late = service.book(1, 2, at(14, 30))
+    early = service.book(1, 1, at(9, 0))
+    gone = service.book(1, 1, at(10, 40))
+    service.cancel(1, gone.id)
+    assert service.my_appointments(1) == [early, late]
+</pre>
+      <h3>Тесты, которые пишешь ты (минимум 5)</h3>
+      <ul>
+        <li><code>tests/test_storage.py</code>: сохранение и загрузка через <code>tmp_path</code> возвращают те же записи (с датами и статусами); нет файла → <code>StorageError</code>; битый JSON → <code>StorageError</code>; кириллица в файле хранится как есть (<code>"Асель" in path.read_text(encoding="utf-8")</code>).</li>
+        <li><code>tests/test_cli.py</code>: команда <code>doctors</code> печатает всех врачей (<code>capsys</code>); <code>book</code>, затем <code>my</code> показывает запись, и она сохранилась в файл; ошибка (занятое время, неизвестный врач) → код возврата 1 и «Ошибка:» в выводе, без трейсбэка.</li>
+      </ul>
+<pre data-label="tests/test_cli.py (начало)">
+import shutil
+from datetime import datetime
+from pathlib import Path
+
+import pytest
+
+from clinic.cli import main
+
+SAMPLE = Path(__file__).parent.parent / "data" / "clinic.json"
+NOW = lambda: datetime(2026, 12, 10, 12, 0)          # noqa: E731
+
+
+@pytest.fixture
+def data(tmp_path: Path) -&gt; Path:
+    path = tmp_path / "clinic.json"
+    shutil.copy(SAMPLE, path)                         # тест не трогает настоящий файл
+    return path
+
+
+def test_book_then_my(data, capsys):
+    assert main(["--data", str(data), "book", "--patient", "1", "--doctor", "1",
+                 "--start", "2026-12-14T09:20"], now=NOW) == 0
+    assert "Записано" in capsys.readouterr().out
+    ...
+</pre>
+
+      <h3>Проверка</h3>
+<pre data-lang="sh">
+cd practice/py-07/clinic-cli
+python -m venv .venv &amp;&amp; source .venv/Scripts/activate
+pip install -r requirements-dev.txt
+pytest --cov=clinic --cov-report=term-missing --cov-fail-under=70
+ruff check . &amp;&amp; ruff format --check .
+mypy clinic
+</pre>
+
+      <h3>Критерии приёмки</h3>
+      <ul class="accept">
+        <li>Все тесты из задания проходят без изменений в них; своих тестов не меньше 5; всего в отчёте pytest ≥ 15 тестов (с параметризацией выйдет больше 30).</li>
+        <li><code>pytest --cov=clinic --cov-fail-under=70</code> проходит. Строки из «Missing» ты можешь объяснить: почему они не покрыты и нужно ли это.</li>
+        <li>Слои: <code>models.py</code> ничего не импортирует из проекта, <code>services.py</code> — только модели и протокол <code>Storage</code>, в <code>cli.py</code> нет бизнес-правил (нет проверки пересечений, статусов, графика).</li>
+        <li>Все ошибки предметной области — наследники <code>ClinicError</code>; CLI печатает «Ошибка: …» и возвращает 1, трейсбэка пользователь не видит.</li>
+        <li>Публичные функции и методы аннотированы; <code>ruff check .</code> чистый; <code>mypy clinic</code> без ошибок (или с объяснёнными <code># type: ignore</code>).</li>
+        <li>Данные переживают перезапуск: после <code>book</code> и выхода из программы запись видна командой <code>my</code>. JSON в UTF-8, время в ISO 8601.</li>
+        <li>Коммиты маленькие и осмысленные, в репозитории нет <code>.venv/</code>, <code>__pycache__/</code>, <code>.coverage</code>, <code>htmlcov/</code>.</li>
+      </ul>
+      <h3>Усложнение (по желанию)</h3>
+      <ul>
+        <li>F9: к кардиологу (<code>referral_required=True</code>) можно записаться только с <code>--referral</code>; направление со сроком действия (PY 6, упражнение 5), истёкшее → <code>ReferralExpired</code>.</li>
+        <li>Команда <code>nearest --specialty Терапевт</code>: самые ранние 5 свободных слотов среди всех врачей специальности. Это упрощённый шаг 4 из раздела 4.1 ТЗ (оценка только по T — времени ожидания); в ALG 8 ты сделаешь её через <code>heapq</code>.</li>
+        <li>Уведомления: сервис получает список <code>Notifier</code> (Protocol) и после <code>book</code>/<code>cancel</code> отправляет сообщение; в тестах — фейк со списком отправленного.</li>
+      </ul>
+      <details class="hint"><summary>С чего начать</summary><div>Строго снизу вверх и по тестам. 1) <code>models.py</code> — пока не позеленеет <code>test_models.py</code>. 2) <code>InMemoryStorage</code> — только те методы, которые нужны сервису. 3) <code>ClinicService.free_slots</code>: перенеси генерацию дня из PY 6, отфильтруй занятые (<code>is_active()</code> и <code>overlaps</code>) и прошедшие (<code>self.now()</code>). 4) <code>book</code>: сначала проверь, что <code>start</code> — начало слота по графику (иначе <code>SlotNotAvailable</code>), потом — что он не занят (иначе <code>SlotAlreadyTaken</code>). Порядок важен: тест на <code>break</code> ждёт именно <code>SlotNotAvailable</code>. 5) <code>JsonStorage</code> и свои тесты на него. 6) <code>cli.py</code> последним: argparse с <code>add_subparsers(dest="command")</code>.</div></details>
+      <div class="task" data-id="project" style="margin-top:14px">
+        <span class="task-title">Проект сделан, ревью пройдено, замечания исправлены</span>
+        <p>Отмечай, только когда ИИ или одногруппник посмотрел код и ты исправил всё, что он нашёл.</p>
+        <p><a class="theory-link" href="#theory:t3">Теория: раздел 3</a> · <a class="theory-link" href="#theory:t4">раздел 4 (Protocol)</a> · <a class="theory-link" href="#theory:t8">раздел 8 (фикстуры)</a> · <a class="theory-link" href="#theory:t11">раздел 11 (покрытие)</a> · <a class="theory-link" href="#theory:t14">раздел 14 (argparse)</a></p>
+      </div>
+      <p data-review="Консольная «Запись к врачу» (practice/py-07/clinic-cli)"></p>
+    </div>
+  </div>
+
+  <h2>Как это ляжет на Django</h2>
+  <p>Ты только что написал диплом без фреймворка. Вот что с каждым слоем случится в треке BE:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Консольное приложение</th><th>Django-проект диплома</th><th>Урок</th></tr>
+    <tr><td><code>models.py</code>: <code>@dataclass Doctor</code>, <code>Appointment</code></td><td><code>class Doctor(models.Model)</code>, поля <code>ForeignKey(Clinic)</code> вместо <code>clinic_id: int</code>, миграции</td><td>BE 5</td></tr>
+    <tr><td><code>AppointmentStatus(Enum)</code></td><td><code>class Status(models.TextChoices)</code> внутри модели, значения из <code>er.mmd</code></td><td>BE 5</td></tr>
+    <tr><td><code>Storage</code>, <code>JsonStorage</code></td><td>Django ORM и PostgreSQL: <code>Appointment.objects.filter(doctor=..., start__date=day)</code>; отдельный класс хранилища больше не нужен</td><td>BE 3, BE 5</td></tr>
+    <tr><td><code>services.py</code>: <code>ClinicService.book</code></td><td><code>appointments/services.py</code>: та же функция, плюс <code>transaction.atomic()</code> и <code>select_for_update()</code></td><td>BE 9, BE 10</td></tr>
+    <tr><td><code>cli.py</code>: команды <code>doctors</code>, <code>slots</code>, <code>book</code>, <code>cancel</code>, <code>my</code></td><td>DRF: <code>GET /api/v1/doctors</code>, <code>GET /api/v1/doctors/{id}/slots</code>, <code>POST /api/v1/appointments</code>, <code>PATCH /api/v1/appointments/{id}</code>, <code>GET /api/v1/appointments</code></td><td>BE 6</td></tr>
+    <tr><td>argparse разбирает и проверяет аргументы</td><td>сериализатор DRF разбирает и проверяет JSON</td><td>BE 6</td></tr>
+    <tr><td><code>ClinicError</code> → «Ошибка: …», код 1</td><td>обработчик исключений DRF: <code>NotFound</code> → 404, <code>SlotAlreadyTaken</code> → 409, остальные → 400</td><td>BE 6</td></tr>
+    <tr><td><code>--patient 1</code> в командной строке</td><td>пациент из JWT-токена: <code>request.user</code>; чужие записи не видны по правам (раздел 5 ТЗ)</td><td>BE 7</td></tr>
+    <tr><td><code>conftest.py</code>, <code>InMemoryStorage</code>, <code>now=lambda: ...</code></td><td>pytest-django, factory_boy, тестовая база, <code>APIClient</code>; «сейчас» — через <code>django.utils.timezone.now</code></td><td>BE 8</td></tr>
+  </table></div>
+  <p>Главная мысль: <b>тонкий интерфейс, толстые сервисы</b>. Если вся логика записи живёт в <code>services.py</code>, а CLI и будущие DRF-представления только разбирают вход и печатают выход, то переезд на Django — это замена хранилища и интерфейса. Сервис и его тесты почти не меняются.</p>
+
+  <div class="callout diploma"><span class="ct">Что дальше</span>
+    <p>Трек Python закончен. Дальше параллельно идут ALG (интервалы, кучи и графы на чистом Python с pytest — твой навык из этого урока) и BE: в BE 4 ты создашь первое Django-приложение, в BE 5 перенесёшь <code>models.py</code> в настоящие модели диплома, а в BE 8 вернёшься к pytest уже с базой данных и покрытием 70 % из ТЗ. Сохрани этот проект: в BE 9 и BE 10 будешь сверять с ним логику слотов и защиты от двойной записи.</p>
+  </div>
+</section>
+
+</main>
+
+<script src="../assets/registry.js"></script>
+<script src="../assets/lab.js"></script>
+<script>
+Lab.init({ id: 'py-07' });
+
+/* ---- 1. TDD-цикл на overlaps() ---- */
+(function () {
+  const esc = Lab.esc;
+  const T1 = ['from clinic.intervals import overlaps', '', 'def test_partial():', '    assert overlaps(540, 560, 550, 570) is True'];
+  const T2 = [...T1, '', 'def test_far():', '    assert overlaps(540, 560, 600, 620) is False'];
+  const T3 = [...T2, '', 'def test_touching():', '    assert overlaps(540, 560, 560, 580) is False'];
+  const T4 = ['import pytest', 'from clinic.intervals import overlaps', '',
+    '@pytest.mark.parametrize("b1, b2, expected", [', '    (550, 570, True),   # partial', '    (600, 620, False),  # far',
+    '    (560, 580, False),  # touch-right', '    (520, 540, False),  # touch-left', '    (545, 555, True),   # inside', '])',
+    'def test_overlaps(b1, b2, expected):', '    assert overlaps(540, 560, b1, b2) is expected'];
+  const C0 = ['# clinic/intervals.py', '# пусто'];
+  const C1 = ['# clinic/intervals.py', 'def overlaps(a1, a2, b1, b2):', '    return True'];
+  const C2 = ['# clinic/intervals.py', 'def overlaps(a1, a2, b1, b2):', '    return a1 <= b2 and b1 <= a2'];
+  const C3 = ['# clinic/intervals.py', 'def overlaps(a1, a2, b1, b2):', '    return a1 < b2 and b1 < a2'];
+  const C4 = ['# clinic/intervals.py', 'def overlaps(a_start: int, a_end: int,', '             b_start: int, b_end: int) -> bool:',
+    '    """Пересекаются ли полуинтервалы [a_start, a_end) и [b_start, b_end)."""', '    return a_start < b_end and b_start < a_end'];
+  const steps = [
+    { ph: 'red', t: T1, tn: [2, 3], c: C0, cn: [], out: '<span class="r">E   ImportError: cannot import name \'overlaps\' from \'clinic.intervals\'</span>\n<span class="r">1 error in 0.04s</span>', note: '<b>Red.</b> Первый тест на самый простой случай: интервалы частично пересекаются. Функции ещё нет, тест падает. Падение по ожидаемой причине — уже информация: тест реально запускается и реально проверяет.' },
+    { ph: 'green', t: T1, tn: [], c: C1, cn: [1, 2], out: '<span class="g">1 passed in 0.01s</span>', note: '<b>Green.</b> Минимальный код, чтобы тест прошёл, — даже <code>return True</code>. Звучит глупо, но это честно: текущие тесты больше ничего не требуют. Значит, тестов мало.' },
+    { ph: 'red', t: T2, tn: [5, 6], c: C1, cn: [], out: '.<span class="r">F</span>\n<span class="r">E   assert True is False</span>\n<span class="r">E    +  where True = overlaps(540, 560, 600, 620)</span>\n<span class="r">1 failed, 1 passed in 0.03s</span>', note: '<b>Red.</b> Второй тест: далёкие интервалы не пересекаются. «Заглушка» ломается — тест заставляет написать настоящую логику.' },
+    { ph: 'green', t: T2, tn: [], c: C2, cn: [2], out: '<span class="g">2 passed in 0.01s</span>', note: '<b>Green.</b> Первая мысль — «пересекаются, если каждый начинается не позже конца другого», с <code>&lt;=</code>. Оба теста зелёные. Ошибка в коде есть, но тесты её пока не видят.' },
+    { ph: 'red', t: T3, tn: [8, 9], c: C2, cn: [2], cf: [2], out: '..<span class="r">F</span>\n<span class="r">E   assert True is False</span>\n<span class="r">E    +  where True = overlaps(540, 560, 560, 580)</span>\n<span class="r">1 failed, 2 passed in 0.03s</span>', note: '<b>Red.</b> Граничный случай из диплома: 09:00–09:20 и 09:20–09:40 — соседние слоты, а не конфликт. С <code>&lt;=</code> функция считает их пересекающимися, и пациент не сможет записаться на соседний слот.' },
+    { ph: 'green', t: T3, tn: [], c: C3, cn: [2], out: '<span class="g">3 passed in 0.01s</span>', note: '<b>Green.</b> Строгое <code>&lt;</code>: интервалы полуоткрытые, конец не входит. Все три теста зелёные.' },
+    { ph: 'ref', t: T4, tn: [3, 4, 5, 6, 7, 8, 9, 10, 11], c: C4, cn: [1, 2, 3, 4], out: '<span class="g">5 passed in 0.02s</span>', note: '<b>Refactor.</b> Три почти одинаковых теста сворачиваем в <code>parametrize</code> и сразу добавляем ещё два случая (касание слева, вложенный). В коде — понятные имена, аннотации, docstring. Поведение не изменилось, тесты зелёные: рефакторинг безопасен.' },
+    { ph: 'ref', t: T4, tn: [], c: C4, cn: [], out: '<span class="g">5 passed in 0.02s</span>', note: 'Итог: каждая строка кода появилась потому, что её потребовал падающий тест. Набор тестов вырос сам, и граничный случай «касание» закреплён навсегда. Та же формула потом уйдёт в <code>Appointment.overlaps</code> и в exclusion constraint PostgreSQL (BE 10).' },
+  ];
+  const box = (lines, mark, fail) => '<div class="codebox">' + lines.map((l, i) =>
+    `<div class="cl ${fail && fail.includes(i) ? 'fail' : mark.includes(i) ? 'new' : ''}">${esc(l) || ' '}</div>`).join('') + '</div>';
+  Lab.stepper('#viz-tdd', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      stage.innerHTML = `<div class="tdd">
+        <div class="phases"><span class="ph red ${s.ph === 'red' ? 'on' : ''}">RED</span>→<span class="ph green ${s.ph === 'green' ? 'on' : ''}">GREEN</span>→<span class="ph ref ${s.ph === 'ref' ? 'on' : ''}">REFACTOR</span></div>
+        <div class="tdd-cols"><div><h4>tests/test_intervals.py</h4>${box(s.t, s.tn)}</div><div><h4>код</h4>${box(s.c, s.cn, s.cf)}</div></div>
+        <div><h4>$ pytest -q</h4><div class="term">${s.out}</div></div></div>`;
+    },
+  })), { title: 'TDD: overlaps(a1, a2, b1, b2)', sub: 'Синим — что добавлено на шаге, красным — строка с ошибкой.', interval: 2200 });
+})();
+
+/* ---- 2. Как pytest находит тесты ---- */
+(function () {
+  const esc = Lab.esc;
+  const TREE = [
+    ['root', 'clinic-cli/          $ pytest'],
+    ['cfg', '├── pyproject.toml     testpaths = ["tests"]'],
+    ['code', '├── clinic/            (код, не тесты)'],
+    ['tests', '└── tests/'],
+    ['conf', '    ├── conftest.py    @fixture storage, service'],
+    ['help', '    ├── helpers.py     def at(h, m): ...'],
+    ['tm', '    ├── test_models.py'],
+    ['tm1', '    │     test_overlaps  @parametrize ×3'],
+    ['tm2', '    │     class TestStatus: test_cancel'],
+    ['ts', '    └── test_services.py'],
+    ['ts1', '          test_book_ok(service, storage)'],
+    ['ts2', '          test_double_booking(service)'],
+  ];
+  const ITEMS = [
+    'tests/test_models.py::test_overlaps[partial]',
+    'tests/test_models.py::test_overlaps[touch]',
+    'tests/test_models.py::test_overlaps[far]',
+    'tests/test_models.py::TestStatus::test_cancel',
+    'tests/test_services.py::test_book_ok',
+    'tests/test_services.py::test_double_booking',
+  ];
+  const steps = [
+    { m: { root: 'on' }, items: 0, note: 'Ты запускаешь <code>pytest</code> в корне проекта. Он определяет <b>rootdir</b> и ищет файл настроек: <code>pyproject.toml</code>, <code>pytest.ini</code> или <code>setup.cfg</code>.' },
+    { m: { root: 'on', cfg: 'on' }, items: 0, note: 'В <code>[tool.pytest.ini_options]</code> сказано <code>testpaths = ["tests"]</code>: искать только в <code>tests/</code>. Без этой строки pytest обойдёт все папки от текущей.' },
+    { m: { code: 'no', tests: 'on' }, items: 0, note: 'Папка <code>clinic/</code> не сканируется. В <code>tests/</code> собираются только файлы <code>test_*.py</code> и <code>*_test.py</code>.' },
+    { m: { tests: 'on', conf: 'ok', help: 'no' }, items: 0, note: '<code>conftest.py</code> загружается первым: его фикстуры видны всем тестам в папке без импорта. <code>helpers.py</code> не подходит под шаблон имени — это не тесты, а вспомогательный модуль.' },
+    { m: { tm: 'on', tm1: 'ok', tm2: 'ok' }, items: 4, note: 'Импорт <code>test_models.py</code> и сбор: функции <code>test_*</code> и методы <code>test_*</code> в классах <code>Test*</code>. <code>parametrize</code> разворачивает одну функцию в три теста — у каждого своё имя в квадратных скобках.' },
+    { m: { ts: 'on', ts1: 'ok', ts2: 'ok' }, items: 6, note: '<code>test_services.py</code>: ещё два теста. Итог сбора — <code>collected 6 items</code>. Список без запуска можно увидеть командой <code>pytest --collect-only -q</code>.' },
+    { m: { conf: 'on', ts1: 'on' }, items: 6, run: 5, note: 'Запуск. У <code>test_book_ok(service, storage)</code> pytest смотрит на <b>имена аргументов</b>, находит одноимённые фикстуры в <code>conftest.py</code>, вызывает их (сначала <code>storage</code>, потом <code>service</code>, которому тоже нужен <code>storage</code> — тот же объект) и передаёт в тест.' },
+    { m: {}, items: 6, run: 6, fail: 5, note: 'Каждый тест в своих свежих фикстурах. <code>AssertionError</code> или неожиданное исключение — тест упал, остальные всё равно выполняются. В конце сводка: <code>5 passed, 1 failed in 0.12s</code>.' },
+  ];
+  Lab.stepper('#viz-disc', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      const tree = TREE.map(([k, t]) => s.m[k] ? `<span class="${s.m[k]}">${esc(t)}</span>` : esc(t)).join('\n');
+      const items = ITEMS.slice(0, s.items).map((it, i) => {
+        let cls = '', mark = '  ';
+        if (s.run != null && i < s.run) { cls = s.fail === i ? 'fail' : 'pass'; mark = s.fail === i ? 'F ' : '. '; }
+        else if (s.run == null && i >= (steps[steps.indexOf(s) - 1] || { items: 0 }).items) cls = 'new';
+        return `<div class="${cls}">${mark}${esc(it)}</div>`;
+      }).join('');
+      stage.innerHTML = `<div class="disc"><div><h4>Файлы</h4><div class="tree">${tree}</div></div>
+        <div><h4>Собранные тесты (node id)</h4><div class="items">${items || '<span class="muted">пока ничего</span>'}</div></div></div>`;
+    },
+  })), { title: '$ pytest', sub: 'Слева — что pytest смотрит, справа — что он собрал и запустил.' });
+})();
+
+/* ---- 3. Покрытие строк ---- */
+(function () {
+  const $ = Lab.$, esc = Lab.esc;
+  const code = [
+    'def book(storage, patient_id, doctor_id, start):',
+    '    doctor = storage.doctors.get(doctor_id)',
+    '    if doctor is None:',
+    '        raise NotFound(doctor_id)',
+    '    end = start + timedelta(minutes=doctor.slot_minutes)',
+    '    for a in storage.appointments_of_doctor(doctor_id):',
+    '        if a.is_active() and a.start < end and start < a.end:',
+    '            raise SlotAlreadyTaken(doctor_id, start)',
+    '    appt = Appointment(storage.next_id(), patient_id, doctor_id, start, end)',
+    '    storage.add(appt)',
+    '    return appt',
+  ];
+  const FIRST = 40;   // номер первой строки в файле services.py
+  const tests = [
+    { id: 'ok', name: 'test_book_ok', d: 'пустое расписание', hit: [1, 2, 4, 5, 8, 9, 10] },
+    { id: 'unk', name: 'test_unknown_doctor', d: 'врача 99 нет', hit: [1, 2, 3] },
+    { id: 'busy', name: 'test_double_booking', d: 'время уже занято', hit: [1, 2, 4, 5, 6, 7] },
+    { id: 'next', name: 'test_book_next_slot', d: 'занято соседнее время', hit: [1, 2, 4, 5, 6, 8, 9, 10] },
+    { id: 'canc', name: 'test_book_over_cancelled', d: 'на этом времени отменённая запись', hit: [1, 2, 4, 5, 6, 8, 9, 10] },
+  ];
+  const on = new Set(['ok']);
+  const box = $('#cov-tests');
+  tests.forEach(t => {
+    const cb = Lab.h('input', { type: 'checkbox' });
+    cb.checked = on.has(t.id);
+    cb.addEventListener('change', () => { cb.checked ? on.add(t.id) : on.delete(t.id); upd(); });
+    box.append(Lab.h('label', null, cb, Lab.h('span', { html: `<code>${t.name}</code><small>${t.d}</small>` })));
+  });
+  function upd() {
+    const hit = new Set([0]);                         // строка def выполняется при импорте модуля
+    tests.filter(t => on.has(t.id)).forEach(t => t.hit.forEach(i => hit.add(i)));
+    $('#cov-code').innerHTML = code.map((l, i) =>
+      `<div class="ln ${hit.has(i) ? 'hit' : 'miss'}"><span class="no">${FIRST + i}</span><span>${esc(l)}</span></div>`).join('');
+    const miss = code.map((_, i) => i).filter(i => !hit.has(i));
+    const pct = Math.round(100 * (code.length - miss.length) / code.length);
+    const el = $('#cov-pct');
+    el.textContent = pct + ' %';
+    el.className = 'cov-pct ' + (pct < 70 ? 'low' : pct < 100 ? 'mid' : 'hi');
+    // сжать номера пропусков в диапазоны, как coverage
+    const nums = miss.map(i => FIRST + i), parts = [];
+    for (let i = 0; i < nums.length; i++) {
+      let j = i; while (j + 1 < nums.length && nums[j + 1] === nums[j] + 1) j++;
+      parts.push(i === j ? String(nums[i]) : nums[i] + '-' + nums[j]); i = j;
+    }
+    let rep = 'Name                 Stmts   Miss  Cover   Missing\n' +
+      `clinic/services.py   ${String(code.length).padStart(5)}  ${String(miss.length).padStart(5)}  ${String(pct).padStart(4)}%   ${parts.join(', ')}`;
+    if (on.has('canc')) rep += '\n\n# test_book_over_cancelled не добавил ни одной\n# зелёной строки, но проверил ветку a.is_active() == False:\n# без него баг «отменённая запись блокирует слот»\n# прошёл бы при 100 % покрытия строк.';
+    else if (pct === 100) rep += '\n\n# 100 % строк, но ветка «на этом времени отменённая\n# запись» не проверена. Включи последний тест.';
+    else if (pct < 70) rep += '\n\n# Ниже 70 % из ТЗ: --cov-fail-under=70 уронит прогон.';
+    $('#cov-report').textContent = rep;
+  }
+  upd();
+})();
+
+/* ---- Теория 15: маска -> набор ---- */
+(function () {
+  const docs = [['Ким', ['ru', 'kk']], ['Ли', ['en']], ['Ахметова', ['ru', 'en']], ['Петров', ['de']]];
+  const need = ['ru', 'en', 'de'];
+  const n = docs.length;
+  const steps = [{ mask: 0, note: `Врачей ${n}, поэтому маски — числа от 1 до <code>(1 &lt;&lt; ${n}) - 1 = ${(1 << n) - 1}</code>. Бит <code>i</code> маски (справа налево) говорит, берём ли врача с индексом <code>i</code>. Нужно покрыть языки ${need.join(', ')}.` }];
+  let firstOk = null;
+  for (let mask = 1; mask < (1 << n); mask++) {
+    const team = docs.filter((_, i) => mask & (1 << i));
+    const langs = new Set(team.flatMap(d => d[1]));
+    const ok = need.every(l => langs.has(l));
+    if (ok && firstOk === null) firstOk = mask;
+    steps.push({
+      mask, ok,
+      note: `<code>mask = ${mask}</code> = <code>${mask.toString(2).padStart(n, '0')}</code>: берём ${team.map(d => d[0]).join(', ')}. Языки: {${[...langs].join(', ')}}. ` +
+        (ok ? `<b>Все нужные языки есть</b>${firstOk === mask ? ' — первый подходящий набор.' : '.'}` : `Не хватает: ${need.filter(l => !langs.has(l)).join(', ')}.`),
+    });
+  }
+  steps.push({ mask: -1, note: `Перебрали все ${(1 << n) - 1} непустых наборов. Подходящие отмечались зелёным. Заметь: маска перебирает наборы не по размеру, поэтому «самый маленький» нужно искать отдельно (или перебирать <code>combinations</code> по возрастанию <code>r</code>, как в примере).` });
+  Lab.stepper('#viz-mask', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      const bits = [];
+      for (let i = n - 1; i >= 0; i--) bits.push(s.mask > 0 && (s.mask & (1 << i)) ? '1' : '0');
+      const bitMarks = {};
+      bits.forEach((b, k) => { if (b === '1') bitMarks[k] = s.ok ? 'ok' : 'hl'; });
+      const labels = Object.fromEntries(bits.map((_, k) => [k, n - 1 - k]));
+      const docMarks = {};
+      docs.forEach((_, i) => { docMarks[i] = s.mask > 0 && (s.mask & (1 << i)) ? (s.ok ? 'ok' : 'hl') : 'dim'; });
+      stage.innerHTML = '<div style="display:grid;gap:24px;justify-items:center;width:100%">' +
+        (s.mask > 0 ? Lab.cells(bits, bitMarks, { labels }) : '') +
+        Lab.cells(docs.map(d => d[0] + ' (' + d[1].join(',') + ')'), s.mask > 0 ? docMarks : {}, { labels: Object.fromEntries(docs.map((_, i) => [i, 'i = ' + i])) }) + '</div>';
+    },
+  })), { title: 'for mask in range(1, 1 << n): какие врачи в наборе', sub: 'Сверху — биты маски (под клеткой — номер бита), снизу — врачи. Синий — набор не подходит, зелёный — подходит.', interval: 1200 });
+})();
+</script>
+</body>
+</html>

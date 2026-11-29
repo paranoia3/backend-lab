@@ -1,0 +1,1211 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Кучи и heapq</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  /* только для этого урока */
+  .ctrl-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; font-size: .9rem; }
+  .ctrl-row label { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); }
+  .ctrl-row input[type="number"] { width: 90px; }
+  .heap-svg { width: 100%; max-width: 620px; display: block; margin: 0 auto; }
+  .heap-svg text { font: 600 13px var(--mono); fill: var(--text); }
+  .heap-svg text.idx { font: 10px var(--mono); fill: var(--faint); }
+  .heap-arr { display: flex; justify-content: center; margin: 14px 0 26px; }
+  .formula { font: 12px var(--mono); color: var(--muted); text-align: center; }
+  .row-line { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center; font-size: .85rem; color: var(--muted); margin: 6px 0 20px; }
+  .row-line .lbl { min-width: 120px; text-align: right; }
+  .viz-col { width: 100%; display: grid; gap: 4px; }
+  .two-heaps { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; width: 100%; }
+  .two-heaps > div { border: 1px solid var(--border); border-radius: 10px; padding: 10px; text-align: center; }
+  .two-heaps h4 { margin: 0 0 18px; font-size: .85rem; color: var(--muted); }
+  .median { font: 700 18px var(--mono); text-align: center; margin-top: 6px; }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ============================ ЗАЧЕМ ============================ -->
+<section data-tab="why" data-title="Зачем">
+  <h2>Что ты получишь после этого урока</h2>
+  <p>Куча отвечает на вопрос «что сейчас самое важное?» за O(1) и обновляется за O(log n). Это структура для всего, где есть приоритеты: ближайшая задача в планировщике, следующий пациент в листе ожидания, кратчайшее расстояние в алгоритме Дейкстры и, главное для тебя, <b>k лучших из n</b>. Топ-5 слотов из ТЗ — это буквально задача про кучу.</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="mt0">Сможешь</h3>
+      <ul>
+        <li>объяснить, как двоичная куча живёт в обычном массиве и почему дети — это 2i+1 и 2i+2;</li>
+        <li>написать sift up и sift down и объяснить, почему heapify работает за O(n), а не за O(n log n);</li>
+        <li>пользоваться <code>heapq</code>: кортежи как приоритеты, max-куча через минус, <code>nsmallest</code> и <code>merge</code>;</li>
+        <li>решать топ-K за O(n log k), сливать k отсортированных списков, держать медиану потока;</li>
+        <li>объяснить на защите, почему <code>heapq.nsmallest(5, slots, key=score)</code> лучше полной сортировки.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="mt0">Сдашь</h3>
+      <ul>
+        <li>11 задач LeetCode: от Last Stone Weight до Find Median from Data Stream;</li>
+        <li>проект «Алгоритм в дипломе»: <code>top_slots(slots, k, weights)</code> по формуле score из ТЗ 4.1 через <code>heapq</code>, с тестами pytest, которые сверяют ответ с полной сортировкой.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout diploma">
+    <span class="ct">Где это в дипломе</span>
+    <p><b>ТЗ 4.1</b>: «посчитать оценку каждого слота и вернуть 5 лучших», где <code>score = w1·T_norm + w2·D_norm + w3·P</code> (меньше — лучше, стартовые веса 0.6, 0.3, 0.1). Эндпоинт <code>GET /api/v1/slots/nearest</code> (F4). Пять лучших из ~33 600 слотов — это <code>heapq.nsmallest(5, slots, key=score)</code>: O(N log 5) вместо O(N log N) у <code>sorted</code>, и слоты можно подавать генератором, не храня их все в памяти. Ещё кучи в дипломе: <b>лист ожидания</b> (F7, «первый в очереди получает предложение» — приоритет по времени заявки), <b>напоминания</b> (F15: ближайшее по времени уведомление; планировщик Celery beat внутри тоже держит задачи в куче) и <b>маршрут пациента</b> (F11, Дейкстра в ALG 10).</p>
+  </div>
+
+  <h3>Как проходить урок</h3>
+  <ol>
+    <li><b>Визуально</b>: вставь в кучу 3–4 числа и извлеки 2 минимума, следя одновременно за деревом и массивом. Потом нажми heapify.</li>
+    <li><b>Теория</b>: свою кучу (раздел 3) напиши руками один раз, дальше пользуйся <code>heapq</code>.</li>
+    <li><b>Практика</b>: Easy-задачи на прямое использование <code>heapq</code>, Medium на топ-K и кортежи, Hard на две кучи.</li>
+    <li><b>Проект</b>: <code>top_slots</code> с формулой из ТЗ, тесты, замер, ревью.</li>
+  </ol>
+</section>
+
+<!-- ============================ ВИЗУАЛЬНО ============================ -->
+<section data-tab="viz" data-title="Визуально">
+  <h2>Куча — это дерево, которое живёт в массиве</h2>
+  <p>Сверху min-куча как дерево, снизу тот же массив. Свойство кучи: <b>родитель не больше детей</b>, поэтому минимум всегда в корне, в <code>heap[0]</code>. Вставляй и извлекай элементы и смотри, как они всплывают и тонут. Индексы под узлами дерева совпадают с индексами массива.</p>
+  <div class="viz">
+    <div class="viz-title">heapq изнутри: heappush, heappop, heapify</div>
+    <div class="viz-sub">Синий — элемент, который сейчас двигается, жёлтый — с кем сравниваем, зелёный — встал на место, красный — извлекаемый минимум.</div>
+    <div class="ctrl-row">
+      <input type="number" id="hp-val" value="3" min="0" max="99">
+      <button class="btn primary" id="hp-push">heappush</button>
+      <button class="btn" id="hp-pop">heappop</button>
+      <button class="btn" id="hp-heapify">heapify случайного массива</button>
+      <label>Скорость <select id="hp-speed"><option value="1200">медленно</option><option value="750" selected>средне</option><option value="300">быстро</option></select></label>
+    </div>
+    <svg class="heap-svg" id="hp-svg" viewBox="0 0 620 250" role="img" aria-label="Куча в виде дерева"></svg>
+    <div class="heap-arr" id="hp-arr"></div>
+    <div class="formula" id="hp-formula">родитель(i) = (i − 1) // 2 · левый(i) = 2i + 1 · правый(i) = 2i + 2</div>
+    <div class="viz-note" id="hp-note">Вставь число 3: оно ляжет в конец массива и всплывёт к корню.</div>
+  </div>
+
+  <h2>Топ-K: k лучших слотов из потока</h2>
+  <p>Нужны 3 слота с наименьшим score. Держим кучу из 3 элементов, причём <b>max-кучу</b>: в корне худший из трёх лучших. Каждый новый слот сравниваем только с корнем. Если новый лучше, он вытесняет корень. Памяти O(k), времени O(n log k).</p>
+  <div id="viz-topk"></div>
+
+  <h2>Слияние k отсортированных списков</h2>
+  <p>Свободные слоты трёх врачей, у каждого уже по времени. Нужен общий список по времени. В куче всегда лежит по одному «кандидату» от каждого врача: извлекаем самый ранний и кладём следующий слот того же врача.</p>
+  <div id="viz-merge"></div>
+
+  <h2>Медиана потока: две кучи</h2>
+  <p>Для дашборда (F19) нужна медиана времени ожидания приёма, и значения приходят по одному. Левая куча (max) хранит меньшую половину, правая (min) — большую. Медиана всегда на вершинах.</p>
+  <div id="viz-median"></div>
+</section>
+
+<!-- ============================ ТЕОРИЯ ============================ -->
+<section data-tab="theory" data-title="Теория">
+  <h2 id="t1">1. Приоритетная очередь</h2>
+  <p>Абстрактная структура с тремя операциями: <b>положить</b> элемент с приоритетом, <b>посмотреть</b> на самый приоритетный, <b>достать</b> его. Как её реализовать:</p>
+  <table>
+    <tr><th>Реализация</th><th>положить</th><th>посмотреть</th><th>достать</th></tr>
+    <tr><td>неотсортированный список</td><td>O(1)</td><td>O(n)</td><td>O(n)</td></tr>
+    <tr><td>отсортированный список</td><td>O(n)</td><td>O(1)</td><td>O(1) с конца</td></tr>
+    <tr><td><b>двоичная куча</b></td><td><b>O(log n)</b></td><td><b>O(1)</b></td><td><b>O(log n)</b></td></tr>
+  </table>
+  <p>Куча — компромисс: ни одна операция не стоит O(n). На n операциях это n log n против n² у списков.</p>
+  <div class="callout lecture"><span class="ct">Лекции</span>
+    <p>ADS 4 «Stack, Queue, Heap»: куча как полное бинарное дерево со свойством кучи. ADS 6: heap sort («Heap tree must be built from the input data», корень меняется с последним элементом). Здесь то же, плюс модуль <code>heapq</code> и задачи, ради которых кучу используют в бэкенде.</p>
+  </div>
+
+  <h2 id="t2">2. Двоичная куча в массиве</h2>
+  <p>Куча — <b>полное</b> бинарное дерево: все уровни заполнены, последний заполняется слева направо. Такое дерево можно записать в массив по уровням без дыр и без указателей:</p>
+  <ul>
+    <li>корень — <code>heap[0]</code>;</li>
+    <li>дети узла i — <code>2*i + 1</code> и <code>2*i + 2</code>;</li>
+    <li>родитель узла i — <code>(i - 1) // 2</code>.</li>
+  </ul>
+  <p><b>Свойство min-кучи</b>: <code>heap[parent(i)] &lt;= heap[i]</code> для всех i. Минимум в корне. Важно: куча <b>не отсортирована</b>, порядок есть только по линиям «родитель → потомок». Высота полного дерева ⌊log₂ n⌋ + 1, отсюда O(log n).</p>
+<pre data-run>
+heap = [1, 3, 2, 7, 4, 5, 9, 8]
+
+def parent(i): return (i - 1) // 2
+def left(i): return 2 * i + 1
+def right(i): return 2 * i + 2
+
+i = 3
+print(f"узел heap[{i}] = {heap[i]}, родитель {heap[parent(i)]}, дети {heap[left(i)]} и",
+      heap[right(i)] if right(i) &lt; len(heap) else None)
+
+level, start = 0, 0                        # печатаем по уровням
+while start &lt; len(heap):
+    print("уровень", level, heap[start:start + 2 ** level])
+    start += 2 ** level
+    level += 1
+
+print("это куча:", all(heap[parent(i)] &lt;= heap[i] for i in range(1, len(heap))))
+print("отсортирован:", heap == sorted(heap))
+</pre>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p>У Седжвика (и во многих лекциях) куча индексируется с 1: <code>pq[1]</code> — корень, дети <code>2k</code> и <code>2k + 1</code>, родитель <code>k / 2</code>. В Python, как и в <code>java.util.PriorityQueue</code>, индексы с 0, поэтому формулы сдвинуты на единицу: 2i+1, 2i+2, (i−1)//2. Не перепутай на доске.</p>
+  </div>
+
+  <h2 id="t3">3. Своя куча: sift up и sift down</h2>
+  <p><b>Вставка</b>: кладём в конец (дерево остаётся полным) и <b>поднимаем</b> (sift up), пока элемент меньше родителя. <b>Извлечение минимума</b>: запоминаем корень, ставим на его место последний элемент и <b>опускаем</b> (sift down): меняем с меньшим из детей, пока он больше этого ребёнка. Обе операции идут по одному пути от корня до листа: O(log n).</p>
+<pre data-run>
+class MinHeap:
+    def __init__(self):
+        self.a = []
+
+    def __len__(self):
+        return len(self.a)
+
+    def peek(self):
+        return self.a[0]
+
+    def push(self, x):
+        a = self.a
+        a.append(x)
+        i = len(a) - 1
+        while i &gt; 0:                               # sift up
+            p = (i - 1) // 2
+            if a[i] &gt;= a[p]:
+                break
+            a[i], a[p] = a[p], a[i]
+            i = p
+
+    def pop(self):
+        a = self.a
+        top = a[0]
+        last = a.pop()
+        if a:
+            a[0] = last
+            i, n = 0, len(a)
+            while True:                            # sift down
+                l, r, small = 2 * i + 1, 2 * i + 2, i
+                if l &lt; n and a[l] &lt; a[small]:
+                    small = l
+                if r &lt; n and a[r] &lt; a[small]:
+                    small = r
+                if small == i:
+                    break
+                a[i], a[small] = a[small], a[i]
+                i = small
+        return top
+
+h = MinHeap()
+for x in [5, 12, 8, 3, 20, 1]:
+    h.push(x)
+print("массив кучи:", h.a)
+print("по очереди:", [h.pop() for _ in range(len(h))])
+</pre>
+
+  <h2 id="t4">4. heapify за O(n)</h2>
+  <p>Собрать кучу из n готовых элементов можно n вставками: O(n log n). Но есть способ быстрее: просеять вниз все узлы, у которых есть дети, начиная с последнего родителя (<code>n // 2 - 1</code>) и двигаясь к корню. Почему это O(n): половина узлов — листья, их не трогаем. Четверть узлов опускаются максимум на 1 уровень, восьмая часть на 2 и так далее. Сумма n/4·1 + n/8·2 + n/16·3 + … меньше n. Дорого (log n) опускаются только немногие узлы около корня.</p>
+<pre data-run>
+def sift_down(a, i, n, counter):
+    while True:
+        l, r, small = 2 * i + 1, 2 * i + 2, i
+        if l &lt; n and a[l] &lt; a[small]:
+            small = l
+        if r &lt; n and a[r] &lt; a[small]:
+            small = r
+        if small == i:
+            return
+        a[i], a[small] = a[small], a[i]
+        counter[0] += 1
+        i = small
+
+def heapify(a):
+    counter = [0]
+    for i in range(len(a) // 2 - 1, -1, -1):
+        sift_down(a, i, len(a), counter)
+    return counter[0]
+
+def by_pushes(values):
+    a, swaps = [], 0
+    for x in values:
+        a.append(x)
+        i = len(a) - 1
+        while i &gt; 0 and a[i] &lt; a[(i - 1) // 2]:
+            a[i], a[(i - 1) // 2] = a[(i - 1) // 2], a[i]
+            i = (i - 1) // 2
+            swaps += 1
+    return swaps
+
+n = 10_000
+data = list(range(n, 0, -1))          # по убыванию: худший случай для вставок
+print("n вставок, обменов:", by_pushes(data))
+print("heapify, обменов:  ", heapify(data[:]))
+print("для сравнения n =", n, ", n·log2 n ≈", round(n * 13.3))
+</pre>
+
+  <h2 id="t5">5. Модуль heapq</h2>
+  <p>В Python куча — это <b>обычный список</b>, а <code>heapq</code> — набор функций, которые поддерживают в нём свойство min-кучи. Класса «куча» нет.</p>
+  <table>
+    <tr><th>Функция</th><th>Что делает</th><th>Сложность</th></tr>
+    <tr><td><code>heappush(h, x)</code></td><td>положить</td><td>O(log n)</td></tr>
+    <tr><td><code>heappop(h)</code></td><td>достать минимум</td><td>O(log n)</td></tr>
+    <tr><td><code>h[0]</code></td><td>посмотреть минимум</td><td>O(1)</td></tr>
+    <tr><td><code>heapify(lst)</code></td><td>превратить список в кучу на месте</td><td>O(n)</td></tr>
+    <tr><td><code>heappushpop(h, x)</code></td><td>положить, потом достать минимум (быстрее двух вызовов)</td><td>O(log n)</td></tr>
+    <tr><td><code>heapreplace(h, x)</code></td><td>достать минимум, потом положить x</td><td>O(log n)</td></tr>
+    <tr><td><code>nsmallest(k, it, key=)</code> / <code>nlargest</code></td><td>k наименьших / наибольших</td><td>O(n log k)</td></tr>
+    <tr><td><code>merge(*sorted_iters, key=)</code></td><td>ленивое слияние отсортированных последовательностей</td><td>O(N log k)</td></tr>
+  </table>
+<pre data-run>
+import heapq
+
+waits = [40, 15, 90, 5, 60, 25]
+heapq.heapify(waits)                  # на месте, O(n)
+print("куча:", waits, "минимум:", waits[0])
+
+heapq.heappush(waits, 10)
+print("достали:", heapq.heappop(waits), heapq.heappop(waits))
+print("pushpop(1):", heapq.heappushpop(waits, 1))     # 1 меньше всех: сразу же и вернулся
+print("replace(100):", heapq.heapreplace(waits, 100)) # сначала достали минимум, потом положили 100
+print("осталось:", sorted(waits))
+
+print(heapq.nsmallest(2, [40, 15, 90, 5]), heapq.nlargest(2, [40, 15, 90, 5]))
+</pre>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p>На Java был класс <code>PriorityQueue&lt;Integer&gt; pq = new PriorityQueue&lt;&gt;()</code> с методами <code>offer</code>, <code>poll</code>, <code>peek</code>, а max-кучу делали так: <code>new PriorityQueue&lt;&gt;(Collections.reverseOrder())</code> или с компаратором <code>(a, b) -&gt; b - a</code>. В Python 3.12 у <code>heapq</code> нет ни класса, ни компаратора, ни публичных функций для max-кучи. Порядок задаётся самими элементами: числа, кортежи или объекты с методом <code>__lt__</code>.</p>
+  </div>
+
+  <h2 id="t6">6. Кортежи как приоритеты</h2>
+  <p>Кортежи сравниваются поэлементно, поэтому <code>(приоритет, данные)</code> сортируется по приоритету. Но если приоритеты равны, Python пойдёт сравнивать данные. Для словарей и dataclass без <code>order=True</code> это <code>TypeError</code>.</p>
+<pre data-run>
+import heapq
+import itertools
+
+queue = []
+heapq.heappush(queue, (2, {"type": "reminder"}))
+heapq.heappush(queue, (1, {"type": "cancel"}))
+try:
+    heapq.heappush(queue, (1, {"type": "reschedule"}))   # приоритет 1 уже есть
+except TypeError as e:
+    print("TypeError:", e)
+
+# лечение: между приоритетом и данными ставим уникальный счётчик
+queue = []
+counter = itertools.count()
+for prio, task in [(2, {"type": "reminder"}), (1, {"type": "cancel"}), (1, {"type": "reschedule"})]:
+    heapq.heappush(queue, (prio, next(counter), task))
+while queue:
+    prio, _, task = heapq.heappop(queue)
+    print(prio, task["type"])          # при равном приоритете — в порядке добавления (FIFO)
+</pre>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p>Тест проходит на маленьких данных и падает на реальных: пока приоритеты разные, до сравнения данных дело не доходит. Привычка: <b>всегда</b> <code>(priority, counter, item)</code> или <code>(priority, id, item)</code>, если <code>item</code> не число и не строка. Заодно получишь честный FIFO при равных приоритетах, это нужно листу ожидания (F7).</p>
+  </div>
+
+  <h2 id="t7">7. Max-куча через минус</h2>
+  <p>Для чисел — просто храним <code>-x</code>: минимум из минусов — это максимум. Для строк и других значений минус не работает. Тогда либо <code>nlargest</code>, либо обёртка с перевёрнутым <code>__lt__</code>.</p>
+<pre data-run>
+import heapq
+
+ratings = [4.5, 4.9, 3.8, 4.7]
+h = [-r for r in ratings]
+heapq.heapify(h)
+print("лучший рейтинг:", -h[0])
+
+class Desc:
+    """Обёртка: «меньше» означает «больше». Для max-кучи по строкам и т.п."""
+    __slots__ = ("v",)
+    def __init__(self, v):
+        self.v = v
+    def __lt__(self, other):
+        return self.v &gt; other.v
+
+names = [Desc(s) for s in ["Ким", "Ахметов", "Ли", "Сейткали"]]
+heapq.heapify(names)
+print("последний по алфавиту:", heapq.heappop(names).v)
+</pre>
+
+  <h2 id="t8">8. Топ-K за O(n log k)</h2>
+  <p>Три способа найти k наименьших из n:</p>
+  <ul>
+    <li><code>sorted(data)[:k]</code> — O(n log n), сортирует всё ради k элементов.</li>
+    <li><b>Куча размера k</b> — O(n log k). Держим max-кучу из k лучших, и каждый новый элемент сравниваем с худшим из них (корнем). Именно это делает <code>heapq.nsmallest</code>.</li>
+    <li><code>heapify</code> всех n и k раз <code>heappop</code> — O(n + k log n), но нужна память O(n).</li>
+  </ul>
+<pre data-run>
+import heapq
+import random
+import timeit
+
+random.seed(5)
+scores = [random.random() for _ in range(33_600)]
+k = 5
+
+def manual_top_k(data, k):
+    heap = []                                  # max-куча через минус: в корне худший из лучших
+    for s in data:
+        if len(heap) &lt; k:
+            heapq.heappush(heap, -s)
+        elif s &lt; -heap[0]:                     # новый лучше худшего из k
+            heapq.heapreplace(heap, -s)
+    return sorted(-x for x in heap)
+
+a = sorted(scores)[:k]
+b = heapq.nsmallest(k, scores)
+c = manual_top_k(scores, k)
+print("ответы совпадают:", a == b == c)
+for name, fn in [("sorted()[:5]", lambda: sorted(scores)[:k]),
+                 ("nsmallest", lambda: heapq.nsmallest(k, scores)),
+                 ("своя куча", lambda: manual_top_k(scores, k))]:
+    t = timeit.timeit(fn, number=10) / 10
+    print(f"{name:&lt;13} {t * 1000:6.2f} мс")
+</pre>
+  <p>Обычно <code>nsmallest</code> в несколько раз быстрее полной сортировки: почти каждый элемент отбрасывается одним сравнением с корнем, и куча почти не меняется. Своя куча медленнее <code>nsmallest</code> при той же идее: в ней больше работы внутри Python-цикла (лишние вызовы, минусы). Точные цифры у тебя будут другие, а при маленьких n <code>sorted</code>, написанный на C, может и выиграть за счёт константы. Документация Python советует: для k = 1 бери <code>min</code>/<code>max</code>, для k, близкого к n, — <code>sorted</code>, а <code>nsmallest</code> — для маленьких k.</p>
+  <div class="callout tip"><span class="ct">nsmallest с key — как sorted</span>
+    <p><code>heapq.nsmallest(k, items, key=f)</code> по определению эквивалентен <code>sorted(items, key=f)[:k]</code>, включая порядок элементов с равным ключом. Внутри он сам добавляет к ключу счётчик, поэтому TypeError из раздела 6 здесь не будет. На этом построен проект.</p>
+  </div>
+
+  <h2 id="t9">9. Слияние k отсортированных списков</h2>
+  <p>В куче держим по одному текущему элементу из каждого списка. Достаём минимальный, отдаём в результат и кладём следующий элемент из того же списка. Куча размера k, всего N элементов: O(N log k). В кортеж кладём номер списка: он нужен, чтобы знать, откуда брать следующий, и заодно разрешает ничьи без сравнения самих данных.</p>
+<pre data-run>
+import heapq
+
+slots = {
+    "Ким":     ["09:00", "09:40", "11:00"],
+    "Ли":      ["09:20", "10:00"],
+    "Ахметов": ["09:10", "10:30", "10:50"],
+}
+
+# 1) готовое: ленивое слияние
+merged = heapq.merge(*([(t, doc) for t in times] for doc, times in slots.items()))
+print([f"{t} {d}" for t, d in merged][:5])
+
+# 2) то же руками
+lists = list(slots.items())
+heap = [(times[0], i, 0) for i, (doc, times) in enumerate(lists) if times]
+heapq.heapify(heap)
+out = []
+while heap:
+    t, i, j = heapq.heappop(heap)
+    out.append((t, lists[i][0]))
+    if j + 1 &lt; len(lists[i][1]):
+        heapq.heappush(heap, (lists[i][1][j + 1], i, j + 1))
+print(out)
+</pre>
+  <p>В дипломе так собирается общий список свободных слотов нескольких врачей одной специальности, если у каждого врача слоты уже упорядочены по времени. Это вариант «самый ранний слот» из ТЗ 4.1, с которым нужно сравнить формулу score.</p>
+
+  <h2 id="t10">10. Медиана потока: две кучи</h2>
+  <p>Значения приходят по одному, и после каждого нужно знать медиану. Хранить отсортированный список дорого: вставка O(n). Идея с двумя кучами:</p>
+  <ul>
+    <li><b>low</b> — max-куча (через минус) с меньшей половиной значений, <b>high</b> — min-куча с большей половиной.</li>
+    <li>Инвариант 1: все элементы low ≤ всех элементов high (достаточно, чтобы вершина low ≤ вершины high).</li>
+    <li>Инвариант 2: размеры равны или low больше на 1.</li>
+    <li>Медиана — вершина low (нечётное число элементов) или среднее двух вершин (чётное).</li>
+  </ul>
+  <p>Добавление: положить в одну кучу, перебросить вершину в другую, чтобы восстановить инвариант 1, при нарушении баланса перебросить обратно. Каждое добавление O(log n), медиана O(1). Пройди визуализацию по шагам, а код напиши сам в задаче LeetCode 295.</p>
+
+  <h2 id="t11">11. Heap sort</h2>
+  <p>Отсортировать кучей: heapify за O(n) и n раз извлечь минимум по O(log n). Итого O(n log n) в худшем случае и O(1) дополнительной памяти, если делать на месте (как в лекции ADS 6: корень меняется с последним элементом, и куча уменьшается на 1). Минусы: неустойчива и на практике медленнее quick sort и Timsort из-за прыжков по памяти. Поэтому в стандартных библиотеках её используют как запасной вариант: introsort в C++ переключается на heap sort, если quick sort уходит слишком глубоко.</p>
+<pre data-run>
+import heapq
+
+def heap_sort(values):
+    h = list(values)
+    heapq.heapify(h)                                  # O(n)
+    return [heapq.heappop(h) for _ in range(len(h))]  # n · O(log n)
+
+print(heap_sort([38, 27, 43, 3, 9, 82, 10]))
+</pre>
+
+  <h2 id="t12">12. Топ-5 слотов в дипломе</h2>
+  <p>Соберём всё вместе на модели ТЗ 4.1. Важная деталь: слоты можно не складывать в список, а <b>генерировать</b>, и тогда <code>nsmallest</code> держит в памяти только k элементов.</p>
+<pre data-run>
+import heapq
+import random
+from typing import NamedTuple
+
+HORIZON = 14 * 24 * 60                    # горизонт 14 дней в минутах
+
+class Slot(NamedTuple):
+    doctor_id: int
+    wait_min: int                         # T: через сколько минут приём
+    distance_km: float                    # D: расстояние до клиники
+    penalty: float                        # P: неудобное время, 0..1
+
+def score(s, max_dist, w=(0.6, 0.3, 0.1)):
+    return w[0] * s.wait_min / HORIZON + w[1] * s.distance_km / max_dist + w[2] * s.penalty
+
+def generate(n, seed=1):                  # генератор: слоты не хранятся списком
+    rng = random.Random(seed)
+    for _ in range(n):
+        yield Slot(rng.randint(1, 100), rng.randrange(0, HORIZON, 20),
+                   round(rng.uniform(0.5, 25), 1), rng.choice([0, 0, 0.5, 1]))
+
+MAX_DIST = 25.0
+best = heapq.nsmallest(5, generate(33_600), key=lambda s: score(s, MAX_DIST))
+for s in best:
+    print(f"врач {s.doctor_id:&gt;3}  ждать {s.wait_min / 60:5.1f} ч  {s.distance_km:4.1f} км  "
+          f"P={s.penalty}  score={score(s, MAX_DIST):.3f}")
+
+full = sorted(generate(33_600), key=lambda s: score(s, MAX_DIST))[:5]
+print("совпадает с полной сортировкой:", best == full)
+</pre>
+  <div class="callout warn"><span class="ct">Нормализация — решение, которое надо защищать</span>
+    <p>В ТЗ сказано «все значения нормализованы от 0 до 1», но не сказано как. Здесь T делится на горизонт (14 дней), D — на максимальное расстояние. Можно делить на максимум среди найденных слотов, можно использовать min-max. От этого зависит ответ, поэтому выбор нужно записать в пояснительной записке и проверить в экспериментах вместе с весами w1, w2, w3. В проекте нормализация зафиксирована в docstring, чтобы тесты были однозначными.</p>
+  </div>
+
+  <div class="callout tip"><span class="ct">Дальше — приёмы для задач</span>
+    <p>Разделы 13–16 закрывают то, что задачи практики требуют сверх «положить и достать»: какую кучу брать для k наибольших и как оформить «design»-задачу классом, quickselect, куча как множество событий во времени и приёмы «придержать на шаг» и «очередь остывающих». Примеры — на других данных.</p>
+  </div>
+
+  <h2 id="t13">13. Куча размера k: какую брать и как оформить классом</h2>
+  <p>Зачем: в задачах на топ-K легко перепутать, нужна min- или max-куча. Правило: в корне должен лежать <b>худший из тех, кого мы оставляем</b>, потому что именно его выталкивает новый кандидат.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Нужно</th><th>Куча размера k</th><th>В корне</th><th>Новый элемент вытесняет корень, если он…</th></tr>
+    <tr><td>k <b>наименьших</b></td><td>max-куча (храним <code>-x</code>)</td><td>наибольший из k наименьших</td><td>меньше корня</td></tr>
+    <tr><td>k <b>наибольших</b></td><td>min-куча (храним <code>x</code>)</td><td>наименьший из k наибольших</td><td>больше корня</td></tr>
+    <tr><td>k-й наименьший / наибольший</td><td>то же</td><td>это и есть ответ</td><td>—</td></tr>
+  </table></div>
+  <p>Проверь себя на визуализации «Топ-K»: там ищем 3 наименьших score, и в корне — худший из трёх лучших.</p>
+  <h3>«Design»-задачи: состояние в self</h3>
+  <p>Часть задач LeetCode просит не функцию, а класс: <code>__init__</code> получает начальные данные, потом сайт много раз вызывает методы. Куча хранится в атрибуте объекта и живёт между вызовами.</p>
+<pre data-run>
+import heapq
+import itertools
+
+class Reminders:
+    """Как «design»-задача на LeetCode: состояние живёт в self между вызовами."""
+
+    def __init__(self, items: list[tuple[int, str]]):
+        self.heap = [(t, i, text) for i, (t, text) in enumerate(items)]
+        heapq.heapify(self.heap)                  # O(n) один раз в конструкторе
+        self.counter = itertools.count(len(items))
+
+    def add(self, t: int, text: str) -&gt; int:
+        heapq.heappush(self.heap, (t, next(self.counter), text))
+        return self.heap[0][0]                    # ближайшее время после добавления
+
+    def pop_next(self) -&gt; str:
+        return heapq.heappop(self.heap)[2]
+
+r = Reminders([(600, "Ким: приём"), (540, "Ли: анализы")])
+print(r.add(570, "Ахметов: УЗИ"))
+print(r.pop_next(), "|", r.pop_next(), "|", r.pop_next())
+</pre>
+<pre class="out" data-label="вывод">
+540
+Ли: анализы | Ахметов: УЗИ | Ким: приём
+</pre>
+  <div class="callout bug"><span class="ct">Типичные ошибки</span>
+    <p>1) Писать <code>heap</code> без <code>self.</code> внутри метода → <code>NameError</code> или новая пустая куча при каждом вызове. 2) Забыть, что в конструктор может прийти данных <b>больше</b> или <b>меньше</b>, чем k: сначала положи всё, потом выталкивай лишнее, пока размер не станет k. 3) Взять не ту кучу: если в корне лучший, а не худший из оставленных, новый кандидат сравнивается не с тем.</p>
+  </div>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p>На Java это поле <code>private PriorityQueue&lt;Integer&gt; pq</code>, которое создаётся в конструкторе. В Python — атрибут <code>self.heap</code>, обычный список, и функции <code>heapq</code>, которые получают его аргументом (PY 4, раздел 1).</p>
+  </div>
+
+  <h2 id="t14">14. Quickselect: k-й элемент без полной сортировки</h2>
+  <p>Зачем: если нужен только k-й по порядку элемент, сортировать всё (O(n log n)) или держать кучу (O(n log k)) не обязательно. Quickselect делает это за O(n) в среднем.</p>
+  <p>Каркас словами: разбиение из quick sort (ALG 6, раздел 4) ставит опорный на его <b>окончательное</b> место i. Если i == k — ответ найден. Если k правее — дальше работаем только с правой частью, если левее — только с левой. В отличие от quick sort, вторую часть мы просто забываем, поэтому работа n + n/2 + n/4 + … ≈ 2n.</p>
+  <p>Пример: медиана времени ожидания — это элемент с индексом n // 2 в отсортированном порядке.</p>
+<pre data-run>
+import random
+
+def quickselect(a, k):
+    """k-й наименьший (k с нуля) за O(n) в среднем. Меняет a на месте."""
+    lo, hi = 0, len(a) - 1
+    while True:
+        r = random.randint(lo, hi)            # случайный опорный
+        a[r], a[hi] = a[hi], a[r]
+        pivot, i = a[hi], lo                  # разбиение Ломуто из ALG 6
+        for j in range(lo, hi):
+            if a[j] &lt; pivot:
+                a[i], a[j] = a[j], a[i]
+                i += 1
+        a[i], a[hi] = a[hi], a[i]             # опорный встал на своё место i
+        if i == k:
+            return a[i]
+        if i &lt; k:
+            lo = i + 1                        # нужная позиция правее: левую часть забываем
+        else:
+            hi = i - 1                        # левее: правую часть забываем
+
+random.seed(2)
+waits = [35, 10, 80, 25, 60, 15, 50, 40, 5]
+median = quickselect(waits[:], len(waits) // 2)
+print("медиана ожидания:", median, "| проверка:", sorted(waits)[len(waits) // 2])
+</pre>
+<pre class="out" data-label="вывод">
+медиана ожидания: 35 | проверка: 35
+</pre>
+  <p>По шагам (в визуализации опорный берётся из середины отрезка, чтобы шаги не менялись от запуска к запуску):</p>
+  <div id="viz-qselect"></div>
+  <div class="callout bug"><span class="ct">Типичные ошибки</span>
+    <p>1) Перепутать «k-й наибольший» и индекс: в отсортированном по возрастанию массиве k-й наибольший стоит на позиции <code>n - k</code>. Выпиши это на примере из 5 элементов. 2) Опорный всегда последний — на отсортированных данных O(n²). 3) Даже случайный опорный не спасает, когда все элементы одинаковые: разбиение Ломуто отправляет всё в одну часть.</p>
+  </div>
+<pre data-run>
+import random
+
+def partition_count(a):
+    """Сколько сравнений делает quickselect (опорный случайный, Ломуто) на массиве a."""
+    a = a[:]
+    lo, hi, k, comps = 0, len(a) - 1, len(a) // 2, 0
+    while lo &lt; hi:
+        r = random.randint(lo, hi)
+        a[r], a[hi] = a[hi], a[r]
+        pivot, i = a[hi], lo
+        for j in range(lo, hi):
+            comps += 1
+            if a[j] &lt; pivot:
+                a[i], a[j] = a[j], a[i]
+                i += 1
+        a[i], a[hi] = a[hi], a[i]
+        if i == k:
+            break
+        if i &lt; k:
+            lo = i + 1
+        else:
+            hi = i - 1
+    return comps
+
+random.seed(4)
+n = 2000
+print("разные числа:  ", partition_count(random.sample(range(10**6), n)), "сравнений")
+print("все одинаковые:", partition_count([7] * n), "сравнений")
+</pre>
+<pre class="out" data-label="вывод">
+разные числа:   7794 сравнений
+все одинаковые: 1500499 сравнений
+</pre>
+  <p>Около 4n сравнений против почти n²/2. Лекарство — разбиение на три зоны «меньше, равно, больше» (ALG 6, раздел 13): если k попал в зону «равно», ответ — опорный.</p>
+  <div class="callout tip"><span class="ct">Где ещё встречается</span>
+    <p>Медиана и перцентили (время ожидания для дашборда F19, «95% пациентов ждут не дольше X»), k ближайших точек, порог отсечения «лучшие 10% слотов». В Python для одного k-го значения часто проще <code>heapq.nsmallest(k, a)[-1]</code> или <code>sorted</code>, а quickselect спрашивают на собеседованиях и в задачах с жёстким лимитом времени.</p>
+  </div>
+
+  <h2 id="t15">15. Куча событий во времени</h2>
+  <p>Зачем: куча удобна, когда нужно всё время знать, <b>какое событие наступит раньше всех</b>: какой кабинет освободится первым, какая задача снова станет доступна. В куче лежат времена, а <code>heap[0]</code> — ближайшее.</p>
+  <p>Пример: сколько кабинетов нужно, чтобы принять все визиты без накладок. Идём по визитам в порядке начала. В min-куче — времена, когда освобождаются занятые кабинеты. Если самый ранний уже свободен к началу визита, занимаем его, иначе открываем новый.</p>
+<pre data-run>
+import heapq
+
+def rooms_needed(visits):
+    """Сколько кабинетов нужно, чтобы принять все визиты [start, end) без накладок."""
+    ends = []                                  # min-куча: когда освобождаются занятые кабинеты
+    for start, end in sorted(visits):          # по времени начала
+        if ends and ends[0] &lt;= start:          # самый ранний кабинет уже свободен
+            heapq.heapreplace(ends, end)       # занимаем его снова
+        else:
+            heapq.heappush(ends, end)          # нужен новый кабинет
+    return len(ends)
+
+visits = [(540, 600), (550, 580), (590, 650), (600, 660), (610, 620)]
+print(rooms_needed(visits))
+</pre>
+<pre class="out" data-label="вывод">
+3
+</pre>
+  <div id="viz-rooms"></div>
+  <div class="callout bug"><span class="ct">Типичная ошибка</span>
+    <p>Хранить в куче визиты целиком и сортировать её по началу: тогда <code>heap[0]</code> — не тот кабинет, который освободится первым. Спроси себя: «по какому времени я принимаю решение?» — именно оно должно стоять первым в кортеже. И снова касание: <code>&lt;=</code> для полуоткрытых интервалов (визит до 600 и визит с 600 могут идти в одном кабинете).</p>
+  </div>
+
+  <h2 id="t16">16. Приёмы для жадных симуляций: «придержать на шаг» и «очередь остывающих»</h2>
+  <p>Зачем: в задачах «каждый раз бери самое частое / самое приоритетное, но с ограничением» куча отвечает за выбор, а ограничение реализуется отдельной маленькой структурой рядом с ней.</p>
+  <h3>Придержать на шаг</h3>
+  <p>Ограничение «нельзя два раза подряд»: взятый элемент не возвращаем в кучу сразу, а держим в переменной <code>held</code> один шаг. На следующем шаге берём из кучи (там его нет), а потом возвращаем <code>held</code> обратно, если у него ещё остался запас. Трассировка на дежурствах: у Кима 3 смены, у Ли 2, у Ахметова 1, никто не дежурит два дня подряд.</p>
+<pre class="out" data-label="трассировка: куча по остатку смен (больше — раньше), held — кто дежурил вчера">
+день   куча до выбора        взяли    held после    расписание
+1      Ким 3, Ли 2, Ахм 1    Ким      Ким 2         Ким
+2      Ли 2, Ахм 1           Ли       Ли 1          Ким Ли          (Ким 2 вернулся в кучу)
+3      Ким 2, Ахм 1          Ким      Ким 1         Ким Ли Ким      (Ли 1 вернулся)
+4      Ли 1, Ахм 1           Ахм      —             … Ахм           (Ким 1 вернулся; у Ахм смены кончились)
+5      Ким 1, Ли 1           Ким      —             … Ким
+6      Ли 1                  Ли       —             Ким Ли Ким Ахм Ким Ли
+</pre>
+  <p>Если в какой-то день куча пуста, а <code>held</code> ещё не исчерпан, расписания не существует. Это можно заметить и заранее: тот, у кого смен больше, чем «половина дней, округлённая вверх», обязательно выйдет два раза подряд.</p>
+  <h3>Очередь остывающих</h3>
+  <p>Ограничение «после использования элемент недоступен d шагов»: использованный элемент кладём в <code>deque</code> вместе с моментом, когда он снова станет доступен. На каждом шаге времени сначала возвращаем в кучу всех, у кого этот момент наступил (они в начале очереди, потому что пауза у всех одинаковая), потом берём из кучи. Если куча пуста, а очередь нет, шаг — простой.</p>
+  <h3>Частоты и сборка строки</h3>
+<pre data-run>
+from collections import Counter
+
+c = Counter("регистратура")
+pairs = sorted((-cnt, ch) for ch, cnt in c.items())     # частота по убыванию
+print(pairs[:3])
+print("".join(ch * -neg for neg, ch in pairs[:3]))      # склеить строку из кусков
+</pre>
+<pre class="out" data-label="вывод">
+[(-3, 'р'), (-2, 'а'), (-2, 'т')]
+ррраатт
+</pre>
+  <p><code>Counter</code> — из <a href="03-hesh-tablicy.html#theory:t9">ALG 3, раздел 9</a>, <code>"".join</code> и умножение строки на число — из <a href="../python/02-stroki-i-kollekcii.html#theory:t2">PY 2, раздел 2</a>. Склеивать строку через <code>+=</code> в цикле дорого (<a href="01-big-o.html#theory:t12">ALG 1, раздел 12</a>), список кусков и один <code>join</code> — O(n).</p>
+  <div class="callout tip"><span class="ct">Где ещё встречается</span>
+    <p>Планировщик задач с паузой между повторами (так устроены повторные попытки в Celery), распределение врачей по сменам, раскладка записей так, чтобы один врач не шёл два слота подряд без перерыва (F12). Всегда спрашивай: кто сейчас выбирает (куча) и кто временно выключен из выбора (переменная или очередь).</p>
+  </div>
+
+  <h2 id="sandbox">Песочница</h2>
+  <p>Лист ожидания (F7): заявки приходят с временем подачи, у некоторых пациентов есть срочное направление. Первым должен получить предложение срочный, при равной срочности — тот, кто подал раньше. Допиши <code>add</code> и <code>next_patient</code> на <code>heapq</code>.</p>
+  <div class="sandbox">
+    <textarea class="code-edit">
+import heapq
+
+waitlist = []
+
+def add(patient, submitted_at, urgent=False):
+    # приоритет: сначала срочные, потом по времени подачи
+    # подсказка: кортеж (не срочный?, время, имя) — False &lt; True
+    pass
+
+def next_patient():
+    # вернуть имя пациента, которому первым предложить освободившийся слот
+    pass
+
+add("Аня", "09:15")
+add("Бек", "09:05")
+add("Вика", "09:30", urgent=True)
+add("Дана", "09:05")
+print([next_patient() for _ in range(4)])   # ждём ['Вика', 'Бек', 'Дана', 'Аня']
+    </textarea>
+  </div>
+</section>
+
+<!-- ============================ ПРАКТИКА ============================ -->
+<section data-tab="practice" data-title="Практика">
+  <h2>Задачи LeetCode</h2>
+  <p>Во всех задачах используй <code>heapq</code>. Перед отправкой напиши в комментарии размер кучи и сложность: O(n log n) или O(n log k)?</p>
+  <div class="callout warn"><span class="ct">Правило</span>
+    <p>15 минут сам, потом первая подсказка, потом ещё 10 минут. Решение, где куча заменена на <code>sorted</code> на каждом шаге, не засчитывается, даже если прошло.</p>
+  </div>
+  <h3 id="before-tasks">Перед задачами</h3>
+  <p>Перед кодом ответь себе: что лежит в куче (число или кортеж и в каком порядке поля), min или max, какой у неё размер. Таблица подскажет, что перечитать.</p>
+  <table>
+    <tr><th>Группа задач</th><th>Что перечитать</th><th>Главный приём</th></tr>
+    <tr><td>heapq напрямую: 1046, 703</td><td><a href="#theory:t5">5</a>, <a href="#theory:t7">7</a>, <a href="#theory:t13">13</a></td><td>max-куча через минус; куча размера k в атрибуте класса</td></tr>
+    <tr><td>k-й элемент: 215</td><td><a href="#theory:t13">13</a>, <a href="#theory:t14">14</a>, <a href="06-sortirovki.html#theory:t13">ALG 6, раздел 13</a></td><td>куча размера k; quickselect; три зоны против одинаковых элементов</td></tr>
+    <tr><td>Кортежи и топ-K: 451, 692, 973</td><td><a href="#theory:t6">6</a>, <a href="#theory:t7">7</a>, <a href="#theory:t8">8</a>, <a href="#theory:t16">16</a></td><td>(−частота, значение); <code>nsmallest</code> с ключом; сборка строки через <code>join</code></td></tr>
+    <tr><td>Слияние: 378, 23</td><td><a href="#theory:t6">6</a>, <a href="#theory:t9">9</a>, <a href="04-spisok-stek-ochered.html#theory:t3">ALG 4, раздел 3</a></td><td>по одному кандидату от каждого списка; номер в кортеже против сравнения объектов</td></tr>
+    <tr><td>Симуляции: 621, 767</td><td><a href="#theory:t15">15</a>, <a href="#theory:t16">16</a></td><td>куча выбирает, переменная или очередь временно выключает из выбора</td></tr>
+    <tr><td>Hard: 295</td><td><a href="#theory:t10">10</a>, <a href="#theory:t13">13</a></td><td>две кучи и два инварианта; класс с состоянием</td></tr>
+    <tr><td>Проект</td><td><a href="#theory:t8">8</a>, <a href="#theory:t12">12</a>, <a href="#theory:t13">13</a></td><td><code>nsmallest</code> с ключом-кортежем или своя max-куча размера k</td></tr>
+  </table>
+
+  <h3>heapq напрямую</h3>
+  <div class="tasks">
+    <div class="task" data-id="lc-1046">
+      <a class="task-title" href="https://leetcode.com/problems/last-stone-weight/" target="_blank" rel="noopener">LeetCode 1046 · Last Stone Weight</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Каждый раз сталкиваются два самых тяжёлых камня. Каким будет последний?</p>
+      <p class="small"><a class="theory-link" href="#theory:t5">Теория: раздел 5</a> · <a class="theory-link" href="#theory:t7">раздел 7</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Нужна max-куча: храни веса с минусом. Два <code>heappop</code>, при неравенстве <code>heappush</code> разности.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Цикл идёт, пока в куче больше одного камня. Достав два камня, не забудь вернуть им знак: <code>y = -heappop(h)</code>. Разницу кладёшь обратно тоже с минусом. Что вернуть, если куча опустела совсем?</div></details>
+    </div>
+    <div class="task" data-id="lc-703">
+      <a class="task-title" href="https://leetcode.com/problems/kth-largest-element-in-a-stream/" target="_blank" rel="noopener">LeetCode 703 · Kth Largest Element in a Stream</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Класс, который после каждого добавления возвращает k-й по величине элемент потока.</p>
+      <p class="small"><a class="theory-link" href="#theory:t8">Теория: раздел 8</a> · <a class="theory-link" href="#theory:t13">раздел 13</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Хранить все элементы не нужно. Сколько нужно и какая куча: min или max?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Min-куча ровно из k наибольших: k-й по величине — её корень. Это визуализация «топ-K», только наоборот.</div></details>
+    </div>
+    <div class="task" data-id="lc-215">
+      <a class="task-title" href="https://leetcode.com/problems/kth-largest-element-in-an-array/" target="_blank" rel="noopener">LeetCode 215 · Kth Largest Element in an Array</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>k-й по величине элемент массива. Сдай двумя способами: кучей размера k (O(n log k)) и quickselect (O(n) в среднем).</p>
+      <p class="small"><a class="theory-link" href="#theory:t13">Теория: раздел 13</a> · <a class="theory-link" href="#theory:t14">раздел 14</a> · <a class="theory-link" href="06-sortirovki.html#theory:t13">ALG 6: три зоны</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Куча — как в разделе 8 теории, только «наоборот». Для quickselect вспомни разбиение Ломуто из ALG 6: после него опорный стоит на своём окончательном месте.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Quickselect рекурсивно идёт только в ту часть, где находится нужная позиция, а не в обе. С фиксированным опорным получишь TLE на специальных тестах: возьми случайный опорный или разбиение на три части.</div></details>
+    </div>
+  </div>
+
+  <h3>Кортежи и топ-K</h3>
+  <div class="tasks">
+    <div class="task" data-id="lc-451">
+      <a class="task-title" href="https://leetcode.com/problems/sort-characters-by-frequency/" target="_blank" rel="noopener">LeetCode 451 · Sort Characters By Frequency</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Переставить символы строки по убыванию частоты. Top K Frequent Elements (LC 347) ты решал в ALG 3 словарём — здесь сделай через кучу.</p>
+      <p class="small"><a class="theory-link" href="#theory:t6">Теория: раздел 6</a> · <a class="theory-link" href="#theory:t16">раздел 16</a> · <a class="theory-link" href="03-hesh-tablicy.html#theory:t9">ALG 3: Counter</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Частоты через <code>Counter</code>, потом куча из пар <code>(-частота, символ)</code> и извлечение по одному. Сложность O(n + k log k), где k — число разных символов.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Сначала просто: <code>Counter</code>, потом куча <code>(-частота, символ)</code> через <code>heapify</code>, потом доставай по одному и добавляй в список кусок «символ × частота». В конце один <code>"".join</code> (раздел 16). Порядок символов с одинаковой частотой задача не проверяет.</div></details>
+    </div>
+    <div class="task" data-id="lc-692">
+      <a class="task-title" href="https://leetcode.com/problems/top-k-frequent-words/" target="_blank" rel="noopener">LeetCode 692 · Top K Frequent Words</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>k самых частых слов, при равной частоте — по алфавиту. Здесь сталкиваются «больше — лучше» по числу и «меньше — лучше» по строке.</p>
+      <p class="small"><a class="theory-link" href="#theory:t6">Теория: раздел 6</a> · <a class="theory-link" href="#theory:t7">раздел 7</a> · <a class="theory-link" href="#theory:t8">раздел 8</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Кортеж <code>(-частота, слово)</code> и <code>nsmallest</code>: частота по убыванию, слово по возрастанию. Сравни с проблемой «строку минусом не развернуть» из раздела 7.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Минус работает только для числа, поэтому в кортеже <code>(-частота, слово)</code> частота идёт по убыванию, а слово — по возрастанию, как и нужно. <code>heapq.nsmallest(k, ...)</code> по таким кортежам сразу даёт ответ в правильном порядке; останется взять из пар слова.</div></details>
+    </div>
+    <div class="task" data-id="lc-973">
+      <a class="task-title" href="https://leetcode.com/problems/k-closest-points-to-origin/" target="_blank" rel="noopener">LeetCode 973 · K Closest Points to Origin</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>k ближайших точек к началу координат. По сути, «k ближайших клиник к пациенту» (F6).</p>
+      <p class="small"><a class="theory-link" href="#theory:t8">Теория: раздел 8</a> · <a class="theory-link" href="#theory:t13">раздел 13</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Ключ — квадрат расстояния <code>x*x + y*y</code>: корень не нужен, порядок тот же. <code>nsmallest(k, points, key=...)</code> или своя max-куча размера k.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Если пишешь свою кучу размера k: ищем k <b>наименьших</b> расстояний, значит, по таблице из раздела 13 — max-куча, то есть кортежи <code>(-dist, x, y)</code>. Новая точка вытесняет корень, если она ближе худшей из оставленных.</div></details>
+    </div>
+    <div class="task" data-id="lc-378">
+      <a class="task-title" href="https://leetcode.com/problems/kth-smallest-element-in-a-sorted-matrix/" target="_blank" rel="noopener">LeetCode 378 · Kth Smallest Element in a Sorted Matrix</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>k-й наименьший элемент матрицы, у которой отсортированы строки и столбцы.</p>
+      <p class="small"><a class="theory-link" href="#theory:t9">Теория: раздел 9</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Каждая строка — отсортированный список, значит, это слияние k списков из раздела 9. Положи в кучу первые элементы строк и сделай k извлечений, каждый раз добавляя следующий элемент той же строки.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>В куче кортеж <code>(значение, строка, столбец)</code>. После каждого извлечения клади следующий элемент <b>той же строки</b>, если он есть. Начинать можно не со всех строк, а с первых <code>min(k, n)</code>: остальные строки до k-го элемента не дойдут.</div></details>
+    </div>
+    <div class="task" data-id="lc-621">
+      <a class="task-title" href="https://leetcode.com/problems/task-scheduler/" target="_blank" rel="noopener">LeetCode 621 · Task Scheduler</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Минимальное время выполнения задач, если одинаковые задачи должны быть разделены паузой n. Похоже на планировщик Celery.</p>
+      <p class="small"><a class="theory-link" href="#theory:t15">Теория: раздел 15</a> · <a class="theory-link" href="#theory:t16">раздел 16</a> · <a class="theory-link" href="04-spisok-stek-ochered.html#theory:t9">ALG 4: deque</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Жадно: в каждый момент выполняй задачу, которой осталось больше всего. Max-куча по остатку.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Задачи, ждущие окончания паузы, держи в очереди <code>deque</code> вместе со временем, когда они снова станут доступны. Есть и формула без кучи, но сначала сделай симуляцию.</div></details>
+    </div>
+    <div class="task" data-id="lc-767">
+      <a class="task-title" href="https://leetcode.com/problems/reorganize-string/" target="_blank" rel="noopener">LeetCode 767 · Reorganize String</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Переставить буквы так, чтобы одинаковые не стояли рядом, или вернуть пустую строку.</p>
+      <p class="small"><a class="theory-link" href="#theory:t7">Теория: раздел 7</a> · <a class="theory-link" href="#theory:t16">раздел 16</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Max-куча по частоте. Каждый раз бери самую частую букву, отличную от только что поставленной: удобно придержать предыдущую букву вне кучи на один шаг. Когда ответа нет, видно сразу по максимальной частоте.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Сначала проверка существования: если самая частая буква встречается больше <code>(n + 1) // 2</code> раз, ответа нет. Дальше приём «придержать на шаг» из раздела 16: взятую букву не возвращай в кучу до следующего шага.</div></details>
+    </div>
+  </div>
+
+  <h3>Со звёздочкой</h3>
+  <div class="tasks">
+    <div class="task" data-id="lc-23">
+      <a class="task-title" href="https://leetcode.com/problems/merge-k-sorted-lists/" target="_blank" rel="noopener">LeetCode 23 · Merge k Sorted Lists</a>
+      <span class="task-meta"><span class="lvl hard">Hard ★</span></span>
+      <p>Слить k отсортированных связных списков. Алгоритм из раздела 9, но на <code>ListNode</code>.</p>
+      <p class="small"><a class="theory-link" href="#theory:t6">Теория: раздел 6</a> · <a class="theory-link" href="#theory:t9">раздел 9</a> · <a class="theory-link" href="04-spisok-stek-ochered.html#theory:t3">ALG 4: фиктивная голова</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Если положить в кучу <code>(node.val, node)</code>, при равных значениях Python попробует сравнить два <code>ListNode</code>. Что будет?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Средний элемент кортежа — номер списка или счётчик. Для сборки ответа заведи фиктивную голову (dummy) и указатель на хвост.</div></details>
+    </div>
+    <div class="task" data-id="lc-295">
+      <a class="task-title" href="https://leetcode.com/problems/find-median-from-data-stream/" target="_blank" rel="noopener">LeetCode 295 · Find Median from Data Stream</a>
+      <span class="task-meta"><span class="lvl hard">Hard ★</span></span>
+      <p>Медиана потока: добавление O(log n), медиана O(1). Визуализация и раздел 10 теории.</p>
+      <p class="small"><a class="theory-link" href="#theory:t10">Теория: раздел 10</a> · <a class="theory-link" href="#theory:t13">раздел 13 (класс)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Две кучи: low (max, через минус) и high (min). Сформулируй два инварианта до того, как писать код.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Добавление: всегда в low, потом вершину low (с обратным знаком) переложить в high, а если high стал больше low — вершину high вернуть в low. Так оба инварианта выполняются автоматически.</div></details>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ ПРОЕКТ ============================ -->
+<section data-tab="project" data-title="Проект">
+  <h2>Алгоритм в дипломе: топ-K слотов по формуле score</h2>
+  <div class="mission">
+    <div class="mission-head">Задание ALG-08 <span class="pill">≈ 2 ч</span> <span class="pill">practice/algo-08/top_slots.py</span></div>
+    <div class="mission-body">
+      <p>Ядро алгоритма 4.1 из ТЗ: из всех свободных слотов вернуть k лучших по <code>score = w1·T_norm + w2·D_norm + w3·P</code>, где меньше — лучше. В BE 9 эта функция переедет в Django-сервис без изменений: на вход ей подадут слоты, сгенерированные из графиков врачей, а результат уйдёт в ответ <code>GET /api/v1/slots/nearest</code>.</p>
+      <p class="small"><a class="theory-link" href="#theory:t6">Теория: раздел 6 (кортежи)</a> · <a class="theory-link" href="#theory:t8">раздел 8 (топ-K)</a> · <a class="theory-link" href="#theory:t12">раздел 12</a> · <a class="theory-link" href="#theory:t13">раздел 13 (какую кучу брать)</a></p>
+<pre data-label="practice/algo-08/top_slots.py">
+"""ALG-08: топ-K слотов по формуле из ТЗ 4.1. Реализацию пишешь ты."""
+import heapq
+from dataclasses import dataclass
+
+HORIZON_MIN = 14 * 24 * 60            # горизонт поиска: 14 дней в минутах
+DEFAULT_WEIGHTS = (0.6, 0.3, 0.1)     # w1 (время), w2 (расстояние), w3 (неудобство)
+
+
+@dataclass(frozen=True)
+class Slot:
+    doctor_id: int
+    wait_min: int          # через сколько минут от момента поиска начинается приём
+    distance_km: float     # расстояние от пациента до клиники
+    penalty: float         # P из ТЗ: штраф за неудобное время, уже от 0 до 1
+
+
+def score(slot: Slot, max_distance: float, weights=DEFAULT_WEIGHTS) -&gt; float:
+    """score = w1 * T_norm + w2 * D_norm + w3 * P. Меньше — лучше.
+    T_norm = min(wait_min / HORIZON_MIN, 1)
+    D_norm = distance_km / max_distance, а если max_distance == 0, то 0."""
+    raise NotImplementedError
+
+
+def top_slots(slots: list[Slot], k: int = 5, weights=DEFAULT_WEIGHTS) -&gt; list[Slot]:
+    """k лучших слотов по возрастанию score.
+    max_distance — максимальное distance_km среди переданных слотов.
+    При равном score раньше идёт меньший wait_min, затем меньший doctor_id.
+    Через heapq, O(n log k). Вход не меняет."""
+    raise NotImplementedError
+</pre>
+<pre data-label="practice/algo-08/test_top_slots.py">
+import random
+import time
+
+import pytest
+
+from top_slots import HORIZON_MIN, Slot, score, top_slots
+
+
+def brute(slots, k, weights=(0.6, 0.3, 0.1)):
+    max_d = max((s.distance_km for s in slots), default=0.0)
+    return sorted(slots, key=lambda s: (score(s, max_d, weights), s.wait_min, s.doctor_id))[:k]
+
+
+def random_slots(n, seed):
+    rng = random.Random(seed)
+    return [Slot(doctor_id=rng.randint(1, 100),
+                 wait_min=rng.randrange(0, HORIZON_MIN, 20),
+                 distance_km=round(rng.uniform(0.3, 25), 1),
+                 penalty=rng.choice([0.0, 0.0, 0.5, 1.0]))
+            for _ in range(n)]
+
+
+def test_score_formula():
+    s = Slot(doctor_id=1, wait_min=HORIZON_MIN // 2, distance_km=5.0, penalty=1.0)
+    assert score(s, max_distance=10.0) == pytest.approx(0.6 * 0.5 + 0.3 * 0.5 + 0.1 * 1.0)
+
+
+def test_score_edge_values():
+    assert score(Slot(1, 0, 0.0, 0.0), max_distance=0.0) == 0.0
+    late = Slot(1, HORIZON_MIN * 2, 0.0, 0.0)                   # дальше горизонта
+    assert score(late, max_distance=1.0, weights=(1, 0, 0)) == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize("seed,k", [(1, 1), (2, 5), (3, 50)])
+def test_matches_full_sort(seed, k):
+    slots = random_slots(2000, seed)
+    assert top_slots(slots, k) == brute(slots, k)
+
+
+def test_edge_cases():
+    slots = random_slots(3, 9)
+    assert top_slots([], 5) == []
+    assert top_slots(slots, 0) == []
+    assert top_slots(slots, 10) == brute(slots, 10)          # k больше числа слотов
+
+
+def test_weights_change_answer():
+    near_late = Slot(1, HORIZON_MIN - 20, 0.5, 0.0)
+    far_soon = Slot(2, 20, 20.0, 0.0)
+    assert top_slots([near_late, far_soon], 1, weights=(1, 0, 0)) == [far_soon]
+    assert top_slots([near_late, far_soon], 1, weights=(0, 1, 0)) == [near_late]
+
+
+def test_ties():
+    a, b = Slot(7, 60, 3.0, 0.0), Slot(2, 60, 3.0, 0.0)
+    assert top_slots([a, b], 2) == [b, a]                     # равный score: меньший doctor_id
+    c, d = Slot(1, 100, 3.0, 0.0), Slot(2, 50, 3.0, 0.0)
+    assert top_slots([c, d], 2, weights=(0, 1, 0)) == [d, c]  # равный score: раньше приём
+
+
+def test_does_not_mutate_input():
+    slots = random_slots(100, 4)
+    copy = list(slots)
+    top_slots(slots, 5)
+    assert slots == copy
+
+
+def test_fast_on_diploma_size():
+    slots = random_slots(33_600, 11)
+    t0 = time.perf_counter()
+    top_slots(slots, 5)
+    assert time.perf_counter() - t0 &lt; 0.3
+</pre>
+      <h3>Критерии приёмки</h3>
+      <ul class="accept">
+        <li>Все тесты проходят: <code>pytest practice/algo-08 -q</code>.</li>
+        <li><code>top_slots</code> использует <code>heapq</code> (<code>nsmallest</code> с ключом-кортежем или свою кучу размера k) и не вызывает <code>sorted</code>/<code>sort</code> на всех слотах.</li>
+        <li><code>max_distance</code> считается один раз, а не внутри ключа для каждого слота: иначе получится O(n²). Объясни это в комментарии.</li>
+        <li>Слоты не сравниваются между собой напрямую: <code>Slot</code> без <code>order=True</code>, и при полной ничьей сравнение кортежей дошло бы до него. Убедись, что твой ключ или кортеж в куче этого не допускает.</li>
+        <li>В <code>REPORT.md</code> замер на 33 600 слотах: <code>top_slots</code> против <code>sorted(...)[:5]</code> (по 10 запусков <code>timeit</code>), сложность обоих вариантов и короткий вывод, какой берём в диплом и почему. Если <code>sorted</code> окажется быстрее, честно объясни, почему (C-реализация, константы) и при каком n или сценарии куча выиграет.</li>
+      </ul>
+      <details class="hint"><summary>С чего начать</summary><div>Начни с <code>score</code> и первых двух тестов. Потом <code>top_slots</code> в одну строку через <code>heapq.nsmallest(k, slots, key=...)</code>, где ключ — кортеж <code>(score, wait_min, doctor_id)</code>. Когда тесты позеленеют, напиши вторую версию со своей max-кучей размера k (минус к score и к остальным полям кортежа) и проверь её теми же тестами. В проекте оставь ту, которую сможешь объяснить на защите.</div></details>
+      <details class="hint"><summary>Проверь себя</summary><div>Почему в своей куче размера k нужна именно <b>max</b>-куча, если ищем <b>наименьшие</b> score? Что лежит в корне и с чем сравнивается каждый новый слот? Если можешь ответить в двух предложениях, ты понял тему.</div></details>
+      <div class="task" data-id="project" style="margin-top:14px">
+        <span class="task-title">Проект сделан, ревью пройдено, замечания исправлены</span>
+        <p>Отмечай, когда тесты зелёные, отчёт с замером написан и ревью пройдено.</p>
+      </div>
+      <p data-review="Топ-K слотов по score из ТЗ 4.1 (practice/algo-08/top_slots.py)"></p>
+    </div>
+  </div>
+
+  <div class="callout diploma"><span class="ct">Что дальше</span>
+    <p>В ALG 10 на той же <code>heapq</code> напишем алгоритм Дейкстры: это основа маршрута пациента (F11). В BE 9 <code>top_slots</code> станет частью сервиса подбора слота вместе с <code>free_windows</code> из ALG 6, а в эксперименте для главы диплома ты сравнишь её с вариантом «самый ранний слот» (тот же <code>heapq.merge</code> из раздела 9). В BE 13 куча появится ещё раз, уже внутри Celery beat.</p>
+  </div>
+</section>
+
+</main>
+
+<script src="../assets/registry.js"></script>
+<script src="../assets/lab.js"></script>
+<script>
+Lab.init({ id: 'algo-08' });
+
+/* ---- общий рисовальщик кучи как дерева ---- */
+const HeapDraw = (function () {
+  const STYLE = {
+    '': 'fill:var(--surface);stroke:var(--border)',
+    hl: 'fill:var(--accent-soft);stroke:var(--accent)',
+    warn: 'fill:var(--warn-soft);stroke:var(--warn)',
+    ok: 'fill:var(--ok-soft);stroke:var(--ok)',
+    bad: 'fill:var(--bad-soft);stroke:var(--bad)',
+  };
+  function svg(arr, marks, o) {
+    o = o || {};
+    const W = o.W || 620, dy = o.dy || 58, r = o.r || 18, top = o.top || 26;
+    const pos = arr.map((_, i) => {
+      const lvl = Math.floor(Math.log2(i + 1)), j = i + 1 - Math.pow(2, lvl);
+      return { x: (j + 0.5) * W / Math.pow(2, lvl), y: top + lvl * dy };
+    });
+    const levels = arr.length ? Math.floor(Math.log2(arr.length)) + 1 : 1;
+    const H = top + (levels - 1) * dy + r + 22;
+    let s = '';
+    arr.forEach((_, i) => { if (i) { const p = pos[(i - 1) >> 1], c = pos[i]; s += `<line x1="${p.x}" y1="${p.y}" x2="${c.x}" y2="${c.y}" style="stroke:var(--faint);stroke-width:1.5"/>`; } });
+    arr.forEach((v, i) => {
+      const p = pos[i], m = (marks && marks[i]) || '';
+      s += `<circle cx="${p.x}" cy="${p.y}" r="${r}" style="${STYLE[m] || STYLE['']};stroke-width:2.5"/>`;
+      s += `<text x="${p.x}" y="${p.y + 4.5}" text-anchor="middle">${o.fmt ? o.fmt(v) : v}</text>`;
+      if (!o.noIdx) s += `<text class="idx" x="${p.x}" y="${p.y + r + 13}" text-anchor="middle">[${i}]</text>`;
+    });
+    if (!arr.length) s = `<text x="${W / 2}" y="40" text-anchor="middle" style="fill:var(--muted)">куча пуста</text>`;
+    return { inner: s, W, H: Math.max(H, 60) };
+  }
+  return { svg };
+})();
+
+/* ---- 1. Куча: дерево и массив ---- */
+(function () {
+  const $ = Lab.$;
+  let heap = [5, 12, 8, 20, 15, 10, 9];
+  let busy = false;
+  const MAX = 15;
+  function show(arr, marks, note, formula) {
+    const t = HeapDraw.svg(arr, marks);
+    $('#hp-svg').setAttribute('viewBox', `0 0 ${t.W} ${t.H}`);
+    $('#hp-svg').innerHTML = t.inner;
+    $('#hp-arr').innerHTML = arr.length ? Lab.cells(arr, marks) : '<span class="muted">[]</span>';
+    if (note != null) $('#hp-note').innerHTML = note;
+    $('#hp-formula').innerHTML = formula || 'родитель(i) = (i − 1) // 2 · левый(i) = 2i + 1 · правый(i) = 2i + 2';
+  }
+  function lock(v) { busy = v; ['#hp-push', '#hp-pop', '#hp-heapify'].forEach(s => { $(s).disabled = v; }); if (!v) $('#hp-push').disabled = heap.length >= MAX; }
+  function play(frames) {
+    lock(true);
+    let i = 0;
+    const tick = () => {
+      show(...frames[i]);
+      i++;
+      if (i < frames.length) setTimeout(tick, +$('#hp-speed').value);
+      else lock(false);
+    };
+    tick();
+  }
+  function siftDown(a, i, n, F, intro) {
+    while (true) {
+      const l = 2 * i + 1, r = 2 * i + 2;
+      if (l >= n) { F.push([a.slice(), { [i]: 'ok' }, `У индекса ${i} нет детей (2·${i}+1 = ${l} ≥ ${n}) — лист, остановка.`]); return; }
+      let c = l; if (r < n && a[r] < a[l]) c = r;
+      const m = { [i]: 'hl', [l]: 'warn' }; if (r < n) m[r] = 'warn';
+      F.push([a.slice(), m, `${intro || ''}Дети индекса ${i}: [${l}] = ${a[l]}${r < n ? ` и [${r}] = ${a[r]}` : ''}. Меньший — ${a[c]}. ${a[c]} &lt; ${a[i]}?`, `левый(${i}) = 2·${i}+1 = ${l} · правый(${i}) = 2·${i}+2 = ${r}`]);
+      intro = '';
+      if (a[c] < a[i]) { [a[c], a[i]] = [a[i], a[c]]; F.push([a.slice(), { [c]: 'hl', [i]: 'ok' }, `Да — меняем местами, опускаемся на индекс ${c}.`]); i = c; }
+      else { F.push([a.slice(), { [i]: 'ok' }, `Нет — ${a[i]} не больше детей, свойство кучи выполнено.`]); return; }
+    }
+  }
+  $('#hp-push').onclick = () => {
+    if (busy) return;
+    const x = Math.max(0, Math.min(99, parseInt($('#hp-val').value, 10) || 0));
+    const a = heap.slice(), F = [];
+    a.push(x);
+    let i = a.length - 1;
+    F.push([a.slice(), { [i]: 'hl' }, `heappush(${x}): кладём в конец массива, индекс ${i}. Дерево осталось полным, но свойство кучи могло нарушиться между ${x} и его родителем.`]);
+    let steps = 0;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      F.push([a.slice(), { [i]: 'hl', [p]: 'warn' }, `Родитель индекса ${i}: (${i} − 1) // 2 = ${p}, там ${a[p]}. ${a[i]} &lt; ${a[p]}?`, `родитель(${i}) = (${i} − 1) // 2 = ${p}`]);
+      if (a[i] < a[p]) { [a[i], a[p]] = [a[p], a[i]]; steps++; F.push([a.slice(), { [p]: 'hl', [i]: 'ok' }, 'Да — меняем местами и поднимаемся (sift up).']); i = p; }
+      else break;
+    }
+    F.push([a.slice(), { [i]: 'ok' }, i === 0 ? `${x} дошёл до корня: теперь это минимум. Обменов: ${steps}, не больше высоты дерева.` : `${x} не меньше родителя — встал на место. Обменов: ${steps}.`]);
+    heap = a;
+    play(F);
+  };
+  $('#hp-pop').onclick = () => {
+    if (busy) return;
+    if (!heap.length) { show(heap, {}, 'Куча пуста: heappop бросил бы IndexError.'); return; }
+    const F = [], a = heap.slice(), min = a[0], lastIdx = a.length - 1;
+    F.push([a.slice(), { 0: 'bad', [lastIdx]: 'warn' }, `heappop(): минимум всегда в корне — ${min}. Забираем его, а на освободившееся место ставим последний элемент ${a[lastIdx]}.`]);
+    const last = a.pop();
+    if (a.length) {
+      a[0] = last;
+      F.push([a.slice(), { 0: 'hl' }, `В корне теперь ${last}, и он, скорее всего, больше детей. Опускаем его (sift down).`]);
+      siftDown(a, 0, a.length, F);
+    }
+    F.push([a.slice(), {}, `heappop вернул ${min}. Куча снова корректна, в корне ${a.length ? a[0] : '—'}.`]);
+    heap = a;
+    play(F);
+  };
+  $('#hp-heapify').onclick = () => {
+    if (busy) return;
+    const n = 10, a = Array.from({ length: n }, () => 1 + Math.floor(Math.random() * 60)), F = [];
+    F.push([a.slice(), {}, `Случайный массив из ${n} элементов — пока не куча. heapify просеивает вниз все узлы, у которых есть дети, с последнего родителя (${n} // 2 − 1 = ${(n >> 1) - 1}) до корня. Листья [${n >> 1}..${n - 1}] не трогаем.`]);
+    for (let i = (n >> 1) - 1; i >= 0; i--) siftDown(a, i, n, F, `Узел [${i}]. `);
+    F.push([a.slice(), {}, 'Готово: это куча. Большинство узлов внизу, и опускаются они недалеко, поэтому heapify стоит O(n), а не O(n log n).']);
+    heap = a;
+    play(F);
+  };
+  show(heap, {}, null);
+  lock(false);
+})();
+
+/* ---- 2. Топ-K ---- */
+(function () {
+  const STREAM = [
+    ['Ким 09:00', 0.42], ['Ли 09:20', 0.35], ['Ахметов 10:00', 0.61], ['Ким 10:20', 0.28], ['Сейткали 11:00', 0.50],
+    ['Ли 12:40', 0.19], ['Ахметов 13:00', 0.33], ['Ким 14:00', 0.71], ['Ли 15:20', 0.24], ['Сейткали 16:00', 0.30],
+  ];
+  const K = 3;
+  // max-куча по score (в Python это была бы min-куча из -score)
+  const up = (a, i) => { while (i > 0) { const p = (i - 1) >> 1; if (a[i][1] > a[p][1]) { [a[i], a[p]] = [a[p], a[i]]; i = p; } else break; } };
+  const down = (a, i) => { const n = a.length; while (true) { const l = 2 * i + 1, r = l + 1; let b = i; if (l < n && a[l][1] > a[b][1]) b = l; if (r < n && a[r][1] > a[b][1]) b = r; if (b === i) return; [a[i], a[b]] = [a[b], a[i]]; i = b; } };
+  const steps = [];
+  const heap = [];
+  let rejected = 0;
+  steps.push({ cur: -1, heap: [], note: `Поток из ${STREAM.length} слотов, нужны ${K} с наименьшим score. Куча пока пуста.`, rej: 0 });
+  STREAM.forEach(([name, sc], i) => {
+    let note;
+    if (heap.length < K) { heap.push([name, sc]); up(heap, heap.length - 1); note = `${name}, score ${sc}: в куче меньше ${K} элементов — просто кладём (heappush).`; }
+    else if (sc < heap[0][1]) { const out = heap[0]; heap[0] = [name, sc]; down(heap, 0); note = `${name}, score ${sc} &lt; ${out[1]} (худший из лучших, корень) → вытесняем ${out[0]} (heapreplace), O(log k).`; }
+    else { rejected++; note = `${name}, score ${sc} ≥ ${heap[0][1]} (корень) → не лучше худшего из трёх, отбрасываем за O(1).`; }
+    steps.push({ cur: i, heap: heap.map(x => x.slice()), note, rej: rejected });
+  });
+  const ans = heap.slice().sort((x, y) => x[1] - y[1]);
+  steps.push({ cur: STREAM.length, heap: heap.map(x => x.slice()), note: `Поток кончился. Сортируем ${K} элемента кучи — ответ: ${ans.map(x => x[0] + ' (' + x[1] + ')').join(', ')}. Отброшено без работы с кучей: ${rejected} из ${STREAM.length}. Время O(n log k), память O(k).`, rej: rejected });
+  Lab.stepper('#viz-topk', steps.map(st => ({
+    note: st.note,
+    render(stage) {
+      const marks = {};
+      STREAM.forEach((_, i) => { if (i < st.cur) marks[i] = 'dim'; if (i === st.cur) marks[i] = 'hl'; });
+      const labels = Object.fromEntries(STREAM.map((s, i) => [i, s[0].split(' ')[1]]));
+      const t = HeapDraw.svg(st.heap.map(x => x[1]), { 0: 'warn' }, { W: 300, dy: 56, noIdx: true });
+      stage.innerHTML = `<div class="viz-col">
+        <div class="row-line"><span class="lbl">поток score:</span>${Lab.cells(STREAM.map(s => s[1]), marks, { labels })}</div>
+        <div class="row-line"><span class="lbl">max-куча, k = ${K}:</span><svg class="heap-svg" viewBox="0 0 ${t.W} ${t.H}" style="width:300px;max-width:100%;margin:0">${t.inner}</svg></div>
+        <div class="formula">в корне (жёлтый) — худший из текущих лучших; отброшено: ${st.rej}</div></div>`;
+    },
+  })), { title: 'Топ-3 слота с наименьшим score', sub: 'Синий — текущий слот потока, бледные — уже обработаны.', interval: 1500 });
+})();
+
+/* ---- 3. Слияние k списков ---- */
+(function () {
+  const LISTS = [['Ким', ['09:00', '09:40', '11:00']], ['Ли', ['09:20', '10:00']], ['Ахметов', ['09:10', '10:30', '10:50']]];
+  const steps = [];
+  const ptr = LISTS.map(() => 0);
+  const out = [];
+  let heap = LISTS.map(([d, ts], i) => [ts[0], i]);
+  const sortHeap = () => heap.slice().sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1]);
+  steps.push({ ptr: ptr.slice(), heap: sortHeap(), out: [], note: 'Кладём в кучу первый слот каждого врача: (время, номер врача). Номер нужен, чтобы знать, откуда брать следующий.' });
+  while (heap.length) {
+    const s = sortHeap(); const [t, i] = s[0];
+    heap = s.slice(1);
+    out.push(t + ' ' + LISTS[i][0]);
+    ptr[i]++;
+    let note = `heappop → (${t}, ${LISTS[i][0]}): самый ранний среди кандидатов, в результат.`;
+    if (ptr[i] < LISTS[i][1].length) { heap.push([LISTS[i][1][ptr[i]], i]); note += ` Кладём следующий слот этого же врача: ${LISTS[i][1][ptr[i]]}.`; }
+    else note += ` У врача ${LISTS[i][0]} слоты кончились, куча уменьшается.`;
+    steps.push({ ptr: ptr.slice(), heap: sortHeap(), out: out.slice(), note });
+  }
+  steps.push({ ptr: ptr.slice(), heap: [], out: out.slice(), note: `Готово: ${out.length} слотов по времени. В куче никогда не было больше 3 элементов, поэтому каждая операция стоит O(log 3). Итого O(N log k).` });
+  Lab.stepper('#viz-merge', steps.map(st => ({
+    note: st.note,
+    render(stage) {
+      const rows = LISTS.map(([d, ts], i) => `<div class="row-line"><span class="lbl">${d}:</span>${Lab.cells(ts, Object.fromEntries(ts.map((_, j) => [j, j < st.ptr[i] ? 'dim' : j === st.ptr[i] ? 'hl' : ''])), { index: false })}</div>`).join('');
+      stage.innerHTML = `<div class="viz-col">${rows}
+        <div class="row-line"><span class="lbl">куча:</span>${st.heap.length ? Lab.cells(st.heap.map(([t, i]) => t + ' ' + LISTS[i][0][0]), { 0: 'warn' }, { index: false }) : '<span class="muted">пусто</span>'}</div>
+        <div class="row-line"><span class="lbl">результат:</span>${st.out.length ? Lab.cells(st.out.map(x => x.split(' ')[0]), Object.fromEntries(st.out.map((_, i) => [i, 'ok'])), { labels: Object.fromEntries(st.out.map((x, i) => [i, x.split(' ')[1][0]])) }) : '<span class="muted">пусто</span>'}</div></div>`;
+    },
+  })), { title: 'heapq.merge для слотов трёх врачей', sub: 'Синий — текущий кандидат врача в куче, жёлтый — вершина кучи (будет извлечена следующей). Буква — первая буква фамилии врача.', interval: 1500 });
+})();
+
+/* ---- 4. Медиана потока ---- */
+(function () {
+  const STREAM = [12, 40, 5, 25, 8, 60, 15, 30];
+  const low = [], high = []; // low — max-куча, high — min-куча (храним отсортированными для показа)
+  const steps = [];
+  const sortLow = () => low.sort((a, b) => b - a), sortHigh = () => high.sort((a, b) => a - b);
+  const med = () => low.length > high.length ? low[0] : (low[0] + high[0]) / 2;
+  steps.push({ low: [], high: [], cur: -1, med: null, note: 'Время ожидания приёма (в минутах) приходит по одному значению. После каждого нужна медиана.' });
+  STREAM.forEach((x, i) => {
+    const notes = [];
+    low.push(x); sortLow();
+    notes.push(`Кладём ${x} в low.`);
+    const top = low.shift(); high.push(top); sortHigh();
+    notes.push(`Вершину low (${top}) перекладываем в high — так всё в low ≤ всего в high.`);
+    if (high.length > low.length) { const back = high.shift(); low.push(back); sortLow(); notes.push(`high стал больше low → возвращаем его вершину ${back} в low.`); }
+    steps.push({ low: low.slice(), high: high.slice(), cur: i, med: med(), note: notes.join(' ') + ` Медиана: <b>${med()}</b>.` });
+  });
+  steps.push({ low: low.slice(), high: high.slice(), cur: STREAM.length, med: med(), note: `Каждое добавление — несколько heappush/heappop, то есть O(log n). Медиана читается с вершин за O(1). Проверка: отсортированный поток ${STREAM.slice().sort((a, b) => a - b).join(', ')}, середина — ${med()}.` });
+  Lab.stepper('#viz-median', steps.map(st => ({
+    note: st.note,
+    render(stage) {
+      const marks = {}; STREAM.forEach((_, i) => { if (i < st.cur) marks[i] = 'dim'; if (i === st.cur) marks[i] = 'hl'; });
+      const lowCells = st.low.length ? Lab.cells(st.low, { 0: 'warn' }, { labels: { 0: 'max' } }) : '<span class="muted">пусто</span>';
+      const highCells = st.high.length ? Lab.cells(st.high, { 0: 'ok' }, { labels: { 0: 'min' } }) : '<span class="muted">пусто</span>';
+      stage.innerHTML = `<div class="viz-col"><div class="row-line"><span class="lbl">поток:</span>${Lab.cells(STREAM, marks, { index: false })}</div>
+        <div class="two-heaps"><div><h4>low: меньшая половина (max-куча)</h4>${lowCells}</div><div><h4>high: большая половина (min-куча)</h4>${highCells}</div></div>
+        <div class="median">медиана = ${st.med == null ? '—' : st.med}</div></div>`;
+    },
+  })), { title: 'Две кучи для медианы', sub: 'Кучи показаны отсортированными для наглядности, важна только вершина (первая ячейка).', interval: 1700 });
+})();
+
+/* ---- Теория 14: quickselect ---- */
+(function () {
+  const a = [35, 10, 80, 25, 60, 15, 50, 40, 5];
+  const k = a.length >> 1;
+  const steps = [];
+  let lo = 0, hi = a.length - 1;
+  steps.push({ a: a.slice(), lo, hi, note: `Ищем элемент, который в отсортированном порядке стоит на позиции <code>k = ${k}</code> (медиана). Отрезок <code>[${lo}, ${hi}]</code>.` });
+  for (let guard = 0; guard < 10; guard++) {
+    const r = (lo + hi) >> 1;
+    [a[r], a[hi]] = [a[hi], a[r]];
+    const pivot = a[hi];
+    let i = lo;
+    for (let j = lo; j < hi; j++) if (a[j] < pivot) { [a[i], a[j]] = [a[j], a[i]]; i++; }
+    [a[i], a[hi]] = [a[hi], a[i]];
+    let note = `Опорный <b>${pivot}</b> (из середины отрезка). После разбиения меньшие слева, большие справа, ${pivot} встал на позицию <b>${i}</b>. `;
+    if (i === k) { steps.push({ a: a.slice(), lo, hi, p: i, ans: true, note: note + `i == k — ответ <b>${pivot}</b>. Правую и левую части сортировать не пришлось.` }); break; }
+    if (i < k) { note += `${i} &lt; ${k}: ответ правее, левую часть забываем — <code>lo = ${i + 1}</code>.`; steps.push({ a: a.slice(), lo, hi, p: i, note }); lo = i + 1; }
+    else { note += `${i} &gt; ${k}: ответ левее, правую часть забываем — <code>hi = ${i - 1}</code>.`; steps.push({ a: a.slice(), lo, hi, p: i, note }); hi = i - 1; }
+    if (lo === hi) { steps.push({ a: a.slice(), lo, hi, p: lo, ans: true, note: `В отрезке остался один элемент — это и есть ответ: <b>${a[lo]}</b>.` }); break; }
+  }
+  Lab.stepper('#viz-qselect', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      const marks = {}, labels = {};
+      s.a.forEach((_, i) => { if (i < s.lo || i > s.hi) marks[i] = 'dim'; labels[i] = i === k ? i + ' k' : String(i); });
+      if (s.p != null) marks[s.p] = s.ans ? 'ok up' : 'hl up';
+      stage.innerHTML = '<div class="viz-col">' + Lab.cells(s.a, marks, { labels }) + '</div>';
+    },
+  })), { title: 'Quickselect: медиана ожидания', sub: 'Серые — части, которые больше не нужны. Синий — опорный на своём окончательном месте.' });
+})();
+
+/* ---- Теория 15: минимум кабинетов ---- */
+(function () {
+  const visits = [[540, 600], [550, 580], [590, 650], [600, 660], [610, 620]];
+  const hm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  const heap = [];
+  const push = x => { heap.push(x); heap.sort((p, q) => p - q); };
+  const steps = [{ heap: [], cur: -1, note: 'Визиты отсортированы по началу. Куча <code>ends</code> пуста: кабинетов пока 0.' }];
+  visits.forEach(([s, e], i) => {
+    let note;
+    if (heap.length && heap[0] <= s) {
+      const freed = heap.shift(); push(e);
+      note = `Визит ${hm(s)}–${hm(e)}: самый ранний кабинет освобождается в ${hm(freed)} ≤ ${hm(s)}. <code>heapreplace</code>: занимаем его, теперь он свободен в ${hm(e)}. Кабинетов по-прежнему ${heap.length}.`;
+    } else {
+      const earliest = heap[0];
+      push(e);
+      note = earliest === undefined ? `Визит ${hm(s)}–${hm(e)}: кабинетов нет — открываем первый.` : `Визит ${hm(s)}–${hm(e)}: самый ранний кабинет освободится только в ${hm(earliest)}, а визит начинается в ${hm(s)}. <code>heappush</code>: нужен новый кабинет, их уже <b>${heap.length}</b>.`;
+    }
+    steps.push({ heap: heap.slice(), cur: i, note });
+  });
+  steps.push({ heap: heap.slice(), cur: -1, note: `Ответ — размер кучи: <b>${heap.length}</b> кабинета. Каждый визит — O(log k), где k — число кабинетов.` });
+  Lab.stepper('#viz-rooms', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      const vm = {};
+      const seen = s.cur >= 0 ? s.cur : (s.heap.length ? visits.length : -1);
+      visits.forEach((_, i) => { if (i === s.cur) vm[i] = 'hl up'; else if (i > seen || seen < 0) vm[i] = 'dim'; });
+      const hl = {}; if (s.heap.length) hl[0] = 'warn';
+      stage.innerHTML = '<div class="viz-col"><div class="row-line"><span class="lbl">визиты</span>' + Lab.cells(visits.map(v => hm(v[0]) + '–' + hm(v[1])), vm, { index: false }) + '</div>' +
+        '<div class="row-line"><span class="lbl">ends (куча)</span>' + (s.heap.length ? Lab.cells(s.heap.map(hm), hl, { labels: s.heap.map((_, i) => i ? '' : 'heap[0]') }) : '<i>пусто</i>') + '</div></div>';
+    },
+  })), { title: 'Сколько кабинетов нужно', sub: 'В куче — когда освобождаются занятые кабинеты; жёлтый — heap[0], ближайшее освобождение. Куча показана отсортированной для наглядности.' });
+})();
+</script>
+</body>
+</html>

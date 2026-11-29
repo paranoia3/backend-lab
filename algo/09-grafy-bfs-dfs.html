@@ -1,0 +1,1700 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Графы: BFS и DFS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  /* SVG-графы: все цвета через CSS-переменные, чтобы работала тёмная тема */
+  .gsvg { width: 100%; max-width: 580px; height: auto; display: block; margin: 0 auto; user-select: none; }
+  .gsvg .ge { stroke: var(--border); stroke-width: 2.5; transition: stroke .2s; }
+  .gsvg .ge.hl { stroke: var(--accent); stroke-width: 4; }
+  .gsvg .ge.ok { stroke: var(--ok); stroke-width: 4; }
+  .gsvg .ge.bad { stroke: var(--bad); stroke-width: 3; stroke-dasharray: 6 4; }
+  .gsvg .ge.dim { opacity: .35; }
+  .gsvg .gn circle { fill: var(--surface); stroke: var(--faint); stroke-width: 2.5; transition: fill .2s, stroke .2s; }
+  .gsvg .gn text { fill: var(--text); font: 600 14px var(--mono); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+  .gsvg .gn.hl circle { stroke: var(--accent); fill: var(--accent-soft); }
+  .gsvg .gn.ok circle { stroke: var(--ok); fill: var(--ok-soft); }
+  .gsvg .gn.cur circle { stroke: var(--warn); fill: var(--warn-soft); stroke-width: 4; }
+  .gsvg .gn.bad circle { stroke: var(--bad); fill: var(--bad-soft); }
+  .gsvg .gn.c1 circle { stroke: var(--accent); fill: var(--accent-soft); }
+  .gsvg .gn.c2 circle { stroke: var(--dip); fill: var(--dip-soft); }
+  .gsvg .gn.dim { opacity: .45; }
+  .gsvg .gn.click { cursor: pointer; }
+  .gsvg .gl { fill: var(--muted); font: 600 12px var(--mono); text-anchor: middle; }
+  .gsvg .ar { fill: var(--faint); }
+  .gsvg .ar.hl { fill: var(--accent); }
+  .gsvg .ar.ok { fill: var(--ok); }
+  .gsvg .ar.bad { fill: var(--bad); }
+
+  .side { display: grid; grid-template-columns: minmax(260px, 1.4fr) minmax(200px, 1fr); gap: 16px; width: 100%; align-items: start; }
+  @media (max-width: 720px) { .side { grid-template-columns: 1fr; } }
+  .panel h4 { margin: 0 0 6px; font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .panel .cells { justify-content: flex-start; margin-bottom: 22px; min-height: 44px; }
+  .panel .empty { color: var(--faint); font: 13px var(--mono); margin-bottom: 18px; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; background: var(--surface); color: var(--muted); padding: 6px 14px; font: inherit; font-weight: 600; cursor: pointer; }
+  .seg button.on { background: var(--text); color: var(--bg); }
+  .ctrl-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  .ctrl-row label { color: var(--muted); font-size: .9rem; }
+
+  .mx { border-collapse: collapse; width: auto; margin: 0; }
+  .mx td, .mx th { width: 32px; height: 30px; text-align: center; padding: 0; font: 600 13px var(--mono); border: 1px solid var(--border); text-transform: none; letter-spacing: 0; }
+  .mx th { background: var(--surface-2); color: var(--muted); }
+  .mx td.one { color: var(--text); }
+  .mx td.zero { color: var(--faint); font-weight: 400; }
+  .mx .rowon td, .mx .rowon th { background: var(--accent-soft); }
+  .mx td.hit { background: var(--accent); color: var(--bg); }
+  .adj { font: 13px/1.9 var(--mono); }
+  .adj div { padding: 0 8px; border-radius: 6px; }
+  .adj div.on { background: var(--accent-soft); }
+
+  .grid-bfs { display: grid; gap: 3px; margin: 6px auto; width: 100%; max-width: 560px; }
+  .grid-bfs div { aspect-ratio: 1; border-radius: 5px; background: var(--surface-2); border: 1px solid var(--border); display: grid; place-items: center; font: 600 11px var(--mono); color: var(--muted); cursor: pointer; transition: background .15s; }
+  .grid-bfs div.wall { background: var(--text); border-color: var(--text); }
+  .grid-bfs div.seen { background: var(--accent-soft); color: var(--accent); }
+  .grid-bfs div.front { background: var(--warn-soft); border-color: var(--warn); color: var(--warn); }
+  .grid-bfs div.path { background: var(--ok); color: var(--bg); border-color: var(--ok); }
+  .grid-bfs div.s, .grid-bfs div.t { background: var(--dip); color: var(--bg); border-color: var(--dip); }
+  .grid-bfs div.i0 { background: var(--accent); border-color: var(--accent); }
+  .grid-bfs div.i1 { background: var(--ok); border-color: var(--ok); }
+  .grid-bfs div.i2 { background: var(--dip); border-color: var(--dip); }
+  .grid-bfs div.i3 { background: var(--algo); border-color: var(--algo); }
+  .grid-bfs div.i4 { background: var(--bad); border-color: var(--bad); }
+  .grid-bfs div.i5 { background: var(--warn); border-color: var(--warn); }
+  .grid-info { min-height: 1.6em; font-size: .95rem; margin-top: 8px; }
+  .mx td.low { opacity: .4; }
+  .mx td.diag { background: var(--surface-2); }
+  .mx td.done { box-shadow: inset 0 0 0 2px var(--ok); }
+  .mx td.mirror { outline: 2px dashed var(--accent); outline-offset: -4px; }
+  .codebox { font: 13px/1.6 var(--mono); background: var(--surface-2); border-radius: 8px; padding: 8px 12px; margin-bottom: 14px; white-space: pre; overflow-x: auto; }
+  .lv { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+  .lv > b { min-width: 64px; font: 600 12px var(--mono); color: var(--muted); }
+  .lv .cells { margin: 0; justify-content: flex-start; }
+  .before-table td:first-child { white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ============================ ЗАЧЕМ ============================ -->
+<section data-tab="why" data-title="Зачем">
+  <h2>Что ты получишь после этого урока</h2>
+  <p>Граф — это просто «объекты и связи между ними». Города и дороги, люди и дружба, страницы и ссылки, специальности врачей и направления от одной к другой. Как только ты видишь в задаче связи, почти всегда дальше работают два алгоритма из этого урока: <b>обход в ширину (BFS)</b> и <b>обход в глубину (DFS)</b>. На них же стоят Дейкстра, топосорт и всё, что будет в ALG 10–11.</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="mt0">Сможешь</h3>
+      <ul>
+        <li>хранить граф в Python тремя способами и понимать, когда какой брать;</li>
+        <li>писать BFS на <code>deque</code> и восстанавливать кратчайший путь в невзвешенном графе;</li>
+        <li>писать DFS рекурсией и стеком и объяснить, почему рекурсия в Python падает на 10⁵ вершин;</li>
+        <li>считать компоненты связности, обходить клетчатое поле, проверять двудольность.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="mt0">Сдашь</h3>
+      <ul>
+        <li>10 задач LeetCode и 4 задачи ACMP (минимум 10 из 14);</li>
+        <li>проект «Достижимость специалистов по графу направлений»: функции, которые потом лягут в проверку правила F9 в дипломе.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout diploma">
+    <span class="ct">Где это в дипломе</span>
+    <p>В ТЗ есть требования F8 («врач выписывает направление: к специалисту, на анализ, на обследование») и F9 («к узкому специалисту можно записаться только по активному направлению»). Если записать правила «какая специальность может направить к какой» как ориентированный граф, то вопросы «к кому вообще может попасть пациент, начав с терапевта» и «сколько направлений для этого нужно» решаются ровно BFS. Сами правила — это наша модель поверх сущностей <code>Specialty</code> (поле «нужно ли направление») и <code>Referral</code>, в ТЗ их нет, и это хороший материал для главы про проектирование.</p>
+    <p>Второе место — F11 «маршрут пациента» (ТЗ 4.4): цепочка «анализ → результат → специалист» тоже граф, только ориентированный и без циклов. Его разберём в ALG 10, а BFS и DFS из этого урока там понадобятся как основа.</p>
+  </div>
+
+  <h3>Как проходить урок</h3>
+  <ol>
+    <li><b>Визуально</b>: 15 минут. Прогони BFS и DFS на одном графе и сравни порядок. Порисуй стены на поле и посмотри на волну.</li>
+    <li><b>Теория</b>: перепиши руками BFS, DFS и обход сетки. Их надо уметь писать без подглядывания, как цикл <code>for</code>.</li>
+    <li><b>Практика</b>: начни с ACMP 15 и 124 (представление графа), потом LeetCode по порядку.</li>
+    <li><b>Проект</b>: скелет и тесты даны, реализация твоя. Прогони <code>pytest</code>, попроси ревью кнопкой внизу.</li>
+  </ol>
+</section>
+
+<!-- ============================ ВИЗУАЛЬНО ============================ -->
+<section data-tab="viz" data-title="Визуально">
+  <h2>Один граф — три записи</h2>
+  <p>Кликни по вершине: подсветится её строка в матрице и её список соседей. Переключи «ориентированный» и посмотри, как матрица перестаёт быть симметричной. Граф тот же, что на слайдах ADS 8.</p>
+  <div class="viz">
+    <div class="viz-title">Матрица смежности и список смежности</div>
+    <div class="viz-sub">В неориентированном графе каждое ребро записано дважды: <code>A[u][v]</code> и <code>A[v][u]</code>, и <code>v</code> есть в списке <code>u</code>, а <code>u</code> в списке <code>v</code>.</div>
+    <div class="ctrl-row"><label><input type="checkbox" id="rep-dir"> ориентированный</label></div>
+    <div class="side">
+      <div id="rep-svg"></div>
+      <div class="panel">
+        <h4>Матрица смежности</h4>
+        <div class="table-wrap"><table class="mx" id="rep-mx"></table></div>
+        <h4 style="margin-top:14px">Список смежности (dict)</h4>
+        <div class="adj" id="rep-adj"></div>
+      </div>
+    </div>
+  </div>
+
+  <h2>BFS и DFS на одном графе</h2>
+  <p>Выбери алгоритм и стартовую вершину и жми «Вперёд». У BFS видно <b>очередь</b> и слои (число над вершиной — расстояние в рёбрах). У DFS видно <b>стек вызовов</b>: алгоритм уходит вглубь, пока может, а потом возвращается. Зелёные рёбра — дерево обхода (по ним вершины были открыты), красный пунктир — ребро к уже посещённой вершине.</p>
+  <div class="viz" style="padding-bottom:4px">
+    <div class="ctrl-row">
+      <div class="seg" id="trav-mode"><button data-m="bfs" class="on">BFS (очередь)</button><button data-m="dfs">DFS (стек)</button></div>
+      <label>старт: <select id="trav-start"></select></label>
+    </div>
+    <div id="viz-trav" style="border:0;box-shadow:none;padding:0;margin:0"></div>
+  </div>
+
+  <h2>Поле как граф: волна BFS и острова</h2>
+  <div class="viz">
+    <div class="viz-title">Клетчатое поле</div>
+    <div class="viz-sub">Клик по клетке ставит или убирает стену. «Волна BFS» показывает, как расстояние от S растёт слоями, и рисует кратчайший путь до T. «Острова» красит связные группы стен разными цветами: это задача Number of Islands.</div>
+    <div class="ctrl-row">
+      <button class="btn primary" id="g-bfs">▶ Волна BFS</button>
+      <button class="btn" id="g-isl">Острова</button>
+      <button class="btn" id="g-rand">Случайные стены</button>
+      <button class="btn" id="g-clear">Очистить</button>
+    </div>
+    <div class="grid-bfs" id="g-grid"></div>
+    <div class="grid-info" id="g-info"></div>
+  </div>
+
+  <h2>Двудольность: раскраска в два цвета</h2>
+  <p>Граф двудольный, если вершины можно покрасить в два цвета так, чтобы каждое ребро соединяло разные цвета. BFS красит соседей в противоположный цвет. Если встречается ребро между вершинами одного цвета, значит, в графе есть цикл нечётной длины, и раскраски нет.</p>
+  <div class="ctrl-row">
+    <div class="seg" id="bip-mode"><button data-m="0" class="on">Цикл длины 6</button><button data-m="1">+ ребро 0–2</button></div>
+  </div>
+  <div id="viz-bip"></div>
+</section>
+
+<!-- ============================ ТЕОРИЯ ============================ -->
+<section data-tab="theory" data-title="Теория">
+  <h2 id="t1">1. Термины</h2>
+  <p><b>Граф</b> G = (V, E): множество вершин V и множество рёбер E. Дальше n = |V|, m = |E|.</p>
+  <ul>
+    <li><b>Неориентированный</b> граф: ребро {u, v} работает в обе стороны (дружба, двусторонняя дорога). <b>Ориентированный</b> (орграф): ребро (u → v) только в одну сторону (подписка, направление от терапевта к эндокринологу).</li>
+    <li><b>Взвешенный</b>: у ребра есть число (км, минуты, цена). Для невзвешенного считаем каждое ребро длины 1.</li>
+    <li><b>Степень</b> вершины — сколько рёбер из неё выходит. В орграфе отдельно входящая и исходящая степень. Сумма степеней в неориентированном графе равна 2m (каждое ребро считается дважды).</li>
+    <li><b>Путь</b> — последовательность вершин, соединённых рёбрами. <b>Цикл</b> — путь, который возвращается в начало. <b>Ацикличный</b> граф — без циклов.</li>
+    <li><b>Связный</b> граф — из любой вершины можно дойти до любой. <b>Компонента связности</b> — максимальный связный кусок.</li>
+    <li><b>Дерево</b> — связный граф без циклов, в нём ровно n − 1 рёбер. Бинарное дерево из ALG 7 — частный случай.</li>
+    <li><b>Плотный</b> граф: m близко к n². <b>Разреженный</b>: m порядка n. Реальные графы (дороги, направления, ссылки) почти всегда разреженные.</li>
+  </ul>
+  <div class="callout lecture"><span class="ct">Лекции</span>
+    <p>Это лекция ADS 8 (Graphs Part I: типы графов, представление, глоссарий) и первая половина ADS 9 (DFS и BFS). Дейкстру из второй половины ADS 9 разберём в ALG 10 вместе с топосортом из DAA 7.</p>
+  </div>
+
+  <h2 id="t2">2. Представление графа в Python</h2>
+  <p>Вход почти всегда приходит <b>списком рёбер</b>. Его сразу перекладывают в удобную для обхода структуру.</p>
+  <table>
+    <tr><th>Способ</th><th>Память</th><th>Есть ли ребро u–v?</th><th>Перебрать соседей u</th><th>Когда брать</th></tr>
+    <tr><td>Список рёбер <code>[(u, v), ...]</code></td><td>O(m)</td><td>O(m)</td><td>O(m)</td><td>Ввод, сортировка рёбер (Краскал, ALG 11)</td></tr>
+    <tr><td>Матрица смежности <code>n × n</code></td><td>O(n²)</td><td>O(1)</td><td>O(n)</td><td>Плотный граф, n ≤ ~2000, ACMP часто даёт матрицу</td></tr>
+    <tr><td>Список смежности <code>dict[v] = [соседи]</code></td><td>O(n + m)</td><td>O(deg u)</td><td>O(deg u)</td><td>Почти всегда: BFS, DFS, Дейкстра</td></tr>
+  </table>
+<pre data-run>
+from collections import defaultdict
+
+edges = [(1, 2), (1, 4), (2, 5), (3, 5), (4, 5)]
+n = 5
+
+# 1) матрица смежности (вершины 1..n, поэтому размер n + 1)
+A = [[0] * (n + 1) for _ in range(n + 1)]
+for u, v in edges:
+    A[u][v] = A[v][u] = 1          # неориентированный: в обе стороны
+print("строка 5:", A[5][1:])
+
+# 2) список смежности на defaultdict(list)
+adj = defaultdict(list)
+for u, v in edges:
+    adj[u].append(v)
+    adj[v].append(u)
+print("соседи 5:", adj[5])
+
+# 3) если вершины 0..n-1 — обычный список списков
+adj2 = [[] for _ in range(n)]
+for u, v in edges:
+    adj2[u - 1].append(v - 1)
+    adj2[v - 1].append(u - 1)
+print(adj2)
+</pre>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p>В ADS граф хранили как <code>List&lt;List&lt;Integer&gt;&gt; adj</code> или <code>Map&lt;Vertex, List&lt;Vertex&gt;&gt;</code> с классами <code>Vertex</code> и <code>Edge</code> (слайды Graph API). В Python отдельные классы не нужны: вершиной может быть что угодно хешируемое — число, строка, кортеж <code>(row, col)</code>. <code>defaultdict(list)</code> заменяет <code>computeIfAbsent(u, k -&gt; new ArrayList&lt;&gt;())</code>.</p>
+  </div>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p><code>[[0] * n] * n</code> создаёт <b>n ссылок на один и тот же список</b>: поставишь <code>A[0][1] = 1</code>, и единица появится во всех строках. Матрицу создают только генератором: <code>[[0] * n for _ in range(n)]</code>.</p>
+    <p>Вторая ловушка — <code>defaultdict</code> создаёт ключ при простом чтении <code>adj[x]</code>. Если потом перебираешь <code>for v in adj</code> и одновременно читаешь <code>adj[w]</code> для новой вершины, получишь <code>RuntimeError: dictionary changed size during iteration</code>. Для «только прочитать» используй <code>adj.get(x, [])</code>.</p>
+  </div>
+
+  <h2 id="t3">3. Граф из ввода: матрица, список рёбер, стоп-строка</h2>
+  <p>В задачах ACMP граф приходит текстом. Половина ошибок в них не в обходе, а в чтении. Форматов всего три, и каждый читается своим шаблоном.</p>
+
+  <h3>Формат 1: N, потом матрица N × N</h3>
+  <p>Каждая строка матрицы — одна строка ввода. Читаем её как список чисел, а N таких строк — генератором списка. Пример: 4 склада, в клетке <code>A[i][j]</code> длина дороги, 0 — дороги нет.</p>
+<pre data-run data-stdin="4&#10;0 7 0 3&#10;7 0 2 0&#10;0 2 0 9&#10;3 0 9 0">
+# 4 склада, матрица расстояний: 0 — дороги нет
+n = int(input())
+A = [list(map(int, input().split())) for _ in range(n)]
+print(A)
+
+edges = []
+for i in range(n):
+    for j in range(i + 1, n):         # только верхний треугольник: j &gt; i
+        if A[i][j] &gt; 0:
+            edges.append((i + 1, j + 1, A[i][j]))   # +1: в условии склады с 1
+print(edges)
+</pre>
+  <p>Внутри программы индексы с 0, а в условии склады с 1. Переводи только на выводе: <code>i + 1</code>. Так меньше путаницы, чем таскать «+1» по всему коду.</p>
+
+  <h3>Формат 2: «N M», потом M строк «u v»</h3>
+  <p>Это список рёбер. Вершины в ACMP почти всегда нумеруются с 1, поэтому список делаем на <code>n + 1</code> элементов, а нулевой просто не используем.</p>
+<pre data-run data-stdin="4 3&#10;1 2&#10;2 3&#10;4 2">
+n, m = map(int, input().split())
+adj = [[] for _ in range(n + 1)]      # индекс 0 не используем
+for _ in range(m):
+    u, v = map(int, input().split())
+    adj[u].append(v)
+    adj[v].append(u)
+for v in range(1, n + 1):
+    print(v, adj[v])
+</pre>
+
+  <h3>Формат 3: читать, пока не встретится стоп-строка</h3>
+  <p>Иногда число строк заранее не сказано: «набор данных завершается строкой, содержащей единственный ноль». Тогда цикл <code>while True</code> и выход по стоп-строке.</p>
+<pre data-run data-stdin="2 1&#10;3 1&#10;0">
+pairs = []
+while True:
+    line = input().split()
+    if line == ["0"]:          # стоп-строка: дальше не читаем
+        break
+    a, b = map(int, line)
+    pairs.append((a, b))
+print(pairs)
+</pre>
+  <p>Сравниваем <code>input().split() == ["0"]</code>, а не <code>input() == "0"</code>: так не мешают пробелы и невидимый <code>\r</code> в конце строки (PY 1, раздел про <code>strip</code>).</p>
+
+  <h3>Надёжный способ: весь ввод одним списком</h3>
+  <p>Бывает, что матрица записана «как попало»: «сначала число N, а затем матрица», без обещания, что строка ввода = строка матрицы. Тогда читаем весь ввод сразу и берём числа по одному, как <code>Scanner.nextInt()</code> в Java.</p>
+<pre data-run data-stdin="3   0 5&#10; 1&#10;5 0 2 1 2&#10;&#10;0">
+import sys
+
+data = sys.stdin.read().split()   # все числа ввода одним списком строк
+it = iter(data)
+n = int(next(it))
+A = [[int(next(it)) for _ in range(n)] for _ in range(n)]
+print(n, A)
+</pre>
+  <p><code>sys.stdin.read().split()</code> режет по любым пробелам и переводам строк. <code>iter</code> + <code>next</code> выдают следующее число. Этот же способ быстрее, когда ввод большой (10⁵ строк).</p>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p><code>Scanner sc = new Scanner(System.in); int n = sc.nextInt();</code> читал числа подряд, не глядя на переводы строк. В Python <code>input()</code> читает ровно <b>одну строку</b>. Если числа одной логической строки разбросаны по нескольким строкам файла, <code>input().split()</code> вернёт не то. Аналог Scanner — <code>iter(sys.stdin.read().split())</code>.</p>
+  </div>
+  <div class="callout bug"><span class="ct">Частые ошибки</span>
+    <ul>
+      <li><b>N = 0.</b> В ACMP 15 так бывает: после нуля строк матрицы нет. Циклы <code>range(0)</code> просто не выполнятся, а вот <code>A[0]</code> или <code>len(A[0])</code> упадут с <code>IndexError</code>. Ответ должен напечататься и для пустого графа.</li>
+      <li><b>Лишний пробел в конце строки</b> (в примере ACMP 125 он есть). <code>split()</code> без аргументов его съест, а <code>split(" ")</code> вернёт пустую строку, и <code>int("")</code> упадёт.</li>
+      <li><b>Нумерация.</b> Прочитал вершины с 1, а список сделал на <code>n</code> элементов — <code>IndexError</code> на вершине <code>n</code>.</li>
+    </ul>
+  </div>
+  <div class="callout tip"><span class="ct">Где ещё встречается</span>
+    <p>Любой импорт данных: CSV со старой базой пациентов, выгрузка расписания. Сначала разбираешь текст в удобную структуру (список, словарь), потом работаешь только с ней. Чтение и логику не смешивают.</p>
+  </div>
+
+  <h2 id="t4">4. Ответ без обхода: степени, пары i &lt; j, тройки</h2>
+  <p>Не каждая задача про граф требует BFS. Если вопрос про отдельные вершины или рёбра, а не про пути, хватит одного цикла по рёбрам или по клеткам матрицы.</p>
+
+  <h3>Степени: один проход по рёбрам</h3>
+  <p>Степень вершины — сколько рёбер в ней сходится. Список смежности для этого не нужен: каждое ребро прибавляет единицу своим концам. В орграфе считаем отдельно исходящие (<code>out_deg</code>) и входящие (<code>in_deg</code>).</p>
+<pre data-run>
+# кто на кого подписан: (u, v) значит «u читает v»
+n = 5
+follows = [(1, 2), (3, 2), (4, 2), (2, 5), (4, 5), (1, 3)]
+
+out_deg = [0] * (n + 1)      # на скольких подписан сам
+in_deg = [0] * (n + 1)       # сколько подписчиков
+for u, v in follows:
+    out_deg[u] += 1
+    in_deg[v] += 1
+
+print("подписок:   ", *out_deg[1:])
+print("подписчиков:", *in_deg[1:])
+star = max(range(1, n + 1), key=lambda v: in_deg[v])
+print("больше всех подписчиков у", star)
+
+# в неориентированном графе степень одна: ребро +1 обоим концам
+deg = [0] * (n + 1)
+for u, v in follows:
+    deg[u] += 1
+    deg[v] += 1
+print("степени:", *deg[1:], " сумма =", sum(deg), "= 2 * m =", 2 * len(follows))
+</pre>
+  <p>Проверка, которую стоит запомнить: в неориентированном графе сумма степеней равна <code>2 · m</code>, потому что каждое ребро считается у обоих концов.</p>
+<pre class="out" data-label="трассировка: подписки">
+ребро    out_deg (1..5)    in_deg (1..5)
+start    0 0 0 0 0         0 0 0 0 0
+(1, 2)   1 0 0 0 0         0 1 0 0 0
+(3, 2)   1 0 1 0 0         0 2 0 0 0
+(4, 2)   1 0 1 1 0         0 3 0 0 0
+(2, 5)   1 1 1 1 0         0 3 0 0 1
+...
+</pre>
+
+  <h3>Пары i &lt; j: верхний треугольник матрицы</h3>
+  <p>В матрице неориентированного графа каждое ребро записано дважды: в клетке <code>(i, j)</code> и в зеркальной <code>(j, i)</code>. Если перебирать только пары <code>j &gt; i</code> (клетки над диагональю), каждое ребро встретится ровно один раз.</p>
+  <div id="viz-tri"></div>
+<pre data-run>
+# симметричная матрица расстояний между 4 складами (0 — дороги нет)
+A = [
+    [0, 7, 0, 3],
+    [7, 0, 2, 0],
+    [0, 2, 0, 9],
+    [3, 0, 9, 0],
+]
+n = len(A)
+
+ones_everywhere = sum(1 for i in range(n) for j in range(n) if A[i][j] &gt; 0)
+print("ненулевых клеток во всей матрице:", ones_everywhere)   # каждая дорога дважды
+
+best = None
+for i in range(n):
+    for j in range(i + 1, n):          # j &gt; i: каждую пару один раз
+        if A[i][j] &gt; 0 and (best is None or A[i][j] &lt; best[0]):
+            best = (A[i][j], i + 1, j + 1)
+print("самая короткая дорога:", best)
+</pre>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p>Перебрать всю матрицу <code>for i in range(n): for j in range(n)</code> и считать рёбра: каждое попадёт в счёт дважды (8 клеток на 4 дороги в примере). Либо делишь на 2 в конце, либо сразу берёшь <code>range(i + 1, n)</code>. Второе надёжнее: так же пропускается диагональ <code>i == j</code>.</p>
+  </div>
+
+  <h3>Тройки i &lt; j &lt; k</h3>
+  <p>Три вложенных цикла, каждый начинается после предыдущего. Пример: сколько троек людей, где все трое дружат между собой (треугольников в графе дружбы).</p>
+<pre data-run>
+from itertools import combinations
+
+# дружба между 5 людьми: 1 — дружат
+F = [
+    [0, 1, 1, 0, 1],
+    [1, 0, 1, 0, 0],
+    [1, 1, 0, 1, 1],
+    [0, 0, 1, 0, 1],
+    [1, 0, 1, 1, 0],
+]
+n = len(F)
+
+count = 0
+for i in range(n):
+    for j in range(i + 1, n):
+        for k in range(j + 1, n):      # i &lt; j &lt; k: каждая тройка ровно один раз
+            if F[i][j] and F[j][k] and F[i][k]:
+                count += 1
+print("троек «все дружат»:", count)
+
+# то же через combinations: перебирает тройки i &lt; j &lt; k сам
+same = sum(1 for i, j, k in combinations(range(n), 3) if F[i][j] and F[j][k] and F[i][k])
+print("через combinations:", same)
+print("всего троек при n = 100:", len(list(combinations(range(100), 3))))
+</pre>
+  <p>Сколько это по времени: при n = 100 троек 161 700, это доли секунды даже на Python. При n = 1000 их уже 1,7·10⁸ — тут перебор не пройдёт, нужна идея получше. Всегда прикидывай число итераций по ограничениям (ALG 1).</p>
+  <div class="callout tip"><span class="ct">Где ещё встречается</span>
+    <p>Пары <code>i &lt; j</code> — проверить попарно, не пересекаются ли записи к врачу (ALG 6), найти двух самых похожих пациентов. <code>itertools.combinations</code> делает то же самое и читается легче, но вложенные циклы полезно уметь писать руками: в них проще добавить условие или ранний выход.</p>
+  </div>
+
+  <h2 id="t5">5. BFS — обход в ширину</h2>
+  <p>BFS обходит граф <b>слоями</b>: сначала старт, потом все его соседи (расстояние 1), потом их соседи (расстояние 2) и так далее. Слои обеспечивает <b>очередь</b> FIFO: кто раньше открыт, тот раньше обработан. Отсюда главное свойство: <b>в невзвешенном графе BFS находит кратчайшие расстояния</b> в рёбрах.</p>
+<pre data-run>
+from collections import deque
+
+graph = {
+    0: [1, 2], 1: [0, 3, 4], 2: [0, 4, 5], 3: [1, 6], 4: [1, 2, 6, 7],
+    5: [2, 7], 6: [3, 4], 7: [4, 5, 8], 8: [7],
+}
+
+def bfs(graph, start):
+    dist = {start: 0}             # dist служит и множеством посещённых
+    q = deque([start])
+    while q:
+        u = q.popleft()           # O(1); у list.pop(0) было бы O(n)
+        for v in graph[u]:
+            if v not in dist:     # отмечаем при ДОБАВЛЕНИИ в очередь
+                dist[v] = dist[u] + 1
+                q.append(v)
+    return dist
+
+print(bfs(graph, 0))
+</pre>
+  <p>Сложность: каждая вершина попадает в очередь один раз, каждое ребро просматривается дважды (с двух концов). Итого <b>O(n + m)</b> по времени и O(n) по памяти.</p>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p>Отмечать вершину посещённой при <b>извлечении</b> из очереди, а не при добавлении. Результат останется правильным, но одна вершина попадёт в очередь много раз (по разу от каждого соседа). На сетке 1000×1000 это превращает O(n) в «Time Limit Exceeded». Правило: <b>увидел — отметил — положил в очередь</b>.</p>
+  </div>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p><code>Queue&lt;Integer&gt; q = new ArrayDeque&lt;&gt;(); q.offer(s); q.poll();</code> — это ровно <code>deque</code>, <code>append</code>, <code>popleft</code>. Массив <code>boolean[] visited</code> заменяется множеством <code>set()</code> или словарём <code>dist</code>. Брать <code>list</code> как очередь нельзя: <code>pop(0)</code> сдвигает все элементы, это O(n), как <code>ArrayList.remove(0)</code>.</p>
+  </div>
+
+  <h2 id="t6">6. Восстановление пути</h2>
+  <p>BFS знает расстояние, но не сам путь. Чтобы получить путь, запоминаем для каждой вершины, <b>откуда</b> в неё пришли (<code>parent</code>), а потом идём от цели назад к старту.</p>
+<pre data-run>
+from collections import deque
+
+graph = {
+    0: [1, 2], 1: [0, 3, 4], 2: [0, 4, 5], 3: [1, 6], 4: [1, 2, 6, 7],
+    5: [2, 7], 6: [3, 4], 7: [4, 5, 8], 8: [7],
+}
+
+def shortest_path(graph, start, target):
+    parent = {start: None}
+    q = deque([start])
+    while q:
+        u = q.popleft()
+        if u == target:               # дошли — дальше искать не нужно
+            break
+        for v in graph[u]:
+            if v not in parent:
+                parent[v] = u
+                q.append(v)
+    if target not in parent:
+        return None                   # недостижимо
+    path = []
+    while target is not None:         # идём по parent назад
+        path.append(target)
+        target = parent[target]
+    return path[::-1]
+
+print(shortest_path(graph, 0, 8))
+print(shortest_path(graph, 3, 5))
+</pre>
+  <div class="callout tip"><span class="ct">Приём</span>
+    <p>Кратчайших путей может быть несколько, BFS вернёт один из них — тот, что зависит от порядка соседей в списках. Если в задаче нужен «лексикографически минимальный» путь, отсортируй списки соседей перед обходом.</p>
+  </div>
+
+  <h2 id="t7">7. DFS — обход в глубину</h2>
+  <p>DFS идёт вглубь, пока есть непосещённый сосед, и только потом возвращается назад (backtracking, как на слайде ADS 9). Самая короткая запись — рекурсия: стек вызовов Python сам помнит, куда возвращаться.</p>
+<pre data-run>
+graph = {
+    0: [1, 2], 1: [0, 3, 4], 2: [0, 4, 5], 3: [1, 6], 4: [1, 2, 6, 7],
+    5: [2, 7], 6: [3, 4], 7: [4, 5, 8], 8: [7],
+}
+
+def dfs(u, visited, order):
+    visited.add(u)
+    order.append(u)                  # «вошли» в вершину
+    for v in graph[u]:
+        if v not in visited:
+            dfs(v, visited, order)
+
+order = []
+dfs(0, set(), order)
+print("DFS:", order)
+</pre>
+  <p>DFS не находит кратчайших путей, зато он естественно отвечает на вопросы «достижимо ли», «есть ли цикл», «в каком порядке выходить из вершин» (на этом построен топосорт в ALG 10).</p>
+  <div class="callout warn"><span class="ct">Глубина рекурсии</span>
+    <p>В Python предел глубины рекурсии по умолчанию <b>1000</b>. Граф-цепочка из 10⁵ вершин уронит рекурсивный DFS с <code>RecursionError</code>. <code>sys.setrecursionlimit(10**6)</code> помогает не всегда: может кончиться настоящий стек потока, и процесс упадёт без сообщения. Для больших графов пиши <b>DFS на явном стеке</b>.</p>
+  </div>
+<pre data-run>
+def dfs_iterative(graph, start):
+    visited = set()
+    order = []
+    stack = [start]
+    while stack:
+        u = stack.pop()               # берём с конца — это и есть стек
+        if u in visited:
+            continue                  # могла попасть в стек дважды
+        visited.add(u)
+        order.append(u)
+        for v in reversed(graph[u]):  # reversed — чтобы порядок совпал с рекурсией
+            if v not in visited:
+                stack.append(v)
+    return order
+
+graph = {
+    0: [1, 2], 1: [0, 3, 4], 2: [0, 4, 5], 3: [1, 6], 4: [1, 2, 6, 7],
+    5: [2, 7], 6: [3, 4], 7: [4, 5, 8], 8: [7],
+}
+print(dfs_iterative(graph, 0))
+
+# цепочка из 200 000 вершин: рекурсия бы упала, стек — нет
+chain = {i: [i + 1] for i in range(200_000)}
+chain[200_000] = []
+print(len(dfs_iterative(chain, 0)))
+</pre>
+  <div class="callout tip"><span class="ct">BFS и DFS почти одинаковы</span>
+    <p>Если в итеративном DFS заменить <code>stack.pop()</code> на <code>q.popleft()</code>, получится BFS. Вся разница в том, из какого конца берём следующую вершину. Это видно и на визуализации: очередь против стека.</p>
+  </div>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p>В Java стек вызовов по умолчанию держит порядка 10⁴ кадров, поэтому на Java рекурсивный DFS живёт дольше, но тоже падает со <code>StackOverflowError</code> на длинных цепочках. Вместо <code>Stack&lt;Integer&gt;</code> (устаревший класс) в Java советовали <code>ArrayDeque</code>; в Python стек — это обычный <code>list</code> с <code>append</code> и <code>pop()</code>, обе операции O(1).</p>
+  </div>
+
+  <h3>DFS, который возвращает число</h3>
+  <p>Часто от обхода нужен не порядок, а <b>размер</b> того, что он открыл: сколько людей в кругу общения, сколько клеток в области. Пусть функция возвращает число: «я сам (1) плюс всё, что открыли мои непосещённые соседи».</p>
+<pre data-run>
+import sys
+sys.setrecursionlimit(10_000)      # хватит на глубину ~10^4; для 10^5 — явный стек
+
+friends = {
+    "Аня": ["Боря", "Вика"], "Боря": ["Аня"], "Вика": ["Аня", "Гена"],
+    "Гена": ["Вика"], "Дина": ["Ерлан"], "Ерлан": ["Дина"], "Жан": [],
+}
+
+def circle_size(u, seen):
+    """Сколько людей в кругу общения u (вместе с ним)."""
+    seen.add(u)
+    total = 1                          # сам u
+    for v in friends[u]:
+        if v not in seen:
+            total += circle_size(v, seen)   # плюс всё, что открыл ребёнок
+    return total
+
+seen = set()
+for person in friends:
+    if person not in seen:
+        print(person, "-&gt;", circle_size(person, seen))
+</pre>
+<pre class="out" data-label="трассировка: кто что вернул">
+вызов                     что вернул
+circle_size("Гена")       1
+circle_size("Вика")       1 + 1 (Гена) = 2
+circle_size("Боря")       1
+circle_size("Аня")        1 + 1 (Боря) + 2 (Вика) = 4
+</pre>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p>Вызвать <code>circle_size(v, seen)</code> и забыть прибавить результат: <code>total += circle_size(v, seen)</code>. Тогда функция всегда вернёт 1. Вторая ошибка — завести <code>total</code> глобальной переменной и не обнулить её перед следующим запуском.</p>
+  </div>
+  <div class="callout warn"><span class="ct">sys.setrecursionlimit</span>
+    <p>Поднять предел можно (<a href="05-rekursiya-binpoisk.html#theory:t3">ALG 5, раздел 3</a>), но только умеренно: до 10⁴ безопасно. Если в задаче поле 300 × 300 и вся область может быть одной змейкой, глубина дойдёт до 9·10⁴, и надёжнее явный стек или BFS. Тот же «размер» на стеке считается счётчиком: <code>count += 1</code> при каждом <code>pop</code>.</p>
+  </div>
+
+  <h2 id="t8">8. Компоненты связности</h2>
+  <p>Запускаем обход из каждой ещё не посещённой вершины. Каждый такой запуск открывает ровно одну компоненту. Общая сложность всё равно O(n + m): каждая вершина посещается один раз за всю программу.</p>
+<pre data-run>
+from collections import defaultdict, deque
+
+n = 8
+edges = [(0, 1), (1, 2), (3, 4), (5, 6), (6, 7), (7, 5)]
+adj = defaultdict(list)
+for u, v in edges:
+    adj[u].append(v)
+    adj[v].append(u)
+
+comp = [-1] * n                  # номер компоненты для каждой вершины
+count = 0
+for s in range(n):
+    if comp[s] != -1:
+        continue
+    comp[s] = count
+    q = deque([s])
+    while q:
+        u = q.popleft()
+        for v in adj[u]:
+            if comp[v] == -1:
+                comp[v] = count
+                q.append(v)
+    count += 1
+
+print("компонент:", count)
+print("метки:", comp)
+</pre>
+  <p>Изолированная вершина (без рёбер) — тоже отдельная компонента. Поэтому внешний цикл идёт по <code>range(n)</code>, а не по ключам <code>adj</code>: у изолированной вершины ключа в <code>adj</code> нет. Эту же задачу в ALG 11 решим через DSU — когда рёбра приходят по одному.</p>
+
+  <h2 id="t9">9. Сетка как граф</h2>
+  <p>Клетчатое поле — граф, где вершина = клетка <code>(r, c)</code>, а рёбра ведут в 4 соседние клетки. Список смежности строить не нужно: соседей вычисляем на лету через массив направлений.</p>
+<pre data-run>
+from collections import deque
+
+field = [
+    "S..#....",
+    ".#.#.##.",
+    ".#...#..",
+    ".####.#.",
+    "......#T",
+]
+R, C = len(field), len(field[0])
+DIRS = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+
+def bfs_grid(start, target):
+    dist = {start: 0}
+    q = deque([start])
+    while q:
+        r, c = q.popleft()
+        if (r, c) == target:
+            return dist[(r, c)]
+        for dr, dc in DIRS:
+            nr, nc = r + dr, c + dc
+            if 0 &lt;= nr &lt; R and 0 &lt;= nc &lt; C and field[nr][nc] != "#" and (nr, nc) not in dist:
+                dist[(nr, nc)] = dist[(r, c)] + 1
+                q.append((nr, nc))
+    return -1
+
+print("шагов от S до T:", bfs_grid((0, 0), (4, 7)))
+</pre>
+  <div class="callout tip"><span class="ct">Мульти-источник</span>
+    <p>Если в очередь сразу положить <b>несколько</b> стартов с расстоянием 0, BFS посчитает расстояние до <b>ближайшего</b> из них. Так решается Rotting Oranges (все гнилые апельсины гниют одновременно) и вопрос «далеко ли каждая клетка от ближайшей клиники».</p>
+  </div>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p>Проверка границ после обращения к массиву: <code>grid[nr][nc] != "#" and 0 &lt;= nr &lt; R</code>. При <code>nr = -1</code> Python не упадёт, а молча возьмёт <b>последнюю</b> строку (отрицательные индексы!). Ошибка тихая и очень неприятная. Границы проверяй первыми.</p>
+  </div>
+
+  <h3>Сетку можно менять: список списков вместо строк</h3>
+  <p>Сетку часто удобно использовать как <code>visited</code>: пометил клетку прямо в поле, и отдельное множество не нужно. Но строки в Python неизменяемы, поэтому поле из строк сначала превращают в список списков символов.</p>
+<pre data-run>
+rows = ["S.#.", "..#.", "#...", "##.#"]
+
+try:
+    rows[0][1] = "x"                   # строка неизменяема
+except TypeError as e:
+    print("ошибка:", e)
+
+grid = [list(r) for r in rows]         # список списков символов — можно менять
+R, C = len(grid), len(grid[0])
+
+# сколько клеток достижимо из S; посещённые помечаем прямо в сетке
+stack = [(0, 0)]
+grid[0][0] = "x"
+count = 0
+while stack:
+    r, c = stack.pop()
+    count += 1
+    for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        nr, nc = r + dr, c + dc
+        if 0 &lt;= nr &lt; R and 0 &lt;= nc &lt; C and grid[nr][nc] == ".":
+            grid[nr][nc] = "x"         # пометили при добавлении — как в BFS
+            stack.append((nr, nc))
+print("достижимо клеток:", count)
+for row in grid:
+    print("".join(row))
+</pre>
+  <p>Здесь обход на стеке, но пометка та же, что в BFS: <b>при добавлении</b>, а не при извлечении. Метка <code>"x"</code> одновременно значит «посещено» и не даёт положить клетку второй раз.</p>
+  <div class="callout bug"><span class="ct">Частые ошибки на сетке</span>
+    <ul>
+      <li><b>Символ, а не число.</b> В LeetCode сетка часто из строк <code>"1"</code> и <code>"0"</code>. <code>grid[r][c] == 1</code> всегда <code>False</code>, нужно <code>== "1"</code>. Посмотри тип в условии: <code>List[List[str]]</code> или <code>List[List[int]]</code>.</li>
+      <li><b>Испортил входные данные.</b> Если сетку нельзя менять (её ещё проверяют после вызова или она нужна дважды), сделай копию: <code>[row[:] for row in grid]</code> (PY 2, копирование).</li>
+      <li><b>R и C перепутаны.</b> <code>R = len(grid)</code> — число строк, <code>C = len(grid[0])</code> — число столбцов. На квадратном примере ошибка не видна, на прямоугольном падает.</li>
+    </ul>
+  </div>
+  <div class="callout tip"><span class="ct">Каркас «компоненты на сетке» (словами)</span>
+    <p>Это раздел 8, где вершины — клетки, а соседей даёт <code>DIRS</code>. Внешний двойной цикл по всем клеткам. Если клетка подходит и ещё не посещена — это новая компонента: счётчик +1 и обход из неё, который пометит всю её область. Что делать с каждой областью (посчитать, измерить, перекрасить) — решает задача.</p>
+  </div>
+
+  <h2 id="t10">10. BFS по слоям, несколько стартов и обход «против стрелок»</h2>
+  <p>Вопросы «через сколько минут», «за сколько дней» — это номер слоя BFS. Иногда удобнее обрабатывать очередь не по одной вершине, а <b>целым слоем</b> за раз.</p>
+
+  <h3>Обработка по слоям</h3>
+  <p>Каркас: перед циклом кладём в очередь все стартовые вершины. На каждой итерации внешнего цикла забираем ровно <code>len(q)</code> вершин — это и есть текущий слой. Их соседи попадут в конец очереди и станут следующим слоем. Счётчик итераций — номер слоя.</p>
+  <p>Пример: новость в сети знакомств узнают от соседей за один день. Источников двое.</p>
+  <div id="viz-layers"></div>
+<pre data-run>
+from collections import deque
+
+# сеть знакомств; новость узнают от соседей за один день
+graph = {
+    0: [1, 2], 1: [0, 3], 2: [0, 3, 4], 3: [1, 2, 6],
+    4: [2, 5], 5: [4, 6], 6: [3, 5, 7], 7: [6], 8: [],
+}
+sources = [0, 5]                       # новость стартует сразу у двоих
+
+seen = set(sources)
+q = deque(sources)                     # ВСЕ источники в очереди с самого начала
+day = 0
+while q:
+    layer = [q.popleft() for _ in range(len(q))]   # ровно один слой
+    print(f"день {day}: узнали {layer}")
+    for u in layer:
+        for v in graph[u]:
+            if v not in seen:
+                seen.add(v)
+                q.append(v)
+    day += 1
+
+print("не узнали:", [v for v in graph if v not in seen])
+</pre>
+<pre class="out" data-label="трассировка">
+день   очередь в начале дня    слой (len(q))    добавили
+0      [0, 5]                  2                1, 2, 4, 6
+1      [1, 2, 4, 6]            4                3, 7
+2      [3, 7]                  2                —
+3      []                      цикл закончился
+</pre>
+  <div class="callout bug"><span class="ct">Частые ошибки</span>
+    <ul>
+      <li><code>for _ in range(len(q))</code> — длина берётся <b>один раз</b>, в начале слоя. Это и нужно: вершины, добавленные во время слоя, ждут следующего. А <code>while q:</code> внутри слился бы в один длинный слой.</li>
+      <li><b>Сдвиг на единицу.</b> Счётчик увеличивается и после последнего слоя, когда новых вершин уже нет. Реши на примере, что именно спрашивают: число слоёв, номер последнего слоя или «сколько шагов прошло после старта».</li>
+      <li><b>Старты по одному.</b> Если запускать BFS отдельно из каждого источника, волны не встретятся, и «ближайший источник» посчитается неверно (и в k раз дольше).</li>
+    </ul>
+  </div>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p>Тот же приём в BFS по уровням дерева из ALG 7: <code>int size = q.size(); for (int i = 0; i &lt; size; i++)</code>. Размер слоя запоминают до цикла, а не проверяют <code>q.size()</code> на каждой итерации.</p>
+  </div>
+
+  <h3>Обход «против стрелок»</h3>
+  <p>Вопрос «из каких вершин можно дойти <b>до</b> X» для каждой вершины потребовал бы n отдельных обходов. Хитрость: разверни все рёбра и сделай <b>один</b> обход <b>из</b> X. Если из u был путь в X, то в развёрнутом графе есть путь из X в u.</p>
+<pre data-run>
+from collections import defaultdict, deque
+
+# улицы с односторонним движением: (откуда, куда)
+streets = [("A", "B"), ("B", "C"), ("C", "H"), ("D", "C"), ("E", "D"),
+           ("F", "E"), ("F", "G"), ("G", "P"), ("A", "P")]
+
+rev = defaultdict(list)                # развёрнутый граф: куда -&gt; откуда
+for u, v in streets:
+    rev[v].append(u)
+
+def can_reach(target):
+    """Все перекрёстки, ИЗ которых можно доехать до target."""
+    seen = {target}
+    q = deque([target])
+    while q:
+        u = q.popleft()
+        for v in rev.get(u, []):       # идём против стрелок
+            if v not in seen:
+                seen.add(v)
+                q.append(v)
+    return seen
+
+to_h = can_reach("H")                  # больница
+to_p = can_reach("P")                  # аптека
+print("до больницы:", sorted(to_h))
+print("до аптеки:  ", sorted(to_p))
+print("и туда, и туда:", sorted(to_h &amp; to_p))
+</pre>
+  <p>Пересечение множеств <code>&amp;</code> (PY 2) отвечает на «откуда можно и туда, и туда». В неориентированном графе разворачивать нечего, но сама идея «идти от цели, а не от каждого старта» работает и там: стартуешь из всех целевых вершин сразу.</p>
+  <div class="callout tip"><span class="ct">Где ещё встречается</span>
+    <p>«Какие пакеты сломаются, если обновить этот» — обход по развёрнутому графу зависимостей. «Какие клетки ближе всего к любой клинике» — несколько стартов. В ALG 10 развёрнутый граф понадобится в алгоритме Косарайю и в задаче о безопасных вершинах.</p>
+  </div>
+
+  <h2 id="t11">11. Неявный граф: состояния и соседи по правилу</h2>
+  <p>В задаче может вообще не быть рёбер. Вместо них правило: «из этого положения за один ход можно попасть вот сюда». Это тоже граф: вершина — <b>состояние</b>, ребро — <b>ход</b>. Список смежности заранее не строим, соседей вычисляем функцией, как <code>DIRS</code> на сетке.</p>
+  <p>Каркас словами:</p>
+  <ol>
+    <li>Что такое состояние? Число, строка, клетка <code>(r, c)</code>, кортеж из нескольких величин. Оно должно быть хешируемым, чтобы лежать в <code>dist</code>.</li>
+    <li>Функция <code>neighbors(state)</code>: какие состояния получаются за один ход.</li>
+    <li>BFS из стартового состояния, ответ — <code>dist</code> целевого.</li>
+    <li>Границы: если состояний бесконечно много (числа растут), ограничь их по смыслу задачи.</li>
+  </ol>
+  <p>Пример: из числа можно получить вдвое большее или на 1 меньшее. За сколько ходов из 3 получить 10?</p>
+  <div id="viz-states"></div>
+<pre data-run>
+from collections import deque
+
+def neighbors(x):
+    """Из числа x за один ход: удвоить или вычесть 1."""
+    return [x * 2, x - 1]
+
+def min_moves(start, target, limit=100):
+    dist = {start: 0}
+    q = deque([start])
+    while q:
+        x = q.popleft()
+        if x == target:
+            return dist[x]
+        for y in neighbors(x):
+            if 0 &lt; y &lt;= limit and y not in dist:   # граница: иначе состояний бесконечно
+                dist[y] = dist[x] + 1
+                q.append(y)
+    return -1
+
+print(min_moves(3, 10))     # 3 -&gt; 6 -&gt; 5 -&gt; 10
+print(min_moves(5, 8))      # 5 -&gt; 4 -&gt; 8
+</pre>
+
+  <h3>Состояние-строка: соседи через срезы</h3>
+  <p>Если состояние — строка, соседей собирают срезами: «всё до позиции i» + новый символ + «всё после i». Строку нельзя изменить на месте, только собрать новую. Пример: кодовый замок, за ход одно колёсико поворачивается на ±1.</p>
+<pre data-run>
+from collections import deque
+
+def lock_neighbors(code):
+    """Кодовый замок из цифр: повернуть одно колёсико на +1 или -1."""
+    result = []
+    for i in range(len(code)):
+        d = int(code[i])
+        for nd in ((d + 1) % 10, (d - 1) % 10):
+            result.append(code[:i] + str(nd) + code[i + 1:])   # новая строка
+    return result
+
+print(lock_neighbors("09"))
+
+def turns(start, target):
+    dist = {start: 0}
+    q = deque([start])
+    while q:
+        u = q.popleft()
+        if u == target:
+            return dist[u]
+        for v in lock_neighbors(u):
+            if v not in dist:
+                dist[v] = dist[u] + 1
+                q.append(v)
+    return -1
+
+print(turns("000", "192"))   # 1 + 1 + 2 поворота
+</pre>
+  <div class="callout bug"><span class="ct">Частые ошибки</span>
+    <ul>
+      <li><code>code[i] = "5"</code> — <code>TypeError</code>, строки неизменяемы. Собирай новую: <code>code[:i] + "5" + code[i + 1:]</code>.</li>
+      <li>Нет границы в числовом примере: <code>x * 2</code> растёт бесконечно, очередь не кончается, если цель недостижима.</li>
+      <li>Генерировать соседей сравнением «со всеми остальными состояниями» — это O(n²). Обычно быстрее перебрать все возможные ходы и проверить, существует ли результат (<code>in set</code>, ALG 3).</li>
+    </ul>
+  </div>
+  <div class="callout tip"><span class="ct">Сколько состояний?</span>
+    <p>Прежде чем писать BFS, оцени их число. Замок из 4 колёс — 10⁴ состояний, у каждого 8 соседей: 8·10⁴ проверок, мгновенно. Слова длины L из словаря на n слов: у слова L·25 «вариантов на одну букву», проверка каждого через <code>set</code> — O(L). Это и есть оценка сложности.</p>
+  </div>
+
+  <h3>Вершины-объекты</h3>
+  <p>В LeetCode граф иногда дают не списками, а объектами: у каждой вершины поле со списком соседей-объектов. Обходится он так же. Объекты можно класть в <code>set</code> и делать ключами <code>dict</code>: по умолчанию Python сравнивает их «по личности» (<code>id</code>), а не по содержимому.</p>
+<pre data-run>
+from collections import deque
+
+class Station:
+    def __init__(self, name):
+        self.name = name
+        self.links = []        # соседи — сами объекты Station
+
+a, b, c, d = Station("Алматы"), Station("Байконур"), Station("Шымкент"), Station("Алматы")
+a.links = [b, c]
+b.links = [a, c]
+c.links = [a, b, d]
+d.links = [c]                  # другая станция с тем же именем!
+
+seen = {a}                     # в set лежат объекты (по умолчанию сравниваются по id)
+q = deque([a])
+order = []
+while q:
+    s = q.popleft()
+    order.append(s.name)
+    for t in s.links:
+        if t not in seen:
+            seen.add(t)
+            q.append(t)
+print(order)
+print("станций:", len(seen), " разных имён:", len({s.name for s in seen}))
+
+# словарь «объект -&gt; что-то про него» работает так же
+hops = {a: 0}
+print(a in hops, d in hops)
+</pre>
+  <p>Две станции с одинаковым именем «Алматы» — разные объекты и разные ключи. Значит, словарь <code>{объект: что-то}</code> надёжно хранит «что я уже знаю про эту вершину», даже если значения полей повторяются.</p>
+  <div class="callout tip"><span class="ct">Где ещё встречается</span>
+    <p><code>copy.deepcopy</code> внутри держит такой же словарь «старый объект → его копия» (он называется <code>memo</code>), чтобы не копировать один объект дважды и не зациклиться на ссылках по кругу. В Django объекты моделей сравниваются по первичному ключу, поэтому там в словарь кладут <code>obj.pk</code>.</p>
+  </div>
+
+  <h2 id="t12">12. Двудольность</h2>
+  <p>Красим старт в цвет 0, соседей — в 1, их соседей — в 0. Конфликт (ребро между одинаковыми цветами) означает, что граф не двудольный. Граф двудольный тогда и только тогда, когда в нём нет цикла нечётной длины. Не забудь про несколько компонент: обход запускается из каждой непокрашенной вершины.</p>
+<pre data-run>
+from collections import deque
+
+def is_bipartite(n, edges):
+    adj = [[] for _ in range(n)]
+    for u, v in edges:
+        adj[u].append(v)
+        adj[v].append(u)
+    color = [-1] * n
+    for s in range(n):
+        if color[s] != -1:
+            continue
+        color[s] = 0
+        q = deque([s])
+        while q:
+            u = q.popleft()
+            for v in adj[u]:
+                if color[v] == -1:
+                    color[v] = 1 - color[u]
+                    q.append(v)
+                elif color[v] == color[u]:
+                    return False, (u, v)
+    return True, color
+
+hexagon = [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 0)]
+print(is_bipartite(6, hexagon))
+print(is_bipartite(6, hexagon + [(0, 2)]))
+</pre>
+  <p>Где пригодится: «врачи и кабинеты», «пациенты и слоты» — это двудольные графы. Задача «назначить каждому пациенту свой слот» называется паросочетанием в двудольном графе (за рамками курса, но слово стоит знать для главы про алгоритмы).</p>
+
+  <h2 id="t13">13. Ориентированный граф и достижимость</h2>
+  <p>В орграфе ребро добавляем только в одну сторону. Достижимость перестаёт быть симметричной: из терапевта можно попасть к кардиохирургу, а обратно — нет. Обход тот же самый, меняется только построение графа.</p>
+<pre data-run>
+from collections import defaultdict, deque
+
+rules = [
+    ("терапевт", "эндокринолог"), ("терапевт", "кардиолог"),
+    ("кардиолог", "кардиохирург"), ("эндокринолог", "УЗИ"),
+    ("педиатр", "детский эндокринолог"),
+]
+graph = defaultdict(list)
+for src, dst in rules:
+    graph[src].append(dst)            # только src -&gt; dst
+
+def reachable(start):
+    seen = {start}
+    q = deque([start])
+    while q:
+        u = q.popleft()
+        for v in graph.get(u, []):    # get, чтобы не плодить ключи
+            if v not in seen:
+                seen.add(v)
+                q.append(v)
+    return seen - {start}
+
+print(sorted(reachable("терапевт")))
+print(sorted(reachable("кардиохирург")))
+</pre>
+  <p>В орграфе вместо «компонент связности» говорят о <b>сильно связных компонентах</b> (из u в v и из v в u). Это тема DAA 7, она кратко будет в ALG 10.</p>
+
+  <h2 id="t14">14. Что выбрать: BFS или DFS</h2>
+  <table>
+    <tr><th>Задача</th><th>Алгоритм</th><th>Почему</th></tr>
+    <tr><td>Кратчайший путь в невзвешенном графе / на сетке</td><td>BFS</td><td>Слои = расстояния</td></tr>
+    <tr><td>Ближайший из нескольких источников</td><td>BFS с несколькими стартами</td><td>Волна идёт от всех сразу</td></tr>
+    <tr><td>Достижимость, компоненты, острова</td><td>любой</td><td>Нужен просто обход; BFS безопаснее по стеку</td></tr>
+    <tr><td>Цикл в орграфе, топосорт</td><td>DFS</td><td>Нужны «вход/выход» из вершины (ALG 10)</td></tr>
+    <tr><td>Перебор всех путей, backtracking</td><td>DFS</td><td>Путь — это текущий стек</td></tr>
+    <tr><td>Кратчайший путь с весами</td><td>ни тот, ни другой</td><td>Дейкстра (ALG 10)</td></tr>
+  </table>
+
+  <h2 id="t15">15. Сложность в одной таблице</h2>
+  <table>
+    <tr><th>Операция</th><th>Список смежности</th><th>Матрица</th></tr>
+    <tr><td>BFS / DFS целиком</td><td>O(n + m)</td><td>O(n²)</td></tr>
+    <tr><td>Компоненты связности</td><td>O(n + m)</td><td>O(n²)</td></tr>
+    <tr><td>Обход сетки R × C</td><td colspan="2">O(R · C) — у каждой клетки не больше 4 соседей</td></tr>
+  </table>
+  <div class="callout warn"><span class="ct">Ограничения</span>
+    <p>n = 10⁵, m = 2·10⁵ — нормальные цифры для LeetCode. Матрица 10⁵ × 10⁵ — это 10¹⁰ ячеек, она не влезет ни в какую память. Если в условии n больше нескольких тысяч, матрица смежности запрещена.</p>
+  </div>
+
+  <h2 id="t16">Песочница</h2>
+  <p>Ввод — список рёбер. Допиши программу: выведи число компонент связности и кратчайший путь от 1 до 6 (или -1). Первый запуск загружает Python в браузер, это несколько секунд.</p>
+  <div class="sandbox" data-stdin="7 6&#10;1 2&#10;2 3&#10;3 6&#10;1 4&#10;4 6&#10;5 7">
+    <textarea class="code-edit">
+from collections import defaultdict, deque
+
+n, m = map(int, input().split())
+adj = defaultdict(list)
+for _ in range(m):
+    u, v = map(int, input().split())
+    adj[u].append(v)
+    adj[v].append(u)
+
+dist = {1: 0}
+q = deque([1])
+while q:
+    u = q.popleft()
+    for v in adj[u]:
+        if v not in dist:
+            dist[v] = dist[u] + 1
+            q.append(v)
+print(dist)
+# TODO: число компонент и путь 1 -&gt; 6
+    </textarea>
+  </div>
+</section>
+
+<!-- ============================ ПРАКТИКА ============================ -->
+<section data-tab="practice" data-title="Практика">
+  <h2>Задачи</h2>
+  <p>LeetCode решай на Python 3, ACMP тоже на Python 3. Задача засчитана, когда она принята (Accepted). Код храни в <code>practice/algo-09/</code>, файлы называй по номеру: <code>lc_0200.py</code>, <code>acmp_0015.py</code>.</p>
+  <div class="callout warn"><span class="ct">Правило</span>
+    <p>15 минут сам, потом первая подсказка, потом ещё 10 минут. Перед кодом напиши в комментарии: что вершины, что рёбра, BFS или DFS и почему. Если не можешь ответить на эти три вопроса, кодить рано.</p>
+  </div>
+
+  <h3>Перед задачами</h3>
+  <p>Каждая задача ниже опирается на разделы теории. Если застрял, сначала перечитай раздел из таблицы, и только потом открывай подсказку.</p>
+  <table class="before-table">
+    <tr><th>Задачи</th><th>Разделы теории</th><th>Главный приём</th></tr>
+    <tr><td>ACMP 15, 124, 125, 126</td><td><a href="#theory:t3">3</a>, <a href="#theory:t4">4</a></td><td>прочитать граф из ввода и посчитать по рёбрам или парам, без обхода</td></tr>
+    <tr><td>LC 997, 841</td><td><a href="#theory:t4">4</a>, <a href="#theory:t13">13</a></td><td>степени в орграфе; граф, уже данный списком смежности</td></tr>
+    <tr><td>LC 733, 200, 695</td><td><a href="#theory:t7">7</a>, <a href="#theory:t8">8</a>, <a href="#theory:t9">9</a></td><td>обход сетки, сетка как visited, компоненты и их размер</td></tr>
+    <tr><td>LC 994, 417</td><td><a href="#theory:t10">10</a></td><td>BFS по слоям из нескольких стартов, обход от цели</td></tr>
+    <tr><td>LC 785</td><td><a href="#theory:t12">12</a></td><td>раскраска BFS в два цвета</td></tr>
+    <tr><td>LC 133, 127</td><td><a href="#theory:t11">11</a>, <a href="#theory:t5">5</a></td><td>вершины-объекты, неявный граф и генерация соседей</td></tr>
+    <tr><td>Проект</td><td><a href="#theory:t5">5</a>, <a href="#theory:t6">6</a>, <a href="#theory:t13">13</a></td><td>орграф, BFS без рекурсии, путь через parent</td></tr>
+  </table>
+
+  <h3>Представление графа (ACMP)</h3>
+  <div class="tasks">
+    <div class="task" data-id="acmp-15">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=15" target="_blank" rel="noopener">ACMP 15 · Дороги</a>
+      <span class="task-meta"><span class="lvl easy">18%</span></span>
+      <p>Дана матрица смежности неориентированного графа. Сколько в нём рёбер? <a class="theory-link" href="#theory:t3">Теория: раздел 3</a> · <a class="theory-link" href="#theory:t4">Теория: раздел 4</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Сколько раз каждая дорога встречается в симметричной матрице? Посчитай все единицы и подумай, на что разделить.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Матрицу читай генератором списков (раздел 3). Проверь случай N = 0: строк матрицы нет совсем, а ответ 0 всё равно нужно напечатать.</div></details>
+    </div>
+    <div class="task" data-id="acmp-124">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=124" target="_blank" rel="noopener">ACMP 124 · Светофорчики</a>
+      <span class="task-meta"><span class="lvl easy">25%</span></span>
+      <p>Дан список тоннелей (рёбер). Сколько светофоров на каждом перекрёстке — то есть степень каждой вершины. <a class="theory-link" href="#theory:t3">Теория: раздел 3</a> · <a class="theory-link" href="#theory:t4">Теория: раздел 4</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Один тоннель — сколько светофоров он добавляет и на каких перекрёстках?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Список смежности строить не нужно. Массив <code>deg</code> из N + 1 нулей, и каждое ребро (u, v) прибавляет единицу к двум концам. Вывод через <code>print(*deg[1:])</code>.</div></details>
+    </div>
+    <div class="task" data-id="acmp-125">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=125" target="_blank" rel="noopener">ACMP 125 · Цветной дождь</a>
+      <span class="task-meta"><span class="lvl easy">26%</span></span>
+      <p>Матрица смежности и цвет каждой вершины. Сколько рёбер соединяют вершины разного цвета? <a class="theory-link" href="#theory:t3">Теория: раздел 3</a> · <a class="theory-link" href="#theory:t4">Теория: раздел 4</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Какие две клетки матрицы описывают один и тот же мост? И как узнать цвета его концов, если цвета лежат отдельным списком?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Перебирай только пары <code>i &lt; j</code> (верхний треугольник матрицы), иначе каждое ребро посчитаешь дважды. Цвета лежат в последней строке ввода.</div></details>
+    </div>
+    <div class="task" data-id="acmp-126">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=126" target="_blank" rel="noopener">ACMP 126 · Издевательство</a>
+      <span class="task-meta"><span class="lvl easy">28%</span></span>
+      <p>Полный граф с весами в матрице. Найти треугольник (цикл из трёх вершин) с минимальной суммой рёбер. <a class="theory-link" href="#theory:t3">Теория: раздел 3</a> · <a class="theory-link" href="#theory:t4">Теория: раздел 4</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>N ≤ 100. Сколько всего троек вершин? Хватит ли простого перебора по времени?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Три вложенных цикла <code>i &lt; j &lt; k</code> дают около 160 тысяч троек, это быстро даже на Python. Здесь важна матрица: вес ребра читается за O(1).</div></details>
+      <details class="hint"><summary>Подсказка 3 (ввод)</summary><div>В условии «сначала число N, а затем матрица», без обещаний про строки. Надёжнее читать все числа одним списком (раздел 3, <code>sys.stdin.read().split()</code>).</div></details>
+    </div>
+  </div>
+
+  <h3>LeetCode: обходы</h3>
+  <div class="tasks">
+    <div class="task" data-id="lc-733">
+      <a class="task-title" href="https://leetcode.com/problems/flood-fill/" target="_blank" rel="noopener">LeetCode 733 · Flood Fill</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Перекрасить связную область одного цвета, начиная с заданной клетки, — заливка как в Paint. <a class="theory-link" href="#theory:t9">Теория: раздел 9</a> · <a class="theory-link" href="#theory:t7">Теория: раздел 7</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Что будет, если новый цвет совпадает со старым? Проверь этот случай до обхода.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Перекрашенная клетка уже не того цвета, поэтому сама сетка работает как <code>visited</code>. Отдельное множество не нужно.</div></details>
+    </div>
+    <div class="task" data-id="lc-997">
+      <a class="task-title" href="https://leetcode.com/problems/find-the-town-judge/" target="_blank" rel="noopener">LeetCode 997 · Find the Town Judge</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Судья никому не доверяет, а ему доверяют все остальные. Найти его по списку «кто кому доверяет». <a class="theory-link" href="#theory:t4">Теория: раздел 4</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Это задача на степени в орграфе: у судьи исходящая степень 0, а входящая n − 1. Обход не нужен.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Люди нумеруются с 1, значит массивы на n + 1. Один проход по <code>trust</code>, как с подписками в разделе 4, потом один проход по людям. Отдельно проверь n = 1 и пустой <code>trust</code>.</div></details>
+    </div>
+    <div class="task" data-id="lc-200">
+      <a class="task-title" href="https://leetcode.com/problems/number-of-islands/" target="_blank" rel="noopener">LeetCode 200 · Number of Islands</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Посчитать острова из «1» на сетке. Это компоненты связности на клетчатом поле. <a class="theory-link" href="#theory:t8">Теория: раздел 8</a> · <a class="theory-link" href="#theory:t9">Теория: раздел 9</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Сколько раз запустится обход, если запускать его из каждой ещё не посещённой «1»?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Посмотри визуализацию «Острова». Сетку можно портить (заменять «1» на «0»), тогда отдельный visited не нужен. Рекурсивный DFS на поле 300×300 рискует упереться в предел рекурсии, BFS безопаснее.</div></details>
+    </div>
+    <div class="task" data-id="lc-695">
+      <a class="task-title" href="https://leetcode.com/problems/max-area-of-island/" target="_blank" rel="noopener">LeetCode 695 · Max Area of Island</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>То же, но нужна площадь самого большого острова. <a class="theory-link" href="#theory:t7">Теория: раздел 7</a> · <a class="theory-link" href="#theory:t9">Теория: раздел 9</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Чем этот обход отличается от обхода в задаче 200? Что он должен отдать наружу, кроме пометок «посещено»?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Пусть обход возвращает число клеток, которые он открыл (раздел 7, «DFS, который возвращает число»). Ответ — максимум по всем запускам.</div></details>
+    </div>
+    <div class="task" data-id="lc-841">
+      <a class="task-title" href="https://leetcode.com/problems/keys-and-rooms/" target="_blank" rel="noopener">LeetCode 841 · Keys and Rooms</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>В комнатах лежат ключи от других комнат. Можно ли попасть во все комнаты из нулевой? <a class="theory-link" href="#theory:t13">Теория: раздел 13</a> · <a class="theory-link" href="#theory:t5">Теория: раздел 5</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Что здесь вершины и что рёбра? Ключи в комнате <code>i</code> — это список смежности вершины <code>i</code>. Дальше обычная достижимость, как в проекте урока.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div><code>rooms</code> уже и есть граф, строить ничего не нужно. В конце сравни, сколько комнат посещено, с общим числом комнат.</div></details>
+    </div>
+    <div class="task" data-id="lc-994">
+      <a class="task-title" href="https://leetcode.com/problems/rotting-oranges/" target="_blank" rel="noopener">LeetCode 994 · Rotting Oranges</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Гниль распространяется на соседние апельсины каждую минуту. Через сколько минут сгниют все (или -1)? <a class="theory-link" href="#theory:t10">Теория: раздел 10</a> · <a class="theory-link" href="#theory:t9">Теория: раздел 9</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Гниль идёт от всех гнилых апельсинов одновременно. С чего начинается очередь?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>BFS с несколькими источниками, обработка по слоям (<code>for _ in range(len(q))</code>). Число слоёв и есть ответ. В конце проверь, не осталось ли свежих.</div></details>
+    </div>
+    <div class="task" data-id="lc-785">
+      <a class="task-title" href="https://leetcode.com/problems/is-graph-bipartite/" target="_blank" rel="noopener">LeetCode 785 · Is Graph Bipartite?</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Проверить, можно ли разбить вершины на две доли так, чтобы рёбра шли только между долями. <a class="theory-link" href="#theory:t12">Теория: раздел 12</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Граф дан как <code>graph[i]</code> — список соседей вершины <code>i</code>. Какой цвет дать соседу, если сама вершина цвета 0? А если сосед уже покрашен?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Раскраска BFS из раздела 12. Граф может быть несвязным: запускай обход из каждой непокрашенной вершины.</div></details>
+    </div>
+    <div class="task" data-id="lc-133">
+      <a class="task-title" href="https://leetcode.com/problems/clone-graph/" target="_blank" rel="noopener">LeetCode 133 · Clone Graph</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Сделать глубокую копию связного графа, заданного объектами-вершинами. <a class="theory-link" href="#theory:t11">Теория: раздел 11</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Как не создать копию одной вершины дважды и не зациклиться?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Словарь «оригинал → копия» одновременно служит visited. Копию создаём при первом знакомстве с вершиной, соседей докладываем при обработке.</div></details>
+    </div>
+    <div class="task" data-id="lc-417">
+      <a class="task-title" href="https://leetcode.com/problems/pacific-atlantic-water-flow/" target="_blank" rel="noopener">LeetCode 417 · Pacific Atlantic Water Flow</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Из каких клеток вода стекает и в Тихий, и в Атлантический океан? <a class="theory-link" href="#theory:t10">Теория: раздел 10</a> · <a class="theory-link" href="#theory:t9">Теория: раздел 9</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Запускать обход из каждой клетки дорого. А если идти наоборот — от океана «вверх по склону»?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Два мульти-источниковых обхода: от клеток у Тихого и от клеток у Атлантического. Ответ — пересечение двух множеств посещённых клеток.</div></details>
+    </div>
+    <div class="task" data-id="lc-127">
+      <a class="task-title" href="https://leetcode.com/problems/word-ladder/" target="_blank" rel="noopener">LeetCode 127 · Word Ladder</a>
+      <span class="task-meta"><span class="lvl hard">Hard</span> <span class="lvl hard">★</span></span>
+      <p>Минимальное число слов в цепочке, где соседние слова отличаются одной буквой. <a class="theory-link" href="#theory:t11">Теория: раздел 11</a> · <a class="theory-link" href="#theory:t5">Теория: раздел 5</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Граф явно не дан. Что вершины, когда два слова соединены ребром и какой алгоритм ищет кратчайший путь без весов?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Сравнивать все пары слов — O(n² · L). Быстрее генерировать соседей: заменить каждую позицию на «*» и сгруппировать слова по шаблону (<code>h*t</code>) в словаре. Тогда соседи — слова с общим шаблоном.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Шаблонов n · L, каждый строится за O(L), итого O(n · L²) на построение и столько же на BFS. Для n = 5000, L = 10 это около 500 тысяч операций со строками.</div></details>
+    </div>
+  </div>
+
+  <div class="callout tip"><span class="ct">Если хочется ещё</span>
+    <p>LeetCode 1971 «Find if Path Exists in Graph» и 547 «Number of Provinces» мы решим в ALG 11 через DSU. Попробуй их сейчас через BFS, а потом сравни два решения.</p>
+  </div>
+</section>
+
+<!-- ============================ ПРОЕКТ ============================ -->
+<section data-tab="project" data-title="Проект">
+  <h2>Алгоритм в дипломе: достижимость специалистов</h2>
+  <div class="mission">
+    <div class="mission-head">Задание ALG-09 <span class="pill">≈ 2 ч</span> <span class="pill">practice/algo-09/referrals.py</span></div>
+    <div class="mission-body">
+      <p>Правила направлений заданы парами «кто может направить → к кому (или на что)». Нужно построить по ним ориентированный граф и ответить на три вопроса: к кому вообще можно попасть, начав с данной специальности; какая самая короткая цепочка направлений до нужного специалиста; сколько направлений нужно до каждого. Скелет ниже, тесты ниже, реализацию пишешь ты.</p>
+<pre data-label="practice/algo-09/referrals.py">
+"""Граф направлений: какая специальность может направить к какой."""
+from collections import deque
+
+Graph = dict[str, list[str]]
+
+
+def build_graph(rules: list[tuple[str, str]]) -&gt; Graph:
+    """Список смежности из пар (откуда, куда).
+
+    Вершины, из которых ничего не выходит, тоже должны быть ключами
+    (со значением []). Повтор одного правила не создаёт второе ребро.
+    """
+    raise NotImplementedError
+
+
+def reachable(graph: Graph, start: str) -&gt; set[str]:
+    """Все вершины, достижимые из start по рёбрам. Сам start не входит.
+
+    Неизвестный start — пустое множество, а не KeyError.
+    Должно работать на цепочке из 100 000 вершин (без рекурсии).
+    """
+    raise NotImplementedError
+
+
+def referral_chain(graph: Graph, start: str, target: str) -&gt; list[str] | None:
+    """Кратчайшая цепочка [start, ..., target] или None, если target недостижим.
+
+    Для start == target — [start].
+    """
+    raise NotImplementedError
+
+
+def referral_levels(graph: Graph, start: str) -&gt; dict[str, int]:
+    """Сколько направлений нужно до каждой достижимой вершины: {start: 0, ...}."""
+    raise NotImplementedError
+</pre>
+<pre data-label="practice/algo-09/test_referrals.py">
+from referrals import build_graph, reachable, referral_chain, referral_levels
+
+RULES = [
+    ("терапевт", "эндокринолог"), ("терапевт", "кардиолог"),
+    ("терапевт", "невролог"), ("терапевт", "анализ крови"),
+    ("эндокринолог", "анализ крови"), ("эндокринолог", "УЗИ щитовидной железы"),
+    ("кардиолог", "ЭКГ"), ("кардиолог", "кардиохирург"),
+    ("невролог", "МРТ"), ("педиатр", "детский эндокринолог"),
+    ("терапевт", "кардиолог"),  # дубль правила
+]
+
+
+def test_build_graph_has_sinks_and_no_duplicates():
+    g = build_graph(RULES)
+    assert g["МРТ"] == []
+    assert g["кардиохирург"] == []
+    assert g["терапевт"].count("кардиолог") == 1
+
+
+def test_reachable_from_therapist():
+    g = build_graph(RULES)
+    assert reachable(g, "терапевт") == {
+        "эндокринолог", "кардиолог", "невролог", "анализ крови",
+        "УЗИ щитовидной железы", "ЭКГ", "кардиохирург", "МРТ",
+    }
+
+
+def test_reachable_is_directed():
+    g = build_graph(RULES)
+    assert reachable(g, "МРТ") == set()
+    assert "терапевт" not in reachable(g, "кардиолог")
+
+
+def test_unknown_start():
+    assert reachable(build_graph(RULES), "стоматолог") == set()
+
+
+def test_cycle_does_not_hang():
+    g = build_graph(RULES + [("кардиохирург", "кардиолог")])
+    assert reachable(g, "кардиолог") == {"ЭКГ", "кардиохирург"}
+
+
+def test_chain_shortest():
+    g = build_graph(RULES)
+    assert referral_chain(g, "терапевт", "кардиохирург") == ["терапевт", "кардиолог", "кардиохирург"]
+    assert referral_chain(g, "терапевт", "терапевт") == ["терапевт"]
+    assert referral_chain(g, "кардиолог", "терапевт") is None
+    assert referral_chain(g, "терапевт", "детский эндокринолог") is None
+
+
+def test_chain_prefers_fewer_referrals():
+    # анализ крови доступен и напрямую, и через эндокринолога
+    g = build_graph(RULES)
+    assert referral_chain(g, "терапевт", "анализ крови") == ["терапевт", "анализ крови"]
+
+
+def test_levels():
+    lv = referral_levels(build_graph(RULES), "терапевт")
+    assert lv["терапевт"] == 0
+    assert lv["анализ крови"] == 1
+    assert lv["УЗИ щитовидной железы"] == 2
+    assert "педиатр" not in lv
+
+
+def test_long_chain_no_recursion_error():
+    n = 100_000
+    rules = [(f"s{i}", f"s{i + 1}") for i in range(n)]
+    g = build_graph(rules)
+    assert len(reachable(g, "s0")) == n
+    assert referral_levels(g, "s0")[f"s{n}"] == n
+</pre>
+<pre data-lang="sh">
+cd practice/algo-09
+python -m pytest -q
+</pre>
+      <h3>Критерии приёмки</h3>
+      <ul class="accept">
+        <li>Все 9 тестов проходят: <code>9 passed</code>.</li>
+        <li>Обходы написаны на <code>deque</code> (BFS) или явном стеке, без рекурсии.</li>
+        <li><code>reachable</code>, <code>referral_chain</code> и <code>referral_levels</code> работают за O(n + m); в комментарии над каждой функцией указана сложность.</li>
+        <li>Чтение соседей не создаёт новых ключей в графе (<code>graph.get(u, [])</code> или граф не <code>defaultdict</code>).</li>
+        <li>Есть хотя бы один свой тест сверх данных: например, граф из одной вершины без рёбер.</li>
+      </ul>
+      <h3>Усложнение (по желанию)</h3>
+      <ul>
+        <li>Функция <code>needs_referral(graph, start, specialty, free: set[str])</code>: специальности из <code>free</code> доступны без направления (как поле «нужно ли направление» у <code>Specialty</code> в ТЗ). Вернуть минимальное число направлений с учётом того, что к свободным специалистам пациент может прийти сам.</li>
+      </ul>
+      <details class="hint"><summary>С чего начать</summary><div>Сначала <code>build_graph</code>: пройди по правилам, добавь <code>dst</code> в список <code>src</code>, если его там нет, и убедись, что <code>dst</code> тоже есть среди ключей (<code>setdefault</code>). <code>referral_levels</code> — это BFS из раздела 5 почти без изменений, а <code>reachable</code> легко выразить через неё. <code>referral_chain</code> — раздел 6 про <code>parent</code>.</div></details>
+      <div class="task" data-id="project" style="margin-top:14px">
+        <span class="task-title">Проект сделан, ревью пройдено, замечания исправлены</span>
+        <p>Отмечай, только когда тесты зелёные и ревью разобрано.</p>
+      </div>
+      <p data-review="Достижимость специалистов по графу направлений (practice/algo-09/referrals.py)"></p>
+    </div>
+  </div>
+
+  <div class="callout diploma"><span class="ct">Что дальше</span>
+    <p>В ALG 10 граф станет взвешенным (расстояние до клиники) и ациклическим (шаги маршрута пациента): Дейкстра и топологическая сортировка. Функция <code>referral_chain</code> из этого проекта в BE 11 превратится в проверку «можно ли записаться к узкому специалисту» (F9), а в BE 16 — в часть построения маршрута по направлению.</p>
+  </div>
+</section>
+
+</main>
+
+<script src="../assets/registry.js"></script>
+<script src="../assets/lab.js"></script>
+<script>
+Lab.init({ id: 'algo-09' });
+
+/* ---------- общий рисовальщик графов на SVG ---------- */
+let GID = 0;
+function gsvg(G, st, o) {
+  st = st || {}; o = o || {};
+  const W = o.w || 560, H = o.h || 320, R = o.r || 18, id = 'g' + (++GID);
+  const nst = st.n || {}, est = st.e || {}, lab = st.lab || {};
+  const ek = (u, v) => est[u + '-' + v] || (!G.dir && est[v + '-' + u]) || '';
+  let s = `<svg class="gsvg" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img">`;
+  if (G.dir) s += '<defs>' + ['', 'hl', 'ok', 'bad'].map(c =>
+    `<marker id="${id}m${c}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ar ${c}"/></marker>`).join('') + '</defs>';
+  for (const [u, v] of G.e) {
+    const [x1, y1] = G.n[u], [x2, y2] = G.n[v];
+    const d = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / d, uy = (y2 - y1) / d;
+    const c = ek(u, v);
+    const a = G.dir ? R + 4 : 0;
+    s += `<line class="ge ${c}" x1="${x1 + ux * (G.dir ? R : 0)}" y1="${y1 + uy * (G.dir ? R : 0)}" x2="${x2 - ux * a}" y2="${y2 - uy * a}"${G.dir ? ` marker-end="url(#${id}m${['hl', 'ok', 'bad'].includes(c) ? c : ''})"` : ''}/>`;
+  }
+  for (const [k, [x, y]] of Object.entries(G.n)) {
+    s += `<g class="gn ${nst[k] || ''}${o.click ? ' click' : ''}" data-id="${k}"><circle cx="${x}" cy="${y}" r="${R}"/><text x="${x}" y="${y}">${Lab.esc(G.label ? G.label[k] : k)}</text></g>`;
+    if (lab[k] != null) s += `<text class="gl" x="${x}" y="${y - R - 7}">${Lab.esc(String(lab[k]))}</text>`;
+  }
+  return s + '</svg>';
+}
+const cellsOrEmpty = (arr, marks, txt) => arr.length ? Lab.cells(arr, marks || {}, { index: false }) : `<div class="empty">${txt}</div>`;
+
+/* ---- 1. Представление графа ---- */
+(function () {
+  const $ = Lab.$;
+  const pos = { 1: [70, 70], 2: [230, 50], 3: [380, 250], 4: [80, 230], 5: [250, 190] };
+  const E = [[1, 2], [1, 4], [2, 5], [3, 5], [4, 5]];
+  let sel = 5;
+  function draw() {
+    const dir = $('#rep-dir').checked;
+    const G = { n: pos, e: E, dir };
+    const nbr = v => E.flatMap(([a, b]) => a === v ? [b] : (!dir && b === v ? [a] : [])).sort();
+    const ns = {}; ns[sel] = 'cur'; nbr(sel).forEach(v => ns[v] = 'hl');
+    const es = {}; E.forEach(([a, b]) => { if (a === sel || (!dir && b === sel)) es[a + '-' + b] = 'hl'; });
+    $('#rep-svg').innerHTML = gsvg(G, { n: ns, e: es }, { w: 430, h: 300, click: true });
+    const ids = [1, 2, 3, 4, 5];
+    let t = '<tr><th></th>' + ids.map(i => `<th>${i}</th>`).join('') + '</tr>';
+    for (const i of ids) {
+      const nb = nbr(i);
+      t += `<tr class="${i === sel ? 'rowon' : ''}"><th>${i}</th>` + ids.map(j => {
+        const one = nb.includes(j);
+        return `<td class="${one ? 'one' : 'zero'}${one && i === sel ? ' hit' : ''}">${one ? 1 : 0}</td>`;
+      }).join('') + '</tr>';
+    }
+    $('#rep-mx').innerHTML = t;
+    $('#rep-adj').innerHTML = ids.map(i => `<div class="${i === sel ? 'on' : ''}">${i}: [${nbr(i).join(', ')}]</div>`).join('');
+  }
+  $('#rep-svg').addEventListener('click', e => { const g = e.target.closest('.gn'); if (g) { sel = +g.dataset.id; draw(); } });
+  $('#rep-dir').addEventListener('change', draw);
+  draw();
+})();
+
+/* ---- 2. BFS / DFS ---- */
+(function () {
+  const $ = Lab.$;
+  const G = {
+    n: { 0: [50, 160], 1: [160, 75], 2: [160, 245], 3: [285, 40], 4: [285, 160], 5: [285, 280], 6: [410, 75], 7: [410, 245], 8: [515, 245] },
+    e: [[0, 1], [0, 2], [1, 3], [1, 4], [2, 4], [2, 5], [3, 6], [4, 6], [4, 7], [5, 7], [7, 8]],
+  };
+  const adj = {};
+  Object.keys(G.n).forEach(k => adj[k] = []);
+  G.e.forEach(([u, v]) => { adj[u].push(v); adj[v].push(u); });
+  Object.values(adj).forEach(l => l.sort((a, b) => a - b));
+  let mode = 'bfs', start = 0;
+
+  function bfsSteps(s) {
+    const steps = [], dist = { [s]: 0 }, tree = {}, order = [];
+    let q = [s];
+    const snap = (cur, edge, ec, note) => {
+      const n = {}, e = {}, lab = {};
+      Object.keys(dist).forEach(v => { n[v] = 'hl'; lab[v] = dist[v]; });
+      order.forEach(v => n[v] = 'ok');
+      if (cur != null) n[cur] = 'cur';
+      Object.entries(tree).forEach(([v, p]) => e[p + '-' + v] = 'ok');
+      if (edge) { e[edge[0] + '-' + edge[1]] = ec; e[edge[1] + '-' + edge[0]] = ec; }
+      steps.push({ n, e, lab, q: q.slice(), order: order.slice(), cur, note });
+    };
+    snap(null, null, '', `Кладём старт <b>${s}</b> в очередь, dist[${s}] = 0. Число над вершиной — расстояние.`);
+    while (q.length) {
+      const u = q.shift();
+      snap(u, null, '', `<code>u = q.popleft()</code> → <b>${u}</b> (расстояние ${dist[u]}). Смотрим соседей: ${adj[u].join(', ')}.`);
+      for (const v of adj[u]) {
+        if (dist[v] == null) {
+          dist[v] = dist[u] + 1; tree[v] = u; q.push(v);
+          snap(u, [u, v], 'ok', `${v} ещё не видели: dist[${v}] = ${dist[u]} + 1 = <b>${dist[v]}</b>, кладём в <b>конец</b> очереди.`);
+        } else {
+          snap(u, [u, v], 'bad', `${v} уже видели (dist = ${dist[v]}), пропускаем.`);
+        }
+      }
+      order.push(u);
+    }
+    snap(null, null, '', `Очередь пуста. Порядок обработки: <b>${order.join(' → ')}</b>. Вершины шли строго по слоям 0, 1, 2, … — поэтому BFS и находит кратчайшие расстояния.`);
+    return steps;
+  }
+
+  function dfsSteps(s) {
+    const steps = [], seen = new Set(), tree = {}, order = [], done = new Set();
+    let stack = [];
+    const snap = (cur, edge, ec, note) => {
+      const n = {}, e = {}, lab = {};
+      seen.forEach(v => n[v] = 'hl');
+      done.forEach(v => n[v] = 'ok');
+      order.forEach((v, i) => lab[v] = '#' + (i + 1));
+      if (cur != null) n[cur] = 'cur';
+      Object.entries(tree).forEach(([v, p]) => e[p + '-' + v] = 'ok');
+      if (edge) { e[edge[0] + '-' + edge[1]] = ec; e[edge[1] + '-' + edge[0]] = ec; }
+      steps.push({ n, e, lab, q: stack.slice(), order: order.slice(), cur, note });
+    };
+    function go(u, from) {
+      seen.add(u); order.push(u); stack.push(u);
+      snap(u, null, '', `Вызов <code>dfs(${u})</code>${from != null ? ` из ${from}` : ''}: вершина ${u} — номер ${order.length} по порядку входа. Стек вызовов растёт.`);
+      for (const v of adj[u]) {
+        if (!seen.has(v)) {
+          tree[v] = u;
+          snap(u, [u, v], 'ok', `Сосед ${v} не посещён — <b>уходим вглубь</b>, не досмотрев остальных соседей ${u}.`);
+          go(v, u);
+          snap(u, null, '', `Вернулись в <code>dfs(${u})</code>, продолжаем перебирать его соседей.`);
+        } else {
+          snap(u, [u, v], 'bad', `Сосед ${v} уже посещён, пропускаем.`);
+        }
+      }
+      stack.pop(); done.add(u);
+      snap(stack.length ? stack[stack.length - 1] : null, null, '', `У ${u} больше нет непосещённых соседей: <code>dfs(${u})</code> завершён, снимаем его со стека (<b>backtracking</b>).`);
+    }
+    snap(null, null, '', `Запускаем <code>dfs(${s})</code>. Число над вершиной — порядковый номер входа.`);
+    go(s, null);
+    steps.push({ ...steps[steps.length - 1], note: `Готово. Порядок входа: <b>${order.join(' → ')}</b>. Сравни с BFS: DFS ушёл далеко по первой ветке, прежде чем вернуться к соседям старта.` });
+    return steps;
+  }
+
+  function build() {
+    const raw = mode === 'bfs' ? bfsSteps(start) : dfsSteps(start);
+    const qName = mode === 'bfs' ? 'Очередь (deque): ← popleft … append →' : 'Стек вызовов (верх справа)';
+    Lab.stepper('#viz-trav', raw.map(st => ({
+      note: st.note,
+      render(stage) {
+        stage.innerHTML = `<div class="side"><div>${gsvg(G, st)}</div><div class="panel">
+          <h4>${qName}</h4>${cellsOrEmpty(st.q, mode === 'dfs' && st.q.length ? { [st.q.length - 1]: 'warn' } : (st.q.length ? { 0: 'warn' } : {}), 'пусто')}
+          <h4>${mode === 'bfs' ? 'Обработаны (по порядку)' : 'Порядок входа'}</h4>${cellsOrEmpty(st.order, {}, '—')}
+        </div></div>`;
+      },
+    })), { title: mode === 'bfs' ? 'BFS: обход в ширину' : 'DFS: обход в глубину (рекурсия)', sub: 'Жёлтая — текущая вершина, синие — открыты, зелёные — полностью обработаны.', interval: 900 });
+  }
+  const sel = $('#trav-start');
+  sel.innerHTML = Object.keys(G.n).map(k => `<option value="${k}">${k}</option>`).join('');
+  sel.addEventListener('change', () => { start = +sel.value; build(); });
+  Lab.$$('#trav-mode button').forEach(b => b.addEventListener('click', () => {
+    Lab.$$('#trav-mode button').forEach(x => x.classList.toggle('on', x === b));
+    mode = b.dataset.m; build();
+  }));
+  build();
+})();
+
+/* ---- 3. Сетка: волна BFS и острова ---- */
+(function () {
+  const $ = Lab.$;
+  const R = 9, C = 14, S = [1, 1], T = [7, 12];
+  let walls = new Set(['0,4', '1,4', '2,4', '3,4', '4,4', '5,4', '3,8', '4,8', '5,8', '6,8', '7,8', '8,8', '1,9', '1,10', '1,11', '6,2', '7,2', '6,1', '3,11', '4,11', '4,12']);
+  let timer = null;
+  const grid = $('#g-grid');
+  grid.style.gridTemplateColumns = `repeat(${C}, 1fr)`;
+  const key = (r, c) => r + ',' + c;
+  const isS = (r, c) => r === S[0] && c === S[1], isT = (r, c) => r === T[0] && c === T[1];
+  function paint(cls, txt) {
+    let h = '';
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+      const k = key(r, c);
+      let cl = walls.has(k) ? 'wall' : '';
+      if (cls && cls[k]) cl = cls[k];
+      if (isS(r, c)) cl = 's'; if (isT(r, c)) cl = 't';
+      const t = isS(r, c) ? 'S' : isT(r, c) ? 'T' : (txt && txt[k] != null ? txt[k] : '');
+      h += `<div class="${cl}" data-k="${k}">${t}</div>`;
+    }
+    grid.innerHTML = h;
+  }
+  function stop() { clearInterval(timer); timer = null; }
+  grid.addEventListener('click', e => {
+    const d = e.target.closest('div[data-k]'); if (!d) return;
+    const [r, c] = d.dataset.k.split(',').map(Number);
+    if (isS(r, c) || isT(r, c)) return;
+    stop();
+    walls.has(d.dataset.k) ? walls.delete(d.dataset.k) : walls.add(d.dataset.k);
+    paint(); $('#g-info').textContent = 'Стены изменены. Запусти волну или посчитай острова.';
+  });
+  const D = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  $('#g-bfs').onclick = () => {
+    stop();
+    const dist = { [key(...S)]: 0 }, par = {};
+    let layer = [S], layers = [[S]];
+    while (layer.length) {
+      const nxt = [];
+      for (const [r, c] of layer) for (const [dr, dc] of D) {
+        const nr = r + dr, nc = c + dc, k = key(nr, nc);
+        if (nr >= 0 && nr < R && nc >= 0 && nc < C && !walls.has(k) && dist[k] == null) {
+          dist[k] = dist[key(r, c)] + 1; par[k] = key(r, c); nxt.push([nr, nc]);
+        }
+      }
+      if (nxt.length) layers.push(nxt);
+      layer = nxt;
+    }
+    let i = 0;
+    timer = setInterval(() => {
+      const cls = {}, txt = {};
+      for (let j = 0; j <= Math.min(i, layers.length - 1); j++) for (const [r, c] of layers[j]) {
+        const k = key(r, c); cls[k] = j === i ? 'front' : 'seen'; txt[k] = dist[k];
+      }
+      paint(cls, txt);
+      $('#g-info').innerHTML = `Слой <b>${Math.min(i, layers.length - 1)}</b>: клеток в нём ${layers[Math.min(i, layers.length - 1)].length}. Каждый слой — следующий «круг» очереди.`;
+      if (i >= layers.length - 1) {
+        stop();
+        const tk = key(...T);
+        if (dist[tk] != null) {
+          let k = par[tk];
+          while (k && k !== key(...S)) { cls[k] = 'path'; k = par[k]; }
+          paint(cls, txt);
+          $('#g-info').innerHTML = `T достигнута за <b>${dist[tk]}</b> шагов. Зелёный — один из кратчайших путей (восстановлен по <code>parent</code>).`;
+        } else $('#g-info').innerHTML = '<b>T недостижима</b>: волна закончилась, а до T не дошла. BFS вернул бы -1.';
+      }
+      i++;
+    }, 260);
+  };
+  $('#g-isl').onclick = () => {
+    stop();
+    const comp = {}; let n = 0;
+    for (const w of walls) {
+      if (comp[w] != null) continue;
+      const q = [w]; comp[w] = n;
+      while (q.length) {
+        const [r, c] = q.shift().split(',').map(Number);
+        for (const [dr, dc] of D) { const k = key(r + dr, c + dc); if (walls.has(k) && comp[k] == null) { comp[k] = n; q.push(k); } }
+      }
+      n++;
+    }
+    const cls = {}; Object.entries(comp).forEach(([k, i]) => cls[k] = 'i' + (i % 6));
+    paint(cls);
+    $('#g-info').innerHTML = `Островов из стен: <b>${n}</b>. Каждый цвет — один запуск обхода из ещё не посещённой клетки (цвета повторяются после шестого).`;
+  };
+  $('#g-rand').onclick = () => {
+    stop(); walls = new Set();
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) if (Math.random() < 0.28 && !isS(r, c) && !isT(r, c)) walls.add(key(r, c));
+    paint(); $('#g-info').textContent = 'Новые стены. Попробуй волну: иногда T окажется недостижимой.';
+  };
+  $('#g-clear').onclick = () => { stop(); walls = new Set(); paint(); $('#g-info').textContent = 'Поле пустое.'; };
+  paint();
+  $('#g-info').textContent = 'Нажми «Волна BFS».';
+})();
+
+/* ---- 4. Двудольность ---- */
+(function () {
+  const pos = { 0: [280, 40], 1: [420, 110], 2: [420, 240], 3: [280, 300], 4: [140, 240], 5: [140, 110] };
+  const base = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0]];
+  function build(extra) {
+    const E = extra ? base.concat([[0, 2]]) : base;
+    const G = { n: pos, e: E };
+    const adj = {}; Object.keys(pos).forEach(k => adj[k] = []);
+    E.forEach(([u, v]) => { adj[u].push(v); adj[v].push(u); });
+    Object.values(adj).forEach(l => l.sort((a, b) => a - b));
+    const color = {}, steps = [];
+    const snap = (cur, edge, ec, note) => {
+      const n = {}, e = {}, lab = {};
+      Object.entries(color).forEach(([v, c]) => { n[v] = c ? 'c2' : 'c1'; lab[v] = 'цвет ' + c; });
+      if (cur != null && edge == null) n[cur] = 'cur';
+      if (edge) { e[edge[0] + '-' + edge[1]] = ec; e[edge[1] + '-' + edge[0]] = ec; }
+      steps.push({ html: gsvg(G, { n, e, lab }, { w: 560, h: 340 }), note });
+    };
+    color[0] = 0; const q = [0];
+    snap(0, null, '', 'Красим 0 в цвет 0 (синий) и кладём в очередь.');
+    let bad = null;
+    outer: while (q.length) {
+      const u = q.shift();
+      for (const v of adj[u]) {
+        if (color[v] == null) {
+          color[v] = 1 - color[u]; q.push(v);
+          snap(u, [u, v], 'ok', `Из ${u}: сосед ${v} не покрашен — даём ему противоположный цвет ${color[v]}.`);
+        } else if (color[v] === color[u]) {
+          bad = [u, v];
+          snap(u, [u, v], 'bad', `Ребро ${u}–${v}: <b>оба конца цвета ${color[u]}</b>. Конфликт! Цикл 0–1–2 имеет длину 3 (нечётную), граф не двудольный.`);
+          break outer;
+        } else {
+          snap(u, [u, v], 'hl', `Ребро ${u}–${v}: цвета разные (${color[u]} и ${color[v]}), всё в порядке.`);
+        }
+      }
+    }
+    if (!bad) steps.push({ html: steps[steps.length - 1].html, note: 'Конфликтов нет: граф двудольный. Доли: {0, 2, 4} и {1, 3, 5}. Цикл длины 6 — чётный.' });
+    Lab.stepper('#viz-bip', steps, { title: extra ? 'Цикл длины 6 + ребро 0–2' : 'Цикл длины 6', sub: 'BFS-раскраска: синий — цвет 0, оранжевый — цвет 1.', interval: 1000 });
+  }
+  Lab.$$('#bip-mode button').forEach(b => b.addEventListener('click', () => {
+    Lab.$$('#bip-mode button').forEach(x => x.classList.toggle('on', x === b));
+    build(b.dataset.m === '1');
+  }));
+  build(false);
+})();
+
+/* ---- Теория 4: верхний треугольник матрицы ---- */
+(function () {
+  const A = [[0, 7, 0, 3], [7, 0, 2, 0], [0, 2, 0, 9], [3, 0, 9, 0]], n = 4;
+  const steps = [{ note: 'Матрица симметрична: <code>A[i][j] == A[j][i]</code>. Каждую дорогу видно дважды: над диагональю и под ней. Диагональ <code>i == j</code> — «дорога в себя», её нет. Перебираем только клетки над диагональю.', cur: null, best: null, seen: [] }];
+  let best = null; const seen = [];
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+    const w = A[i][j]; let note;
+    if (w === 0) note = `i = ${i}, j = ${j}: <code>A[${i}][${j}] = 0</code> — дороги нет, пропускаем.`;
+    else if (!best || w < best[0]) { best = [w, i, j]; note = `i = ${i}, j = ${j}: дорога длины <b>${w}</b>, короче всех, что видели. <code>best = (${w}, ${i + 1}, ${j + 1})</code>. Пунктир — зеркальная клетка (${j}, ${i}), её цикл не посетит.`; }
+    else note = `i = ${i}, j = ${j}: дорога ${w}, не короче <code>best</code> = ${best[0]}.`;
+    seen.push(i + ',' + j);
+    steps.push({ note, cur: [i, j], best: best && best.slice(), seen: seen.slice() });
+  }
+  steps.push({ note: `Пройдено ${seen.length} пар — ровно n·(n−1)/2 = 6, каждая один раз. Клетки под диагональю не тронуты. Ответ: дорога ${best[1] + 1}–${best[2] + 1} длины ${best[0]}.`, cur: null, best, seen });
+  Lab.stepper('#viz-tri', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      let t = '<table class="mx"><tr><th></th>' + A.map((_, j) => `<th>${j}</th>`).join('') + '</tr>';
+      A.forEach((row, i) => {
+        t += `<tr><th>${i}</th>` + row.map((w, j) => {
+          let c = w ? 'one' : 'zero';
+          if (i === j) c += ' diag'; else if (j < i) c += ' low';
+          if (s.seen.includes(i + ',' + j)) c += ' done';
+          if (s.cur && s.cur[0] === i && s.cur[1] === j) c += ' hit';
+          if (s.cur && s.cur[0] === j && s.cur[1] === i) c += ' mirror';
+          return `<td class="${c}">${w}</td>`;
+        }).join('') + '</tr>';
+      });
+      t += '</table>';
+      const ij = s.cur ? `i = ${s.cur[0]}, j = ${s.cur[1]}` : '—';
+      stage.innerHTML = `<div class="side"><div style="display:grid;place-items:center">${t}</div><div class="panel">
+        <h4>Цикл</h4><div class="codebox">for i in range(n):\n    for j in range(i + 1, n):</div>
+        <h4>Сейчас</h4><div class="codebox">${ij}</div>
+        <h4>best</h4><div class="cells">${s.best ? `<div class="cell warn" style="min-width:140px">(${s.best[0]}, ${s.best[1] + 1}, ${s.best[2] + 1})</div>` : '<div class="cell dim" style="min-width:80px">None</div>'}</div>
+      </div></div>`;
+    },
+  })), { title: 'Пары i < j: самая короткая дорога', sub: 'Зелёная рамка — уже просмотренные клетки, синяя — текущая, бледные — под диагональю.', interval: 1100 });
+})();
+
+/* ---- Теория 10: BFS по слоям из нескольких стартов ---- */
+(function () {
+  const G = {
+    n: { 0: [60, 100], 1: [175, 40], 2: [175, 180], 3: [300, 100], 4: [300, 260], 5: [430, 260], 6: [430, 110], 7: [530, 45], 8: [530, 260] },
+    e: [[0, 1], [0, 2], [1, 3], [2, 3], [2, 4], [3, 6], [4, 5], [5, 6], [6, 7]],
+  };
+  const adj = {}; Object.keys(G.n).forEach(k => adj[k] = []);
+  G.e.forEach(([u, v]) => { adj[u].push(v); adj[v].push(u); });
+  Object.values(adj).forEach(l => l.sort((a, b) => a - b));
+  const src = [0, 5], day = {}, steps = [];
+  src.forEach(s => day[s] = 0);
+  let q = src.slice(), d = 0;
+  const snap = (layer, fresh, note) => {
+    const n = {}, lab = {};
+    Object.keys(day).forEach(v => { n[v] = 'hl'; lab[v] = 'день ' + day[v]; });
+    Object.keys(day).forEach(v => { if (day[v] < d) n[v] = 'ok'; });
+    (layer || []).forEach(v => n[v] = 'cur');
+    const e = {};
+    (fresh || []).forEach(([u, v]) => e[u + '-' + v] = 'ok');
+    steps.push({ svg: gsvg(G, { n, e, lab }, { w: 580, h: 310 }), q: q.slice(), layer: (layer || []).slice(), note });
+  };
+  snap(null, null, 'Оба источника кладём в очередь <b>сразу</b>: <code>q = deque([0, 5])</code>, у обоих день 0.');
+  while (q.length) {
+    const layer = q.splice(0, q.length);
+    snap(layer, null, `День ${d}: <code>len(q) = ${layer.length}</code>, забираем слой <b>[${layer.join(', ')}]</b>. Всё, что добавим сейчас, достанется следующему дню.`);
+    const fresh = [];
+    for (const u of layer) for (const v of adj[u]) if (day[v] == null) { day[v] = d + 1; q.push(v); fresh.push([u, v]); }
+    d++;
+    snap(null, fresh, fresh.length
+      ? `Соседи слоя узнали новость: <b>${fresh.map(x => x[1]).join(', ')}</b> — день ${d}. Они в очереди и ждут следующей итерации.`
+      : 'Новых вершин нет: очередь пуста, цикл закончится.');
+  }
+  const left = Object.keys(G.n).filter(v => day[v] == null);
+  steps.push({ ...steps[steps.length - 1], note: `Слоёв было ${d}. Вершина <b>${left.join(', ')}</b> так и не узнала новость: до неё нет пути. Волны от 0 и от 5 шли одновременно и встретились у вершины 3.` });
+  Lab.stepper('#viz-layers', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      stage.innerHTML = `<div class="side"><div>${s.svg}</div><div class="panel">
+        <h4>Очередь</h4>${cellsOrEmpty(s.q, {}, 'пусто')}
+        <h4>Текущий слой</h4>${cellsOrEmpty(s.layer, Object.fromEntries(s.layer.map((_, i) => [i, 'warn'])), '—')}
+      </div></div>`;
+    },
+  })), { title: 'Новость из двух источников', sub: 'Жёлтые — слой, который обрабатываем, синие — уже знают, зелёные — слой обработан.', interval: 1300 });
+})();
+
+/* ---- Теория 11: неявный граф состояний ---- */
+(function () {
+  const start = 3, target = 10, LIMIT = 100;
+  const dist = { [start]: 0 }, q = [start], steps = [], popped = [];
+  const snap = (cur, info, note) => steps.push({ dist: { ...dist }, q: q.slice(), cur, info: info || [], popped: popped.slice(), note });
+  snap(null, null, `Старт: состояние <b>${start}</b>, <code>dist = {${start}: 0}</code>. Рёбер нигде не записано — соседей даёт функция <code>neighbors(x) = [x * 2, x - 1]</code>.`);
+  let found = false;
+  while (q.length && !found) {
+    const x = q.shift(); popped.push(x);
+    if (x === target) { found = true; snap(x, [], `Достали <b>${x}</b> — это цель! Ответ: <code>dist[${x}] = ${dist[x]}</code> хода.`); break; }
+    const info = [];
+    for (const y of [x * 2, x - 1]) {
+      if (!(y > 0 && y <= LIMIT)) info.push(`${y}: вне границ`);
+      else if (dist[y] != null) info.push(`${y}: уже видели`);
+      else { dist[y] = dist[x] + 1; q.push(y); info.push(`${y}: новое, dist = ${dist[y]}`); }
+    }
+    snap(x, info, `Достали <b>${x}</b> (dist ${dist[x]}). Соседи: ${info.join('; ')}.`);
+  }
+  let path = [], v = target; const par = {};
+  // восстановим путь для финальной подписи
+  (function () { const dd = { [start]: 0 }, qq = [start]; while (qq.length) { const x = qq.shift(); for (const y of [x * 2, x - 1]) if (y > 0 && y <= LIMIT && dd[y] == null) { dd[y] = dd[x] + 1; par[y] = x; qq.push(y); } } })();
+  while (v != null) { path.push(v); v = par[v]; }
+  steps.push({ ...steps[steps.length - 1], note: `Путь по <code>parent</code>: <b>${path.reverse().join(' → ')}</b>. Хватило трёх ходов, а состояний мы создали лишь ${Object.keys(steps[steps.length - 1].dist).length} — граф строился по мере надобности.` });
+  Lab.stepper('#viz-states', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      const byLv = {};
+      Object.entries(s.dist).forEach(([k, lv]) => (byLv[lv] = byLv[lv] || []).push(+k));
+      const rows = Object.keys(byLv).sort((a, b) => a - b).map(lv => {
+        const arr = byLv[lv], marks = {};
+        arr.forEach((x, i) => { marks[i] = x === s.cur ? 'warn' : x === target ? 'ok' : s.popped.includes(x) ? 'dim' : 'hl'; });
+        return `<div class="lv"><b>dist ${lv}</b>${Lab.cells(arr, marks, { index: false })}</div>`;
+      }).join('');
+      stage.innerHTML = `<div class="side"><div style="width:100%">${rows}</div><div class="panel">
+        <h4>Очередь</h4>${cellsOrEmpty(s.q, {}, 'пусто')}
+        <h4>Ход</h4><div class="codebox">neighbors(x) = [x * 2, x - 1]\n0 &lt; y &lt;= ${LIMIT}</div>
+      </div></div>`;
+    },
+  })), { title: 'Из 3 в 10: ×2 или −1', sub: 'Строки — слои BFS. Жёлтое — текущее состояние, серое — уже обработано, зелёное — цель.', interval: 1300 });
+})();
+</script>
+</body>
+</html>

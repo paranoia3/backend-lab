@@ -1,0 +1,14 @@
+# личный прогресс
+progress.json
+progress.backup.json
+progress.tmp
+
+# выгрузки с acmp.ru и скрипт для них: чужие данные, в репозиторий не кладём
+_dev/acmp-spisok.txt
+_dev/acmp-legkie-po-temam.txt
+_dev/acmp_task.py
+
+# локальные настройки
+.claude/
+__pycache__/
+practice/

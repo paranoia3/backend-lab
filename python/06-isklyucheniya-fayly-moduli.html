@@ -1,0 +1,1541 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Исключения, файлы, datetime</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  /* только для этого урока */
+  .pick-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 6px 0 10px; }
+  .pick-row > span { font-size: .85rem; color: var(--muted); }
+  .pick-row .btn { font-size: .85rem; padding: 4px 10px; }
+  .pick-row .btn.sel { background: var(--accent-soft); border-color: var(--accent); }
+  .exc { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 14px; width: 100%; }
+  @media (max-width: 760px) { .exc { grid-template-columns: 1fr; } }
+  .codebox { background: var(--code-bg); color: var(--code-text); border-radius: 10px; padding: 10px 0; font: 12.5px/1.5 var(--mono); overflow-x: auto; }
+  .codebox .cl { padding: 0 12px; white-space: pre; }
+  .codebox .cl.on { background: rgba(130, 170, 255, .22); box-shadow: inset 3px 0 0 var(--code-fn); }
+  .codebox .cl.err { background: rgba(240, 122, 110, .25); box-shadow: inset 3px 0 0 var(--bad); }
+  .codebox .cl.fin { background: rgba(229, 182, 79, .22); box-shadow: inset 3px 0 0 var(--warn); }
+  .codebox .cl.skip { opacity: .35; text-decoration: line-through; }
+  .stack { display: flex; flex-direction: column-reverse; gap: 6px; }
+  .frame { border: 2px solid var(--border); border-radius: 8px; padding: 6px 10px; font: 600 13px var(--mono); background: var(--surface); position: relative; }
+  .frame small { display: block; font: 400 11.5px var(--font); color: var(--muted); }
+  .frame.on { border-color: var(--accent); background: var(--accent-soft); }
+  .frame.bad { border-color: var(--bad); background: var(--bad-soft); }
+  .frame.ok { border-color: var(--ok); background: var(--ok-soft); }
+  .frame.gone { opacity: .3; text-decoration: line-through; }
+  .bubble { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 99px; background: var(--bad); color: var(--surface); font: 700 11px var(--mono); }
+  .side h4 { margin: 0 0 6px; font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .console { font: 12.5px/1.5 var(--mono); background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; min-height: 44px; white-space: pre-wrap; margin-top: 10px; }
+  .console .e { color: var(--bad); }
+  .range-ctrl { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 8px; }
+  .range-ctrl label { font-size: .85rem; color: var(--muted); display: grid; gap: 4px; }
+  .tl-svg { width: 100%; display: block; }
+  .tl-svg .ax { stroke: var(--faint); stroke-width: 1.5; }
+  .tl-svg .tick { stroke: var(--border); }
+  .tl-svg .lbl { fill: var(--muted); font: 11px var(--mono); }
+  .tl-svg .we { fill: var(--warn-soft); }
+  .tl-svg .span { stroke: var(--accent); stroke-width: 3; }
+  .tl-svg .p0 { fill: var(--accent); }
+  .tl-svg .p1 { fill: var(--ok); }
+  .tl-svg .pt { fill: var(--text); font: 600 12px var(--mono); }
+  .tl-out { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin-top: 6px; }
+  .imp { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 14px; width: 100%; align-items: start; }
+  @media (max-width: 760px) { .imp { grid-template-columns: 1fr; } }
+  .imp .node { text-align: left; margin-bottom: 8px; font-size: .92rem; }
+  .imp .node code { font-size: .8rem; }
+  .imp .node.skip { opacity: .4; }
+  .tree { font: 12.5px/1.6 var(--mono); background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; white-space: pre; overflow-x: auto; }
+  .tree .hl { color: var(--accent); font-weight: 700; }
+  .tree .bad { color: var(--bad); font-weight: 700; }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ============================ ЗАЧЕМ ============================ -->
+<section data-tab="why" data-title="Зачем">
+  <h2>Что ты получишь после этого урока</h2>
+  <p>До сих пор твои программы жили в «идеальном мире»: ввод правильный, файлы на месте, время — просто минуты от полуночи. Реальный бэкенд почти весь состоит из обработки неидеального: врач уже занят, направление истекло, в JSON опечатка, пациент в другом часовом поясе. Этот урок — про инструменты, которыми Python работает с внешним миром: <b>исключения, файлы, форматы данных, модули и время</b>.</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="mt0">Сможешь</h3>
+      <ul>
+        <li>ловить и бросать исключения, писать свои (<code>SlotAlreadyTaken</code>, <code>ReferralExpired</code>) и объяснять, куда «летит» исключение по стеку;</li>
+        <li>писать контекстные менеджеры и понимать, что делает <code>with</code>;</li>
+        <li>читать и писать текстовые файлы, JSON и CSV без проблем с кодировкой на Windows;</li>
+        <li>разложить код по модулям и пакетам, создать <code>venv</code> и <code>requirements.txt</code>;</li>
+        <li>считать даты и интервалы через <code>datetime</code> и <code>timedelta</code>, объяснить, почему время хранят в UTC.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="mt0">Сдашь</h3>
+      <ul>
+        <li>10 задач ACMP для разминки (простая математика, длинная арифметика);</li>
+        <li>7 упражнений на исключения, файлы и даты — это главная практика урока;</li>
+        <li>мини-проект «Генератор слотов на N дней»: график врачей, праздники и отпуска из JSON, экспорт расписания в CSV, свои исключения для неверных данных.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout diploma">
+    <span class="ct">Где это в дипломе</span>
+    <p>Раздел 4.1 ТЗ, шаг 2: «Сгенерировать слоты на 14 дней вперёд из шаблона графика врача. Исключить занятые слоты, перерывы, отпуска, праздники». Это ровно сегодняшний мини-проект, только данные пока в JSON, а не в таблицах <code>ScheduleTemplate</code> и <code>ScheduleException</code>. Свои исключения станут ответами API: <code>SlotAlreadyTaken</code> → <code>409 Conflict</code> на <code>POST /api/v1/appointments</code>, <code>ReferralExpired</code> → <code>400</code> (F9, F10). Время записи в PostgreSQL хранится в UTC (<code>USE_TZ = True</code> в Django), а пациенту показывается в Asia/Almaty. Срок действия направления «по умолчанию 30 дней» из раздела 4.3 — это <code>timedelta(days=30)</code>.</p>
+  </div>
+
+  <h3>Как проходить урок</h3>
+  <ol>
+    <li><b>Визуально</b>: прогони все три сценария исключения и покрути ползунки времени, особенно отрицательные сдвиги.</li>
+    <li><b>Теория</b>: 13 разделов. Примеры с файлами работают и в браузере: они пишут во временную папку.</li>
+    <li><b>Практика</b>: ACMP — разминка на 1–2 вечера, основное время — упражнения.</li>
+    <li><b>Проект</b>: генератор слотов. Сделай его в отдельном <code>venv</code>, это тоже часть задания.</li>
+  </ol>
+</section>
+
+<!-- ============================ ВИЗУАЛЬНО ============================ -->
+<section data-tab="viz" data-title="Визуально">
+  <h2>Путь исключения вверх по стеку вызовов</h2>
+  <p>Исключение возникает в самой глубокой функции и поднимается по стеку вызовов, пока не встретит подходящий <code>except</code>. По дороге выполняются все <code>finally</code>, а кадры функций снимаются. Выбери сценарий и пройди по шагам.</p>
+  <div class="pick-row" id="ex-pick"><span>Сценарий:</span></div>
+  <div id="viz-exc"></div>
+
+  <h2>Таймлайн: datetime + timedelta</h2>
+  <div class="viz">
+    <div class="viz-title">start + timedelta(days, hours, minutes)</div>
+    <div class="viz-sub">Сдвиг может быть отрицательным и переходить через полночь, конец месяца и года: <code>datetime</code> всё пересчитает сам. Жёлтым отмечены выходные: в них генератор слотов не работает. Посмотри, как Python нормализует <code>timedelta</code> в дни и секунды.</div>
+    <div class="range-ctrl">
+      <label>дата начала<input type="date" id="tl-date" value="2026-12-01"></label>
+      <label>час начала: <b id="tl-h-v"></b><input type="range" id="tl-h" min="0" max="23" value="9"></label>
+      <label>минуты начала: <b id="tl-mi-v"></b><input type="range" id="tl-mi" min="0" max="50" step="10" value="20"></label>
+    </div>
+    <div class="range-ctrl">
+      <label>days = <b id="tl-dd-v"></b><input type="range" id="tl-dd" min="-14" max="30" value="3"></label>
+      <label>hours = <b id="tl-dh-v"></b><input type="range" id="tl-dh" min="-48" max="48" value="-2"></label>
+      <label>minutes = <b id="tl-dm-v"></b><input type="range" id="tl-dm" min="-180" max="180" step="10" value="40"></label>
+    </div>
+    <svg class="tl-svg" id="tl-svg" viewBox="0 0 680 125" role="img" aria-label="Таймлайн сдвига даты"></svg>
+    <div class="tl-out">
+      <pre id="tl-code" data-lang="text" data-notools></pre>
+      <pre id="tl-res" class="out" data-label="что напечатает Python"></pre>
+    </div>
+  </div>
+
+  <h2>Как import ищет модуль</h2>
+  <p><code>import</code> — не магия. Python сначала смотрит в кэш уже загруженных модулей <code>sys.modules</code>, потом по очереди перебирает папки из списка <code>sys.path</code> и берёт <b>первое</b> совпадение. Отсюда два классических бага: «модуль не найден» без активированного venv и «чужой» модуль, который перекрыл стандартный.</p>
+  <div class="pick-row" id="im-pick"><span>Что импортируем:</span></div>
+  <div id="viz-imp"></div>
+</section>
+
+<!-- ============================ ТЕОРИЯ ============================ -->
+<section data-tab="theory" data-title="Теория">
+  <h2 id="t1">1. try / except / else / finally</h2>
+  <p>Код, который может упасть, кладут в <code>try</code>. <code>except</code> ловит исключение нужного типа. <code>else</code> выполняется, только если исключения не было. <code>finally</code> выполняется <b>всегда</b>: и после нормального завершения, и после исключения, и даже после <code>return</code>.</p>
+<pre data-run>
+def parse_minutes(text):
+    try:
+        h, m = text.split(":")
+        total = int(h) * 60 + int(m)
+    except ValueError as e:              # "9-20", "aa:bb"
+        print(f"  {text!r}: ошибка формата ({e})")
+        return None
+    else:                                # только если исключения не было
+        print(f"  {text!r}: ок")
+        return total
+    finally:                             # ВСЕГДА, даже после return
+        print(f"  {text!r}: разбор закончен")
+
+for t in ["09:20", "9-20", "aa:bb"]:
+    print(parse_minutes(t))
+</pre>
+  <div class="callout tip"><span class="ct">Зачем else, если можно дописать в try</span>
+    <p>В <code>try</code> держи только ту строку, которая может бросить ожидаемое исключение. Всё остальное — в <code>else</code>. Иначе <code>except ValueError</code> случайно поймает <code>ValueError</code> из совсем другой строки, и ты будешь искать баг не там.</p>
+  </div>
+  <div class="callout java"><span class="ct">Java → Python</span>
+    <p><code>try { } catch (NumberFormatException e) { } finally { }</code> → <code>try: … except ValueError as e: … finally: …</code>. Слова <code>catch</code> нет, <code>throw</code> называется <code>raise</code>. Блока <code>else</code> в Java нет.</p>
+  </div>
+
+  <h2 id="t2">2. Иерархия исключений</h2>
+  <p>Исключения — обычные классы, выстроенные в дерево наследования (PY 5). <code>except ArithmeticError</code> поймает и <code>ZeroDivisionError</code>, потому что это его наследник. Сокращённое дерево:</p>
+<pre data-lang="text">
+BaseException
+ ├── SystemExit            (sys.exit())
+ ├── KeyboardInterrupt     (Ctrl+C)
+ └── Exception             ← от него наследуй свои исключения
+      ├── ArithmeticError
+      │    └── ZeroDivisionError
+      ├── LookupError
+      │    ├── KeyError     (нет ключа в dict)
+      │    └── IndexError   (нет индекса в list)
+      ├── ValueError        (тип верный, значение нет: int("aa"))
+      │    └── json.JSONDecodeError
+      ├── TypeError         (не тот тип: "a" + 1)
+      ├── AttributeError, NameError
+      └── OSError
+           ├── FileNotFoundError
+           └── PermissionError
+</pre>
+<pre data-run>
+data = {"doctor_id": "7"}
+for key in ["doctor_id", "slot"]:
+    try:
+        value = int(data[key])
+        print(100 / (value - 7))
+    except KeyError as e:
+        print("нет ключа", e)
+    except (ValueError, TypeError) as e:      # несколько типов сразу
+        print("плохое значение:", e)
+    except ArithmeticError as e:              # родитель ZeroDivisionError
+        print("арифметика:", type(e).__name__, "-", e)
+
+print([c.__name__ for c in ZeroDivisionError.__mro__])
+</pre>
+  <div class="callout bug"><span class="ct">Голый except</span>
+    <p><code>except:</code> и <code>except Exception: pass</code> глотают всё подряд, включая твои опечатки (<code>NameError</code>). Программа «работает», но неправильно, и ты не узнаешь почему. Лови <b>конкретные</b> исключения, которые ожидаешь, и только там, где знаешь, что с ними делать. Порядок <code>except</code> важен: первым подходящим считается первый по тексту, поэтому наследников ставь выше родителей.</p>
+  </div>
+
+  <h2 id="t3">3. raise, raise from и повторный выброс</h2>
+<pre data-run>
+import json
+
+def load_settings(text):
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError as e:
+        # переводим «техническую» ошибку в понятную, сохраняя причину
+        raise ValueError("настройки клиники повреждены") from e
+
+try:
+    load_settings("{slot_minutes: 20}")      # ключ без кавычек — это не JSON
+except ValueError as e:
+    print("ValueError:", e)
+    print("причина:", repr(e.__cause__))
+
+def check(minutes):
+    if minutes &lt;= 0:
+        raise ValueError(f"длительность приёма должна быть &gt; 0, а не {minutes}")
+    return minutes
+
+try:
+    check(-20)
+except ValueError as e:
+    print("ValueError:", e)
+</pre>
+  <ul>
+    <li><code>raise SomeError("текст")</code> — бросить новое исключение.</li>
+    <li><code>raise NewError(...) from e</code> — бросить новое, сохранив исходное в <code>__cause__</code>. В трейсбэке будут оба.</li>
+    <li><code>raise</code> без аргументов внутри <code>except</code> — пробросить пойманное дальше (например, записал в лог и отдал наверх).</li>
+  </ul>
+
+  <h2 id="t4">4. Свои исключения</h2>
+  <p>Ошибки предметной области заводи своими классами. Тогда вызывающий код ловит не «какой-то <code>ValueError</code>», а точно <code>SlotAlreadyTaken</code>, и может, например, предложить соседний слот. Общий базовый класс <code>ClinicError</code> позволяет поймать все ошибки домена одним <code>except</code>.</p>
+<pre data-run>
+from datetime import date, datetime
+
+class ClinicError(Exception):
+    """Базовая ошибка предметной области: API превращает её в 4xx."""
+
+class SlotAlreadyTaken(ClinicError):
+    def __init__(self, doctor_id, start):
+        super().__init__(f"у врача {doctor_id} время {start:%d.%m %H:%M} уже занято")
+        self.doctor_id = doctor_id
+        self.start = start
+
+class ReferralExpired(ClinicError):
+    def __init__(self, referral_id, valid_until):
+        super().__init__(f"направление {referral_id} истекло {valid_until:%d.%m.%Y}")
+        self.referral_id = referral_id
+
+busy = {(7, datetime(2026, 12, 1, 9, 20))}
+
+def book(doctor_id, start, referral_until=None, today=date(2026, 12, 1)):
+    if referral_until is not None and referral_until &lt; today:
+        raise ReferralExpired(15, referral_until)
+    if (doctor_id, start) in busy:
+        raise SlotAlreadyTaken(doctor_id, start)
+    busy.add((doctor_id, start))
+    return f"записано: врач {doctor_id}, {start:%H:%M}"
+
+attempts = [
+    (7, datetime(2026, 12, 1, 9, 40), None),
+    (7, datetime(2026, 12, 1, 9, 20), None),
+    (3, datetime(2026, 12, 2, 10, 0), date(2026, 11, 20)),
+]
+for doctor_id, start, until in attempts:
+    try:
+        print(book(doctor_id, start, until))
+    except SlotAlreadyTaken as e:
+        print("409 Conflict:", e, "| свободно ли", f"{e.start:%H:%M}", "у соседнего врача?")
+    except ClinicError as e:
+        print("400 Bad Request:", e)
+</pre>
+  <div class="callout java"><span class="ct">Отличие от Java</span>
+    <p>В Python нет checked exceptions и нет <code>throws</code> в сигнатуре: любая функция может бросить что угодно, компилятор не заставит ловить. Поэтому договорённость такая: какие исключения бросает функция, пишут в docstring, а свои исключения наследуют от <code>Exception</code> (не от <code>BaseException</code>). Имя заканчивают на <code>Error</code> или называют по смыслу (<code>SlotAlreadyTaken</code>).</p>
+  </div>
+
+  <h2 id="t5">5. EAFP против LBYL</h2>
+<pre data-run>
+doctors = {7: "Асель Нурланова", 3: "Ержан Касымов"}
+
+# LBYL: «посмотри, прежде чем прыгнуть» — привычный стиль Java
+if 5 in doctors:
+    print(doctors[5])
+else:
+    print("LBYL: врача 5 нет")
+
+# EAFP: «проще попросить прощения, чем разрешения» — стиль Python
+try:
+    print(doctors[5])
+except KeyError:
+    print("EAFP: врача 5 нет")
+
+print(doctors.get(5, "get(): врача 5 нет"))   # у словаря есть третий путь
+</pre>
+  <p>Для словаря разница косметическая. Но есть случаи, где LBYL — <b>ошибка</b>: между проверкой и действием мир может измениться. «Проверил, что файл есть, потом открыл» — файл могли удалить. «Проверил, что слот свободен, потом записал» — за эти миллисекунды слот мог занять другой запрос. В дипломе правильный путь — сразу пытаться вставить запись и ловить ошибку базы (<code>IntegrityError</code> от exclusion constraint). Это BE 10 и раздел 4.2 ТЗ.</p>
+
+  <h2 id="t6">6. Контекстные менеджеры и with</h2>
+  <p><code>with</code> гарантирует, что ресурс будет освобождён, что бы ни случилось внутри блока: файл закрыт, блокировка снята, транзакция завершена. Объект для <code>with</code> — любой, у кого есть <code>__enter__</code> и <code>__exit__</code>. Второй способ сделать такой объект — генератор с <code>@contextmanager</code>.</p>
+<pre data-run>
+from contextlib import contextmanager
+
+class Lock:
+    def __init__(self, name):
+        self.name = name
+    def __enter__(self):
+        print(f"взял блокировку {self.name}")
+        return self                          # это попадёт в «as»
+    def __exit__(self, exc_type, exc, tb):
+        print(f"снял блокировку {self.name}, исключение: {exc_type.__name__ if exc_type else 'нет'}")
+        return False                         # False: исключение НЕ гасим
+
+with Lock("doctor-7"):
+    print("  проверяю и сохраняю запись")
+
+@contextmanager
+def booking_transaction(storage):
+    snapshot = dict(storage)                 # запомнили состояние
+    try:
+        yield storage                        # тут выполняется тело with
+    except Exception:
+        storage.clear()
+        storage.update(snapshot)             # откат, как ROLLBACK в базе
+        print("откат изменений")
+        raise
+
+slots = {"09:00": None, "09:20": None}
+try:
+    with booking_transaction(slots) as s:
+        s["09:00"] = "Алия"
+        s["09:20"] = "Алия"
+        raise RuntimeError("один пациент не может занять два слота подряд")
+except RuntimeError as e:
+    print("ошибка:", e)
+print(slots)
+</pre>
+  <div class="callout java"><span class="ct">Java → Python</span>
+    <p><code>try (var r = new FileReader(...)) { }</code> (try-with-resources и <code>AutoCloseable</code>) → <code>with open(...) as f:</code> и <code>__exit__</code>. В Django ты встретишь <code>with transaction.atomic():</code> — это контекстный менеджер, который делает <code>COMMIT</code> при выходе и <code>ROLLBACK</code> при исключении (BE 10).</p>
+  </div>
+
+  <h2 id="t7">7. Файлы, encoding и pathlib</h2>
+  <p>Файл открывают через <code>open(путь, режим, encoding="utf-8")</code> и всегда внутри <code>with</code>. Режимы: <code>"r"</code> — чтение (по умолчанию), <code>"w"</code> — перезапись, <code>"a"</code> — дописать в конец, <code>"x"</code> — создать, а если файл есть, бросить <code>FileExistsError</code>; добавка <code>"b"</code> — двоичный режим. Пути удобнее собирать через <code>pathlib.Path</code>, а не склеивать строки.</p>
+<pre data-run>
+import tempfile
+from pathlib import Path
+
+folder = Path(tempfile.gettempdir()) / "clinic_demo"     # в браузере это /tmp/clinic_demo
+folder.mkdir(exist_ok=True)
+notes = folder / "doctors.txt"                         # / склеивает части пути
+
+with open(notes, "w", encoding="utf-8") as f:          # перезаписать
+    f.write("Асель Нурланова;терапевт\n")
+    f.write("Ержан Касымов;кардиолог\n")
+
+with open(notes, "a", encoding="utf-8") as f:          # дописать
+    print("Гульнара Омарова;невролог", file=f)
+
+with open(notes, encoding="utf-8") as f:
+    for line in f:                                     # построчно, файл целиком не грузится
+        name, spec = line.rstrip("\n").split(";")
+        print(f"{spec:&lt;10} {name}")
+
+print(notes.name, notes.suffix, notes.stem, notes.exists())
+print(len(notes.read_text(encoding="utf-8").splitlines()), "строки")
+try:
+    (folder / "missing.txt").read_text(encoding="utf-8")
+except FileNotFoundError as e:
+    print("FileNotFoundError:", Path(e.filename).name)
+</pre>
+  <div class="callout warn"><span class="ct">Windows и кодировка</span>
+    <p>Без <code>encoding</code> Python на Windows открывает файлы в кодировке системы (обычно cp1251), а на Linux и в Docker — в UTF-8. Код, который «работал у меня», в контейнере выдаст <code>UnicodeDecodeError</code> на кириллице. Правило: <b>всегда пиши <code>encoding="utf-8"</code></b>. Ruff (PY 7) умеет ловить <code>open()</code> без кодировки.</p>
+  </div>
+  <table>
+    <tr><th>Задача</th><th>pathlib</th></tr>
+    <tr><td>текущая папка / папка скрипта</td><td><code>Path.cwd()</code> / <code>Path(__file__).parent</code></td></tr>
+    <tr><td>склеить путь</td><td><code>base / "data" / "schedule.json"</code></td></tr>
+    <tr><td>прочитать / записать целиком</td><td><code>p.read_text(encoding="utf-8")</code>, <code>p.write_text(s, encoding="utf-8")</code></td></tr>
+    <tr><td>существует? файл? папка?</td><td><code>p.exists()</code>, <code>p.is_file()</code>, <code>p.is_dir()</code></td></tr>
+    <tr><td>создать папку</td><td><code>p.mkdir(parents=True, exist_ok=True)</code></td></tr>
+    <tr><td>все .json в папке</td><td><code>sorted(p.glob("*.json"))</code></td></tr>
+  </table>
+
+  <h2 id="t8">8. JSON и dataclass</h2>
+  <p>JSON — формат, на котором будет говорить твой API. Модуль <code>json</code>: <code>dumps</code>/<code>loads</code> работают со строками, <code>dump</code>/<code>load</code> — с открытыми файлами. Соответствие типов: объект ↔ <code>dict</code>, массив ↔ <code>list</code>, строка ↔ <code>str</code>, число ↔ <code>int</code>/<code>float</code>, <code>true</code>/<code>false</code>/<code>null</code> ↔ <code>True</code>/<code>False</code>/<code>None</code>. <code>datetime</code>, <code>date</code>, <code>Enum</code> и твои классы JSON не знает — их переводят в строки сами.</p>
+<pre data-run>
+import json
+from dataclasses import dataclass, asdict
+from datetime import datetime
+
+@dataclass
+class Appointment:
+    id: int
+    doctor_id: int
+    patient: str
+    start: datetime
+    status: str = "booked"
+
+appts = [Appointment(1, 7, "Алия", datetime(2026, 12, 1, 9, 20)),
+         Appointment(2, 7, "Тимур", datetime(2026, 12, 1, 9, 40))]
+
+try:
+    json.dumps(asdict(appts[0]))
+except TypeError as e:
+    print("TypeError:", e)
+
+def to_json(a):
+    d = asdict(a)                            # dataclass -&gt; dict
+    d["start"] = a.start.isoformat()         # datetime -&gt; "2026-12-01T09:20:00"
+    return d
+
+def from_json(d):
+    return Appointment(**{**d, "start": datetime.fromisoformat(d["start"])})
+
+text = json.dumps([to_json(a) for a in appts], ensure_ascii=False, indent=2)
+print(text)
+back = [from_json(d) for d in json.loads(text)]
+print(back[0])
+print(back == appts)
+</pre>
+  <div class="callout tip"><span class="ct">ensure_ascii=False и Enum</span>
+    <p>Без <code>ensure_ascii=False</code> кириллица превратится в <code>"Алия"</code>: это валидный JSON, но человеку его не прочитать. Статус-<code>Enum</code> из PY 5 сохраняют как <code>status.value</code>, а читают обратно как <code>AppointmentStatus(d["status"])</code>. В DRF эту работу будут делать сериализаторы (BE 6), но принцип тот же.</p>
+  </div>
+
+  <h2 id="t9">9. CSV: DictReader и DictWriter</h2>
+  <p>CSV — то, что админ клиники откроет в Excel: выгрузка расписания, загрузка списка врачей. Не собирай строки через <code>",".join(...)</code>: запятая или кавычка внутри значения сломает файл. Модуль <code>csv</code> экранирует сам.</p>
+<pre data-run>
+import csv
+import tempfile
+from pathlib import Path
+
+path = Path(tempfile.gettempdir()) / "schedule.csv"
+rows = [
+    {"doctor": "Асель Нурланова", "date": "2026-12-01", "start": "09:00", "end": "09:20"},
+    {"doctor": "Асель Нурланова", "date": "2026-12-01", "start": "09:20", "end": "09:40"},
+    {"doctor": "Касымов Е., к.м.н.", "date": "2026-12-01", "start": "10:00", "end": "10:30"},
+]
+with open(path, "w", encoding="utf-8", newline="") as f:     # newline="" обязательно
+    w = csv.DictWriter(f, fieldnames=["doctor", "date", "start", "end"])
+    w.writeheader()
+    w.writerows(rows)
+
+print(path.read_text(encoding="utf-8"))
+
+with open(path, encoding="utf-8", newline="") as f:
+    for r in csv.DictReader(f):                  # каждая строка — dict по заголовку
+        print(r["start"], "-", r["end"], r["doctor"])
+</pre>
+  <div class="callout bug"><span class="ct">Пустые строки и кракозябры в Excel</span>
+    <p>Без <code>newline=""</code> на Windows между строками CSV появятся пустые строки. А Excel открывает UTF-8 без метки как cp1251 и показывает кракозябры: для файлов «для Excel» пиши <code>encoding="utf-8-sig"</code>.</p>
+  </div>
+
+  <h2 id="t10">10. Модули и пакеты</h2>
+  <p>Модуль — это любой файл <code>.py</code>. Пакет — папка с модулями (и обычно с файлом <code>__init__.py</code>). Так будет устроен консольный проект в PY 7, а потом и Django-проект: каждое приложение Django — пакет.</p>
+<pre data-lang="text">
+clinic-cli/
+├── clinic/                 ← пакет
+│   ├── __init__.py         ← выполняется при первом import clinic
+│   ├── models.py           ← модуль clinic.models
+│   ├── slots.py
+│   └── storage.py
+├── data/schedule.json
+└── main.py                 ← точка входа: python main.py
+</pre>
+<pre data-label="clinic/slots.py">
+from datetime import timedelta          # стандартная библиотека
+from clinic.models import Doctor        # абсолютный импорт: от корня проекта
+from .storage import load_json          # относительный: из того же пакета
+
+def generate(doctor: Doctor, days: int):
+    ...
+
+if __name__ == "__main__":              # True, только когда файл запущен напрямую
+    print(generate(...))                # при import clinic.slots этот блок не выполнится
+</pre>
+<pre data-run>
+import math
+import json as js                       # псевдоним
+from datetime import date, timedelta    # конкретные имена
+
+print(math.ceil(130 / 20), "слотов по 20 минут нужно на 130 минут")
+print(date(2026, 12, 1) + timedelta(days=14))
+print(js.dumps({"ok": True}), js.__name__)
+print(__name__)                         # в запущенном файле это всегда "__main__"
+</pre>
+  <ul>
+    <li><code>from module import *</code> не пиши: непонятно, откуда взялось имя, и легко перекрыть своё.</li>
+    <li>Модуль внутри пакета запускай как модуль: <code>python -m clinic.slots</code> из корня проекта. Тогда работают и абсолютные, и относительные импорты.</li>
+    <li>Не называй свои файлы как модули стандартной библиотеки: <code>json.py</code>, <code>csv.py</code>, <code>random.py</code>, <code>datetime.py</code> (вкладка «Визуально», сценарий 3).</li>
+  </ul>
+  <div class="callout bug"><span class="ct">Циклический импорт</span>
+    <p><code>models.py</code> импортирует <code>services.py</code>, а <code>services.py</code> — <code>models.py</code>: получишь <code>ImportError: cannot import name ... (most likely due to a circular import)</code>. Лечится слоями: модели ни от кого не зависят, сервисы зависят от моделей, CLI зависит от сервисов. Стрелки зависимостей только в одну сторону.</p>
+  </div>
+
+  <h2 id="t11">11. pip, venv и requirements.txt</h2>
+  <p>Виртуальное окружение — отдельная папка <code>.venv</code> со своим интерпретатором и своими пакетами. У диплома будет Django 5.2, у учебного проекта — что угодно другое, и они не помешают друг другу. Команды для Git Bash на Windows:</p>
+<pre data-lang="sh">
+cd practice/py-06
+python -m venv .venv                  # создать окружение (один раз)
+source .venv/Scripts/activate         # включить: в начале строки появится (.venv)
+python -m pip install --upgrade pip
+pip install tzdata                    # база часовых поясов: на Windows её нет
+pip freeze &gt; requirements.txt         # записать точные версии
+deactivate                            # выключить
+
+# на другой машине или в Docker:
+pip install -r requirements.txt
+</pre>
+<pre class="out" data-label="requirements.txt">
+tzdata==2025.2
+</pre>
+  <div class="callout js"><span class="ct">Как в JS</span>
+    <p><code>.venv</code> — как <code>node_modules</code>, <code>requirements.txt</code> — как <code>dependencies</code> в <code>package.json</code>, <code>pip install -r</code> — как <code>npm install</code>. И так же: <code>.venv</code> не коммитят. Добавь его в <code>.gitignore</code> первой строкой. Версия <code>tzdata</code> у тебя может быть другой — это нормально, важно, что она зафиксирована.</p>
+  </div>
+  <div class="callout warn"><span class="ct">Какой python запускается</span>
+    <p>Если пакет «установлен, но не импортируется», почти всегда ты поставил его в одно окружение, а запускаешь другим интерпретатором. Проверка: <code>which python</code> и <code>python -m pip --version</code> — путь должен вести в <code>.venv</code>. Устанавливай через <code>python -m pip</code>, тогда пакет точно попадёт в тот Python, который запускается.</p>
+  </div>
+
+  <h2 id="t12">12. datetime, date, time, timedelta</h2>
+  <p>Хватит минут от полуночи (PY 1): в модуле <code>datetime</code> есть всё для работы с календарём. <code>date</code> — день, <code>time</code> — время суток, <code>datetime</code> — момент, <code>timedelta</code> — длительность. Объекты неизменяемые, арифметика через <code>+</code> и <code>-</code>.</p>
+<pre data-run>
+from datetime import date, time, datetime, timedelta
+
+d = date(2026, 12, 1)
+print(d, d.weekday(), d.isoweekday(), d.strftime("%A"))   # weekday(): 0 = понедельник
+start = datetime.combine(d, time(9, 0))
+slot = timedelta(minutes=20)
+print(start + slot, (start + 3 * slot).time())
+print(datetime(2026, 12, 1, 9, 0) - datetime(2026, 11, 28, 18, 30))   # разность -&gt; timedelta
+print(timedelta(hours=-2), "|", timedelta(minutes=90).total_seconds())
+print(date(2026, 12, 31) + timedelta(days=1))                         # через Новый год
+print(d + timedelta(days=30))                 # ТЗ 4.3: направление действует 30 дней
+print(start.date() == d, start.time() &lt; time(12, 0))
+</pre>
+  <h3>Строки ↔ даты: strftime, strptime, isoformat</h3>
+<pre data-run>
+from datetime import datetime
+
+s = "01.12.2026 09:20"
+dt = datetime.strptime(s, "%d.%m.%Y %H:%M")          # строка -&gt; datetime (parse)
+print(repr(dt))
+print(dt.strftime("%d.%m.%Y в %H:%M"), "|", dt.strftime("%Y-%m-%d"))   # datetime -&gt; строка
+print(dt.isoformat(), datetime.fromisoformat("2026-12-01T09:20:00") == dt)
+try:
+    datetime.strptime("31.11.2026 09:20", "%d.%m.%Y %H:%M")
+except ValueError as e:
+    print("ValueError:", e)
+</pre>
+  <table>
+    <tr><th>Код</th><th>Значение</th><th>Пример</th></tr>
+    <tr><td><code>%Y</code> / <code>%m</code> / <code>%d</code></td><td>год / месяц / день с нулём</td><td><code>2026</code> / <code>12</code> / <code>01</code></td></tr>
+    <tr><td><code>%H</code> / <code>%M</code> / <code>%S</code></td><td>часы 00–23 / минуты / секунды</td><td><code>09</code> / <code>20</code> / <code>00</code></td></tr>
+    <tr><td><code>%A</code> / <code>%a</code></td><td>день недели (по-английски, зависит от локали)</td><td><code>Tuesday</code> / <code>Tue</code></td></tr>
+    <tr><td><code>%z</code></td><td>смещение от UTC</td><td><code>+0500</code></td></tr>
+  </table>
+  <div class="callout tip"><span class="ct">ISO 8601 — формат по умолчанию</span>
+    <p>Для JSON, CSV и API используй <code>isoformat()</code> / <code>fromisoformat()</code>: <code>2026-12-01T09:20:00+05:00</code>. Он однозначен, сортируется как строка и его понимают JavaScript (<code>new Date(...)</code>), PostgreSQL и DRF. Формат <code>01.12.2026</code> — только для показа человеку.</p>
+  </div>
+
+  <h2 id="t13">13. Часовые пояса: почему хранить в UTC</h2>
+  <p><code>datetime</code> бывает «наивным» (без пояса, <code>tzinfo is None</code>) и «осведомлённым» (aware, с поясом). Наивное «09:20» — это 09:20 где? В Алматы, в Москве, на сервере в Германии? Сравнивать наивное с aware Python запрещает.</p>
+<pre data-run>
+from datetime import datetime, timedelta, timezone
+
+naive = datetime(2026, 12, 1, 9, 20)
+aware = datetime(2026, 12, 1, 4, 20, tzinfo=timezone.utc)
+plus5 = timezone(timedelta(hours=5), "UTC+05")          # фиксированный сдвиг
+print(naive.tzinfo, "|", aware.tzinfo)
+print(aware.astimezone(plus5))                          # тот же момент: 09:20 по Алматы
+try:
+    print(naive &lt; aware)
+except TypeError as e:
+    print("TypeError:", e)
+print(datetime.now(timezone.utc).tzinfo)                # «сейчас» всегда бери aware
+</pre>
+  <p>Для настоящих поясов с историей перехода есть <code>zoneinfo</code>. Ему нужна база часовых поясов: в Linux она в системе, на Windows ставится пакетом <code>tzdata</code>. Поэтому этот пример без кнопки запуска: запусти его у себя в venv после <code>pip install tzdata</code>.</p>
+<pre>
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo        # на Windows сначала: pip install tzdata
+
+almaty = ZoneInfo("Asia/Almaty")
+start = datetime(2026, 12, 1, 9, 20, tzinfo=almaty)
+print(start.isoformat())                      # 2026-12-01T09:20:00+05:00
+print(start.astimezone(timezone.utc))         # 2026-12-01 04:20:00+00:00
+print(start.astimezone(ZoneInfo("Europe/Moscow")).strftime("%H:%M"))   # 07:20
+</pre>
+  <div class="callout warn"><span class="ct">Asia/Almaty — это UTC+5</span>
+    <p>С 1 марта 2024 года весь Казахстан живёт по одному поясу UTC+5. Старые версии базы часовых поясов считают <code>Asia/Almaty</code> равным UTC+6. Если пример выше показал <code>+06:00</code>, обнови <code>tzdata</code> (<code>pip install -U tzdata</code>). Это хороший пример, почему время не «зашивают» руками.</p>
+  </div>
+  <ul>
+    <li><b>Храни в UTC, показывай в локальном.</b> В Django при <code>USE_TZ = True</code> (по умолчанию) все <code>DateTimeField</code> сохраняются в PostgreSQL в UTC, а <code>TIME_ZONE = "Asia/Almaty"</code> используется для отображения.</li>
+    <li>В UTC нет переходов на летнее время и неоднозначных часов, а сравнение и вычитание моментов всегда корректны: «напомнить за 2 часа» (F15) — это <code>start - timedelta(hours=2)</code> без сюрпризов.</li>
+    <li>Пациент и врач могут быть в разных поясах (например, телеконсультация из другой страны), фронт показывает каждому его время.</li>
+    <li>Но <b>график</b> врача — «по будням с 09:00 до 13:00» — это локальное время клиники. Слоты генерируют в локальном поясе и переводят в UTC при сохранении.</li>
+  </ul>
+
+  <h2 id="t14">14. Перебор: когда «попробовать всё» — честное решение</h2>
+  <p><b>Зачем:</b> если в условии сказано «корни целые и лежат в [−100, 100]» или «числа не больше 1000», это подсказка: вариантов мало, и их можно просто перебрать. Формула не нужна. Главное — заранее посчитать, <b>сколько</b> вариантов придётся проверить.</p>
+  <table>
+    <tr><th>Сколько проверок</th><th>Python за 1 секунду</th></tr>
+    <tr><td>до 10⁶</td><td>спокойно</td></tr>
+    <tr><td>10⁷</td><td>на грани: простой цикл без лишнего успеет</td></tr>
+    <tr><td>10⁸ и больше</td><td>не успеет: нужна идея получше</td></tr>
+  </table>
+<pre data-run>
+# Сколькими способами набрать 100 тенге монетами по 10 и 25?
+ways = []
+steps = 0
+for a in range(0, 100 // 10 + 1):         # монет по 10: от 0 до 10
+    for b in range(0, 100 // 25 + 1):     # монет по 25: от 0 до 4
+        steps += 1
+        if a * 10 + b * 25 == 100:
+            ways.append((a, b))
+print(ways, "проверено вариантов:", steps)
+
+# Второе число можно не перебирать, а вычислить: один цикл вместо двух
+ways2 = []
+for a in range(0, 11):
+    rest = 100 - a * 10
+    if rest % 25 == 0:
+        ways2.append((a, rest // 25))
+print(ways2 == ways)
+
+# Первое подходящее — и стоп: самый маленький номер кабинета, кратный 7 и 11, начиная со 100
+for room in range(100, 1000):
+    if room % 7 == 0 and room % 11 == 0:
+        print("кабинет", room)
+        break
+</pre>
+  <ul>
+    <li><b>Порядок перебора = порядок ответа.</b> Если идти по возрастанию, найденные значения сами выйдут отсортированными, и повторов не будет.</li>
+    <li><b>Одну переменную часто можно вычислить</b> из остальных (как <code>b</code> из <code>a</code> выше). Двойной цикл 1000 × 1000 = 10⁶ превращается в одинарный на 1000.</li>
+    <li><b>Проверяй в целых числах.</b> <code>a * 10 + b * 25 == 100</code> точно; то же через деление и float — уже нет (раздел 15).</li>
+  </ul>
+  <div class="callout tip"><span class="ct">Где ещё</span>
+    <p>Перебор всех слотов дня, чтобы найти свободный (их всего десятки), подбор пароля в задачах на безопасность (там вариантов слишком много — и в этом весь смысл), проверка гипотез в тестах: «для всех n от 0 до 200 моя функция совпадает с эталоном».</p>
+  </div>
+
+  <h2 id="t15">15. Дробные числа: формат вывода, погрешность, вырожденные случаи</h2>
+  <p><b>Зачем:</b> когда ответ дробный, задача почти всегда говорит, сколько знаков печатать («с точностью 10⁻⁶», «шесть знаков после точки»). Обычный <code>print(x)</code> печатает сколько получится. Нужен формат.</p>
+<pre data-run>
+import math
+
+x = 7 / 3
+print(x)                     # 2.3333333333333335 — так печатает print
+print(f"{x:.3f}", f"{x:.9f}", f"{2:.6f}")   # фиксированное число знаков после точки
+print(round(2.5), round(3.5), round(0.125, 2))   # 2 4 0.12 — «банковское» округление!
+
+print(math.sqrt(16), math.isqrt(17))   # 4.0 4 — корень float и целый корень
+print(math.isclose(0.1 + 0.2, 0.3))     # True — сравнение float «с допуском»
+
+z = -0.0                     # бывает, например, при -b / (2*a) с b = 0
+print(z, f"{z:.6f}", f"{z + 0.0:.6f}")   # -0.0 -0.000000 0.000000
+try:
+    math.sqrt(-1)
+except ValueError as e:
+    print("ValueError:", e)
+</pre>
+  <table>
+    <tr><th>Нужно</th><th>Как</th><th>Не так</th></tr>
+    <tr><td>напечатать с k знаками</td><td><code>f"{x:.6f}"</code></td><td><code>round(x, 6)</code>: напечатает <code>2.0</code>, а не <code>2.000000</code></td></tr>
+    <tr><td>сравнить два float</td><td><code>math.isclose(a, b)</code> или <code>abs(a - b) &lt; 1e-9</code></td><td><code>a == b</code></td></tr>
+    <tr><td>проверить, что число целое / ноль</td><td>считать в <code>int</code>, пока можно</td><td>делить, а потом сравнивать с 0</td></tr>
+  </table>
+  <div class="callout bug"><span class="ct">Отрицательный ноль</span>
+    <p><code>-0.0</code> — законное значение float. Оно появляется, когда ноль умножают или делят на отрицательное число, и печатается как <code>-0.000000</code>. Проверяющая программа может не принять такой ответ. Лечится прибавлением нуля: <code>x + 0.0</code> превращает <code>-0.0</code> в <code>0.0</code>.</p>
+  </div>
+
+  <h3>Сначала вырожденные случаи, потом формула</h3>
+  <p>У формулы с делением всегда есть входы, где она ломается: делитель равен нулю, под корнем отрицательное. Выпиши их <b>до</b> кода, таблицей «вход → что должно быть». Это та же идея, что EAFP/LBYL из раздела 5, только для математики: здесь лучше проверить заранее, потому что «правильного» исключения для ответа нет.</p>
+<pre data-run>
+def average_visit(total_minutes, visits):
+    """Средняя длительность приёма. Сначала — вырожденные случаи, потом формула."""
+    if visits == 0 and total_minutes == 0:
+        return "нет данных"            # не было ни приёмов, ни времени
+    if visits == 0:
+        return "ошибка в журнале"      # время есть, а приёмов нет
+    return f"{total_minutes / visits:.2f}"
+
+for case in [(0, 0), (45, 0), (60, 3), (50, 3)]:
+    print(case, "→", average_visit(*case))
+</pre>
+  <div class="callout tip"><span class="ct">Как найти все случаи</span>
+    <p>Напиши сначала «наивную» формулу и прогони её на входах с нулями: <code>0 0</code>, <code>0 5</code>, <code>5 0</code>. Каждое упавшее <code>ZeroDivisionError</code> или <code>ValueError: math domain error</code> — это случай, который нужно разобрать отдельно. Исключения здесь работают как подсказка, где ты ещё не подумал.</p>
+  </div>
+
+  <h2 id="t16">16. Время в секундах: разбор «Ч:М:С» любой длины и divmod</h2>
+  <p><b>Зачем:</b> <code>datetime</code> удобен для календаря, но у него есть пределы (9999 год) и строгий формат. Когда время приходит в «свободной» форме — <code>"1:02:10"</code>, <code>"3:45"</code>, <code>"58"</code> — или его очень много, проще перевести всё в <b>секунды</b>, посчитать и разложить обратно через <code>divmod</code>. Это тот же приём «время одним числом», что в <a href="04-oop-klassy.html#theory:t12">PY 4, раздел 12</a>, только в секундах.</p>
+<pre data-run>
+# Длительности треков в плейлисте: "Ч:М:С", "М:С" или просто "С"
+tracks = ["3:45", "1:02:10", "58", "0:75"]      # "0:75" — 75 секунд, так тоже бывает
+
+def to_seconds(s):
+    parts = [int(p) for p in s.split(":")]
+    parts = [0] * (3 - len(parts)) + parts       # дополнили слева нулями до [ч, м, с]
+    h, m, sec = parts
+    return h * 3600 + m * 60 + sec
+
+for t in tracks:
+    print(f"{t:&gt;8} → {to_seconds(t)} с")
+total = sum(to_seconds(t) for t in tracks)
+
+h, rest = divmod(total, 3600)                     # сначала часы...
+m, s = divmod(rest, 60)                           # ...потом минуты и секунды
+print("всего:", f"{h}:{m:02d}:{s:02d}")
+</pre>
+<pre class="out" data-label="трассировка: как дополняются части">
+строка      split(":")      после дополнения    секунды
+"3:45"      [3, 45]         [0, 3, 45]          225
+"1:02:10"   [1, 2, 10]      [1, 2, 10]          3730
+"58"        [58]            [0, 0, 58]          58
+"0:75"      [0, 75]         [0, 0, 75]          75     (75 с — это 1:15, и это нормально)
+</pre>
+<pre data-run>
+from datetime import datetime, timedelta
+
+uptime = 10 ** 9                                  # сервер работает миллиард секунд
+days, rest = divmod(uptime, 86400)                # 86400 секунд в сутках
+h, rest = divmod(rest, 3600)
+m, s = divmod(rest, 60)
+print(days, "дней", h, "ч", m, "мин", s, "с")    # 11574 дней 1 ч 46 мин 40 с
+
+try:
+    datetime(2026, 12, 1) + timedelta(hours=10 ** 9)   # больше 100 000 лет
+except OverflowError as e:
+    print("OverflowError:", e)                    # datetime заканчивается на 9999 году
+</pre>
+  <div class="callout bug"><span class="ct">Частые ошибки</span>
+    <ul>
+      <li>Дополнять части <b>справа</b>: <code>"58"</code> станет 58 часами вместо 58 секунд. Короткая запись всегда отбрасывает <b>старшие</b> части.</li>
+      <li>Думать, что минут и секунд не бывает больше 59. В «свободном» вводе <code>"100:60"</code> законно: переведи в секунды, и проблема исчезнет сама.</li>
+      <li>Забыть, что после <code>divmod(total, 86400)</code> частное — это число <b>прошедших суток</b>, а остаток — время внутри суток.</li>
+    </ul>
+  </div>
+
+  <h2 id="t17">17. Длинная арифметика: большие числа и цифры с переносом</h2>
+  <p><b>Зачем:</b> в Java <code>long</code> заканчивается на 9·10¹⁸, и числа на 100 цифр требуют <code>BigInteger</code>. В Python <code>int</code> не переполняется вообще: он сам растёт сколько нужно. Поэтому многие задачи «на длинную арифметику» в Python решаются в одну строку. Но понимать, как устроено сложение «столбиком», полезно: так работает и <code>BigInteger</code>, и сам <code>int</code> внутри.</p>
+<pre data-run>
+big = 3 ** 100                       # int в Python не переполняется
+print(big)
+print(len(str(big)), "цифр")         # 48 цифр
+
+a, b = "987", "1200"                 # числа, прочитанные как строки
+print(a &lt; b, int(a) &lt; int(b))        # False True — строки сравниваются посимвольно: "9" &gt; "1"
+nums = ["5", "1200", "987", "31"]
+print(max(nums), max(nums, key=int), max(nums, key=lambda s: (len(s), s)))
+</pre>
+  <p>Почему строки сравниваются «по буквам», разобрано в <a href="../python/02-stroki-i-kollekcii.html#theory:t12">PY 2, раздел 12</a>. Строки-числа без ведущих нулей можно сравнивать и без <code>int</code>: сначала по длине (больше цифр — больше число), при равной длине — посимвольно. Это и делает ключ <code>(len(s), s)</code>: кортежи сравниваются слева направо.</p>
+
+  <h3>Число как список цифр</h3>
+  <p>Храни цифры <b>от младшей к старшей</b>: <code>1299</code> → <code>[9, 9, 2, 1]</code>. Тогда разряд единиц — индекс 0, а новый старший разряд просто добавляется в конец через <code>append</code>. В каждом разряде: сумма → цифра <code>% 10</code> остаётся, <code>// 10</code> уходит переносом в следующий.</p>
+<pre data-run>
+def plus_one(digits):
+    """Число хранится списком цифр ОТ МЛАДШЕЙ к старшей: 1299 -&gt; [9, 9, 2, 1]."""
+    carry = 1                          # прибавляем единицу
+    for i in range(len(digits)):
+        total = digits[i] + carry
+        digits[i] = total % 10         # в разряде остаётся последняя цифра
+        carry = total // 10            # остальное переносим дальше
+        if carry == 0:
+            break
+    if carry:                          # перенос вышел за старший разряд
+        digits.append(carry)
+    return digits
+
+def show(digits):
+    return "".join(map(str, reversed(digits)))
+
+for s in ["1299", "999", "40"]:
+    d = [int(ch) for ch in reversed(s)]
+    print(s, "+ 1 =", show(plus_one(d)), "| проверка:", int(s) + 1)
+</pre>
+  <div id="viz-carry"></div>
+  <div class="callout bug"><span class="ct">Перенос в самом конце</span>
+    <p>Самая частая ошибка — забыть последний перенос: <code>999 + 1</code> даёт <code>000</code> вместо <code>1000</code>. После цикла всегда проверяй <code>if carry:</code>. Вторая ошибка — хранить цифры от старшей к младшей и потом мучиться со сдвигом всего списка при новом разряде.</p>
+  </div>
+  <div class="callout tip"><span class="ct">Как проверить себя</span>
+    <p>У тебя есть эталон — встроенный <code>int</code>. Сравни свою функцию с ним на сотне входов: <code>for n in range(200): assert show(my(n)) == str(эталон(n))</code>. Это первый шаг к тестам из PY 7.</p>
+  </div>
+
+  <h2 id="t18">18. Скрипт как программа: sys.argv, код возврата, stderr</h2>
+  <p><b>Зачем:</b> программа, которую запускают из терминала (<code>python slotgen.py data.json 2026-12-14 7 out.csv</code>), получает аргументы списком строк <code>sys.argv</code> и по окончании сообщает <b>код возврата</b>: 0 — всё хорошо, не 0 — ошибка. По этому коду Git Bash, CI и Docker понимают, упала программа или нет.</p>
+  <ul>
+    <li><code>sys.argv[0]</code> — имя скрипта, дальше — аргументы. Все они <b>строки</b>: число нужно перевести самому.</li>
+    <li><code>sys.exit(code)</code> завершает программу с кодом. Внутри это исключение <code>SystemExit</code> из раздела 2.</li>
+    <li>Сообщения об ошибках печатай в <code>sys.stderr</code>: <code>print(..., file=sys.stderr)</code>. Тогда они не смешаются с полезным выводом, если его перенаправят в файл.</li>
+  </ul>
+<pre data-run>
+import sys
+from pathlib import Path
+
+def main(argv):
+    """argv — аргументы БЕЗ имени скрипта, как sys.argv[1:]. Возвращает код выхода."""
+    if len(argv) != 1:
+        print("использование: python count_lines.py ФАЙЛ", file=sys.stderr)
+        return 2                                  # 2 — принято для «неверные аргументы»
+    path = Path(argv[0])
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        print(f"нет файла: {path}", file=sys.stderr)   # сообщение, а не трейсбэк
+        return 1
+    print(len(text.splitlines()), "строк")
+    return 0                                      # 0 — всё хорошо
+
+# В терминале было бы: sys.exit(main(sys.argv[1:])). Здесь вызываем main сами:
+Path("notes.txt").write_text("первая\nвторая\n", encoding="utf-8")
+print("код:", main(["notes.txt"]))
+print("код:", main(["nope.txt"]))
+print("код:", main([]))
+</pre>
+  <p>Почему <code>main</code> принимает список и <b>возвращает</b> код, а не сам вызывает <code>sys.exit</code>? Так его можно вызвать из теста с любыми аргументами и проверить результат (в PY 7 это будет тест CLI). В терминале проверка выглядит так:</p>
+<pre data-lang="sh">
+python count_lines.py notes.txt; echo $?     # 2 строк, потом 0
+python count_lines.py nope.txt; echo $?      # нет файла: nope.txt, потом 1
+</pre>
+  <div class="callout java"><span class="ct">Как это было в Java</span>
+    <p><code>public static void main(String[] args)</code> — тот же <code>sys.argv[1:]</code>, а <code>System.exit(1)</code> — <code>sys.exit(1)</code>. <code>System.err.println</code> — <code>print(..., file=sys.stderr)</code>.</p>
+  </div>
+
+  <h3>Безопасная перезапись файла</h3>
+  <p>Если программа упадёт посреди записи файла, на диске останется половина данных. Надёжный путь: записать всё во <b>временный</b> файл рядом, а потом одной операцией <code>os.replace</code> подменить им настоящий. Подмена либо происходит целиком, либо не происходит вообще.</p>
+<pre data-run>
+import os
+import tempfile
+from pathlib import Path
+
+folder = Path(tempfile.mkdtemp())
+target = folder / "slots.csv"
+target.write_text("старое содержимое\n", encoding="utf-8")
+
+tmp = target.with_suffix(".tmp")                 # временный файл РЯДОМ с настоящим
+tmp.write_text("новое содержимое\n", encoding="utf-8")
+os.replace(tmp, target)                          # подмена одной операцией
+print(target.read_text(encoding="utf-8").strip(), "|", tmp.exists())
+</pre>
+  <div class="callout tip"><span class="ct">Где ещё</span>
+    <p>Так же устроены <code>manage.py</code> в Django (аргументы → команда → код возврата), миграции, скрипты в CI. Временный файл + <code>os.replace</code> используют редакторы кода и базы данных, чтобы не потерять файл при сбое.</p>
+  </div>
+
+  <h2>Песочница</h2>
+  <p>Мини-генератор: читает дату и рабочие часы, печатает слоты. Попробуй дату, которая выпадает на выходной, и неверный формат времени.</p>
+  <div class="sandbox" data-stdin="2026-12-05&#10;09:00-11:00&#10;30">
+    <textarea class="code-edit">
+from datetime import date, datetime, timedelta
+
+class InvalidInput(Exception):
+    pass
+
+def parse(day_s, hours_s, minutes_s):
+    try:
+        day = date.fromisoformat(day_s)
+        a, b = hours_s.split("-")
+        start = datetime.combine(day, datetime.strptime(a, "%H:%M").time())
+        end = datetime.combine(day, datetime.strptime(b, "%H:%M").time())
+        step = timedelta(minutes=int(minutes_s))
+    except ValueError as e:
+        raise InvalidInput(f"не понял ввод: {e}") from e
+    return day, start, end, step
+
+try:
+    day, cur, end, step = parse(input(), input(), input())
+    if day.weekday() &gt;= 5:
+        print(day.strftime("%d.%m.%Y"), "— выходной, слотов нет")
+    else:
+        while cur + step &lt;= end:
+            print(cur.strftime("%H:%M"), "-", (cur + step).strftime("%H:%M"))
+            cur += step
+except InvalidInput as e:
+    print("Ошибка:", e)
+    </textarea>
+  </div>
+</section>
+
+<!-- ============================ ПРАКТИКА ============================ -->
+<section data-tab="practice" data-title="Практика">
+  <h2>Разминка: ACMP</h2>
+  <p>Задачи короткие, на 1–2 вечера. Попутно тренируй тему урока: оформляй решение функцией и подумай, какие исключения она может бросить на «плохом» вводе. Код: <code>practice/py-06/acmp_0205.py</code>.</p>
+  <div class="callout warn"><span class="ct">Правило</span>
+    <p>15 минут сам, потом подсказка. Решение с чужим кодом не засчитывается.</p>
+  </div>
+
+  <h3>Перед задачами</h3>
+  <p>Каждая задача и упражнение опираются на раздел теории. Застрял — перечитай раздел и запусти его пример на своих данных, потом открывай подсказку.</p>
+  <table>
+    <tr><th>Группа</th><th>Что перечитать</th><th>Главный приём</th></tr>
+    <tr><td>ACMP: формулы и перебор — 312, 10, 63, 340, 276</td><td><a href="#theory:t14">14</a> (перебор), <a href="../python/01-python-posle-java.html#theory:t10">PY 1, раздел 10</a> (<code>divmod</code>), <a href="../python/02-stroki-i-kollekcii.html#theory:t5">PY 2, раздел 5</a> (сортировка), <a href="../python/02-stroki-i-kollekcii.html#theory:t10">раздел 10</a> (<code>zip</code>, <code>all</code>)</td><td>оценить число вариантов и перебрать; считать в <code>int</code></td></tr>
+    <tr><td>ACMP: дроби — 439, 411</td><td><a href="#theory:t15">15</a></td><td>формат <code>:.6f</code>, вырожденные случаи до формулы, <code>-0.0</code></td></tr>
+    <tr><td>ACMP: время и большие числа — 205, 7, 40</td><td><a href="#theory:t16">16</a>, <a href="#theory:t17">17</a></td><td>всё в секундах + <code>divmod</code>; цифры от младшей с переносом</td></tr>
+    <tr><td>Упражнения 1–4: исключения и файлы</td><td><a href="#theory:t3">3</a>, <a href="#theory:t4">4</a>, <a href="#theory:t6">6</a>–<a href="#theory:t9">9</a>, <a href="#theory:t18">18</a></td><td>своё исключение + <code>from</code>; <code>with</code>; код возврата</td></tr>
+    <tr><td>Упражнения 5–7: даты и окружение</td><td><a href="#theory:t11">11</a>, <a href="#theory:t12">12</a>, <a href="#theory:t13">13</a>, <a href="../python/02-stroki-i-kollekcii.html#theory:t6">PY 2, раздел 6</a> (сравнение кортежей)</td><td><code>date</code> + <code>timedelta</code>, предикат «рабочий день», UTC</td></tr>
+  </table>
+
+  <div class="tasks">
+    <div class="task" data-id="acmp-312">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=312" target="_blank" rel="noopener">ACMP 312 · Арифметическая прогрессия</a>
+      <span class="task-meta"><span class="lvl easy">15%</span></span>
+      <p>Даны первые два члена прогрессии и номер N. Найти N-й член.</p>
+      <p><a class="theory-link" href="../python/01-python-posle-java.html#theory:t4">Теория PY 1: раздел 4 (арифметика)</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Разность <code>d = a2 - a1</code>, ответ <code>a1 + (n - 1) * d</code>. Цикл не нужен.</div></details>
+    </div>
+    <div class="task" data-id="acmp-10">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=10" target="_blank" rel="noopener">ACMP 10 · Уравнение</a>
+      <span class="task-meta"><span class="lvl easy">17%</span></span>
+      <p>Кубическое уравнение с целыми коэффициентами, все корни целые и лежат в [−100, 100]. Вывести различные корни по возрастанию.</p>
+      <p><a class="theory-link" href="#theory:t14">Теория: раздел 14 (перебор)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Сколько значений x придётся проверить, если корни целые и лежат в [−100, 100]? Это много или мало для Python (раздел 14)? Как добиться, чтобы корни вышли по возрастанию и без повторов сами собой?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Перебор 201 значения — это мгновенно. Если перебирать x по возрастанию, корни сами выйдут отсортированными и без повторов. Вычисления в <code>int</code>, без float: тогда <code>== 0</code> проверяется точно.</div></details>
+    </div>
+    <div class="task" data-id="acmp-63">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=63" target="_blank" rel="noopener">ACMP 63 · Загадка</a>
+      <span class="task-meta"><span class="lvl easy">18%</span></span>
+      <p>Известны сумма S и произведение P двух натуральных чисел до 1000. Найти сами числа.</p>
+      <p><a class="theory-link" href="#theory:t14">Теория: раздел 14 (вычислить вторую переменную)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Если знаешь x и сумму S, чему равен y? Сколько тогда остаётся вариантов для перебора?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Перебери <code>x</code> от 1 до 1000, тогда <code>y = S - x</code>, и проверь <code>x * y == P</code>. Вывести в порядке неубывания: остановись на первом найденном <code>x</code>, если <code>x &lt;= y</code>.</div></details>
+    </div>
+    <div class="task" data-id="acmp-340">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=340" target="_blank" rel="noopener">ACMP 340 · Коробки</a>
+      <span class="task-meta"><span class="lvl easy">19%</span></span>
+      <p>Две коробки с размерами A×B×C, повороты на 90°. Равны, первая меньше, первая больше или несравнимы?</p>
+      <p><a class="theory-link" href="../python/02-stroki-i-kollekcii.html#theory:t5">Теория PY 2: раздел 5 (sorted)</a> · <a class="theory-link" href="../python/02-stroki-i-kollekcii.html#theory:t10">раздел 10 (zip, all)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Повернуть коробку — значит переставить её размеры местами. Как сделать так, чтобы у обеих коробок размеры шли в одном порядке, и сравнивать их «сторона к стороне»?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Повороты = любые перестановки сторон, поэтому отсортируй размеры обеих коробок. Дальше <code>all(x &lt;= y for x, y in zip(a, b))</code>. Внимательно перепиши четыре фразы ответа: в них легко ошибиться буквой.</div></details>
+    </div>
+    <div class="task" data-id="acmp-276">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=276" target="_blank" rel="noopener">ACMP 276 · Разбиение на части</a>
+      <span class="task-meta"><span class="lvl med">21%</span></span>
+      <p>Разбить N на M слагаемых, отличающихся не больше чем на 1, вывести по неубыванию.</p>
+      <p><a class="theory-link" href="../python/01-python-posle-java.html#theory:t10">Теория PY 1: раздел 10 (divmod)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Разложи 13 на 4 части руками. Сколько частей получилось по 3 и сколько по 4? Как эти числа связаны с частным и остатком от деления 13 на 4?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div><code>q, r = divmod(n, m)</code>: <code>m - r</code> чисел равны <code>q</code>, а <code>r</code> чисел — <code>q + 1</code>. Так же врачу делят приёмы по дням недели, если их число не делится нацело.</div></details>
+    </div>
+    <div class="task" data-id="acmp-439">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=439" target="_blank" rel="noopener">ACMP 439 · Закон Амдала</a>
+      <span class="task-meta"><span class="lvl med">23%</span></span>
+      <p>n процессоров, p процентов вычислений не параллелятся. Во сколько раз ускорится программа?</p>
+      <p><a class="theory-link" href="#theory:t15">Теория: раздел 15 (формат вывода)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Пересчитай пример 1 по тексту условия: какую долю времени занимает непараллельная часть, а какую параллельная на n процессорах? Ответ — во сколько раз новое время меньше старого. Сколько знаков печатать (раздел 15)?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Время на n процессорах: <code>p/100 + (1 - p/100) / n</code> от исходного. Ускорение — обратная величина. Вывод с 9 знаками: <code>f"{x:.9f}"</code>.</div></details>
+    </div>
+    <div class="task" data-id="acmp-411">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=411" target="_blank" rel="noopener">ACMP 411 · Квадратное уравнение</a>
+      <span class="task-meta"><span class="lvl med">28%</span></span>
+      <p>Решить ax² + bx + c = 0 для любых целых a, b, c: вывести число различных корней и сами корни, или −1, если корней бесконечно много.</p>
+      <p><a class="theory-link" href="#theory:t15">Теория: раздел 15 (вырожденные случаи, -0.0)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Напиши сначала «школьную» формулу через дискриминант и прогони на <code>0 0 0</code>, <code>0 0 5</code>, <code>0 2 -6</code>. Каждое упавшее исключение (<code>ZeroDivisionError</code>) подскажет случай, который ты не разобрал.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Случаи: a = b = c = 0 → −1; a = b = 0, c ≠ 0 → 0 корней; a = 0 → линейное уравнение; иначе дискриминант. Корень 0 может напечататься как <code>-0.000000</code>: прибавь <code>0.0</code> к результату, это убирает отрицательный ноль.</div></details>
+    </div>
+    <div class="task" data-id="acmp-205">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=205" target="_blank" rel="noopener">ACMP 205 · Таймер</a>
+      <span class="task-meta"><span class="lvl hard">31%</span></span>
+      <p>Текущее время ЧЧ:ММ:СС и интервал в формате Ч:М:С, где части могут быть опущены и быть больше 59. Во сколько прозвенит таймер и через сколько суток?</p>
+      <p><a class="theory-link" href="#theory:t16">Теория: раздел 16 (секунды и divmod)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Разбор интервала: <code>parts = list(map(int, s.split(":")))</code>, дополни слева нулями до трёх чисел. <code>"42"</code> — это секунды, <code>"100:60"</code> — минуты и секунды.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Хочется взять <code>datetime + timedelta</code>, но часов может быть до 10⁹, то есть больше 100 тысяч лет, а <code>datetime</code> заканчивается на 9999 году: будет <code>OverflowError</code>. Переведи всё в секунды и сделай <code>divmod(total, 86400)</code>: частное — число суток, остаток — время. Формат вывода — по примерам: <code>+1 days</code> даже для одних суток.</div></details>
+    </div>
+    <div class="task" data-id="acmp-7">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=7" target="_blank" rel="noopener">ACMP 7 · Золото племени АББА</a>
+      <span class="task-meta"><span class="lvl med">30%</span></span>
+      <p>Три числа до 10¹⁰⁰. Вывести наибольшее.</p>
+      <p><a class="theory-link" href="#theory:t17">Теория: раздел 17 (сравнение строк-чисел)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Числа до 10¹⁰⁰ — это 101 цифра. Помещается ли такое в int Python? А если бы писал на Java — как сравнил бы две строки-числа без перевода в число?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>В Python <code>int</code> не переполняется, поэтому это одна строка с <code>max</code>. Для тренировки сделай и без <code>int</code>: сравни строки сначала по длине, потом лексикографически — <code>max(nums, key=lambda s: (len(s), s))</code>.</div></details>
+    </div>
+    <div class="task" data-id="acmp-40">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=40" target="_blank" rel="noopener">ACMP 40 · 2^N</a>
+      <span class="task-meta"><span class="lvl med">30%</span></span>
+      <p>Вычислить 2 в степени n (длинная арифметика).</p>
+      <p><a class="theory-link" href="#theory:t17">Теория: раздел 17 (цифры с переносом)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Посчитай 2⁵ «столбиком» на бумаге, удваивая 16 → 32. Что происходит с каждой цифрой и откуда берётся перенос? Почему цифры удобно хранить от младшей к старшей (раздел 17)?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div><code>2 ** n</code> — и готово. А теперь честная длинная арифметика: храни число списком цифр от младшей к старшей и n раз умножай на 2 с переносом. Сверь свой результат с <code>2 ** n</code> через <code>assert</code> для n от 0 до 200.</div></details>
+    </div>
+  </div>
+
+  <h2>Упражнения: исключения, файлы, даты</h2>
+  <p>Главная практика урока. Каждое упражнение — отдельный файл в <code>practice/py-06/</code>. Проверка — блок <code>if __name__ == "__main__":</code> с <code>assert</code> на нормальных и на плохих данных.</p>
+  <div class="tasks">
+    <div class="task" data-id="ex-1">
+      <span class="task-title">Упражнение 1 · parse_time со своим исключением</span>
+      <span class="task-meta"><span class="lvl easy">ex_time.py</span></span>
+      <p>Функция <code>parse_time(text) -&gt; datetime.time</code> принимает <code>"09:20"</code>. На <code>""</code>, <code>"25:00"</code>, <code>"9:7x"</code>, <code>"09-20"</code> бросает <code>InvalidTimeFormat(ClinicError)</code> с текстом, в котором есть исходная строка. Исходный <code>ValueError</code> сохрани через <code>from</code>.</p>
+      <p><a class="theory-link" href="#theory:t3">Теория: раздел 3 (raise from)</a> · <a class="theory-link" href="#theory:t4">раздел 4</a> · <a class="theory-link" href="#theory:t12">раздел 12 (strptime)</a></p>
+      <details class="hint"><summary>Подсказка</summary><div><code>datetime.strptime(text, "%H:%M").time()</code> уже проверяет и формат, и диапазон. Тебе осталось перехватить его <code>ValueError</code> и бросить своё. Проверка падения: <code>try: parse_time("25:00") except InvalidTimeFormat: pass else: raise AssertionError</code>.</div></details>
+    </div>
+    <div class="task" data-id="ex-2">
+      <span class="task-title">Упражнение 2 · CSV врачей → JSON по специальностям</span>
+      <span class="task-meta"><span class="lvl easy">ex_csv_json.py</span></span>
+      <p>Создай <code>doctors.csv</code> (колонки <code>id,full_name,specialty,slot_minutes</code>, 6–8 врачей, кириллица). Программа читает его через <code>DictReader</code>, группирует врачей по специальности и пишет <code>specialties.json</code> вида <code>{"Терапевт": [{"id": 1, "full_name": "..."}], ...}</code> с <code>ensure_ascii=False</code>. Если файла нет — печатает понятное сообщение и завершается с кодом 1 (<code>sys.exit(1)</code>), без трейсбэка.</p>
+      <p><a class="theory-link" href="#theory:t9">Теория: раздел 9 (CSV)</a> · <a class="theory-link" href="#theory:t8">раздел 8 (JSON)</a> · <a class="theory-link" href="#theory:t18">раздел 18 (код возврата)</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Значения из CSV всегда строки: <code>int(row["id"])</code>. Группировка — <code>dict.setdefault(spec, []).append(...)</code>. Код возврата проверь в Git Bash: <code>python ex_csv_json.py; echo $?</code>.</div></details>
+    </div>
+    <div class="task" data-id="ex-3">
+      <span class="task-title">Упражнение 3 · Записи туда и обратно через JSON</span>
+      <span class="task-meta"><span class="lvl med">ex_roundtrip.py</span></span>
+      <p>Возьми <code>Appointment</code> и <code>AppointmentStatus</code> из PY 5. Напиши <code>save_appointments(path, items)</code> и <code>load_appointments(path) -&gt; list</code>. Критерий: <code>load_appointments(p) == items</code> для списка из трёх записей с разными статусами.</p>
+      <p><a class="theory-link" href="#theory:t8">Теория: раздел 8 (JSON и dataclass)</a> · <a class="theory-link" href="#theory:t12">раздел 12 (isoformat)</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Три поля требуют перевода: <code>start</code>/<code>end</code> через <code>isoformat</code>/<code>fromisoformat</code>, статус через <code>.value</code> и <code>AppointmentStatus(...)</code>. Вложенные объекты (врач, пациент) сохраняй ссылкой: только <code>doctor_id</code> и <code>patient_id</code> — как внешний ключ в базе.</div></details>
+    </div>
+    <div class="task" data-id="ex-4">
+      <span class="task-title">Упражнение 4 · Контекстный менеджер atomic_write</span>
+      <span class="task-meta"><span class="lvl med">ex_atomic.py</span></span>
+      <p><code>with atomic_write(path) as f: ...</code> пишет во временный файл рядом с <code>path</code> и только при успешном выходе из блока заменяет им настоящий. Если внутри блока исключение — старый файл остаётся нетронутым, временный удаляется, исключение летит дальше.</p>
+      <p><a class="theory-link" href="#theory:t6">Теория: раздел 6 (@contextmanager)</a> · <a class="theory-link" href="#theory:t18">раздел 18 (os.replace)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Что должно случиться с настоящим файлом, если внутри блока <code>with</code> произошло исключение? А если всё прошло хорошо? Где в генераторе с <code>@contextmanager</code> место «до блока», «после успешного блока» и «после ошибки» (раздел 6)?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div><code>@contextmanager</code>, временный путь <code>path.with_suffix(".tmp")</code>, после <code>yield</code> — <code>os.replace(tmp, path)</code> (атомарная замена). Удаление при ошибке — в <code>except</code> с <code>raise</code> в конце. Зачем это нужно: если программа упадёт посреди записи <code>appointments.json</code>, ты не потеряешь все записи.</div></details>
+    </div>
+    <div class="task" data-id="ex-5">
+      <span class="task-title">Упражнение 5 · Возраст пациента и срок направления</span>
+      <span class="task-meta"><span class="lvl easy">ex_dates.py</span></span>
+      <p>Функции <code>age_on(birth_date, day)</code> (полных лет), <code>referral_valid_until(issued, days=30)</code> и <code>check_referral(valid_until, today)</code>, которая бросает <code>ReferralExpired</code>, если срок прошёл. Проверь день рождения «сегодня», «завтра» и 29 февраля.</p>
+      <p><a class="theory-link" href="#theory:t12">Теория: раздел 12</a> · <a class="theory-link" href="#theory:t4">раздел 4 (своё исключение)</a> · <a class="theory-link" href="../python/02-stroki-i-kollekcii.html#theory:t6">PY 2, раздел 6 (кортежи)</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Возраст через <code>(day - birth).days // 365</code> ошибается вокруг дня рождения из-за високосных лет. Правильно: разность годов минус 1, если <code>(day.month, day.day) &lt; (birth.month, birth.day)</code>. Последний день действия направления включительно или нет — реши и запиши в docstring.</div></details>
+    </div>
+    <div class="task" data-id="ex-6">
+      <span class="task-title">Упражнение 6 · Через N рабочих дней</span>
+      <span class="task-meta"><span class="lvl med">ex_workdays.py</span></span>
+      <p><code>add_working_days(start, n, holidays) -&gt; date</code>: дата через n рабочих дней, пропуская субботы, воскресенья и даты из множества <code>holidays</code>. Пример: от пятницы 11.12.2026 через 3 рабочих дня при празднике 16.12 будет четверг 17.12.</p>
+      <p><a class="theory-link" href="#theory:t12">Теория: раздел 12 (timedelta, weekday)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Сколько рабочих дней между пятницей и понедельником? Нарисуй календарь декабря 2026 и пройди пример условия пальцем: какие дни ты пропускаешь и почему?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Цикл: шаг <code>timedelta(days=1)</code>, счётчик увеличивается только в рабочий день (<code>weekday() &lt; 5</code> и не праздник). Этот же предикат «рабочий ли день» понадобится в проекте: вынеси его в отдельную функцию.</div></details>
+    </div>
+    <div class="task" data-id="ex-7">
+      <span class="task-title">Упражнение 7 · venv, tzdata и Asia/Almaty</span>
+      <span class="task-meta"><span class="lvl easy">requirements.txt</span></span>
+      <p>В <code>practice/py-06</code> создай <code>.venv</code>, поставь <code>tzdata</code>, сохрани <code>requirements.txt</code>, добавь <code>.venv/</code> в <code>.gitignore</code>. Скрипт печатает «сейчас» в Asia/Almaty и в UTC, и разница должна быть ровно 5 часов. В коммите есть <code>requirements.txt</code> и нет папки <code>.venv</code>.</p>
+      <p><a class="theory-link" href="#theory:t11">Теория: раздел 11 (venv)</a> · <a class="theory-link" href="#theory:t13">раздел 13 (пояса)</a></p>
+      <details class="hint"><summary>Подсказка</summary><div><code>now = datetime.now(ZoneInfo("Asia/Almaty"))</code>, <code>now.utcoffset() == timedelta(hours=5)</code>. Проверь, что git не видит окружение: <code>git status --short</code> не должен показывать <code>.venv/</code>.</div></details>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ ПРОЕКТ ============================ -->
+<section data-tab="project" data-title="Проект">
+  <h2>Мини-проект: генератор слотов на N дней вперёд</h2>
+  <div class="mission">
+    <div class="mission-head">Задание PY-06 <span class="pill">≈ 3 ч</span> <span class="pill">practice/py-06/slotgen.py</span> <span class="pill">data/schedule.json</span></div>
+    <div class="mission-body">
+      <p>Программа читает график врачей из JSON (шаблоны по дням недели, перерывы, отпуска, праздники) и генерирует все свободные слоты на N дней вперёд, начиная с заданной даты. Результат выгружается в CSV, который можно открыть в Excel. Любые неверные данные в JSON дают понятную ошибку с указанием поля, а не трейсбэк.</p>
+<pre data-lang="sh">
+python slotgen.py data/schedule.json 2026-12-14 7 slots.csv
+</pre>
+<pre class="out" data-label="вывод">
+Сгенерировано 52 слота на 14.12.2026–20.12.2026 → slots.csv
+</pre>
+
+      <h3>Входные данные</h3>
+      <p>Поля шаблона и исключений — как у <code>ScheduleTemplate</code> и <code>ScheduleException</code> в разделе 7 ТЗ (<code>weekday</code>: 0 = понедельник).</p>
+<pre data-lang="text" data-label="data/schedule.json">
+{
+  "doctors": [
+    {"id": 1, "full_name": "Асель Нурланова", "specialty": "Терапевт", "slot_minutes": 20},
+    {"id": 2, "full_name": "Ержан Касымов", "specialty": "Кардиолог", "slot_minutes": 30}
+  ],
+  "templates": [
+    {"doctor_id": 1, "weekday": 0, "start_time": "09:00", "end_time": "13:00", "break_start": "11:00", "break_end": "11:20"},
+    {"doctor_id": 1, "weekday": 1, "start_time": "09:00", "end_time": "13:00", "break_start": "11:00", "break_end": "11:20"},
+    {"doctor_id": 1, "weekday": 2, "start_time": "09:00", "end_time": "13:00", "break_start": "11:00", "break_end": "11:20"},
+    {"doctor_id": 1, "weekday": 3, "start_time": "09:00", "end_time": "13:00", "break_start": "11:00", "break_end": "11:20"},
+    {"doctor_id": 1, "weekday": 4, "start_time": "09:00", "end_time": "13:00", "break_start": "11:00", "break_end": "11:20"},
+    {"doctor_id": 2, "weekday": 0, "start_time": "14:00", "end_time": "18:00"},
+    {"doctor_id": 2, "weekday": 2, "start_time": "14:00", "end_time": "18:00"},
+    {"doctor_id": 2, "weekday": 5, "start_time": "14:00", "end_time": "18:00"}
+  ],
+  "exceptions": [
+    {"doctor_id": 2, "start": "2026-12-14", "end": "2026-12-18", "kind": "vacation"}
+  ],
+  "holidays": ["2026-12-16", "2027-01-01", "2027-01-02"]
+}
+</pre>
+      <h3>Ожидаемый CSV (начало)</h3>
+<pre class="out" data-label="slots.csv">
+doctor_id,doctor,date,start,end
+1,Асель Нурланова,2026-12-14,09:00,09:20
+1,Асель Нурланова,2026-12-14,09:20,09:40
+1,Асель Нурланова,2026-12-14,09:40,10:00
+1,Асель Нурланова,2026-12-14,10:00,10:20
+1,Асель Нурланова,2026-12-14,10:20,10:40
+1,Асель Нурланова,2026-12-14,10:40,11:00
+1,Асель Нурланова,2026-12-14,11:20,11:40
+...
+</pre>
+
+      <h3>Каркас</h3>
+<pre data-label="slotgen.py">
+"""Генератор слотов. Запуск: python slotgen.py data/schedule.json 2026-12-14 7 slots.csv"""
+import csv
+import json
+import sys
+from dataclasses import dataclass, field
+from datetime import date, datetime, time, timedelta
+from pathlib import Path
+
+
+class ScheduleError(Exception):
+    """Базовая ошибка генератора: файл не найден, не читается и т.п."""
+
+class InvalidScheduleData(ScheduleError):
+    """Неверное значение в JSON. В тексте — путь к полю: templates[2].end_time"""
+
+class UnknownDoctor(ScheduleError):
+    """Шаблон или исключение ссылаются на врача, которого нет в doctors."""
+
+
+@dataclass(frozen=True)
+class ScheduleTemplate:
+    doctor_id: int
+    weekday: int                     # 0 = понедельник
+    start_time: time
+    end_time: time
+    break_start: time | None = None
+    break_end: time | None = None
+
+
+@dataclass(frozen=True)
+class ScheduleException:
+    doctor_id: int
+    start: date                      # включительно
+    end: date                        # включительно
+    kind: str                        # vacation, sick_leave, day_off
+
+
+@dataclass(frozen=True, order=True)
+class Slot:
+    start: datetime
+    end: datetime
+    doctor_id: int
+
+
+@dataclass
+class Config:
+    doctors: dict = field(default_factory=dict)      # id -&gt; {"full_name": ..., "slot_minutes": ...}
+    templates: list = field(default_factory=list)    # list[ScheduleTemplate]
+    exceptions: list = field(default_factory=list)   # list[ScheduleException]
+    holidays: set = field(default_factory=set)       # set[date]
+
+
+def parse_time(value, where): ...          # "09:00" -&gt; time; иначе InvalidScheduleData(f"{where}: ...")
+def parse_date(value, where): ...
+def load_config(path): ...                 # -&gt; Config; FileNotFoundError и JSONDecodeError -&gt; свои ошибки
+def is_day_off(config, doctor_id, day): ...    # праздник или исключение врача
+def day_slots(template, day, slot_minutes): ...    # слоты одного дня без перерыва
+def generate_slots(config, start_day, days): ...   # -&gt; list[Slot], отсортирован
+def export_csv(slots, config, path): ...   # -&gt; число строк
+
+
+def main(argv):
+    """Возвращает код выхода: 0 — успех, 1 — ошибка в данных или аргументах."""
+    ...
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
+</pre>
+      <p>Синтаксис <code>time | None</code> в аннотации значит «время или ничего» (подробно об аннотациях в PY 7).</p>
+
+      <h3>Тесты-критерии</h3>
+<pre data-label="check_slotgen.py">
+import csv
+import json
+import tempfile
+from datetime import date, time
+from pathlib import Path
+
+from slotgen import (InvalidScheduleData, ScheduleError, UnknownDoctor,
+                     export_csv, generate_slots, load_config, main)
+
+cfg = load_config(Path("data/schedule.json"))
+slots = generate_slots(cfg, date(2026, 12, 14), days=7)       # пн 14.12 — вс 20.12
+
+per_day = {}
+for s in slots:
+    per_day.setdefault((s.doctor_id, s.start.date()), []).append(s)
+
+assert len(slots) == 52
+assert len(per_day[(1, date(2026, 12, 14))]) == 11            # 12 слотов минус перерыв
+assert (1, date(2026, 12, 16)) not in per_day                 # праздник
+assert not any(s.doctor_id == 2 and s.start.date() &lt;= date(2026, 12, 18) for s in slots)  # отпуск
+assert len(per_day[(2, date(2026, 12, 19))]) == 8             # суббота, по 30 минут
+assert all(not (s.start.time() &lt; time(11, 20) and time(11, 0) &lt; s.end.time())
+           for s in slots if s.doctor_id == 1)                # ни один слот не задевает перерыв
+assert slots == sorted(slots)
+
+tmp = Path(tempfile.mkdtemp())
+assert export_csv(slots, cfg, tmp / "slots.csv") == 52
+with open(tmp / "slots.csv", encoding="utf-8", newline="") as f:
+    rows = list(csv.DictReader(f))
+assert rows[0] == {"doctor_id": "1", "doctor": "Асель Нурланова",
+                   "date": "2026-12-14", "start": "09:00", "end": "09:20"}
+
+def broken(patch):
+    data = json.loads(Path("data/schedule.json").read_text(encoding="utf-8"))
+    patch(data)
+    p = tmp / "broken.json"
+    p.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    return p
+
+try:
+    load_config(broken(lambda d: d["templates"][2].update(end_time="9:7x")))
+    raise AssertionError("ожидали InvalidScheduleData")
+except InvalidScheduleData as e:
+    assert "templates[2].end_time" in str(e)
+
+for patch in (lambda d: d["templates"][0].update(end_time="08:00"),        # конец раньше начала
+              lambda d: d["holidays"].append("2026-13-01")):               # нет 13-го месяца
+    try:
+        load_config(broken(patch))
+        raise AssertionError("ожидали InvalidScheduleData")
+    except InvalidScheduleData:
+        pass
+
+try:
+    load_config(broken(lambda d: d["exceptions"].append(
+        {"doctor_id": 99, "start": "2026-12-01", "end": "2026-12-02", "kind": "vacation"})))
+    raise AssertionError("ожидали UnknownDoctor")
+except UnknownDoctor:
+    pass
+
+try:
+    load_config(tmp / "nope.json")
+    raise AssertionError("ожидали ScheduleError")
+except ScheduleError:
+    pass
+
+assert main(["nope.json", "2026-12-14", "7", str(tmp / "x.csv")]) == 1   # без трейсбэка
+print("Все проверки пройдены")
+</pre>
+
+      <h3>Критерии приёмки</h3>
+      <ul class="accept">
+        <li><code>check_slotgen.py</code> проходит и печатает «Все проверки пройдены».</li>
+        <li>Все даты и время внутри программы — объекты <code>date</code>/<code>time</code>/<code>datetime</code>/<code>timedelta</code>; строки появляются только при чтении JSON и записи CSV.</li>
+        <li>Слот попадает в выдачу, только если целиком помещается в рабочее время и не пересекается с перерывом (формула пересечения из PY 1 и PY 5).</li>
+        <li>Праздники и периоды <code>exceptions</code> (включительно) пропускаются; выходные — потому что на них нет шаблона.</li>
+        <li>Свои исключения наследуются от <code>ScheduleError</code>, текст содержит путь к полю; <code>main</code> ловит <code>ScheduleError</code>, печатает «Ошибка: …» и возвращает 1.</li>
+        <li>Файлы открываются через <code>with</code> и с <code>encoding="utf-8"</code>, CSV — с <code>newline=""</code>.</li>
+        <li>Проект в своём <code>.venv</code>, в репозитории есть <code>requirements.txt</code> (пусть даже пустой) и нет <code>.venv/</code>.</li>
+      </ul>
+      <h3>Усложнение (по желанию)</h3>
+      <ul>
+        <li>Параметр <code>--busy appointments.json</code>: занятые записи (из упражнения 3) исключаются из слотов (шаг 2 раздела 4.1 ТЗ).</li>
+        <li>Слоты aware: генерируются в <code>ZoneInfo("Asia/Almaty")</code>, в CSV добавляется колонка <code>start_utc</code> в ISO 8601.</li>
+        <li>Не генерировать слоты в прошлом: если старт — сегодня, слоты до текущего момента пропускаются (подумай, как это тестировать, если «сейчас» всё время меняется).</li>
+      </ul>
+      <details class="hint"><summary>С чего начать</summary><div>Снизу вверх. 1) <code>parse_time</code> и <code>parse_date</code> с проверкой в <code>__main__</code>. 2) <code>day_slots</code> для одного шаблона и одной даты: <code>datetime.combine(day, t)</code>, шаг <code>timedelta(minutes=...)</code>, пропуск слотов, пересекающих перерыв. 3) <code>generate_slots</code>: цикл по дням, для каждого дня — шаблоны с <code>weekday == day.weekday()</code>, проверка <code>is_day_off</code>. 4) Загрузка JSON с проверками. 5) CSV и <code>main</code>. Путь к полю для ошибки собирай f-строкой прямо в цикле: <code>f"templates[{i}].end_time"</code>.</div></details>
+      <div class="task" data-id="project" style="margin-top:14px">
+        <span class="task-title">Проект сделан, ревью пройдено, замечания исправлены</span>
+        <p>Отмечай, только когда ИИ или одногруппник посмотрел код и ты исправил всё, что он нашёл.</p>
+        <p><a class="theory-link" href="#theory:t4">Теория: раздел 4</a> · <a class="theory-link" href="#theory:t8">раздел 8</a> · <a class="theory-link" href="#theory:t9">раздел 9</a> · <a class="theory-link" href="#theory:t12">раздел 12</a> · <a class="theory-link" href="#theory:t18">раздел 18</a></p>
+      </div>
+      <p data-review="Генератор слотов на N дней (practice/py-06/slotgen.py)"></p>
+    </div>
+  </div>
+
+  <div class="callout diploma"><span class="ct">Что дальше</span>
+    <p>В PY 7 генератор войдёт в пакет <code>clinic/</code> консольного приложения, а проверки с <code>assert</code> станут тестами pytest с фикстурами и <code>tmp_path</code>. В BE 9 те же функции будут читать шаблоны из таблиц <code>ScheduleTemplate</code> и <code>ScheduleException</code> через Django ORM, а занятые слоты — из <code>Appointment</code>, и отвечать на <code>GET /api/v1/doctors/{id}/slots</code>.</p>
+  </div>
+</section>
+
+</main>
+
+<script src="../assets/registry.js"></script>
+<script src="../assets/lab.js"></script>
+<script>
+Lab.init({ id: 'py-06' });
+
+/* ---- 1. Путь исключения по стеку ---- */
+(function () {
+  const esc = Lab.esc;
+  const code = [
+    'def check_slot(doctor, start):',              // 0
+    '    if start in busy[doctor]:',               // 1
+    '        raise SlotAlreadyTaken(doctor, start)', // 2
+    '',                                            // 3
+    'def book(doctor, start):',                    // 4
+    '    lock = acquire(doctor)',                  // 5
+    '    try:',                                    // 6
+    '        check_slot(doctor, start)',           // 7
+    '        save(doctor, start)',                 // 8
+    '    finally:',                                // 9
+    '        release(lock)',                       // 10
+    '',                                            // 11
+    'def main(doctor):',                           // 12
+    '    try:',                                    // 13
+    '        book(doctor, "09:20")',               // 14
+    '        print("Записано")',                   // 15
+    '    except SlotAlreadyTaken as e:',           // 16
+    '        print("Занято:", e)',                 // 17
+    '    print("Дальше работаем")',                // 18
+  ];
+  const F = (name, info, cls) => ({ name, info, cls });
+  const S = {
+    taken: {
+      label: 'слот занят',
+      steps: [
+        { lines: { 13: 'on', 14: 'on' }, stack: [F('main(7)', 'строка 14, внутри try', 'on')], out: [], note: '<code>main(7)</code> входит в <code>try</code> и вызывает <code>book</code>. В стеке один кадр.' },
+        { lines: { 5: 'on' }, stack: [F('main(7)', 'ждёт book', ''), F('book(7, "09:20")', 'строка 5', 'on')], out: ['lock взят'], note: 'Новый кадр <code>book</code> кладётся на стек сверху. Берём блокировку врача.' },
+        { lines: { 6: 'on', 7: 'on', 1: 'on' }, stack: [F('main(7)', 'ждёт book', ''), F('book', 'строка 7, внутри try … finally', ''), F('check_slot', 'строка 1', 'on')], out: ['lock взят'], note: '<code>check_slot</code> проверяет слот. 09:20 у врача 7 уже в <code>busy</code>.' },
+        { lines: { 2: 'err' }, stack: [F('main(7)', 'ждёт book', ''), F('book', 'строка 7', ''), F('check_slot', 'raise SlotAlreadyTaken', 'bad', true)], out: ['lock взят'], note: '<code>raise</code>: дальше строки <code>check_slot</code> не выполняются. В этой функции нет <code>try</code>, поэтому кадр снимается, исключение летит к вызывающему.' },
+        { lines: { 7: 'err', 8: 'skip', 9: 'fin', 10: 'fin' }, stack: [F('main(7)', 'ждёт book', ''), F('book', 'finally выполняется', 'bad', true), F('check_slot', 'снят', 'gone')], out: ['lock взят', 'lock освобождён'], note: 'В <code>book</code> есть <code>try</code>, но без <code>except</code>: поймать нечем. Зато <code>finally</code> выполняется обязательно — блокировка освобождается. <code>save</code> пропущен.' },
+        { lines: { 14: 'err', 15: 'skip', 16: 'on', 17: 'on' }, stack: [F('main(7)', 'except SlotAlreadyTaken: пойман', 'ok'), F('book', 'снят', 'gone'), F('check_slot', 'снят', 'gone')], out: ['lock взят', 'lock освобождён', 'Занято: у врача 7 время 09:20 уже занято'], note: 'В <code>main</code> исключение попадает в <code>try</code>, и тип совпадает с <code>except SlotAlreadyTaken</code>. Исключение поймано и <b>перестаёт существовать</b>. <code>print("Записано")</code> пропущен.' },
+        { lines: { 18: 'on' }, stack: [F('main(7)', 'строка 18', 'on')], out: ['lock взят', 'lock освобождён', 'Занято: у врача 7 время 09:20 уже занято', 'Дальше работаем'], note: 'Программа продолжает работу после блока <code>try</code>. Именно так API отвечает 409 и продолжает обслуживать других.' },
+      ],
+    },
+    keyerror: {
+      label: 'врача нет в словаре (KeyError)',
+      steps: [
+        { lines: { 13: 'on', 14: 'on' }, stack: [F('main(99)', 'строка 14, внутри try', 'on')], out: [], note: 'Теперь вызываем <code>main(99)</code>: врача с id 99 в словаре <code>busy</code> нет.' },
+        { lines: { 5: 'on' }, stack: [F('main(99)', 'ждёт book', ''), F('book(99, "09:20")', 'строка 5', 'on')], out: ['lock взят'], note: '<code>book</code> берёт блокировку.' },
+        { lines: { 1: 'err' }, stack: [F('main(99)', 'ждёт book', ''), F('book', 'строка 7', ''), F('check_slot', 'busy[99] → KeyError', 'bad', true)], out: ['lock взят'], note: '<code>busy[doctor]</code> бросает <code>KeyError: 99</code> ещё до нашего <code>raise</code>. Это не <code>SlotAlreadyTaken</code>.' },
+        { lines: { 7: 'err', 8: 'skip', 9: 'fin', 10: 'fin' }, stack: [F('main(99)', 'ждёт book', ''), F('book', 'finally выполняется', 'bad', true), F('check_slot', 'снят', 'gone')], out: ['lock взят', 'lock освобождён'], note: '<code>finally</code> срабатывает и для «чужого» исключения: блокировка снова освобождена. Это главная польза <code>finally</code> и <code>with</code>.' },
+        { lines: { 14: 'err', 15: 'skip', 16: 'err', 17: 'skip', 18: 'skip' }, stack: [F('main(99)', 'except SlotAlreadyTaken не подходит', 'bad', true), F('book', 'снят', 'gone'), F('check_slot', 'снят', 'gone')], out: ['lock взят', 'lock освобождён'], note: '<code>except SlotAlreadyTaken</code> проверяется, но <code>KeyError</code> — не его наследник. Не подходит. Кадр <code>main</code> тоже снимается, «Дальше работаем» не выполнится.' },
+        { lines: {}, stack: [F('main(99)', 'снят', 'gone')], out: ['lock взят', 'lock освобождён', '!Traceback (most recent call last):', '!  File "app.py", line 14, in main', '!  File "app.py", line 7, in book', '!  File "app.py", line 1, in check_slot', '!KeyError: 99'], note: 'Исключение дошло до верха стека непойманным: Python печатает трейсбэк (снизу — где возникло) и завершает программу с кодом 1. В Django такое превратится в 500 Internal Server Error.' },
+      ],
+    },
+    ok: {
+      label: 'слот свободен',
+      steps: [
+        { lines: { 13: 'on', 14: 'on' }, stack: [F('main(7)', 'строка 14', 'on')], out: [], note: 'Тот же код, но время свободно (представь, что 09:20 нет в <code>busy[7]</code>).' },
+        { lines: { 5: 'on', 6: 'on', 7: 'on', 1: 'on' }, stack: [F('main(7)', 'ждёт book', ''), F('book', 'строка 7', ''), F('check_slot', 'строка 1: слот свободен', 'ok')], out: ['lock взят'], note: '<code>check_slot</code> ничего не бросает и просто возвращает <code>None</code>. Кадр снимается обычным образом.' },
+        { lines: { 8: 'on', 9: 'fin', 10: 'fin' }, stack: [F('main(7)', 'ждёт book', ''), F('book', 'save, потом finally', 'on'), F('check_slot', 'вернулась', 'gone')], out: ['lock взят', 'сохранено', 'lock освобождён'], note: 'Запись сохранена, и <code>finally</code> выполнился и без всякого исключения.' },
+        { lines: { 15: 'on', 16: 'skip', 17: 'skip', 18: 'on' }, stack: [F('main(7)', 'строки 15 и 18', 'ok')], out: ['lock взят', 'сохранено', 'lock освобождён', 'Записано', 'Дальше работаем'], note: '<code>except</code> пропущен целиком: ловить нечего.' },
+      ],
+    },
+  };
+  let current = 'taken';
+  const pick = Lab.$('#ex-pick');
+  Object.entries(S).forEach(([k, s]) => pick.append(Lab.h('button', { class: 'btn', 'data-k': k, onclick: () => { current = k; build(); } }, s.label)));
+  function build() {
+    Lab.$$('button', pick).forEach(b => b.classList.toggle('sel', b.dataset.k === current));
+    Lab.stepper('#viz-exc', S[current].steps.map(st => ({
+      note: st.note,
+      render(stage) {
+        const lines = code.map((l, i) => `<div class="cl ${st.lines[i] || ''}">${esc(l) || ' '}</div>`).join('');
+        const frames = st.stack.map(f => `<div class="frame ${f.cls}">${esc(f.name)}${f.cls === 'bad' ? '<span class="bubble">exception</span>' : ''}<small>${esc(f.info)}</small></div>`).join('');
+        const out = st.out.map(l => l.startsWith('!') ? `<span class="e">${esc(l.slice(1))}</span>` : esc(l)).join('\n');
+        stage.innerHTML = `<div class="exc"><div class="codebox">${lines}</div>
+          <div class="side"><h4>Стек вызовов (сверху — самый новый)</h4><div class="stack">${frames}</div>
+          <h4 style="margin-top:12px">Вывод</h4><div class="console">${out || '…'}</div></div></div>`;
+      },
+    })), { title: 'main → book → check_slot', sub: 'Синие строки выполняются, красные — где летит исключение, жёлтые — finally, зачёркнутые — пропущены.' });
+  }
+  build();
+})();
+
+/* ---- 2. Таймлайн timedelta ---- */
+(function () {
+  const $ = Lab.$;
+  const DOW = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'];
+  const pad = n => String(n).padStart(2, '0');
+  const pyWeekday = d => (d.getUTCDay() + 6) % 7;     // 0 = понедельник, как в Python
+  function pyRepr(d) {
+    const parts = [d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes()];
+    return `datetime.datetime(${parts.join(', ')})`;
+  }
+  function pyStr(d) {
+    return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:00`;
+  }
+  function tdParts(totalSec) {
+    const days = Math.floor(totalSec / 86400);
+    const rest = totalSec - days * 86400;
+    return { days, rest };
+  }
+  function tdStr(totalSec) {
+    const { days, rest } = tdParts(totalSec);
+    const h = Math.floor(rest / 3600), m = Math.floor(rest % 3600 / 60), s = rest % 60;
+    const hms = `${h}:${pad(m)}:${pad(s)}`;
+    return days ? `${days} day${Math.abs(days) !== 1 ? 's' : ''}, ${hms}` : hms;
+  }
+  function tdRepr(totalSec) {
+    const { days, rest } = tdParts(totalSec);
+    const a = [];
+    if (days) a.push(`days=${days}`);
+    if (rest) a.push(`seconds=${rest}`);
+    return `datetime.timedelta(${a.join(', ')})`;
+  }
+  function upd() {
+    const dv = $('#tl-date').value || '2026-12-01';
+    const [y, mo, da] = dv.split('-').map(Number);
+    const h = +$('#tl-h').value, mi = +$('#tl-mi').value;
+    const dd = +$('#tl-dd').value, dh = +$('#tl-dh').value, dm = +$('#tl-dm').value;
+    $('#tl-h-v').textContent = h; $('#tl-mi-v').textContent = mi;
+    $('#tl-dd-v').textContent = dd; $('#tl-dh-v').textContent = dh; $('#tl-dm-v').textContent = dm;
+    const start = new Date(Date.UTC(y, mo - 1, da, h, mi));
+    const deltaSec = dd * 86400 + dh * 3600 + dm * 60;
+    const end = new Date(start.getTime() + deltaSec * 1000);
+
+    // таймлайн: от полуночи раньшего дня до полуночи после позднего
+    const lo = Math.min(start, end), hi = Math.max(start, end);
+    const day0 = new Date(lo); day0.setUTCHours(0, 0, 0, 0);
+    const day1 = new Date(hi); day1.setUTCHours(24, 0, 0, 0);
+    const nDays = Math.round((day1 - day0) / 86400000);
+    const X0 = 20, X1 = 660, Y = 80;
+    const x = t => X0 + (X1 - X0) * (t - day0) / (day1 - day0);
+    const every = nDays > 24 ? 7 : nDays > 12 ? 2 : 1;
+    let svg = '';
+    for (let i = 0; i < nDays; i++) {
+      const d = new Date(day0.getTime() + i * 86400000);
+      if (pyWeekday(d) >= 5) svg += `<rect class="we" x="${x(d)}" y="${Y - 30}" width="${(X1 - X0) / nDays}" height="44"/>`;
+    }
+    for (let i = 0; i <= nDays; i++) {
+      const d = new Date(day0.getTime() + i * 86400000);
+      svg += `<line class="tick" x1="${x(d)}" y1="${Y - 30}" x2="${x(d)}" y2="${Y + 14}"/>`;
+      if (i < nDays && i % every === 0) svg += `<text class="lbl" x="${x(d) + 3}" y="${Y + 30}">${pad(d.getUTCDate())}.${pad(d.getUTCMonth() + 1)} ${DOW[pyWeekday(d)]}</text>`;
+    }
+    svg += `<line class="ax" x1="${X0}" y1="${Y}" x2="${X1}" y2="${Y}"/>`;
+    svg += `<line class="span" x1="${x(start)}" y1="${Y}" x2="${x(end)}" y2="${Y}"/>`;
+    svg += `<circle class="p0" cx="${x(start)}" cy="${Y}" r="6"/><circle class="p1" cx="${x(end)}" cy="${Y}" r="6"/>`;
+    const lbl = (t, txt, dy) => `<text class="pt" x="${Math.min(Math.max(x(t), 60), 620)}" y="${Y + dy}" text-anchor="middle">${txt}</text>`;
+    const near = Math.abs(x(end) - x(start)) < 90;
+    svg += lbl(start, 'start ' + pad(h) + ':' + pad(mi), -40);
+    svg += lbl(end, 'start + delta', near ? -56 : -40);
+    Lab.$('#tl-svg').innerHTML = svg;
+
+    const args = [];
+    if (dd) args.push(`days=${dd}`);
+    if (dh) args.push(`hours=${dh}`);
+    if (dm) args.push(`minutes=${dm}`);
+    $('#tl-code').textContent =
+      `start = datetime(${y}, ${mo}, ${da}, ${h}, ${mi})\n` +
+      `delta = timedelta(${args.join(', ')})\n` +
+      `end = start + delta\n` +
+      `print(end)\nprint(repr(delta))\nprint(delta)\nprint(end.weekday(), end.strftime("%A"))`;
+    const EN = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    $('#tl-res').textContent =
+      `${pyStr(end)}\n${tdRepr(deltaSec)}\n${tdStr(deltaSec)}\n${pyWeekday(end)} ${EN[pyWeekday(end)]}` +
+      (pyWeekday(end) >= 5 ? '\n# выходной: в графике врачей слотов нет' : '');
+  }
+  ['#tl-date', '#tl-h', '#tl-mi', '#tl-dd', '#tl-dh', '#tl-dm'].forEach(s => Lab.$(s).addEventListener('input', upd));
+  upd();
+})();
+
+/* ---- 3. Как import ищет модуль ---- */
+(function () {
+  const PATH = [
+    ['sys.modules', 'кэш уже загруженных модулей'],
+    ['sys.path[0]', 'папка запущенного скрипта: clinic-cli/'],
+    ['PYTHONPATH', 'переменная окружения (обычно пусто)'],
+    ['стандартная библиотека', '…/Python312/Lib: json, csv, datetime…'],
+    ['site-packages', 'clinic-cli/.venv/Lib/site-packages — если venv включён'],
+  ];
+  const tree = (hl) => {
+    const L = [
+      ['clinic-cli/', ''],
+      ['├── main.py', 'main'],
+      ['├── json.py', 'jsonpy'],
+      ['├── clinic/', 'pkg'],
+      ['│   ├── __init__.py', 'pkg'],
+      ['│   └── storage.py', 'storage'],
+      ['└── .venv/Lib/site-packages/', 'venv'],
+      ['    └── requests/', 'requests'],
+    ];
+    return '<div class="tree">' + L.map(([t, k]) => hl[k] ? `<span class="${hl[k]}">${Lab.esc(t)}</span>` : Lab.esc(t)).join('\n') + '</div>';
+  };
+  const SC = {
+    storage: {
+      label: 'import clinic.storage',
+      steps: [
+        { st: ['on'], hl: { main: 'hl' }, note: '<code>main.py</code> выполняет <code>import clinic.storage</code>. Первым делом Python смотрит в <code>sys.modules</code>: может, модуль уже загружен? Пока нет.' },
+        { st: ['skip', 'ok'], hl: { pkg: 'hl' }, note: 'Перебор <code>sys.path</code>. В первом же элементе — папке скрипта — есть папка <code>clinic/</code> с <code>__init__.py</code>. Пакет найден, дальше не ищем.' },
+        { st: ['skip', 'ok'], hl: { pkg: 'hl', storage: 'hl' }, note: 'Выполняется <code>clinic/__init__.py</code>, затем внутри пакета ищется <code>storage.py</code> и выполняется <b>весь</b> его код сверху вниз. Поэтому в модулях не пишут «рабочий» код вне функций и <code>if __name__ == "__main__"</code>.' },
+        { st: ['ok'], hl: { storage: 'hl' }, note: 'Модуль кладётся в <code>sys.modules["clinic.storage"]</code>. Второй <code>import clinic.storage</code> где угодно в программе ничего не выполнит заново — возьмёт из кэша.' },
+      ],
+    },
+    requests: {
+      label: 'import requests',
+      steps: [
+        { st: ['on'], hl: {}, note: '<code>requests</code> — сторонний пакет, его ставят через pip. В кэше его нет.' },
+        { st: ['skip', 'on'], hl: {}, note: 'Папка скрипта: <code>requests</code> там нет.' },
+        { st: ['skip', 'skip', 'skip', 'on'], hl: {}, note: 'PYTHONPATH пуст, в стандартной библиотеке <code>requests</code> тоже нет.' },
+        { st: ['skip', 'skip', 'skip', 'skip', 'ok'], hl: { venv: 'hl', requests: 'hl' }, note: 'Venv включён: в <code>sys.path</code> есть его <code>site-packages</code>, и пакет найден там.' },
+        { st: ['skip', 'skip', 'skip', 'skip', 'bad'], hl: { venv: 'bad' }, note: 'А если venv <b>не активирован</b>, в <code>sys.path</code> окажется site-packages глобального Python, где <code>requests</code> никто не ставил: <code>ModuleNotFoundError: No module named \'requests\'</code>. Лечение: <code>source .venv/Scripts/activate</code>.' },
+      ],
+    },
+    shadow: {
+      label: 'import json (рядом лежит json.py)',
+      steps: [
+        { st: ['on'], hl: { jsonpy: 'bad' }, note: 'Ты назвал свой файл с экспериментами <code>json.py</code>, а в <code>main.py</code> пишешь <code>import json</code>.' },
+        { st: ['skip', 'bad'], hl: { jsonpy: 'bad' }, note: 'Папка скрипта стоит в <code>sys.path</code> <b>раньше</b> стандартной библиотеки. Python находит твой <code>json.py</code> и останавливается.' },
+        { st: ['skip', 'bad', 'skip', 'skip'], hl: { jsonpy: 'bad' }, note: 'Настоящий <code>json</code> из стандартной библиотеки так и не загрузится. Ошибка будет странной: <code>AttributeError: module \'json\' has no attribute \'dumps\'</code>. Лечение: переименуй файл и удали <code>__pycache__</code>.' },
+        { st: ['skip', 'bad', 'skip', 'skip'], hl: { jsonpy: 'bad' }, note: 'По той же причине флаг <code>python -I</code> (изолированный режим) не добавляет папку скрипта в <code>sys.path</code>: так безопасно запускать чужой код, рядом с которым могут лежать «подложенные» модули.' },
+      ],
+    },
+  };
+  let cur = 'storage';
+  const pick = Lab.$('#im-pick');
+  Object.entries(SC).forEach(([k, s]) => pick.append(Lab.h('button', { class: 'btn', 'data-k': k, onclick: () => { cur = k; build(); } }, s.label)));
+  function build() {
+    Lab.$$('button', pick).forEach(b => b.classList.toggle('sel', b.dataset.k === cur));
+    Lab.stepper('#viz-imp', SC[cur].steps.map(s => ({
+      note: s.note,
+      render(stage) {
+        const nodes = PATH.map(([t, d], i) => `<div class="node ${s.st[i] || (i > s.st.length - 1 ? 'skip' : '')}">${i ? i + '. ' : ''}${Lab.esc(t)}<small>${Lab.esc(d)}</small></div>`).join('');
+        stage.innerHTML = `<div class="imp"><div>${nodes}</div><div>${tree(s.hl)}</div></div>`;
+      },
+    })), { title: SC[cur].label, sub: 'Слева — где ищет Python, по порядку. Справа — файлы проекта.' });
+  }
+  build();
+})();
+
+/* ---- Теория 17: сложение с переносом ---- */
+(function () {
+  const host = document.getElementById('viz-carry');
+  const ctrl = Lab.h('div', { class: 'range-ctrl', style: 'margin-bottom:0' },
+    Lab.h('label', null, 'Число, к которому прибавляем 1 (только цифры):',
+      Lab.h('input', { type: 'text', id: 'cy-in', value: '1299', maxlength: '10' })));
+  host.before(ctrl);
+  function build() {
+    const s = (Lab.$('#cy-in').value.replace(/\D/g, '') || '0').replace(/^0+(?=\d)/, '');
+    const d = s.split('').reverse().map(Number);
+    const steps = [{ d: d.slice(), i: -1, carry: 1, note: `<code>${s}</code> храним от младшей цифры к старшей: <code>[${d.join(', ')}]</code>. Прибавляем единицу: <code>carry = 1</code>.` }];
+    let carry = 1, i = 0;
+    for (; i < d.length; i++) {
+      const before = d[i], cin = carry, total = before + cin;
+      d[i] = total % 10; carry = Math.floor(total / 10);
+      steps.push({ d: d.slice(), i, carry, note: `Разряд ${i}: цифра + перенос = <code>${before} + ${cin} = ${total}</code>. В разряде остаётся <code>${total} % 10 = ${d[i]}</code>, дальше уходит <code>${total} // 10 = ${carry}</code>.` + (carry ? '' : ' Перенос 0 — <code>break</code>: старшие цифры не меняются.') });
+      if (!carry) break;
+    }
+    if (carry) {
+      d.push(carry);
+      steps.push({ d: d.slice(), i: d.length - 1, carry: 0, note: 'Цикл закончился, а перенос остался: <code>if carry: digits.append(carry)</code>. Появился новый старший разряд. Без этой строки получилось бы число из одних нулей.' });
+    }
+    steps.push({ d: d.slice(), i: -1, carry: 0, done: true, note: `Ответ: переворачиваем список обратно и склеиваем — <code>${d.slice().reverse().join('')}</code>. Проверка через <code>int</code>: ${BigInt(s) + 1n}.` });
+    Lab.stepper(host, steps.map(st => ({
+      note: st.note,
+      render(stage) {
+        const marks = {};
+        st.d.forEach((_, k) => { marks[k] = k === st.i ? 'hl up' : st.done ? 'ok' : ''; });
+        stage.innerHTML = '<div style="display:grid;gap:22px;justify-items:center;width:100%">' +
+          Lab.cells(st.d, marks) +
+          `<div class="cells"><div class="cell warn" style="min-width:120px">carry = ${st.carry}</div><div class="cell" style="min-width:140px">число: ${st.d.slice().reverse().join('')}</div></div></div>`;
+      },
+    })), { title: 'plus_one: перенос из разряда в разряд', sub: 'Список цифр слева направо — от единиц к старшим, под клеткой — индекс разряда. Синий — разряд, который обрабатывается.', interval: 1300 });
+  }
+  Lab.$('#cy-in').addEventListener('change', build);
+  build();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1323 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Запись без двойной брони</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  /* только для этого урока */
+  .modes { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .modes .btn.sel { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  .race { display: grid; grid-template-columns: 1fr 1fr 1.1fr; gap: 12px; width: 100%; }
+  @media (max-width: 700px) { .race { grid-template-columns: 1fr; } }
+  .race h4 { margin: 0 0 6px; font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .tx { border: 2px solid var(--border); border-radius: 10px; padding: 8px 10px; min-height: 230px; background: var(--surface); }
+  .tx.act { border-color: var(--accent); }
+  .tx.wait { border-color: var(--warn); background: var(--warn-soft); }
+  .tx.fail { border-color: var(--bad); }
+  .tx.done { border-color: var(--ok); }
+  .ln { font: 12.5px/1.5 var(--mono); padding: 2px 6px; border-radius: 5px; margin: 2px 0; }
+  .ln.cur { background: var(--accent-soft); }
+  .ln.w { background: var(--warn-soft); color: var(--warn); }
+  .ln.e { background: var(--bad-soft); color: var(--bad); }
+  .ln.o { background: var(--ok-soft); color: var(--ok); }
+  .row-db { font: 12.5px var(--mono); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; margin: 4px 0; background: var(--surface-2); }
+  .row-db.pend { border-style: dashed; opacity: .75; }
+  .row-db.dup { border-color: var(--bad); background: var(--bad-soft); }
+  .lock { font: 12px var(--mono); margin-top: 8px; color: var(--warn); }
+  .ctrl { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px 14px; margin-bottom: 10px; }
+  .ctrl label { display: flex; align-items: center; gap: 8px; font-size: .92rem; }
+  .layers { display: grid; gap: 6px; width: 100%; max-width: 620px; }
+  .layer { display: grid; grid-template-columns: 26px 1fr auto; gap: 8px; align-items: center; padding: 8px 12px; border-radius: 10px; border: 2px solid var(--border); background: var(--surface); }
+  .layer.on { border-color: var(--ok); background: var(--ok-soft); }
+  .layer.off { opacity: .5; border-style: dashed; }
+  .layer b.n { font: 700 13px var(--mono); color: var(--muted); }
+  .layer .cnt { font: 600 13px var(--mono); }
+  .dots { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; width: 100%; max-width: 620px; margin-top: 10px; }
+  .dot { aspect-ratio: 1; border-radius: 3px; background: var(--surface-2); border: 1px solid var(--border); }
+  .dot.ok { background: var(--ok); border-color: var(--ok); }
+  .dot.dup { background: var(--bad); border-color: var(--bad); }
+  .dot.hold { background: var(--warn-soft); border-color: var(--warn); }
+  .dot.lockc { background: var(--accent-soft); border-color: var(--accent); }
+  .dot.cons { background: var(--algo-soft); border-color: var(--algo); }
+  .result { font-size: 1rem; margin-top: 10px; }
+  .hold-grid { display: grid; grid-template-columns: 170px 1fr; gap: 16px; align-items: center; width: 100%; }
+  @media (max-width: 640px) { .hold-grid { grid-template-columns: 1fr; } }
+  .rkey { font: 13px var(--mono); border: 2px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--surface-2); }
+  .rkey.live { border-color: var(--warn); background: var(--warn-soft); }
+  .hlog { font: 12.5px/1.6 var(--mono); max-height: 210px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; background: var(--surface); margin-top: 10px; }
+  .hlog .t { color: var(--faint); }
+  .hlog .ok { color: var(--ok); }
+  .hlog .bad { color: var(--bad); }
+  .hbtns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ============================ ЗАЧЕМ ============================ -->
+<section data-tab="why" data-title="Зачем">
+  <h2>Что ты получишь после этого урока</h2>
+  <p>В интервью сотрудник регистратуры рассказал про двойные записи: пациента записали через регистратуру и через приложение на одно время. Наш диплом обещает, что так не будет никогда, и проверяет это нагрузочным тестом «100 одновременных запросов → ровно 1 запись». Это не делается одной проверкой <code>if</code> во вьюхе. Нужно понять, как две транзакции перемешиваются во времени, и поставить три уровня защиты: Redis, блокировку строки и ограничение в самой базе.</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="mt0">Сможешь</h3>
+      <ul>
+        <li>объяснить, почему «проверить, потом записать» ломается под нагрузкой, и показать это тестом;</li>
+        <li>пользоваться <code>transaction.atomic</code>, <code>select_for_update</code> (с <code>nowait</code> и <code>skip_locked</code>) и <code>on_commit</code>;</li>
+        <li>поставить <code>ExclusionConstraint</code> по врачу и интервалу <code>[start_at, end_at)</code> с <code>btree_gist</code> и превратить его ошибку в 409 Conflict;</li>
+        <li>удержать слот в Redis на 5 минут через <code>SET NX EX 300</code> и безопасно отпустить удержание;</li>
+        <li>сделать отмену и атомарный перенос записи;</li>
+        <li>написать тест на конкурентность и поставить эксперимент E2.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="mt0">Сдашь</h3>
+      <ul>
+        <li>12 упражнений и 3 задачи LeetCode (календарь без пересечений и порядок потоков);</li>
+        <li>задачу <b>DIP-N (F5)</b>: <code>POST /slots/hold</code>, <code>POST /appointments</code>, <code>PATCH /appointments/{id}</code> с тремя уровнями защиты и тест «N параллельных запросов → 1 запись».</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout diploma">
+    <span class="ct">Где это в дипломе</span>
+    <p><b>ТЗ 4.2</b> «Защита от двойной записи», требование <b>F5</b> (MVP) и нефункциональное <b>NFR-D1</b>. Критерии приёмки: AC5.1 (выбор слота удерживает его на 5 минут, другим он не предлагается), AC5.2 (подтверждение создаёт запись со статусом <i>booked</i>, слот пропадает из поиска), AC5.3 (из двух одновременных подтверждений проходит ровно одно, второй пациент получает просьбу выбрать другой слот), AC5.4 (отмена → <i>cancelled</i>, слот снова в поиске), AC5.5 (перенос атомарный: старый слот освобождается, только если новая запись создалась).</p>
+    <p>Эндпоинты: <code>POST /api/v1/slots/hold</code>, <code>POST /api/v1/appointments</code>, <code>PATCH /api/v1/appointments/{id}</code>. Последовательность уже нарисована в <code>diagrams/src/booking-sequence.mmd</code>. Проверка: эксперимент <b>E2</b> с абляцией (по очереди выключаем уровни защиты).</p>
+  </div>
+
+  <h3>Как проходить урок</h3>
+  <ol>
+    <li><b>Визуально</b>: прогони гонку во всех трёх режимах и сравни, где именно останавливается вторая транзакция. Потом выключай слои защиты и стреляй 100 запросами.</li>
+    <li><b>Теория</b>: примеры кода даны на «бронировании переговорок», чтобы ты сам перенёс идею на <code>Appointment</code>. Команды psql и redis-cli выполни руками.</li>
+    <li><b>Практика</b>: сначала воспроизведи гонку, потом закрывай её слоями снизу вверх: constraint, блокировка, Redis.</li>
+    <li><b>Проект</b>: DIP-N с тестом конкурентности, который падает без защиты и проходит с ней.</li>
+  </ol>
+</section>
+
+<!-- ============================ ВИЗУАЛЬНО ============================ -->
+<section data-tab="viz" data-title="Визуально">
+  <h2>Гонка двух транзакций</h2>
+  <p>Два пациента одновременно нажали «Записаться» на 10:00 к врачу №17. Сервер обрабатывает запросы параллельно: T1 и T2 — две транзакции в PostgreSQL. Выбери режим защиты и пройди по шагам.</p>
+  <div class="modes" id="race-modes">
+    <button class="btn sel" data-m="none">Без защиты</button>
+    <button class="btn" data-m="lock">select_for_update</button>
+    <button class="btn" data-m="cons">Exclusion constraint</button>
+  </div>
+  <div id="viz-race"></div>
+
+  <h2>Три уровня защиты как слои</h2>
+  <div class="viz">
+    <div class="viz-title">100 одновременных запросов на один слот</div>
+    <div class="viz-sub">Включай и выключай слои и нажимай «Отправить». Каждый квадрат — один запрос: зелёный — запись создана, красный — <b>лишняя</b> запись (двойная бронь), остальные цвета показывают, на каком слое запрос остановили. Последний переключатель моделирует запросы в обход удержания: бот, админку, повтор после истечения TTL.</div>
+    <div class="ctrl">
+      <label><input type="checkbox" id="ly-hold" checked> 1. Удержание в Redis</label>
+      <label><input type="checkbox" id="ly-lock" checked> 2. select_for_update</label>
+      <label><input type="checkbox" id="ly-cons" checked> 3. Exclusion constraint</label>
+      <label><input type="checkbox" id="ly-bypass"> 10 запросов мимо /slots/hold</label>
+    </div>
+    <div class="viz-stage" style="flex-direction:column">
+      <div class="layers" id="ly-layers"></div>
+      <div class="dots" id="ly-dots"></div>
+      <div class="result" id="ly-res"></div>
+    </div>
+    <div class="viz-ctrl"><button class="btn primary" id="ly-go">Отправить 100 запросов</button><span class="step-count" id="ly-run"></span></div>
+  </div>
+
+  <h2>Удержание слота в Redis: таймлайн</h2>
+  <div class="viz">
+    <div class="viz-title">SET hold:… NX EX 300</div>
+    <div class="viz-sub">Пациент A выбрал слот, и ключ живёт 300 секунд, пока A заполняет подтверждение. Пациент Б в это время получает «слот занят». Время ускорено в 30 раз (1 секунда на экране = 30 секунд). Попробуй разные сценарии: A подтверждает вовремя, A закрыл вкладку, A подтверждает слишком поздно.</div>
+    <div class="hold-grid">
+      <svg viewBox="0 0 160 160" width="160" height="160" id="hd-ring" role="img" aria-label="TTL ключа"></svg>
+      <div>
+        <div class="rkey" id="hd-key"></div>
+        <div class="hbtns">
+          <button class="btn" id="hd-a">A: POST /slots/hold</button>
+          <button class="btn" id="hd-b">Б: POST /slots/hold</button>
+          <button class="btn" id="hd-ok">A: POST /appointments</button>
+          <button class="btn" id="hd-search">Б: поиск слотов</button>
+          <button class="btn" id="hd-reset">↺ Сначала</button>
+        </div>
+      </div>
+    </div>
+    <div class="hlog" id="hd-log"></div>
+  </div>
+</section>
+
+<!-- ============================ ТЕОРИЯ ============================ -->
+<section data-tab="theory" data-title="Теория">
+  <h2 id="t1">1. Гонка: почему «проверить, потом записать» ломается</h2>
+  <p>Наивная запись выглядит так: «есть ли запись на это время? нет → создать». Между проверкой и созданием проходят миллисекунды, и в этот промежуток другой запрос делает ту же проверку и тоже видит «свободно». Это <b>race condition</b> (гонка), а сам шаблон называется <i>check-then-act</i>. Сначала посмотри на неё без потоков, вручную переключая две «транзакции»:</p>
+<pre data-run>
+booked = []                      # «таблица» записей: (слот, пациент)
+
+def booking(name, slot):
+    free = all(s != slot for s, _ in booked)     # шаг 1: SELECT — свободно?
+    yield f"{name}: проверил, слот {slot} свободен: {free}"
+    if free:                                     # шаг 2: INSERT
+        booked.append((slot, name))
+        yield f"{name}: записал ({slot}, {name})"
+    else:
+        yield f"{name}: занято, отказ"
+
+t1, t2 = booking("T1", "10:00"), booking("T2", "10:00")
+for tx in (t1, t2, t1, t2):      # неудачный, но возможный порядок переключений
+    print(next(tx))
+print("записей на 10:00:", len(booked))
+</pre>
+<pre class="out" data-label="вывод">
+T1: проверил, слот 10:00 свободен: True
+T2: проверил, слот 10:00 свободен: True
+T1: записал (10:00, T1)
+T2: записал (10:00, T2)
+записей на 10:00: 2
+</pre>
+  <p>Каждый генератор останавливается на <code>yield</code>, как поток, который ОС сняла с процессора. Тот же эффект на настоящих потоках (запусти локально: в браузере потоки не работают):</p>
+<pre data-label="race_demo.py">
+import threading
+import time
+
+booked = []
+
+def book(name):
+    if not any(slot == "10:00" for slot, _ in booked):   # проверить
+        time.sleep(0.01)                                  # «запрос к БД идёт»
+        booked.append(("10:00", name))                    # записать
+
+threads = [threading.Thread(target=book, args=(f"P{i}",)) for i in range(10)]
+for t in threads:
+    t.start()
+for t in threads:
+    t.join()
+print("записей на 10:00:", len(booked))
+</pre>
+<pre class="out" data-label="вывод">
+записей на 10:00: 10
+</pre>
+  <p>С <code>threading.Lock</code> вокруг проверки и записи получится 1. Но в продакшене это не поможет: gunicorn запускает несколько <b>процессов</b>-воркеров, в Docker может быть несколько контейнеров backend, а ещё есть Celery и админка. У каждого свой Lock в своей памяти. Общее у них одно — PostgreSQL. Поэтому защищаться нужно в базе.</p>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p><code>synchronized</code> и <code>ReentrantLock</code> в Java защищают так же, как <code>threading.Lock</code>: только внутри одной JVM. В Spring ту же задачу решают <code>@Transactional</code> + <code>@Lock(PESSIMISTIC_WRITE)</code> (это и есть <code>SELECT … FOR UPDATE</code>) или уникальным ограничением в базе. Идеи те же, синтаксис другой.</p>
+  </div>
+
+  <h2 id="t2">2. Транзакции в Django</h2>
+  <p>По умолчанию Django работает в режиме <b>autocommit</b>: каждый запрос к базе — отдельная мини-транзакция. Чтобы несколько операций прошли «всё или ничего», их оборачивают в <code>transaction.atomic</code>:</p>
+<pre>
+from django.db import transaction
+
+with transaction.atomic():           # BEGIN
+    order = Order.objects.create(...)
+    Payment.objects.create(order=order, ...)
+    # исключение внутри блока -&gt; ROLLBACK, обе строки исчезнут
+                                     # выход без исключения -&gt; COMMIT
+
+@transaction.atomic                  # то же самое декоратором
+def transfer(a, b, amount): ...
+</pre>
+  <ul>
+    <li><b>Вложенный</b> <code>atomic</code> внутри другого создаёт <i>savepoint</i>: ошибка во внутреннем блоке откатывает только его, внешний может продолжить.</li>
+    <li><b>Ловить IntegrityError нужно снаружи</b> блока <code>atomic</code>, в котором он случился. После ошибки PostgreSQL помечает транзакцию как сломанную, и любой следующий запрос в ней упадёт с <code>TransactionManagementError</code>.</li>
+    <li><code>ATOMIC_REQUESTS = True</code> в <code>DATABASES</code> оборачивает каждый HTTP-запрос целиком в транзакцию. Удобно, но транзакции становятся длинными: туда попадают сериализация, внешние вызовы и отправка почты. Мы его <b>не</b> включаем, а ставим <code>atomic</code> явно в сервисах там, где он нужен.</li>
+  </ul>
+  <h3>Когда наступает COMMIT, а когда ROLLBACK</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Что произошло внутри <code>with transaction.atomic():</code></th><th>Итог</th></tr>
+    <tr><td>блок дошёл до конца</td><td>COMMIT</td></tr>
+    <tr><td><code>return</code> из середины блока</td><td>COMMIT: выход из <code>with</code> без исключения</td></tr>
+    <tr><td>исключение вылетело из блока наружу</td><td>ROLLBACK, исключение летит дальше</td></tr>
+    <tr><td>исключение базы поймано <code>try/except</code> <b>внутри</b> того же блока</td><td>транзакция «сломана»: следующий запрос даст <code>TransactionManagementError</code>, на выходе ROLLBACK</td></tr>
+    <tr><td>декоратор <code>@transaction.atomic</code></td><td>то же самое, только блок — всё тело функции</td></tr>
+  </table></div>
+  <p>Последняя строка таблицы — самое непонятное место темы. Пройди два сценария по шагам: слева внутренний <code>atomic</code> (savepoint) есть, справа его нет.</p>
+  <div class="modes" id="atm-modes">
+    <button class="btn sel" data-m="sp">С вложенным atomic</button>
+    <button class="btn" data-m="nosp">Без вложенного atomic</button>
+  </div>
+  <div id="viz-atomic"></div>
+  <p>Ту же идею «всё или ничего» можно потрогать без Django и PostgreSQL: в стандартной библиотеке есть SQLite. Пример не из диплома, покупка двух мест в кино одной операцией. Запусти локально (<code>python cinema.py</code>): в браузере модуля <code>sqlite3</code> нет.</p>
+<pre data-label="cinema.py — запусти локально">
+import sqlite3
+
+db = sqlite3.connect(":memory:")
+db.execute("CREATE TABLE ticket (session TEXT, seat TEXT, buyer TEXT, UNIQUE (session, seat))")
+
+def buy(buyer, session, seats):
+    """Купить несколько мест одной покупкой: или все, или ни одного."""
+    try:
+        with db:                                  # BEGIN ... COMMIT или ROLLBACK
+            for seat in seats:
+                db.execute("INSERT INTO ticket VALUES (?, ?, ?)", (session, seat, buyer))
+        print(buyer, "купил", seats)
+    except sqlite3.IntegrityError as e:           # ловим СНАРУЖИ блока with
+        print(buyer, "отказ:", e)
+
+buy("Аня", "19:30", ["5-7", "5-8"])
+buy("Борис", "19:30", ["5-9", "5-8"])            # 5-8 уже продано
+print(db.execute("SELECT seat, buyer FROM ticket ORDER BY seat").fetchall())
+</pre>
+<pre class="out" data-label="вывод">
+Аня купил ['5-7', '5-8']
+Борис отказ: UNIQUE constraint failed: ticket.session, ticket.seat
+[('5-7', 'Аня'), ('5-8', 'Аня')]
+</pre>
+  <p>Место 5-9 Борис тоже не получил: вставка прошла, но вторая упала, и <code>with db</code> откатил обе. Так же ведёт себя <code>transaction.atomic</code>, только ошибка там <code>django.db.IntegrityError</code>.</p>
+  <h3>on_commit: побочные эффекты только после COMMIT</h3>
+  <p>Письмо «вы записаны» нельзя отправлять внутри транзакции: если она откатится, письмо уже ушло, а записи нет. Такие действия регистрируют через <code>on_commit</code>, и Django выполнит их только после успешного COMMIT:</p>
+<pre>
+with transaction.atomic():
+    booking = Booking.objects.create(...)
+    transaction.on_commit(lambda: send_confirmation.delay(booking.id))   # Celery, BE 13
+    transaction.on_commit(lambda: release_hold(key, token))              # Redis, раздел 7
+</pre>
+  <div class="callout bug"><span class="ct">Частая ошибка в тестах</span>
+    <p>Обычный тест с <code>@pytest.mark.django_db</code> сам оборачивается в транзакцию и откатывает её в конце, поэтому COMMIT не наступает и колбэки <code>on_commit</code> не срабатывают. Используй фикстуру pytest-django <code>django_capture_on_commit_callbacks(execute=True)</code> или маркер <code>django_db(transaction=True)</code>.</p>
+  </div>
+
+  <h2 id="t3">3. Уровни изоляции PostgreSQL: коротко</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Уровень</th><th>Что видит запрос</th><th>Для нас</th></tr>
+    <tr><td><b>Read Committed</b> (по умолчанию)</td><td>каждый оператор видит всё, что <b>закоммичено</b> к моменту его начала</td><td>наш режим: блокировка + повторная проверка после неё видит чужую запись</td></tr>
+    <tr><td>Repeatable Read</td><td>снимок данных на начало первого оператора транзакции</td><td>«проверка после блокировки» не увидит чужую запись, этот приём здесь не работает</td></tr>
+    <tr><td>Serializable</td><td>как будто транзакции шли строго по очереди; при конфликте одна падает с ошибкой 40001</td><td>защитил бы и без блокировок, но каждую запись пришлось бы повторять в цикле</td></tr>
+  </table></div>
+  <p>Чужие <b>незакоммиченные</b> изменения PostgreSQL не показывает ни на одном уровне. Поэтому в гонке T2 и видит «свободно»: строка T1 ещё не закоммичена.</p>
+  <div class="callout warn"><span class="ct">Не меняй уровень изоляции «на всякий случай»</span>
+    <p>Схема «<code>select_for_update</code> на врача, потом проверка пересечений» рассчитана на Read Committed. На Repeatable Read она тихо перестанет защищать. Оставь уровень по умолчанию и напиши в главе «Реализация», почему.</p>
+  </div>
+
+  <h2 id="t4">4. select_for_update: блокировка строки</h2>
+  <p><code>SELECT … FOR UPDATE</code> блокирует найденные строки до конца транзакции. Вторая транзакция, которая хочет заблокировать ту же строку, <b>ждёт</b>. Так «проверить + записать» становится последовательным.</p>
+  <p>Тонкость: слота как строки у нас нет, его генерируют на лету (BE 9). Блокировать нужно то, что существует всегда, а именно <b>строку врача</b>. Все записи к одному врачу проходят через неё по очереди, записи к разным врачам идут параллельно.</p>
+<pre data-label="пример НЕ из диплома: бронирование переговорок">
+from django.db import transaction
+
+
+class RoomBusy(Exception):
+    pass
+
+
+def book_room(*, room_id, user, start, end):
+    with transaction.atomic():
+        room = Room.objects.select_for_update().get(pk=room_id)    # T2 ждёт здесь
+        clash = Booking.objects.filter(
+            room=room, cancelled=False, start__lt=end, end__gt=start,
+        ).exists()                                                  # видит закоммиченное T1
+        if clash:
+            raise RoomBusy("комната уже занята")
+        return Booking.objects.create(room=room, user=user, start=start, end=end)
+</pre>
+  <div class="table-wrap"><table>
+    <tr><th>Вариант</th><th>Что делает</th><th>Когда нужен</th></tr>
+    <tr><td><code>select_for_update()</code></td><td>ждёт, пока блокировка освободится</td><td>запись к врачу: ждать доли секунды нормально</td></tr>
+    <tr><td><code>select_for_update(nowait=True)</code></td><td>сразу <code>DatabaseError</code>, если строка занята</td><td>когда лучше сразу ответить «попробуйте ещё раз», чем ждать</td></tr>
+    <tr><td><code>select_for_update(skip_locked=True)</code></td><td>пропускает занятые строки, берёт свободные</td><td>очереди задач: несколько воркеров разбирают лист ожидания или истёкшие направления (BE 11, BE 13)</td></tr>
+    <tr><td><code>select_for_update(of=("self",))</code></td><td>блокирует только строки основной таблицы при <code>select_related</code></td><td>когда в запросе есть join, а блокировать клинику не нужно</td></tr>
+  </table></div>
+  <h3>Что именно блокируется и когда снимается</h3>
+  <ul>
+    <li><b>Блокируются только строки, которые вернул запрос.</b> Не таблица и не «место в таблице». Запрос <code>Room.objects.select_for_update().get(pk=7)</code> блокирует одну строку комнаты 7. Комнаты 8 и 9 свободны.</li>
+    <li><b>Строку, которой ещё нет, заблокировать нельзя.</b> Поэтому мы не блокируем «записи на 10:00» (их ещё нет), а блокируем строку врача (или комнаты), которая есть всегда.</li>
+    <li><b>Ждёт только тот, кто тоже просит блокировку.</b> Обычный <code>SELECT</code> без <code>FOR UPDATE</code> не ждёт и читает последнюю закоммиченную версию. Поэтому <b>все</b> пути записи к врачу должны начинаться с <code>select_for_update</code> его строки: один «забывчивый» путь снова открывает гонку (её закроет уровень 3).</li>
+    <li><b>Снимается в момент COMMIT или ROLLBACK</b>, то есть при выходе из <b>самого внешнего</b> <code>atomic</code>. Вложенный <code>atomic</code> блокировку не отпускает. Отдельной команды «разблокировать» нет.</li>
+  </ul>
+<pre class="out" data-label="по времени (комната 7)">
+время  T1                                       T2
+ t1    BEGIN; SELECT ... id=7 FOR UPDATE  -&gt; ок
+ t2                                             BEGIN; SELECT ... id=7          -&gt; ок, не ждёт
+ t3                                             SELECT ... id=7 FOR UPDATE      -&gt; ЖДЁТ
+ t4    проверка, INSERT брони
+ t5    COMMIT  (блокировка снята)
+ t6                                             получил блокировку, проверка видит бронь T1 -&gt; отказ
+</pre>
+  <p>Чтобы держать блокировку как можно меньше: внутри <code>atomic</code> только запросы к базе. Никаких HTTP-запросов, отправки писем и <code>time.sleep</code>: пока T1 спит, все записи к этому врачу стоят в очереди.</p>
+  <div class="callout bug"><span class="ct">Три ловушки</span>
+    <ul>
+      <li>Вне <code>atomic</code> <code>select_for_update</code> падает с <code>TransactionManagementError</code>: блокировке нужна транзакция.</li>
+      <li>QuerySet ленивый: <code>Room.objects.select_for_update().filter(...)</code> без <code>.get()</code>, <code>list()</code> или цикла ничего не блокирует.</li>
+      <li>Deadlock: T1 блокирует врача 5, потом 9, а T2 — 9, потом 5. PostgreSQL обнаружит взаимную блокировку и убьёт одну транзакцию. При переносе к другому врачу блокируй строки в одном порядке: <code>sorted([old_id, new_id])</code>.</li>
+    </ul>
+  </div>
+
+  <h2 id="t5">5. Exclusion constraint: гарантия на уровне базы</h2>
+  <p>Блокировку можно забыть: новый эндпоинт, скрипт, админка, бот. Ограничение в базе забыть нельзя: PostgreSQL проверяет его на <b>каждой</b> вставке и обновлении. Обычный <code>UNIQUE</code> умеет только «равно». Нам нужно «у одного врача не может быть двух <i>пересекающихся</i> интервалов», и это делает <b>exclusion constraint</b>:</p>
+<pre data-lang="text" data-label="SQL">
+EXCLUDE USING gist (doctor_id WITH =, tstzrange(start_at, end_at, '[)') WITH &amp;&amp;)
+WHERE (status IN ('booked', 'in_progress'))
+</pre>
+  <p>Читается так: «нельзя, чтобы у двух строк <code>doctor_id</code> был равен (<code>=</code>) и интервалы <code>[start_at, end_at)</code> пересекались (<code>&amp;&amp;</code>), если обе строки активны». В BE 5 мы храним запись двумя колонками, а не <code>tstzrange</code>, поэтому диапазон строится выражением <code>tstzrange(start_at, end_at, '[)')</code> прямо в ограничении. Индекс GiST умеет <code>&amp;&amp;</code> для диапазонов, а для <code>=</code> по обычным типам (у нас UUID) ему нужно расширение <b>btree_gist</b>.</p>
+  <h3>В Django</h3>
+<pre data-label="пример НЕ из диплома: models.py переговорок">
+from django.contrib.postgres.constraints import ExclusionConstraint
+from django.contrib.postgres.fields import DateTimeRangeField, RangeBoundary, RangeOperators
+from django.db import models
+from django.db.models import Func, Q
+
+
+class TsTzRange(Func):
+    """SQL-функция tstzrange(start, end, '[)') как выражение Django."""
+    function = "TSTZRANGE"
+    output_field = DateTimeRangeField()
+
+
+class Booking(models.Model):
+    room = models.ForeignKey("Room", on_delete=models.CASCADE)
+    start = models.DateTimeField()
+    end = models.DateTimeField()
+    cancelled = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            ExclusionConstraint(
+                name="booking_no_overlap_per_room",
+                expressions=[
+                    (TsTzRange("start", "end", RangeBoundary()), RangeOperators.OVERLAPS),
+                    ("room", RangeOperators.EQUAL),
+                ],
+                condition=Q(cancelled=False),      # отменённые не мешают
+            ),
+        ]
+</pre>
+  <div class="table-wrap"><table>
+    <tr><th>Кусок</th><th>Что значит</th></tr>
+    <tr><td><code>name=</code></td><td>имя ограничения в базе. Его ты увидишь в тексте ошибки, поэтому делай говорящим</td></tr>
+    <tr><td><code>expressions=[(выражение, оператор), ...]</code></td><td>список пар. Две строки конфликтуют, если для <b>всех</b> пар оператор вернул «да». Здесь: диапазоны пересекаются <b>и</b> комната одна</td></tr>
+    <tr><td><code>TsTzRange("start", "end", RangeBoundary())</code></td><td>диапазон <code>[start, end)</code>, собранный из двух колонок прямо в индексе</td></tr>
+    <tr><td><code>RangeOperators.OVERLAPS</code>, <code>RangeOperators.EQUAL</code></td><td>SQL-операторы <code>&amp;&amp;</code> и <code>=</code></td></tr>
+    <tr><td><code>condition=Q(...)</code></td><td>какие строки участвуют в проверке. Отменённые не участвуют, поэтому не мешают новым</td></tr>
+    <tr><td><code>index_type</code> (не указан)</td><td>по умолчанию <code>GIST</code>: только он умеет <code>&amp;&amp;</code> для диапазонов</td></tr>
+  </table></div>
+  <p>Этот приём взят из документации Django к <code>ExclusionConstraint</code>. У тебя будет <code>TsTzRange("start_at", "end_at", RangeBoundary())</code> с <code>OVERLAPS</code>, <code>("doctor", RangeOperators.EQUAL)</code> и условие по активным статусам <code>Appointment</code> (константа <code>ACTIVE_STATUSES</code> из BE 5: <code>booked</code>, <code>in_progress</code>). Отменённая запись и неявка не должны блокировать время, иначе отмена не вернёт слот в поиск (AC5.4).</p>
+  <h3>Миграция с расширением</h3>
+  <p>Расширение создаётся отдельной операцией и должно выполниться <b>до</b> миграции с ограничением:</p>
+<pre data-lang="sh">
+python manage.py makemigrations appointments --empty -n btree_gist
+</pre>
+<pre data-label="appointments/migrations/000X_btree_gist.py">
+from django.contrib.postgres.operations import BtreeGistExtension
+from django.db import migrations
+
+
+class Migration(migrations.Migration):
+    dependencies = [("appointments", "0001_initial")]
+    operations = [BtreeGistExtension()]
+</pre>
+<pre data-lang="sh">
+python manage.py makemigrations appointments      # теперь миграция с ExclusionConstraint
+python manage.py sqlmigrate appointments 000Y     # посмотреть SQL
+python manage.py migrate
+</pre>
+<pre class="out" data-label="вывод sqlmigrate (примерно)">
+ALTER TABLE "appointments_appointment" ADD CONSTRAINT "appointment_no_overlap_per_doctor"
+EXCLUDE USING GIST (TSTZRANGE("start_at", "end_at", '[)') WITH &amp;&amp;, "doctor_id" WITH =) WHERE ("status" IN ('booked', 'in_progress'));
+</pre>
+  <div class="callout warn"><span class="ct">Права и пустая база</span>
+    <p><code>CREATE EXTENSION</code> требует прав суперпользователя (или владельца базы в PostgreSQL 13+ для «доверенных» расширений). В Docker-образе <code>postgres:17</code> пользователь из <code>POSTGRES_USER</code> — суперпользователь, проблем не будет. На хостинге проверь заранее. pytest-django создаёт тестовую базу заново и прогоняет все миграции, включая расширение.</p>
+  </div>
+  <h3>Границы диапазона</h3>
+  <p><code>RangeBoundary()</code> по умолчанию даёт границы <code>'[)'</code>: начало входит, конец нет. Поэтому записи 10:00–10:20 и 10:20–10:40 <b>не</b> пересекаются, и ограничение их пропустит. Это та же формула, что в BE 9:</p>
+<pre data-run>
+def overlaps(a_start, a_end, b_start, b_end):
+    """Полуоткрытые интервалы [start, end): конец не входит."""
+    return a_start &lt; b_end and b_start &lt; a_end
+
+m = lambda hhmm: int(hhmm[:2]) * 60 + int(hhmm[3:])     # "10:20" -&gt; 620
+print(overlaps(m("10:00"), m("10:20"), m("10:20"), m("10:40")))  # встык
+print(overlaps(m("10:00"), m("10:20"), m("10:10"), m("10:30")))  # наложение
+print(overlaps(m("10:00"), m("11:00"), m("10:20"), m("10:40")))  # вложение
+print(overlaps(m("10:00"), m("10:20"), m("10:00"), m("10:20")))  # тот же слот
+</pre>
+<pre class="out" data-label="вывод">
+False
+True
+True
+True
+</pre>
+  <div class="callout bug"><span class="ct">Если создать диапазон с '[]'</span>
+    <p><code>RangeBoundary(inclusive_upper=True)</code> даёт <code>'[]'</code>: конец входит, и записи встык начнут конфликтовать. Для <code>tstzrange</code> PostgreSQL сам не приводит границы к <code>[)</code> (так он делает только для дискретных типов вроде <code>daterange</code>). Пустой интервал (<code>start_at == end_at</code>) ни с чем не пересекается, поэтому проверка <code>end_at &gt; start_at</code> из BE 5 тоже нужна.</p>
+  </div>
+  <h3>Общая часть двух интервалов</h3>
+  <p>Иногда нужно не «пересекаются ли», а «какой кусок общий»: например, чтобы запомнить, где уже есть двойная бронь. Начало общей части — позднее из двух начал, конец — раннее из двух концов:</p>
+<pre data-run>
+def common(a, b):
+    """Общая часть двух интервалов [start, end) или None."""
+    start, end = max(a[0], b[0]), min(a[1], b[1])
+    return (start, end) if start &lt; end else None
+
+print(common((10, 20), (15, 25)))   # наложение
+print(common((10, 20), (20, 30)))   # встык
+print(common((10, 40), (15, 25)))   # вложение
+print(common((10, 20), (30, 40)))   # далеко
+</pre>
+<pre class="out" data-label="вывод">
+(15, 20)
+None
+(15, 25)
+None
+</pre>
+  <p>Условие <code>start &lt; end</code> — та же формула пересечения, только записанная через общую часть. Это пригодится в LeetCode 731 (там надо хранить пересечения броней) и в LeetCode 986 из BE 9.</p>
+
+  <h2 id="t6">6. IntegrityError → 409 Conflict</h2>
+  <p>Когда ограничение срабатывает, psycopg получает от PostgreSQL ошибку с кодом <b>23P01</b> (exclusion_violation), а Django превращает её в <code>django.db.IntegrityError</code>. Сервис переводит её в своё доменное исключение, а слой API — в HTTP 409:</p>
+<pre data-label="пример НЕ из диплома">
+from django.db import IntegrityError, transaction
+
+EXCLUSION_VIOLATION = "23P01"
+
+
+def create_booking(**data):
+    try:
+        with transaction.atomic():
+            return Booking.objects.create(**data)
+    except IntegrityError as e:
+        if getattr(e.__cause__, "sqlstate", None) == EXCLUSION_VIOLATION:
+            raise RoomBusy("время уже занято") from e
+        raise                      # другие нарушения (NOT NULL, FK) — это баги, не 409
+</pre>
+<pre data-label="config/exceptions.py — общий для проекта">
+from rest_framework.exceptions import APIException
+
+
+class Conflict(APIException):
+    status_code = 409
+    default_detail = "Этот слот уже занят. Выберите другое время."
+    default_code = "slot_taken"
+</pre>
+<pre data-lang="text" data-label="HTTP">
+POST /api/v1/appointments
+409 Conflict
+{"detail": "Этот слот уже занят. Выберите другое время.", "code": "slot_taken"}
+</pre>
+  <h3>Откуда берётся e.__cause__</h3>
+  <p>Django не придумывает свою ошибку с нуля: он ловит ошибку драйвера psycopg и бросает <code>IntegrityError</code> «из неё» (<code>raise ... from exc</code>, PY 6). Исходная ошибка лежит в атрибуте <code>__cause__</code>, а у ошибок psycopg есть поле <code>sqlstate</code> с пятисимвольным кодом PostgreSQL. Механика на чистом Python, пример не из диплома:</p>
+<pre data-run>
+class SeatTaken(Exception):
+    pass
+
+def low_level():
+    raise KeyError("seat 5-8")            # как ошибка драйвера базы
+
+try:
+    try:
+        low_level()
+    except KeyError as e:
+        raise SeatTaken("место уже продано") from e   # своя ошибка, причина сохранена
+except SeatTaken as err:
+    print("поймали:", err)
+    print("причина:", repr(err.__cause__))
+    print("тип причины:", type(err.__cause__).__name__)
+</pre>
+<pre class="out" data-label="вывод">
+поймали: место уже продано
+причина: KeyError('seat 5-8')
+тип причины: KeyError
+</pre>
+  <p>Поэтому в <code>create_booking</code> выше проверяется <code>getattr(e.__cause__, "sqlstate", None)</code>: <code>getattr</code> с третьим аргументом не падает, если причины нет или у неё нет такого поля. Самые нужные коды: <code>23P01</code> — exclusion constraint, <code>23505</code> — unique, <code>23503</code> — внешний ключ, <code>40P01</code> — deadlock.</p>
+  <p>Почему 409, а не 400: запрос сформирован правильно, но конфликтует с текущим состоянием ресурса. Фронт по коду <code>slot_taken</code> покажет «выберите другое время» и обновит список слотов (AC5.3).</p>
+  <div class="callout tip"><span class="ct">Код ошибки в теле</span>
+    <p>По умолчанию DRF кладёт в тело только <code>detail</code>. Чтобы фронт различал <code>slot_taken</code>, <code>hold_expired</code> и <code>referral_required</code> (BE 11), договоритесь о формате и добавь <code>code</code> через свой <code>EXCEPTION_HANDLER</code>. Это один раз и для всего API.</p>
+  </div>
+
+  <h2 id="t7">7. Удержание слота в Redis на 5 минут</h2>
+  <p>Пока пациент читает подтверждение, другой не должен видеть этот слот (AC5.1). Хранить удержание в PostgreSQL неудобно: его надо самому удалять по таймеру. В Redis у ключа есть встроенный срок жизни, и вся логика укладывается в одну атомарную команду:</p>
+<pre data-lang="text" data-label="redis-cli">
+127.0.0.1:6379&gt; SET hold:7d1e0c2a-5b3f-4e9a-8c21-0f6b9d4a2e13:2026-12-15T04:00:00Z 8f3c1a NX EX 300
+OK
+127.0.0.1:6379&gt; SET hold:7d1e0c2a-5b3f-4e9a-8c21-0f6b9d4a2e13:2026-12-15T04:00:00Z 77b2d9 NX EX 300
+(nil)
+127.0.0.1:6379&gt; TTL hold:7d1e0c2a-5b3f-4e9a-8c21-0f6b9d4a2e13:2026-12-15T04:00:00Z
+(integer) 291
+127.0.0.1:6379&gt; GET hold:7d1e0c2a-5b3f-4e9a-8c21-0f6b9d4a2e13:2026-12-15T04:00:00Z
+"8f3c1a"
+</pre>
+  <ul>
+    <li><code>NX</code> — записать, только если ключа нет. Проверка и запись выполняются <b>атомарно</b> внутри Redis, гонки как в разделе 1 тут нет.</li>
+    <li><code>EX 300</code> — ключ сам исчезнет через 300 секунд, если пациент ушёл.</li>
+    <li>Ключ однозначно задаёт слот: <code>hold:{doctor_id}:{start в UTC ISO}</code>. Значение — случайный токен (<code>uuid4().hex</code>), его получает только тот, кто удержал слот.</li>
+  </ul>
+  <p>Поведение можно потрогать на игрушечной модели Redis:</p>
+<pre data-run>
+class FakeRedis:
+    """Игрушечный Redis: только SET с NX/EX, GET и TTL. Время двигаем руками."""
+    def __init__(self):
+        self.data, self.now = {}, 0
+
+    def _alive(self, key):
+        if key in self.data and self.data[key][1] &lt;= self.now:
+            del self.data[key]                      # ключ «протух»
+        return key in self.data
+
+    def set(self, key, value, nx=False, ex=None):
+        if nx and self._alive(key):
+            return None                             # как redis-py: None = не записал
+        self.data[key] = (value, self.now + ex if ex else float("inf"))
+        return True
+
+    def get(self, key):
+        return self.data[key][0] if self._alive(key) else None
+
+    def ttl(self, key):
+        return self.data[key][1] - self.now if self._alive(key) else -2
+
+r = FakeRedis()
+key = "hold:17:2026-12-03T04:00Z"
+print("пациент A:", r.set(key, "user:5", nx=True, ex=300))
+r.now += 120
+print("пациент Б через 2 мин:", r.set(key, "user:9", nx=True, ex=300), "| TTL", r.ttl(key))
+r.now += 181
+print("пациент Б через 5 мин 1 с:", r.set(key, "user:9", nx=True, ex=300), "| владелец", r.get(key))
+</pre>
+<pre class="out" data-label="вывод">
+пациент A: True
+пациент Б через 2 мин: None | TTL 180
+пациент Б через 5 мин 1 с: True | владелец user:9
+</pre>
+  <h3>В Django: django-redis и redis-py</h3>
+<pre data-label="config/settings.py">
+CACHES = {
+    "default": {
+        "BACKEND": "django_redis.cache.RedisCache",
+        "LOCATION": env("REDIS_URL"),          # redis://redis:6379/0 из .env
+        "OPTIONS": {"CLIENT_CLASS": "django_redis.client.DefaultClient"},
+    }
+}
+SLOT_HOLD_SECONDS = 300
+</pre>
+<pre data-label="пример формы кода (appointments/services/holds.py пишешь сам)">
+from uuid import uuid4
+from django_redis import get_redis_connection
+
+r = get_redis_connection("default")         # «сырой» клиент redis-py 5
+
+token = uuid4().hex
+ok = r.set(key, token, nx=True, ex=300)     # True или None
+r.get(key)                                  # b"8f3c..." — bytes, а не str!
+r.mget([k1, k2, k3])                        # одним запросом: [b"...", None, None]
+
+RELEASE = r.register_script("""
+if redis.call('get', KEYS[1]) == ARGV[1] then
+    return redis.call('del', KEYS[1])
+end
+return 0
+""")
+RELEASE(keys=[key], args=[token])           # удалит, только если удержание всё ещё наше
+</pre>
+  <div class="table-wrap"><table>
+    <tr><th>Вызов redis-py</th><th>Что возвращает</th><th>Как читать</th></tr>
+    <tr><td><code>r.set(k, v, nx=True, ex=300)</code></td><td><code>True</code> или <code>None</code></td><td><code>None</code> — ключ уже был, слот удержан кем-то другим. Проверяй <code>if ok:</code>, а не <code>if ok == "OK"</code></td></tr>
+    <tr><td><code>r.get(k)</code></td><td><code>b"..."</code> или <code>None</code></td><td>bytes: сравнивай с <code>token.encode()</code> или декодируй <code>.decode()</code>. <code>None</code> — ключа нет или он истёк</td></tr>
+    <tr><td><code>r.ttl(k)</code></td><td>целое</td><td>сколько секунд осталось; <code>-2</code> — ключа нет; <code>-1</code> — ключ есть, но без срока (значит, забыли <code>ex=</code>)</td></tr>
+    <tr><td><code>r.delete(k)</code></td><td>целое</td><td>сколько ключей удалено: 1 или 0</td></tr>
+    <tr><td><code>r.mget([k1, k2])</code></td><td>список</td><td>значения в <b>том же порядке</b>, что ключи; <code>None</code> на месте отсутствующих. Удобно <code>zip(keys, values)</code></td></tr>
+  </table></div>
+  <div class="callout bug"><span class="ct">Почему нельзя просто DEL</span>
+    <p>Сценарий: A удержал слот, задумался на 6 минут, ключ истёк, слот удержал Б. Потом A нажал «отменить», и сервер сделал <code>DEL</code>, удалив <b>чужое</b> удержание Б. Скрипт на Lua сравнивает токен и удаляет одним атомарным шагом внутри Redis. Две отдельные команды <code>GET</code> и <code>DEL</code> из Python снова дали бы гонку.</p>
+  </div>
+  <h3>Где удержание участвует</h3>
+  <ol>
+    <li><code>POST /slots/hold</code>: проверить, что слот реально свободен (есть в <code>generate_slots</code> врача на этот день), затем <code>SET NX EX</code>. Ответ 201 <code>{"hold_id": "8f3c…", "expires_at": "…"}</code> или 409.</li>
+    <li>Поиск (BE 9): <code>rank_slots</code> берёт с запасом топ-20, одним <code>MGET</code> проверяет их ключи, выбрасывает удержанные и отдаёт первые 5.</li>
+    <li><code>POST /appointments</code>: клиент присылает <code>hold_id</code>, сервер проверяет <code>GET key == hold_id</code>. Если удержания нет, ответ 409 <code>hold_expired</code> и фронт предлагает выбрать слот заново.</li>
+    <li>После COMMIT: <code>on_commit</code> → скрипт отпускания. Если Redis недоступен, запись всё равно защищена уровнями 2 и 3.</li>
+  </ol>
+<pre data-lang="text" data-label="HTTP">
+POST /api/v1/slots/hold
+{"doctor": "7d1e0c2a-5b3f-4e9a-8c21-0f6b9d4a2e13", "start": "2026-12-15T09:00:00+05:00"}
+
+201 Created
+{"hold_id": "8f3c1a…", "expires_at": "2026-12-14T10:35:00+05:00"}
+</pre>
+  <div class="callout tip"><span class="ct">Redis — удобство, база — гарантия</span>
+    <p>Удержание отсекает почти все конфликты заранее и даёт понятное сообщение ещё до формы подтверждения. Но это не гарантия: ключ мог истечь, Redis мог перезапуститься, а админка и бот могут создать запись мимо <code>/slots/hold</code>. Гарантию дают уровни 2 и 3. Так и формулируй на защите.</p>
+  </div>
+
+  <h2 id="t8">8. POST /appointments: весь путь записи</h2>
+  <p>Бизнес-логика записи живёт в <code>appointments/services/booking.py</code>. <code>services</code> здесь пакет (папка с <code>__init__.py</code>), а не один файл: в нём уже лежат <code>slots.py</code> из BE 9, а теперь добавятся <code>holds.py</code> и <code>booking.py</code>. Если в других уроках встречается <code>appointments/services.py</code>, это тот же код, просто разложенный по файлам. Вьюха проверяет формат тела запроса, вызывает сервис и переводит доменные исключения в HTTP. Тот же сервис вызовут Telegram-бот (BE 16) и лист ожидания (BE 13).</p>
+<pre data-label="appointments/services/booking.py — сигнатуры и порядок шагов">
+class SlotTaken(Exception): ...          # -&gt; 409 slot_taken
+class HoldExpired(Exception): ...        # -&gt; 409 hold_expired
+class SlotNotOffered(Exception): ...     # -&gt; 400: такого слота нет в расписании врача
+
+
+def book_appointment(*, patient, doctor_id: UUID, start: datetime,
+                     hold_id: str | None, referral=None, by_user) -&gt; "Appointment":
+    """F5. Порядок:
+    1. Слот существует в generate_slots врача (иначе SlotNotOffered).
+    2. Удержание: GET hold-ключа == hold_id (иначе HoldExpired). Флаг BOOKING_USE_HOLD.
+    3. atomic:
+       a. Doctor.objects.select_for_update().get(pk=doctor_id). Флаг BOOKING_USE_ROW_LOCK.
+       b. есть активная запись с пересечением -&gt; SlotTaken
+       c. проверка направления (BE 11, F9)
+       d. Appointment.objects.create(status="booked", start_at=..., end_at=...)
+       e. on_commit: отпустить удержание, отправить подтверждение (BE 13)
+    4. IntegrityError с sqlstate 23P01 -&gt; SlotTaken
+    """
+    raise NotImplementedError
+</pre>
+  <p>Флаги <code>BOOKING_USE_HOLD</code> и <code>BOOKING_USE_ROW_LOCK</code> в настройках (по умолчанию <code>True</code>) нужны для абляции в E2: так один и тот же тест прогоняется с разными наборами слоёв.</p>
+
+  <h2 id="t9">9. PATCH /appointments/{id}: отмена и перенос</h2>
+<pre data-lang="text" data-label="HTTP">
+PATCH /api/v1/appointments/b8e2f1c4-0d3a-4c6e-9f27-5a1d8e6b3c90
+{"action": "cancel"}
+200 OK  {"id": "b8e2f1c4-0d3a-4c6e-9f27-5a1d8e6b3c90", "status": "cancelled", …}
+
+PATCH /api/v1/appointments/b8e2f1c4-0d3a-4c6e-9f27-5a1d8e6b3c90
+{"action": "reschedule", "start": "2026-12-16T11:00:00+05:00", "hold_id": "c41e…"}
+200 OK  {"id": "e41a7c93-2f5b-4d08-b6e1-c9d3a0f7e215", "status": "booked", …}      # новая запись, старая стала cancelled
+409 Conflict  {"code": "slot_taken"}       # старая запись осталась booked
+</pre>
+  <p>Формат тела — предложение для Swagger, согласуй его с Айгерим. Правила:</p>
+  <ul>
+    <li><b>Отмена</b> (AC5.4): только своя запись (пациент) или своя запись в расписании (врач), только из <code>booked</code>. Статус → <code>cancelled</code>. Exclusion constraint с условием по активным статусам сразу освобождает время, отдельно ничего удалять не нужно.</li>
+    <li><b>Перенос</b> (AC5.5): в <b>одной</b> транзакции отменить старую и создать новую. Если создание упало, откатится и отмена, и пациент останется со старой записью. Сначала отменяем, потом создаём: тогда перенос «на 10 минут позже» у того же врача не упрётся в собственную старую запись.</li>
+    <li>Перенос к другому врачу: блокируй обоих врачей в порядке возрастания id (раздел 4).</li>
+  </ul>
+<pre data-label="сигнатуры">
+def cancel_appointment(*, appointment_id: UUID, by_user) -&gt; "Appointment": ...
+
+def reschedule_appointment(*, appointment_id: UUID, new_doctor_id: UUID, new_start: datetime,
+                           hold_id: str | None, by_user) -&gt; "Appointment":
+    """atomic: lock врачей → старую в cancelled → book (без своего atomic-а снаружи)."""
+</pre>
+  <div class="callout bug"><span class="ct">Перенос как два запроса</span>
+    <p>Если фронт сначала делает «отмена», а потом «создать», между запросами слот может уйти другому, и пациент останется вообще без записи. Поэтому перенос — одно действие на сервере, а не комбинация двух эндпоинтов.</p>
+  </div>
+
+  <h2 id="t10">10. Идемпотентность: двойной клик и повтор запроса</h2>
+  <p>Мобильная сеть оборвалась после того, как сервер создал запись, но до того, как ответ дошёл. Фронт повторяет <code>POST /appointments</code>. Защита от пересечений вернёт 409, хотя запись этого же пациента уже создана, и пользователь увидит ошибку на ровном месте. Решение — заголовок <b>Idempotency-Key</b>:</p>
+  <ol>
+    <li>фронт генерирует UUID на одно нажатие «Записаться» и шлёт его в заголовке <code>Idempotency-Key</code>, а при повторе шлёт тот же;</li>
+    <li>сервер делает <code>SET idem:{user_id}:{key} "processing" NX EX 86400</code>: если ключ новый, обрабатывает и сохраняет готовый ответ в этот ключ;</li>
+    <li>если ключ уже есть и в нём сохранён ответ, сервер возвращает <b>тот же</b> ответ (201 и ту же запись), ничего не создавая.</li>
+  </ol>
+  <p>Для MVP достаточно описать это в документации и сделать для <code>POST /appointments</code>. Ту же идею в BE 13 применишь к повторам задач Celery (AC15.3 «напоминание отправляется не больше одного раза»).</p>
+
+  <h2 id="t11">11. Тест E2: N одновременных запросов → ровно одна запись</h2>
+  <p>Обычный тест pytest-django выполняется внутри одной транзакции, которую потоки не видят. Для теста конкурентности нужен маркер <code>django_db(transaction=True)</code>: данные реально коммитятся, а база очищается после теста. У каждого потока своё соединение с базой, его надо закрыть в конце потока.</p>
+<pre data-label="tests/test_booking_concurrency.py — форма теста">
+import threading
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+from django.db import connection
+from django.test import override_settings
+
+N = 50     # одновременных потоков; каждый держит своё соединение с PostgreSQL
+
+
+@pytest.mark.django_db(transaction=True)
+@override_settings(BOOKING_USE_HOLD=False)          # проверяем уровни 2 и 3
+def test_only_one_booking_wins(free_slot, patients):
+    barrier = threading.Barrier(N)
+
+    def attempt(patient):
+        try:
+            barrier.wait()                           # стартуем все одновременно
+            book_appointment(patient=patient, doctor_id=free_slot.doctor_id,
+                             start=free_slot.start, hold_id=None, by_user=patient.owner)
+            return "ok"
+        except SlotTaken:
+            return "conflict"
+        finally:
+            connection.close()
+
+    with ThreadPoolExecutor(max_workers=N) as pool:
+        results = list(pool.map(attempt, patients[:N]))
+
+    assert results.count("ok") == 1
+    assert results.count("conflict") == N - 1
+    # + проверка в базе: ровно одна активная запись на этот интервал
+</pre>
+  <h3>Почему transaction=True и зачем connection.close()</h3>
+  <div class="table-wrap"><table>
+    <tr><th></th><th><code>@pytest.mark.django_db</code></th><th><code>@pytest.mark.django_db(transaction=True)</code></th></tr>
+    <tr><td>Как изолирует тесты</td><td>весь тест внутри одной транзакции, в конце ROLLBACK</td><td>настоящие COMMIT, после теста таблицы очищаются</td></tr>
+    <tr><td>Что видят потоки</td><td>ничего: у потока своё соединение, а данные фикстур не закоммичены. Поток получит <code>DoesNotExist</code> на врача, которого «только что создали»</td><td>всё закоммиченное, как настоящие параллельные запросы</td></tr>
+    <tr><td>Работает ли <code>select_for_update</code> между потоками</td><td>нет смысла: гонки нет</td><td>да, как в проде</td></tr>
+    <tr><td>Скорость</td><td>быстро</td><td>медленнее (очистка таблиц), поэтому только для тестов конкурентности</td></tr>
+  </table></div>
+  <p>Соединения Django привязаны к потоку: каждый поток при первом запросе открывает своё соединение. Если поток не закроет его, после теста pytest-django не сможет удалить тестовую базу и упадёт с <code>database "test_..." is being accessed by other users</code>. Отсюда <code>connection.close()</code> в <code>finally</code>.</p>
+  <div class="callout warn"><span class="ct">Почему 50, а не 100</span>
+    <p>У PostgreSQL по умолчанию <code>max_connections = 100</code>, и часть из них зарезервирована. 100 потоков плюс соединение самого теста не поместятся, тест упадёт с «too many clients». Варианты: прогнать 2 раза по 50 или поднять лимит для тестовой базы (<code>command: postgres -c max_connections=200</code> в compose, BE 12). Честные «100 одновременных HTTP-запросов» делает Locust в BE 15.</p>
+  </div>
+  <p>Для абляции из плана E2 тест параметризуется флагами: без удержания, без блокировки, без обоих. Строку «без всякой защиты» проверяют на ветке или тестовой базе, где ограничение снято (<code>ALTER TABLE … DROP CONSTRAINT</code> внутри теста). Этот тест должен <b>показать дубликаты</b>, иначе непонятно, от чего мы защищаемся.</p>
+  <h3>Как оформить E2 в диплом</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Конфигурация</th><th>Прогонов</th><th>Записей создано (min / max)</th><th>Отказов: hold / lock / constraint</th><th>Время ответа p95</th></tr>
+    <tr><td>Все три уровня</td><td>10</td><td>…</td><td>…</td><td>…</td></tr>
+    <tr><td>Без Redis</td><td>10</td><td>…</td><td>…</td><td>…</td></tr>
+    <tr><td>Без Redis и блокировки</td><td>10</td><td>…</td><td>…</td><td>…</td></tr>
+    <tr><td>Без защиты</td><td>10</td><td>…</td><td>—</td><td>…</td></tr>
+  </table></div>
+  <p>Заполняй таблицу только числами из реальных прогонов, с описанием машины. Ожидаемый результат из плана: ровно 1 запись во всех конфигурациях, где есть хотя бы один уровень 2 или 3, и дубликаты без защиты.</p>
+  <div class="callout lecture"><span class="ct">Связь с лекциями</span>
+    <p>Транзакции и ACID разбирались в Web2 (W5–W6) и в BE 3. Здесь те же «A» (атомарность) и «I» (изоляция), но на практике и с конкретными уровнями PostgreSQL.</p>
+  </div>
+
+  <h2 id="t12">12. Потоки в Python: минимум для теста и LeetCode 1114</h2>
+  <p>В тесте конкурентности и в LeetCode 1114 нужны пять вещей из модуля <code>threading</code>. Пример не из диплома: забег и кофейня. Запусти локально: в браузере потоки не работают.</p>
+<pre data-label="threads_demo.py — запусти локально">
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+start_gun = threading.Barrier(3)     # пропустит всех, когда соберутся трое
+coffee = threading.Event()           # флажок «кофе готов»
+lock = threading.Lock()
+finished = []
+
+def runner(name):
+    start_gun.wait()                 # ждём, пока подойдут остальные
+    with lock:                       # общий список: по одному
+        finished.append(name)
+
+def guest():
+    coffee.wait()                    # спит, пока кто-то не вызовет set()
+    print("гость: забрал кофе")
+
+def barista():
+    time.sleep(0.05)
+    print("бариста: готово")
+    coffee.set()
+
+threads = [threading.Thread(target=runner, args=(n,)) for n in "ABC"]
+threads += [threading.Thread(target=guest), threading.Thread(target=barista)]
+for t in threads:
+    t.start()                        # запустить
+for t in threads:
+    t.join()                         # дождаться завершения
+print("финишировали:", sorted(finished))
+
+with ThreadPoolExecutor(max_workers=4) as pool:
+    print(list(pool.map(lambda x: x * x, [1, 2, 3, 4, 5])))   # порядок как у входа
+</pre>
+<pre class="out" data-label="вывод">
+бариста: готово
+гость: забрал кофе
+финишировали: ['A', 'B', 'C']
+[1, 4, 9, 16, 25]
+</pre>
+  <div class="table-wrap"><table>
+    <tr><th>Инструмент</th><th>Что делает</th><th>Где у нас</th></tr>
+    <tr><td><code>Thread(target=f, args=(...))</code>, <code>.start()</code>, <code>.join()</code></td><td>запустить функцию в отдельном потоке и дождаться её конца</td><td><code>race_demo.py</code> из раздела 1</td></tr>
+    <tr><td><code>Lock()</code> + <code>with lock:</code></td><td>внутрь блока заходит только один поток</td><td>упражнение «Воспроизвести гонку»</td></tr>
+    <tr><td><code>Barrier(n)</code>, <code>.wait()</code></td><td>каждый ждёт, пока до барьера дойдут все n, потом все идут разом</td><td>тест E2: стартуем одновременно, иначе гонки нет</td></tr>
+    <tr><td><code>Event()</code>, <code>.set()</code>, <code>.wait()</code></td><td>один поток поднимает флажок, другие ждут, пока он поднят</td><td>LeetCode 1114: «второй ждёт, пока первый закончит»</td></tr>
+    <tr><td><code>ThreadPoolExecutor.map(f, items)</code></td><td>пул потоков: вызывает <code>f</code> для каждого элемента, результаты в порядке входа</td><td>тест E2: собрать <code>"ok"</code> / <code>"conflict"</code> от всех потоков</td></tr>
+  </table></div>
+  <div class="callout bug"><span class="ct">time.sleep вместо синхронизации</span>
+    <p>«Подожду 0,1 с, второй поток точно успеет» работает на твоём ноутбуке и падает в CI, где машина медленнее. Порядок между потоками гарантируют только <code>Event</code>, <code>Lock</code>, <code>Barrier</code>, <code>join</code>. <code>time.sleep</code> в разделе 1 нужен для обратного: специально <i>расширить</i> окно гонки, чтобы её увидеть.</p>
+  </div>
+
+  <h2 id="t13">13. bisect: соседи в отсортированном списке</h2>
+  <p>Если брони хранятся отсортированными по началу, новой брони достаточно проверить двух соседей: того, кто начинается раньше, и того, кто позже. Найти место в отсортированном списке за O(log n) помогает модуль <code>bisect</code> (подробно в <a href="../algo/05-rekursiya-binpoisk.html#theory">ALG 5, раздел 10</a>). Пример не из диплома, сеансы в кинозале:</p>
+<pre data-run>
+import bisect
+
+starts = [600, 780, 960, 1140]           # начала сеансов в зале (минуты), отсортированы
+print(bisect.bisect_left(starts, 960))   # индекс самого 960
+print(bisect.bisect_right(starts, 960))  # место сразу ПОСЛЕ равных
+i = bisect.bisect_right(starts, 800)     # куда встал бы сеанс в 800
+print("соседи 800:", starts[i - 1], "и", starts[i])
+bisect.insort(starts, 800)               # вставить, сохранив порядок
+print(starts)
+print(bisect.bisect_right(starts, 500), bisect.bisect_right(starts, 2000))  # края: 0 и len
+</pre>
+<pre class="out" data-label="вывод">
+2
+3
+соседи 800: 780 и 960
+[600, 780, 800, 960, 1140]
+0 5
+</pre>
+  <ul>
+    <li>Индекс <code>i</code> — позиция, куда встанет новый элемент. Левый сосед <code>starts[i - 1]</code>, правый <code>starts[i]</code>.</li>
+    <li>Края: <code>i == 0</code> — левого соседа нет (а <code>starts[-1]</code> молча вернёт <b>последний</b> элемент, это ошибка); <code>i == len(starts)</code> — правого нет, <code>starts[i]</code> даст <code>IndexError</code>.</li>
+    <li><code>insort</code> находит место за O(log n), но вставка в середину списка сдвигает хвост: O(n). Для LeetCode этого достаточно.</li>
+  </ul>
+
+  <h2 id="t14">14. Частые ошибки урока: текст ошибки → что значит → как исправить</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Текст ошибки</th><th>Что значит</th><th>Как исправить</th></tr>
+    <tr><td><code>TransactionManagementError: select_for_update cannot be used outside of a transaction.</code></td><td>блокировка вызвана без <code>atomic</code></td><td>оберни в <code>with transaction.atomic():</code> всё от блокировки до создания записи (раздел 4)</td></tr>
+    <tr><td><code>TransactionManagementError: An error occurred in the current transaction. You can't execute queries until the end of the 'atomic' block.</code></td><td>ошибку базы поймали внутри того же <code>atomic</code>, транзакция сломана</td><td>внутренний <code>with transaction.atomic():</code> вокруг рискованного запроса или <code>try/except</code> снаружи блока (визуализация в разделе 2)</td></tr>
+    <tr><td><code>IntegrityError: conflicting key value violates exclusion constraint "appointment_no_overlap_per_doctor"</code></td><td>ограничение сработало: пересекающаяся активная запись у того же врача</td><td>это не баг, а уровень 3. Переведи в <code>SlotTaken</code> → 409 по <code>sqlstate 23P01</code> (раздел 6)</td></tr>
+    <tr><td><code>ProgrammingError: data type uuid has no default operator class for access method "gist"</code></td><td>миграция с ограничением выполнилась без расширения <code>btree_gist</code></td><td>миграция с <code>BtreeGistExtension()</code> и <code>dependencies</code> так, чтобы она шла раньше (раздел 5)</td></tr>
+    <tr><td><code>OperationalError: could not obtain lock on row in relation "..."</code></td><td><code>nowait=True</code>, а строку держит другая транзакция</td><td>ожидаемо: ответь «попробуйте ещё раз» или используй обычный <code>select_for_update()</code></td></tr>
+    <tr><td><code>OperationalError: deadlock detected</code></td><td>две транзакции ждут друг друга (перенос между врачами в разном порядке)</td><td>блокируй строки в одном порядке: <code>sorted([old_id, new_id])</code></td></tr>
+    <tr><td><code>OperationalError: ... FATAL: sorry, too many clients already</code></td><td>потоков больше, чем <code>max_connections</code> у PostgreSQL</td><td>меньше потоков (50) или выше лимит; <code>connection.close()</code> в каждом потоке (раздел 11)</td></tr>
+    <tr><td><code>OperationalError: database "test_..." is being accessed by other users</code></td><td>после теста с потоками остались открытые соединения</td><td><code>finally: connection.close()</code> в функции потока</td></tr>
+    <tr><td>в потоке <code>Doctor.DoesNotExist</code>, хотя фикстура врача создала</td><td>тест без <code>transaction=True</code>: данные фикстуры не закоммичены, другое соединение их не видит</td><td><code>@pytest.mark.django_db(transaction=True)</code> (раздел 11)</td></tr>
+    <tr><td><code>redis.exceptions.ConnectionError: Error 10061 connecting to localhost:6379.</code></td><td>Redis не запущен или адрес не тот (в Docker — <code>redis</code>, а не <code>localhost</code>, BE 12)</td><td><code>docker ps</code>, <code>docker start redis</code>, проверь <code>REDIS_URL</code></td></tr>
+    <tr><td>удержание «никогда не совпадает» с <code>hold_id</code></td><td><code>r.get()</code> вернул <code>b"8f3c"</code>, а сравниваешь со строкой <code>"8f3c"</code></td><td><code>.decode()</code> или сравнение с <code>token.encode()</code> (таблица в разделе 7)</td></tr>
+    <tr><td><code>TTL</code> ключа удержания равен <code>-1</code></td><td>ключ записан без срока и не истечёт никогда</td><td>в <code>set</code> обязательно <code>ex=SLOT_HOLD_SECONDS</code></td></tr>
+  </table></div>
+</section>
+
+<!-- ============================ ПРАКТИКА ============================ -->
+<section data-tab="practice" data-title="Практика">
+  <h2>Упражнения</h2>
+  <h3>Перед заданиями</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Группа</th><th>Разделы теории</th><th>Главное</th></tr>
+    <tr><td>Увидеть проблему</td><td><a href="#theory:t1">1</a>, <a href="#theory:t4">4</a>, <a href="#theory:t12">12</a></td><td>check-then-act, потоки и <code>Lock</code>, что блокирует <code>FOR UPDATE</code> и кто ждёт</td></tr>
+    <tr><td>Уровень 3: ограничение в базе</td><td><a href="#theory:t2">2</a>, <a href="#theory:t5">5</a>, <a href="#theory:t14">14</a></td><td>синтаксис <code>ExclusionConstraint</code>, <code>btree_gist</code>, границы <code>[)</code>, ловить <code>IntegrityError</code> через вложенный <code>atomic</code></td></tr>
+    <tr><td>Уровень 2: транзакция и блокировка</td><td><a href="#theory:t2">2</a>, <a href="#theory:t4">4</a>, <a href="#theory:t6">6</a>, <a href="#theory:t8">8</a>, <a href="#theory:t9">9</a></td><td><code>atomic</code>, <code>select_for_update</code> строки врача, <code>__cause__.sqlstate</code> → 409, <code>on_commit</code>, порядок блокировок</td></tr>
+    <tr><td>Уровень 1: Redis</td><td><a href="#theory:t7">7</a>, <a href="#theory:t10">10</a></td><td><code>SET NX EX</code>, что возвращает redis-py, bytes, <code>MGET</code>, отпускание скриптом Lua</td></tr>
+    <tr><td>Надёжность</td><td><a href="#theory:t10">10</a>, <a href="#theory:t11">11</a>, <a href="#theory:t12">12</a></td><td><code>transaction=True</code>, <code>Barrier</code>, <code>connection.close()</code>, Idempotency-Key</td></tr>
+    <tr><td>LeetCode</td><td><a href="#theory:t5">5</a>, <a href="#theory:t12">12</a>, <a href="#theory:t13">13</a></td><td>пересечение и общая часть интервалов, <code>bisect</code>, <code>Event</code></td></tr>
+  </table></div>
+  <p>Redis для упражнений поднимаем так же, как PostgreSQL в BE 3: <code>docker run -d --name redis -p 6379:6379 redis:7</code>. В BE 12 всё соберём в один <code>docker-compose.yml</code>.</p>
+
+  <h3>Увидеть проблему</h3>
+  <div class="tasks">
+    <div class="task" data-id="be10-race">
+      <span class="task-title">Воспроизвести гонку на потоках</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Запусти <code>race_demo.py</code> из раздела 1 пять раз, затем добавь <code>threading.Lock</code>. Проверка: без Lock записей больше 1, с Lock ровно 1. Запиши в заметки двумя фразами, почему Lock не спасёт при <code>gunicorn --workers 3</code>.</p>
+      <p class="small"><a class="theory-link" href="#theory:t1">Теория: раздел 1</a> <a class="theory-link" href="#theory:t12">Теория: раздел 12</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Lock создаётся <b>один на всех</b>, снаружи функции, и <code>with lock:</code> охватывает и проверку, и запись (раздел 12). Что будет, если создавать <code>threading.Lock()</code> внутри <code>book()</code>?</div></details>
+    </div>
+    <div class="task" data-id="be10-psql">
+      <span class="task-title">Блокировка строки в двух окнах psql</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Открой два окна Git Bash с <code>winpty docker exec -it pg psql -U postgres -d &lt;твоя база&gt;</code> (контейнер <code>pg</code> из BE 3). В обоих <code>BEGIN;</code>, затем <code>SELECT id FROM clinics_doctor ORDER BY id LIMIT 1 FOR UPDATE;</code>. Проверка: второе окно висит, пока в первом не выполнишь <code>COMMIT;</code>. Повтори с <code>FOR UPDATE NOWAIT</code> и с <code>SKIP LOCKED</code> и запиши, что ответил PostgreSQL.</p>
+      <p class="small"><a class="theory-link" href="#theory:t4">Теория: раздел 4</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Имя таблицы Django собирает как <code>&lt;app&gt;_&lt;model&gt;</code> в нижнем регистре. Список таблиц покажет <code>\dt</code>.</div></details>
+    </div>
+  </div>
+
+  <h3>Уровень 3: ограничение в базе</h3>
+  <div class="tasks">
+    <div class="task" data-id="be10-gist">
+      <span class="task-title">Миграция с BtreeGistExtension</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Пустая миграция с <code>BtreeGistExtension()</code>. Проверка: после <code>migrate</code> в psql команда <code>\dx</code> показывает <code>btree_gist</code>, а <code>python manage.py migrate appointments zero</code> на тестовой базе откатывается без ошибок.</p>
+      <p class="small"><a class="theory-link" href="#theory:t5">Теория: раздел 5</a> <a class="theory-link" href="#theory:t14">Теория: раздел 14</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Миграция с расширением должна идти раньше миграции с ограничением: проверь <code>dependencies</code> и порядок в <code>python manage.py showmigrations appointments</code>. Если перепутать, получишь ошибку про <code>operator class for access method "gist"</code> (раздел 14).</div></details>
+    </div>
+    <div class="task" data-id="be10-exclude">
+      <span class="task-title">ExclusionConstraint на Appointment</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Добавь ограничение по врачу и <code>TsTzRange("start_at", "end_at", RangeBoundary())</code> с условием по активным статусам. Тесты: пересекающаяся запись → <code>IntegrityError</code>; запись встык (10:20 после 10:00–10:20) проходит; после отмены первой записи вторая на то же время проходит; у другого врача то же время проходит.</p>
+      <p class="small"><a class="theory-link" href="#theory:t2">Теория: раздел 2</a> <a class="theory-link" href="#theory:t5">Теория: раздел 5</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Ожидать исключение в pytest: <code>with pytest.raises(IntegrityError):</code>. Если тест дальше делает запросы к базе, оберни создание во вложенный <code>transaction.atomic()</code>, иначе транзакция теста сломается.</div></details>
+    </div>
+  </div>
+
+  <h3>Уровень 2: транзакция и блокировка</h3>
+  <div class="tasks">
+    <div class="task" data-id="be10-service">
+      <span class="task-title">book_appointment с select_for_update и 409</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Шаги 1 и 3–4 из docstring раздела 8 (удержание пока выключено флагом). Вьюха <code>POST /appointments</code> переводит <code>SlotTaken</code> в 409 с <code>code: "slot_taken"</code>. Проверка: тест API, где второй POST на тот же слот получает 409, а в базе одна запись.</p>
+      <p class="small"><a class="theory-link" href="#theory:t2">Теория: раздел 2</a> <a class="theory-link" href="#theory:t4">Теория: раздел 4</a> <a class="theory-link" href="#theory:t6">Теория: раздел 6</a> <a class="theory-link" href="#theory:t8">Теория: раздел 8</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Перевод исключения в 409 проще всего сделать в одном месте: <code>try: ... except SlotTaken: raise Conflict()</code> во вьюхе или общий <code>EXCEPTION_HANDLER</code>, который знает про доменные исключения.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Разложи шаги на бумаге, как в примере с переговорками (раздел 4): что внутри <code>atomic</code>, где <code>try/except IntegrityError</code> (снаружи блока, раздел 2), где проверка пересечения. В тесте API второй POST можно сделать сразу после первого: гонки нет, но проверка «есть пересечение → <code>SlotTaken</code>» уже должна сработать.</div></details>
+    </div>
+    <div class="task" data-id="be10-oncommit">
+      <span class="task-title">on_commit: побочные эффекты после COMMIT</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Пока Celery нет (BE 13), повесь на <code>on_commit</code> функцию-заглушку <code>notify_booked(appointment_id)</code>, которая пишет в лог. Тест с <code>django_capture_on_commit_callbacks(execute=True)</code>: при успешной записи колбэк вызван один раз, при <code>SlotTaken</code> не вызван ни разу.</p>
+      <p class="small"><a class="theory-link" href="#theory:t2">Теория: раздел 2</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Фикстура pytest-django используется как контекстный менеджер и отдаёт список колбэков: <code>with django_capture_on_commit_callbacks(execute=True) as callbacks:</code>, потом <code>assert len(callbacks) == 1</code>. Саму заглушку <code>notify_booked</code> можно подменить через <code>monkeypatch</code> (BE 8) и считать её вызовы.</div></details>
+    </div>
+    <div class="task" data-id="be10-reschedule">
+      <span class="task-title">Отмена и атомарный перенос</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p><code>PATCH /appointments/{id}</code> с действиями <code>cancel</code> и <code>reschedule</code>. Тесты: AC5.4 (после отмены слот снова есть в <code>/doctors/{id}/slots</code>); AC5.5 (перенос на занятое время → 409, старая запись осталась <code>booked</code>); перенос на 20 минут позже к тому же врачу проходит; чужую запись отменить нельзя (404 или 403, выбери и обоснуй).</p>
+      <p class="small"><a class="theory-link" href="#theory:t4">Теория: раздел 4</a> <a class="theory-link" href="#theory:t9">Теория: раздел 9</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Внутри переноса вызови ту же логику создания, что и в <code>book_appointment</code>, но без отдельного внешнего <code>atomic</code> поверх: вынеси общую часть в приватную функцию <code>_create_locked(...)</code>, которую вызывают обе.</div></details>
+    </div>
+  </div>
+
+  <h3>Уровень 1: Redis</h3>
+  <div class="tasks">
+    <div class="task" data-id="be10-rediscli">
+      <span class="task-title">SET NX EX руками</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p><code>winpty docker exec -it redis redis-cli</code>: повтори сессию из раздела 7, затем <code>SET k v NX EX 10</code>, подожди 10 секунд и проверь <code>TTL k</code> (должно быть −2) и что повторный <code>SET … NX</code> снова возвращает <code>OK</code>.</p>
+      <p class="small"><a class="theory-link" href="#theory:t7">Теория: раздел 7</a></p>
+      <details class="hint"><summary>Подсказка</summary><div><code>TTL</code> отвечает −2, если ключа нет, и −1, если ключ есть, но без срока (таблица в разделе 7). Посмотри, что ответит <code>TTL</code> на ключ, созданный обычным <code>SET k v</code> без <code>EX</code>.</div></details>
+    </div>
+    <div class="task" data-id="be10-hold">
+      <span class="task-title">POST /slots/hold и безопасное отпускание</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Сервис <code>holds.py</code>: <code>hold_slot</code>, <code>check_hold</code>, <code>release_hold</code> (скрипт Lua). Эндпоинт <code>POST /slots/hold</code>. Тесты: второй hold на тот же слот → 409; hold на несуществующий слот → 400; <code>release_hold</code> с чужим токеном ключ не удаляет; <code>POST /appointments</code> без действующего удержания → 409 <code>hold_expired</code>.</p>
+      <p class="small"><a class="theory-link" href="#theory:t7">Теория: раздел 7</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Для тестов нужен Redis: либо настоящий в Docker (отдельная база, например <code>redis://localhost:6379/15</code>, и <code>flushdb()</code> в фикстуре), либо пакет <code>fakeredis</code>. Время истечения в тесте не жди: проверь <code>r.ttl(key)</code> в диапазоне 1–300.</div></details>
+    </div>
+    <div class="task" data-id="be10-hide">
+      <span class="task-title">Удержанные слоты не попадают в поиск</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Доработай <code>find_nearest_slots</code> из BE 9: топ-20 кандидатов, один <code>MGET</code> по их ключам, удержанные выкинуть, вернуть 5. Проверка: тест AC5.1 (слот удержан → его нет в <code>/slots/nearest</code> у другого пациента) и тест, что лишних запросов к Redis нет (один <code>MGET</code>).</p>
+      <p class="small"><a class="theory-link" href="#theory:t7">Теория: раздел 7</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Ключи собери списком в том же порядке, что кандидаты, тогда <code>zip(candidates, r.mget(keys))</code> даст пары «слот — значение или <code>None</code>». Чтобы проверить «один MGET», в тесте посчитай вызовы: <code>fakeredis</code> + <code>unittest.mock.patch.object(r, "mget", wraps=r.mget)</code> (моки — BE 8).</div></details>
+    </div>
+  </div>
+
+  <h3>Надёжность</h3>
+  <div class="tasks">
+    <div class="task" data-id="be10-e2">
+      <span class="task-title">Тест конкурентности и абляция</span>
+      <span class="task-meta"><span class="lvl hard">Hard</span></span>
+      <p>Тест из раздела 11, параметризованный по флагам <code>BOOKING_USE_HOLD</code> и <code>BOOKING_USE_ROW_LOCK</code>. Проверка: тест зелёный 10 запусков подряд (цикл ниже). Отдельно покажи, что без блокировки и без ограничения тест находит дубликаты.</p>
+      <p class="small"><a class="theory-link" href="#theory:t11">Теория: раздел 11</a> <a class="theory-link" href="#theory:t12">Теория: раздел 12</a></p>
+<pre data-lang="sh">
+for i in $(seq 1 10); do pytest -q tests/test_booking_concurrency.py || break; done
+</pre>
+      <details class="hint"><summary>Подсказка</summary><div>Если тест «иногда» проходит и без защиты, гонка просто не успела случиться. Добавь в сервис отладочную паузу между проверкой и вставкой (только под флагом в тесте), как <code>time.sleep</code> в разделе 1.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Параметризация по флагам: <code>@pytest.mark.parametrize("use_hold,use_lock", [...])</code> и внутри теста фикстура <code>settings</code> pytest-django (<code>settings.BOOKING_USE_ROW_LOCK = use_lock</code>). Сервис должен читать флаг при каждом вызове (<code>settings.BOOKING_USE_ROW_LOCK</code>), а не копировать его в константу модуля при импорте, иначе подмена не сработает.</div></details>
+    </div>
+    <div class="task" data-id="be10-idem">
+      <span class="task-title">Idempotency-Key для POST /appointments</span>
+      <span class="task-meta"><span class="lvl hard">Hard</span></span>
+      <p>По схеме из раздела 10. Тест: два одинаковых POST с одним ключом → оба 201 с одним и тем же <code>id</code>, в базе одна запись; разные ключи → второй 409.</p>
+      <p class="small"><a class="theory-link" href="#theory:t7">Теория: раздел 7</a> <a class="theory-link" href="#theory:t10">Теория: раздел 10</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Ключ привязывай к пользователю (<code>idem:{user_id}:{key}</code>), иначе чужой клиент с тем же ключом получит твой ответ. Подумай, что вернуть, если первый запрос ещё обрабатывается (значение <code>processing</code>).</div></details>
+    </div>
+  </div>
+
+  <h2>LeetCode</h2>
+  <div class="tasks">
+    <div class="task" data-id="lc-729">
+      <a class="task-title" href="https://leetcode.com/problems/my-calendar-i/" target="_blank" rel="noopener">LeetCode 729 · My Calendar I</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Календарь, который отказывает в бронировании, если оно пересекается с уже существующим. Это exclusion constraint в миниатюре.</p>
+      <p class="small"><a class="theory-link" href="#theory:t5">Теория: раздел 5</a> <a class="theory-link" href="#theory:t13">Теория: раздел 13</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Сначала O(n) на каждую вставку с формулой пересечения. Потом держи брони отсортированными и ищи соседей через <code>bisect</code>: проверять нужно только левого и правого соседа.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Раздел 13: индекс <code>i</code> от <code>bisect</code> — место новой брони. Не забудь края <code>i == 0</code> и <code>i == len</code>. Что хранить в отсортированном списке, чтобы сравнение шло по началу брони?</div></details>
+    </div>
+    <div class="task" data-id="lc-731">
+      <a class="task-title" href="https://leetcode.com/problems/my-calendar-ii/" target="_blank" rel="noopener">LeetCode 731 · My Calendar II</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Разрешены двойные брони, но не тройные. Пригодится, если у врача два кабинета или групповой приём.</p>
+      <p class="small"><a class="theory-link" href="#theory:t5">Теория: раздел 5</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Храни два списка: все брони и <i>пересечения</i> броней. Новая бронь недопустима, если она пересекает хотя бы одно пересечение.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Общую часть двух броней считает функция <code>common</code> из раздела 5. Порядок важен: сначала проверь новую бронь против списка пересечений, и только если всё хорошо, добавь новые пересечения и саму бронь.</div></details>
+    </div>
+    <div class="task" data-id="lc-1114">
+      <a class="task-title" href="https://leetcode.com/problems/print-in-order/" target="_blank" rel="noopener">LeetCode 1114 · Print in Order</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Три потока должны напечатать first, second, third строго по порядку, в каком бы порядке их ни запустили. Разминка на примитивы <code>threading</code>.</p>
+      <p class="small"><a class="theory-link" href="#theory:t12">Теория: раздел 12</a></p>
+      <details class="hint"><summary>Подсказка</summary><div><code>threading.Event</code>: второй ждёт событие, которое ставит первый. Подумай, почему решение с <code>time.sleep</code> неправильное, даже если проходит тесты.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Событий нужно два: «first закончил» и «second закончил». Где их создать, чтобы все три метода видели одни и те же объекты? Инструменты — в таблице раздела 12.</div></details>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ ПРОЕКТ ============================ -->
+<section data-tab="project" data-title="Проект">
+  <h2>DIP-N: запись, отмена и перенос без двойной брони (F5)</h2>
+  <div class="mission">
+    <div class="mission-head">Задача DIP-N · F5 · NFR-D1 <span class="pill">≈ 15 ч</span> <span class="pill">ветка DIP-N-booking</span></div>
+    <div class="mission-body">
+      <p>Реализуй запись к врачу с тремя уровнями защиты из ТЗ 4.2, отмену и атомарный перенос, а также тест конкурентности, который станет основой эксперимента E2. Последовательность вызовов должна совпадать с <code>diagrams/src/booking-sequence.mmd</code>; если в реализации что-то поменялось, поправь диаграмму в том же PR.</p>
+      <h3>Файлы</h3>
+<pre data-lang="text">
+src/backend/
+├── config/settings.py            # CACHES (django-redis), SLOT_HOLD_SECONDS, BOOKING_USE_HOLD, BOOKING_USE_ROW_LOCK
+├── config/exceptions.py          # Conflict (409) + EXCEPTION_HANDLER с полем code
+└── appointments/
+    ├── models.py                 # Meta.constraints: ExclusionConstraint
+    ├── migrations/000X_btree_gist.py
+    ├── migrations/000Y_appointment_no_overlap.py
+    ├── services/holds.py         # hold_slot, check_hold, release_hold, held_keys (MGET)
+    ├── services/booking.py       # book_appointment, cancel_appointment, reschedule_appointment
+    ├── serializers.py            # HoldIn, AppointmentIn, AppointmentPatch
+    └── views.py                  # SlotHoldView, AppointmentViewSet (create, list, partial_update)
+tests/
+    ├── test_constraint.py        # пересечение / встык / после отмены / другой врач
+    ├── test_holds.py
+    ├── test_booking_api.py       # 201, 409 slot_taken, 409 hold_expired, отмена, перенос
+    └── test_booking_concurrency.py   # N потоков → 1 запись, абляция по флагам
+</pre>
+      <h3>Критерии приёмки</h3>
+      <ul class="accept">
+        <li>AC5.1: <code>POST /api/v1/slots/hold</code> удерживает слот на 300 с (<code>SET NX EX</code>); второй hold → 409; удержанный слот не возвращается в <code>/slots/nearest</code> другим пациентам. <a class="theory-link" href="#theory:t7">Теория: раздел 7</a></li>
+        <li>AC5.2: <code>POST /api/v1/appointments</code> с действующим <code>hold_id</code> создаёт запись <code>booked</code>, удержание отпускается в <code>on_commit</code>, слот исчезает из поиска. <a class="theory-link" href="#theory:t2">Теория: раздел 2</a> <a class="theory-link" href="#theory:t7">Теория: раздел 7</a> <a class="theory-link" href="#theory:t8">Теория: раздел 8</a></li>
+        <li>AC5.3 / NFR-D1: тест с N ≥ 50 потоками даёт ровно 1 запись и N − 1 ответов <code>slot_taken</code>; проходит 10 раз подряд; без уровней 2 и 3 тот же тест находит дубликаты. <a class="theory-link" href="#theory:t11">Теория: раздел 11</a> <a class="theory-link" href="#theory:t12">Теория: раздел 12</a></li>
+        <li>AC5.4: <code>PATCH {"action": "cancel"}</code> → <code>cancelled</code>, слот снова в поиске; отменить чужую запись нельзя. <a class="theory-link" href="#theory:t9">Теория: раздел 9</a></li>
+        <li>AC5.5: перенос — одна транзакция; при конфликте нового времени старая запись остаётся <code>booked</code> (тест). <a class="theory-link" href="#theory:t2">Теория: раздел 2</a> <a class="theory-link" href="#theory:t9">Теория: раздел 9</a></li>
+        <li>В базе стоит <code>EXCLUDE USING gist (tstzrange(start_at, end_at, '[)') WITH &amp;&amp;, doctor_id WITH =)</code> с условием по активным статусам (вывод <code>sqlmigrate</code> в описании PR). <a class="theory-link" href="#theory:t5">Теория: раздел 5</a></li>
+        <li><code>IntegrityError</code> с <code>sqlstate 23P01</code> превращается в 409 <code>slot_taken</code>; другие <code>IntegrityError</code> не маскируются. <a class="theory-link" href="#theory:t6">Теория: раздел 6</a></li>
+        <li>Вся логика в <code>services/</code>, вьюхи не содержат <code>select_for_update</code> и запросов к Redis.</li>
+        <li>Swagger описывает тела запросов и ответы 201 / 400 / 409; Айгерим подтвердила формат.</li>
+      </ul>
+      <h3>Команды проверки</h3>
+<pre data-lang="sh">
+cd src/backend
+source .venv/Scripts/activate
+python manage.py sqlmigrate appointments 000Y
+pytest -q tests/test_constraint.py tests/test_holds.py tests/test_booking_api.py
+for i in $(seq 1 10); do pytest -q tests/test_booking_concurrency.py || break; done
+# ручная проверка
+curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"doctor": "7d1e0c2a-5b3f-4e9a-8c21-0f6b9d4a2e13", "start": "2026-12-15T09:00:00+05:00"}' http://localhost:8000/api/v1/slots/hold
+</pre>
+      <details class="hint"><summary>С чего начать</summary><div>Снизу вверх. Первый коммит — миграция с <code>btree_gist</code> и ограничение с четырьмя тестами из упражнения <code>be10-exclude</code>: это уже гарантия, даже если всё остальное не готово. Второй — сервис записи с блокировкой и тест конкурентности. Redis добавляй последним: без него система уже корректна, просто сообщения хуже.</div></details>
+      <div class="task" data-id="project" style="margin-top:14px">
+        <span class="task-title">Проект сделан, ревью пройдено, замечания исправлены</span>
+        <p>Отмечай, когда PR смержен, а в задаче YouTrack есть ссылка на PR и результат 10 прогонов теста конкурентности.</p>
+      </div>
+      <p data-review="Запись без двойной брони F5 (src/backend/appointments/services/booking.py, holds.py)"></p>
+    </div>
+  </div>
+
+  <div class="callout diploma"><span class="ct">Что дальше</span>
+    <p>В BE 11 в шаг 3c записи встанет проверка направления (F9), и запись по направлению будет переводить его в «Использовано», а отмена возвращать обратно. В BE 12 PostgreSQL и Redis переедут в <code>docker-compose.yml</code>. В BE 13 <code>on_commit</code> начнёт ставить задачи Celery: подтверждение, напоминания за 24 и 2 часа, предложение освободившегося слота листу ожидания. В BE 15 Locust устроит те самые 100 одновременных HTTP-запросов, и ты заполнишь таблицу E2.</p>
+  </div>
+</section>
+
+</main>
+
+<script src="../assets/registry.js"></script>
+<script src="../assets/lab.js"></script>
+<script>
+Lab.init({ id: 'back-10' });
+
+/* ---- 1. Гонка двух транзакций ---- */
+(function () {
+  const $ = Lab.$, $$ = Lab.$$;
+  // каждый шаг: строки T1, T2 (с классами), строки таблицы, состояние колонок, заметка
+  const SCEN = {
+    none: [
+      { t1: [['BEGIN', 'cur']], t2: [], db: [], s: ['act', ''], note: 'T1 открыла транзакцию. Таблица записей врача №17 на 10:00 пуста.' },
+      { t1: [['BEGIN', '']], t2: [['BEGIN', 'cur']], db: [], s: ['', 'act'], note: 'Почти одновременно T2 открыла свою транзакцию.' },
+      { t1: [['BEGIN', ''], ['SELECT … WHERE start_at &lt; 10:20 AND end_at &gt; 10:00 → 0 строк', 'cur']], t2: [['BEGIN', '']], db: [], s: ['act', ''], note: 'T1 проверяет: пересекающихся записей нет. Пока всё правильно.' },
+      { t1: [['BEGIN', ''], ['SELECT … → 0 строк', '']], t2: [['BEGIN', ''], ['SELECT … WHERE start_at &lt; 10:20 AND end_at &gt; 10:00 → 0 строк', 'cur']], db: [], s: ['', 'act'], note: 'T2 делает ту же проверку и тоже видит «свободно»: T1 ещё ничего не вставила.' },
+      { t1: [['BEGIN', ''], ['SELECT … → 0 строк', ''], ['INSERT (17, [10:00,10:20), пациент A)', 'cur']], t2: [['BEGIN', ''], ['SELECT … → 0 строк', '']], db: [['17 · 10:00–10:20 · A', 'pend']], s: ['act', ''], note: 'T1 вставляет запись. Строка видна только самой T1, пока нет COMMIT (пунктир).' },
+      { t1: [['BEGIN', ''], ['SELECT … → 0 строк', ''], ['INSERT … A', '']], t2: [['BEGIN', ''], ['SELECT … → 0 строк', ''], ['INSERT (17, [10:00,10:20), пациент Б)', 'cur']], db: [['17 · 10:00–10:20 · A', 'pend'], ['17 · 10:00–10:20 · Б', 'pend']], s: ['', 'act'], note: 'T2 вставляет свою запись. Ей ничто не мешает: в таблице нет ограничения, а решение «свободно» она уже приняла.' },
+      { t1: [['BEGIN', ''], ['SELECT … → 0 строк', ''], ['INSERT … A', ''], ['COMMIT ✓', 'o']], t2: [['BEGIN', ''], ['SELECT … → 0 строк', ''], ['INSERT … Б', '']], db: [['17 · 10:00–10:20 · A', ''], ['17 · 10:00–10:20 · Б', 'pend']], s: ['done', ''], note: 'T1 закоммитилась.' },
+      { t1: [['BEGIN', ''], ['SELECT … → 0 строк', ''], ['INSERT … A', ''], ['COMMIT ✓', 'o']], t2: [['BEGIN', ''], ['SELECT … → 0 строк', ''], ['INSERT … Б', ''], ['COMMIT ✓', 'o']], db: [['17 · 10:00–10:20 · A', 'dup'], ['17 · 10:00–10:20 · Б', 'dup']], s: ['done', 'done'], note: '<b>Двойная запись.</b> Оба пациента получили «Вы записаны» на одно время. Каждая транзакция по отдельности была «правильной», сломался их порядок.' },
+    ],
+    lock: [
+      { t1: [['BEGIN', 'cur']], t2: [['BEGIN', 'cur']], db: [], s: ['act', 'act'], note: 'Обе транзакции открыты.' },
+      { t1: [['BEGIN', ''], ['SELECT … FROM doctor WHERE id=17 FOR UPDATE ✓', 'cur']], t2: [['BEGIN', '']], db: [], lock: 'T1', s: ['act', ''], note: 'T1 первой блокирует <b>строку врача №17</b>. Слота как строки нет, поэтому блокируем врача.' },
+      { t1: [['BEGIN', ''], ['… FOR UPDATE ✓', '']], t2: [['BEGIN', ''], ['SELECT … FROM doctor WHERE id=17 FOR UPDATE … ждёт', 'w']], db: [], lock: 'T1', s: ['', 'wait'], note: 'T2 хочет ту же блокировку и <b>ждёт</b>. Её запрос не вернётся, пока T1 не закончит.' },
+      { t1: [['BEGIN', ''], ['… FOR UPDATE ✓', ''], ['SELECT пересечений → 0 строк', 'cur'], ['INSERT (17, [10:00,10:20), A)', 'cur']], t2: [['BEGIN', ''], ['… FOR UPDATE … ждёт', 'w']], db: [['17 · 10:00–10:20 · A', 'pend']], lock: 'T1', s: ['act', 'wait'], note: 'Пока T2 ждёт, T1 спокойно проверяет и вставляет.' },
+      { t1: [['BEGIN', ''], ['… FOR UPDATE ✓', ''], ['SELECT → 0', ''], ['INSERT … A', ''], ['COMMIT ✓ (блокировка снята)', 'o']], t2: [['BEGIN', ''], ['… FOR UPDATE ✓ дождалась', 'cur']], db: [['17 · 10:00–10:20 · A', '']], lock: 'T2', s: ['done', 'act'], note: 'COMMIT снимает блокировку, и T2 наконец получает строку врача.' },
+      { t1: [['BEGIN', ''], ['… FOR UPDATE ✓', ''], ['SELECT → 0', ''], ['INSERT … A', ''], ['COMMIT ✓', 'o']], t2: [['BEGIN', ''], ['… FOR UPDATE ✓', ''], ['SELECT пересечений → 1 строка', 'cur']], db: [['17 · 10:00–10:20 · A', '']], lock: 'T2', s: ['done', 'act'], note: 'Проверка T2 — <b>новый оператор</b>. В Read Committed он видит всё закоммиченное, включая запись A.' },
+      { t1: [['BEGIN', ''], ['… FOR UPDATE ✓', ''], ['SELECT → 0', ''], ['INSERT … A', ''], ['COMMIT ✓', 'o']], t2: [['BEGIN', ''], ['… FOR UPDATE ✓', ''], ['SELECT → 1 строка', ''], ['raise SlotTaken → ROLLBACK', 'e'], ['HTTP 409 slot_taken', 'e']], db: [['17 · 10:00–10:20 · A', '']], s: ['done', 'fail'], note: '<b>Ровно одна запись.</b> T2 откатилась, пациент Б получил 409 и выберет другое время.' },
+    ],
+    cons: [
+      { t1: [['BEGIN', 'cur']], t2: [['BEGIN', 'cur']], db: [], s: ['act', 'act'], note: 'Блокировок нет, но на таблице стоит <code>EXCLUDE USING gist (doctor_id WITH =, tstzrange(start_at, end_at) WITH &amp;&amp;)</code>.' },
+      { t1: [['BEGIN', ''], ['SELECT … → 0 строк', 'cur']], t2: [['BEGIN', ''], ['SELECT … → 0 строк', 'cur']], db: [], s: ['act', 'act'], note: 'Обе проверки снова говорят «свободно», как и без защиты.' },
+      { t1: [['BEGIN', ''], ['SELECT … → 0', ''], ['INSERT (17, [10:00,10:20), A) ✓', 'cur']], t2: [['BEGIN', ''], ['SELECT … → 0', '']], db: [['17 · 10:00–10:20 · A', 'pend']], s: ['act', ''], note: 'T1 вставила строку. Индекс GiST уже знает о ней, хотя COMMIT ещё не было.' },
+      { t1: [['BEGIN', ''], ['SELECT … → 0', ''], ['INSERT … A ✓', '']], t2: [['BEGIN', ''], ['SELECT … → 0', ''], ['INSERT (17, [10:00,10:20), Б) … ждёт', 'w']], db: [['17 · 10:00–10:20 · A', 'pend']], s: ['', 'wait'], note: 'T2 вставляет пересекающуюся строку. PostgreSQL видит в индексе конфликт с <b>незакоммиченной</b> строкой T1 и заставляет T2 ждать, чем кончится T1.' },
+      { t1: [['BEGIN', ''], ['SELECT … → 0', ''], ['INSERT … A ✓', ''], ['COMMIT ✓', 'o']], t2: [['BEGIN', ''], ['SELECT … → 0', ''], ['INSERT … Б', ''], ['ERROR 23P01: conflicting key value violates exclusion constraint', 'e']], db: [['17 · 10:00–10:20 · A', '']], s: ['done', 'fail'], note: 'T1 закоммитилась, и вставка T2 падает с <b>exclusion_violation</b>. Если бы T1 откатилась, вставка T2 прошла бы.' },
+      { t1: [['BEGIN', ''], ['SELECT … → 0', ''], ['INSERT … A ✓', ''], ['COMMIT ✓', 'o']], t2: [['BEGIN', ''], ['INSERT … Б', ''], ['IntegrityError → SlotTaken → ROLLBACK', 'e'], ['HTTP 409 slot_taken', 'e']], db: [['17 · 10:00–10:20 · A', '']], s: ['done', 'fail'], note: '<b>Ровно одна запись</b>, даже без блокировки и даже если код проверки забыли. Это последний рубеж: его не обойдёт ни бот, ни админка, ни скрипт.' },
+    ],
+  };
+  function render(step) {
+    return function (stage) {
+      const col = (name, lines, st) => `<div><h4>${name}</h4><div class="tx ${st}">${lines.map(l => `<div class="ln ${l[1]}">${l[0]}</div>`).join('') || '<div class="ln muted">—</div>'}</div></div>`;
+      stage.innerHTML = `<div class="race">${col('T1 · пациент A', step.t1, step.s[0])}${col('T2 · пациент Б', step.t2, step.s[1])}
+        <div><h4>appointments (врач 17)</h4><div class="tx">${step.db.map(r => `<div class="row-db ${r[1]}">${r[0]}</div>`).join('') || '<div class="ln muted">пусто</div>'}
+        ${step.lock ? `<div class="lock">блокировка: строку doctor 17 держит ${step.lock}</div>` : ''}</div></div></div>`;
+    };
+  }
+  function show(mode) {
+    $$('#race-modes .btn').forEach(b => b.classList.toggle('sel', b.dataset.m === mode));
+    const titles = { none: 'Без защиты: check-then-act', lock: 'select_for_update на строке врача', cons: 'Exclusion constraint в PostgreSQL' };
+    Lab.stepper('#viz-race', SCEN[mode].map(s => ({ note: s.note, render: render(s) })), { title: titles[mode], sub: 'Жёлтая рамка — транзакция ждёт, пунктир — строка ещё не закоммичена.', interval: 1600 });
+  }
+  $$('#race-modes .btn').forEach(b => b.addEventListener('click', () => show(b.dataset.m)));
+  show('none');
+})();
+
+/* ---- 2. Слои защиты ---- */
+(function () {
+  const $ = Lab.$;
+  let runs = 0;
+  function layersView(res) {
+    const on = { hold: $('#ly-hold').checked, lock: $('#ly-lock').checked, cons: $('#ly-cons').checked };
+    const L = [
+      ['1', 'Redis: SET hold NX EX 300', 'hold', res ? res.hold + ' отказов «слот удерживается»' : 'отсекает конкурентов до формы подтверждения'],
+      ['2', 'Транзакция + SELECT … FOR UPDATE', 'lock', res ? res.lock + ' отказов после ожидания' : 'выстраивает записи к врачу в очередь'],
+      ['3', 'EXCLUDE USING gist', 'cons', res ? res.cons + ' отказов 23P01' : 'база не даст сохранить пересечение'],
+    ];
+    $('#ly-layers').innerHTML = L.map(l => `<div class="layer ${on[l[2]] ? 'on' : 'off'}"><b class="n">${l[0]}</b><span>${l[1]}</span><span class="cnt">${on[l[2]] ? l[3] : 'выключен'}</span></div>`).join('');
+  }
+  function simulate() {
+    const hold = $('#ly-hold').checked, lock = $('#ly-lock').checked, cons = $('#ly-cons').checked, bypass = $('#ly-bypass').checked;
+    const out = new Array(100).fill('');
+    const res = { hold: 0, lock: 0, cons: 0, ok: 0, dup: 0 };
+    const idx = Array.from({ length: 100 }, (_, i) => i);
+    let toBook;
+    if (hold) {
+      const bypassers = bypass ? idx.slice(90) : [];
+      const viaHold = bypass ? idx.slice(0, 90) : idx;
+      const winner = viaHold[Math.floor(Math.random() * viaHold.length)];
+      viaHold.forEach(i => { if (i !== winner) { out[i] = 'hold'; res.hold++; } });
+      toBook = [winner, ...bypassers];
+    } else toBook = idx;
+    // моделируем время проверки и коммита каждой транзакции
+    const tx = toBook.map(i => ({ i, check: Math.random() * 20, dur: 3 + Math.random() * 12 })).sort((a, b) => a.check - b.check);
+    if (lock || cons) {
+      tx.forEach((t, k) => {
+        if (k === 0) { out[t.i] = 'ok'; res.ok++; }
+        else if (lock) { out[t.i] = 'lockc'; res.lock++; }
+        else { out[t.i] = 'cons'; res.cons++; }
+      });
+    } else {
+      const commits = [];
+      tx.forEach(t => {
+        const seen = commits.some(c => c <= t.check);
+        if (!seen) { commits.push(t.check + t.dur); out[t.i] = res.ok + res.dup === 0 ? 'ok' : 'dup'; if (out[t.i] === 'ok') res.ok++; else res.dup++; }
+        else { out[t.i] = 'lockc'; res.lock++; }
+      });
+    }
+    runs++;
+    layersView(res);
+    $('#ly-dots').innerHTML = out.map((c, i) => `<div class="dot ${c}" title="запрос ${i + 1}"></div>`).join('');
+    const total = res.ok + res.dup;
+    let msg = `Создано записей: <b style="color:${total === 1 ? 'var(--ok)' : 'var(--bad)'}">${total}</b>. `;
+    if (total === 1 && !lock && !cons) msg += 'Повезло: сработало только удержание. Включи «мимо /slots/hold» или выключи Redis, и защита пропадёт.';
+    else if (total === 1) msg += 'Ровно одна, как требует NFR-D1.';
+    else msg += `<b>Двойная бронь: ${res.dup} лишних.</b> Без уровней 2 и 3 «проверить, потом записать» пропускает всех, кто проверил до первого COMMIT.` + (!lock && !cons ? ' В этом случае поздние запросы, которые увидели первую запись, отказались сами (синие).' : '');
+    $('#ly-res').innerHTML = msg;
+    $('#ly-run').textContent = 'прогон ' + runs;
+  }
+  ['#ly-hold', '#ly-lock', '#ly-cons', '#ly-bypass'].forEach(s => $(s).addEventListener('input', () => { layersView(); $('#ly-dots').innerHTML = ''; $('#ly-res').innerHTML = 'Нажми «Отправить 100 запросов».'; }));
+  $('#ly-go').addEventListener('click', simulate);
+  layersView(); simulate();
+  const legend = Lab.h('div', { class: 'small muted', html: 'Цвета: <b style="color:var(--ok)">■</b> создана · <b style="color:var(--bad)">■</b> лишняя запись · <b style="color:var(--warn)">■</b> 409 на удержании · <b style="color:var(--accent)">■</b> 409 после блокировки или повторной проверки · <b style="color:var(--algo)">■</b> 409 от constraint' });
+  $('#ly-res').after(legend);
+})();
+
+/* ---- 3. Таймлайн удержания ---- */
+(function () {
+  const $ = Lab.$;
+  const KEY = 'hold:7d1e0c2a-…:2026-12-15T04:00:00Z';
+  const TTL = 300, SPEED = 30;
+  let t, key, timer, appt;
+  function log(txt, cls) {
+    const mm = String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+    $('#hd-log').insertAdjacentHTML('afterbegin', `<div><span class="t">[${mm}]</span> <span class="${cls || ''}">${txt}</span></div>`);
+  }
+  function alive() { return key && key.exp > t; }
+  function draw() {
+    const left = alive() ? key.exp - t : 0;
+    const frac = left / TTL, C = 2 * Math.PI * 62;
+    $('#hd-ring').innerHTML = `<circle cx="80" cy="80" r="62" fill="none" stroke="var(--border)" stroke-width="12"/>
+      <circle cx="80" cy="80" r="62" fill="none" stroke="${appt ? 'var(--ok)' : frac > 0.2 ? 'var(--warn)' : 'var(--bad)'}" stroke-width="12" stroke-linecap="round"
+        stroke-dasharray="${(appt ? 1 : frac) * C} ${C}" transform="rotate(-90 80 80)"/>
+      <text x="80" y="78" text-anchor="middle" font-size="26" font-weight="700" fill="var(--text)" font-family="var(--mono)">${appt ? '✓' : alive() ? Math.ceil(left) : '—'}</text>
+      <text x="80" y="102" text-anchor="middle" font-size="12" fill="var(--muted)">${appt ? 'записан' : alive() ? 'TTL, с' : 'ключа нет'}</text>`;
+    $('#hd-key').className = 'rkey' + (alive() ? ' live' : '');
+    $('#hd-key').innerHTML = alive() ? `<b>${KEY}</b><br>значение: "${key.val}" (токен пациента ${key.who})<br>TTL: ${Math.ceil(left)} с` :
+      appt ? `<b>${KEY}</b><br>удалён в on_commit после записи пациента A.<br>Запись #301 <b>booked</b>, слот исчез из поиска.` : `<b>${KEY}</b><br>(nil) — ключа нет, слот виден в поиске всем`;
+  }
+  function tick() {
+    const wasAlive = alive();
+    t += 0.1 * SPEED;
+    if (wasAlive && !alive()) { log(`ключ истёк (EX ${TTL}): Redis удалил его сам, слот снова в поиске`, 'bad'); key = null; }
+    draw();
+  }
+  function hold(who, tok) {
+    if (appt) { log(`${who}: POST /slots/hold → 409: слот уже занят записью`, 'bad'); return; }
+    if (alive()) { log(`${who}: SET ${KEY} ${tok} NX EX 300 → (nil) → <b>409</b> «слот выбирает другой пациент»`, 'bad'); return; }
+    key = { val: tok, who, exp: t + TTL };
+    log(`${who}: SET … NX EX 300 → OK → <b>201</b> hold_id=${tok}`, 'ok');
+    draw();
+  }
+  function reset() {
+    clearInterval(timer); t = 0; key = null; appt = false; $('#hd-log').innerHTML = '';
+    log('сейчас Пн 10:30, пациенты A и Б смотрят один и тот же слот Вт 09:00 у врача 17');
+    draw(); timer = setInterval(tick, 100);
+  }
+  $('#hd-a').addEventListener('click', () => hold('A', '8f3c1a'));
+  $('#hd-b').addEventListener('click', () => hold('Б', '77b2d9'));
+  $('#hd-ok').addEventListener('click', () => {
+    if (appt) { log('A: повторный POST /appointments → без Idempotency-Key это был бы 409 (раздел 10)', 'bad'); return; }
+    if (!alive() || key.who !== 'A') { log('A: POST /appointments hold_id=8f3c1a → GET ключа ≠ токен → <b>409 hold_expired</b>, выберите слот заново', 'bad'); return; }
+    appt = true; key = null;
+    log('A: POST /appointments → BEGIN, FOR UPDATE, INSERT, COMMIT → <b>201</b>; on_commit: скрипт Lua удалил ключ', 'ok');
+    draw();
+  });
+  $('#hd-search').addEventListener('click', () => {
+    if (appt) log('Б: GET /slots/nearest → слота Вт 09:00 нет: он занят записью (BE 9 вычитает Appointment)');
+    else if (alive()) log(`Б: GET /slots/nearest → MGET по ключам кандидатов → слот удержан ${key.who}, в выдаче его нет`);
+    else log('Б: GET /slots/nearest → слот Вт 09:00 в выдаче', 'ok');
+  });
+  $('#hd-reset').addEventListener('click', reset);
+  reset();
+})();
+/* ---- Теория: atomic, savepoint и сломанная транзакция ---- */
+(function () {
+  const $ = Lab.$, $$ = Lab.$$;
+  const CODE = {
+    sp: [
+      'with transaction.atomic():               # внешний',
+      '    Booking.objects.create(room=7, start=10:00)',
+      '    try:',
+      '        with transaction.atomic():       # внутренний = SAVEPOINT',
+      '            Booking.objects.create(room=7, start=10:00)  # то же время',
+      '    except IntegrityError:',
+      '        AuditLog.objects.create(action="clash")',
+      '# выход из внешнего блока',
+    ],
+    nosp: [
+      'with transaction.atomic():',
+      '    Booking.objects.create(room=7, start=10:00)',
+      '    try:',
+      '        Booking.objects.create(room=7, start=10:00)      # то же время',
+      '    except IntegrityError:',
+      '        AuditLog.objects.create(action="clash")',
+      '# выход из блока',
+    ],
+  };
+  // line: номер текущей строки, mark: '' | 'e' | 'o'; sql: новая строка журнала; tx: состояние; rows: строки в базе
+  const STEPS = {
+    sp: [
+      { line: 0, sql: 'BEGIN', tx: 'открыта', rows: [], note: 'Внешний <code>atomic</code> открыл транзакцию.' },
+      { line: 1, sql: 'INSERT booking 10:00 → ок', tx: 'открыта', rows: [['Booking room=7 10:00', 'pend']], note: 'Первая бронь вставлена, но ещё не закоммичена: другие соединения её пока не видят.' },
+      { line: 3, sql: 'SAVEPOINT s1', tx: 'открыта, есть точка сохранения s1', rows: [['Booking room=7 10:00', 'pend']], note: 'Вложенный <code>atomic</code> не открывает новую транзакцию, а ставит <b>savepoint</b> — точку, к которой можно откатиться.' },
+      { line: 4, mark: 'e', sql: 'INSERT booking 10:00 → ERROR 23P01', tx: 'ошибка после s1', rows: [['Booking room=7 10:00', 'pend']], note: 'Ограничение сработало. После ошибки PostgreSQL отвергает любые команды, пока не будет отката.' },
+      { line: 5, sql: 'ROLLBACK TO SAVEPOINT s1', tx: 'снова здорова', rows: [['Booking room=7 10:00', 'pend']], note: 'Исключение вылетело из внутреннего блока. Django откатил транзакцию <b>только до s1</b>, и <code>except IntegrityError</code> поймал ошибку уже снаружи внутреннего блока.' },
+      { line: 6, mark: 'o', sql: 'INSERT auditlog → ок', tx: 'открыта', rows: [['Booking room=7 10:00', 'pend'], ['AuditLog clash', 'pend']], note: 'Транзакция работает дальше: можно записать аудит.' },
+      { line: 7, mark: 'o', sql: 'COMMIT', tx: 'закоммичена', rows: [['Booking room=7 10:00', ''], ['AuditLog clash', '']], note: 'Выход без исключения: COMMIT. Первая бронь и аудит сохранены, вторая бронь отклонена.' },
+    ],
+    nosp: [
+      { line: 0, sql: 'BEGIN', tx: 'открыта', rows: [], note: '<code>atomic</code> открыл транзакцию.' },
+      { line: 1, sql: 'INSERT booking 10:00 → ок', tx: 'открыта', rows: [['Booking room=7 10:00', 'pend']], note: 'Первая бронь вставлена, не закоммичена.' },
+      { line: 3, mark: 'e', sql: 'INSERT booking 10:00 → ERROR 23P01', tx: 'СЛОМАНА', rows: [['Booking room=7 10:00', 'pend']], note: 'Ошибка внутри того же блока. Точки сохранения нет, откатиться «чуть-чуть» нельзя. Django помечает транзакцию: «нужен откат».' },
+      { line: 4, sql: '—', tx: 'СЛОМАНА', rows: [['Booking room=7 10:00', 'pend']], note: '<code>except</code> поймал <code>IntegrityError</code>, но транзакция от этого не починилась.' },
+      { line: 5, mark: 'e', sql: 'TransactionManagementError', tx: 'СЛОМАНА', rows: [['Booking room=7 10:00', 'pend']], note: 'Любой следующий запрос падает: <i>An error occurred in the current transaction. You can\'t execute queries until the end of the \'atomic\' block.</i>' },
+      { line: 6, mark: 'e', sql: 'ROLLBACK', tx: 'откачена', rows: [], note: 'Исключение вылетело из <code>atomic</code>: ROLLBACK. Пропала и <b>первая</b> бронь, хотя с ней всё было хорошо. Вывод: ошибку базы лови снаружи блока или ставь вокруг рискованного запроса свой <code>atomic</code>.' },
+    ],
+  };
+  let mode = 'sp';
+  function build() {
+    const code = CODE[mode], steps = STEPS[mode];
+    Lab.stepper('#viz-atomic', steps.map((st, k) => ({
+      note: st.note,
+      render(stage) {
+        const lines = code.map((t, i) => {
+          const cls = i === st.line ? (st.mark || 'cur') : '';
+          return `<div class="ln ${cls}" style="white-space:pre">${Lab.esc(t)}</div>`;
+        }).join('');
+        const log = steps.slice(0, k + 1).map(x => `<div class="ln">${Lab.esc(x.sql)}</div>`).join('');
+        const rows = st.rows.length ? st.rows.map(r => `<div class="row-db ${r[1]}">${Lab.esc(r[0])}${r[1] === 'pend' ? ' (не закоммичено)' : ''}</div>`).join('') : '<div class="small muted">строк нет</div>';
+        const txCls = /СЛОМАНА|откачена/.test(st.tx) ? 'fail' : st.tx === 'закоммичена' ? 'done' : 'act';
+        stage.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;width:100%">
+          <div class="tx act" style="overflow-x:auto"><h4 style="margin:0 0 6px;font-size:.8rem;color:var(--muted)">КОД</h4>${lines}</div>
+          <div class="tx ${txCls}"><h4 style="margin:0 0 6px;font-size:.8rem;color:var(--muted)">ТРАНЗАКЦИЯ: ${Lab.esc(st.tx)}</h4>${log}<h4 style="margin:10px 0 4px;font-size:.8rem;color:var(--muted)">СТРОКИ В БАЗЕ</h4>${rows}</div></div>`;
+      },
+    })), { title: mode === 'sp' ? 'С вложенным atomic: откат до savepoint' : 'Без вложенного atomic: сломанная транзакция', sub: 'Слева код, справа журнал SQL и строки в базе.', interval: 1900 });
+  }
+  $$('#atm-modes .btn').forEach(b => b.addEventListener('click', () => {
+    $$('#atm-modes .btn').forEach(x => x.classList.toggle('sel', x === b));
+    mode = b.dataset.m; build();
+  }));
+  build();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backend Лаборатория</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/course.css">
+<style>
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 22px 0 6px; }
+  .stat { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 16px; }
+  .stat b { display: block; font-size: 1.5rem; }
+  .stat span { color: var(--muted); font-size: .88rem; }
+  .now-card { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
+  .now-card .rows { display: grid; gap: 4px; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="hero">
+    <span class="pill dip">Курс для диплома · 30 ноября 2026 — май 2027</span>
+    <h1>Backend Лаборатория</h1>
+    <p>Python, алгоритмы и Django в одном курсе и на одном языке. После каждого урока ты решаешь настоящие задачи (ACMP, LeetCode) и пишешь кусок своего дипломного проекта «Онлайн-запись к врачу». ИИ здесь проверяет и подсказывает, а код пишешь ты.</p>
+  </div>
+
+  <div class="card now-card" id="now"></div>
+
+  <div class="stats" id="stats"></div>
+
+  <div id="catalog"></div>
+
+  <div class="callout diploma" style="margin-top:36px">
+    <span class="ct">Как связаны треки</span>
+    <p><b>PY</b> даёт язык, <b>ALG</b> учит думать о скорости, <b>BE</b> превращает это в работающий сервер. Каждую неделю ты идёшь по всем трём трекам сразу: см. <a href="roadmap.html">маршрут до мая</a>. С урока BE 5 весь новый код пишется в репозитории <code>doctor-appointment-system</code>, в ветках <code>DIP-N-…</code>, через PR, как требует вуз.</p>
+  </div>
+</main>
+<script src="assets/registry.js"></script>
+<script src="assets/roadmap-data.js"></script>
+<script src="assets/lab.js"></script>
+<script>
+  Lab.topbar('catalog');
+  Lab.catalog(document.getElementById('catalog'));
+
+  // статистика
+  const C = window.COURSE;
+  let done = 0, total = 0;
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k.startsWith('bl:task:') && localStorage.getItem(k) === '1') done++;
+      if (k.startsWith('bl:total:')) total += +localStorage.getItem(k);
+    }
+  } catch (e) { /* хранилище недоступно */ }
+  const ready = C.labs.filter(l => l.status !== 'soon').length;
+  document.getElementById('stats').innerHTML = [
+    [C.labs.length, 'уроков в трёх треках'],
+    [ready, 'уроков уже открыто'],
+    [done, 'задач отмечено решёнными'],
+    [total ? Math.round(100 * done / total) + '%' : '—', 'задач решено в начатых уроках'],
+  ].map(([b, s]) => `<div class="stat"><b>${b}</b><span>${s}</span></div>`).join('');
+
+  // эта неделя
+  const W = window.ROADMAP;
+  const now = new Date();
+  const wk = W.weeks.find(w => now >= new Date(w.from) && now < new Date(new Date(w.to).getTime() + 864e5)) || (now < new Date(W.weeks[0].from) ? W.weeks[0] : null);
+  const el = document.getElementById('now');
+  if (wk) {
+    const before = now < new Date(W.weeks[0].from);
+    el.innerHTML = `<div><div class="muted small">${before ? 'Старт курса — ' + W.weeks[0].label : 'Сейчас идёт неделя ' + wk.n + ' · ' + wk.label}</div>
+      <h2 style="margin:.2em 0 .4em">${wk.focus}</h2>
+      <div class="rows small">${wk.items.map(i => `<div><span class="pill ${i[0]}">${W.tags[i[0]]}</span> ${i[1]}</div>`).join('')}</div></div>
+      <a class="btn primary" href="roadmap.html#w${wk.n}">Открыть неделю →</a>`;
+  } else el.remove();
+</script>
+</body>
+</html>

@@ -1,0 +1,2071 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ORM, миграции, админка</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  /* только для этого урока */
+  .codebox { background: var(--code-bg); color: var(--code-text); border-radius: 10px; padding: 12px 14px; font: 13px/1.55 var(--mono); white-space: pre; overflow-x: auto; margin: 8px 0; }
+  .codebox.sql { color: #e6e8ec; }
+  .codebox .sql-kw { color: var(--code-kw); }
+  .codebox .sql-str { color: var(--code-str); }
+  .codebox .sql-tbl { color: var(--code-fn); }
+  .er-wrap { width: 100%; overflow-x: auto; }
+  .er-svg { width: 100%; min-width: 640px; height: auto; display: block; }
+  .er-svg .edge { stroke: var(--border); stroke-width: 2; fill: none; transition: stroke .2s, opacity .2s; }
+  .er-svg .edge.on { stroke: var(--accent); stroke-width: 3; }
+  .er-svg .edge.dim { opacity: .25; }
+  .er-svg .ent { cursor: pointer; }
+  .er-svg .ent rect { fill: var(--surface); stroke-width: 2; transition: fill .2s, opacity .2s; }
+  .er-svg .ent text { fill: var(--text); font: 600 13px var(--mono); pointer-events: none; }
+  .er-svg .ent text.app { fill: var(--muted); font: 400 10px var(--font); }
+  .er-svg .ent.sel rect { fill: var(--accent-soft); stroke: var(--accent) !important; }
+  .er-svg .ent.rel rect { fill: var(--surface-2); }
+  .er-svg .ent.dim { opacity: .45; }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: .85rem; color: var(--muted); margin: 6px 0; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; background: var(--c); vertical-align: -1px; }
+  .er-info h4 { margin: 10px 0 4px; }
+  .er-info .rels { font-size: .92rem; color: var(--muted); }
+  .q-ctrl { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 6px 16px; margin-bottom: 10px; font-size: .9rem; }
+  .q-ctrl label { display: flex; gap: 8px; align-items: center; }
+  .q-ctrl code { font-size: .8rem; }
+  .q-meta { display: flex; gap: 10px; flex-wrap: wrap; font-size: .9rem; color: var(--muted); }
+  .q-meta b { color: var(--text); }
+  .n1 { display: grid; grid-template-columns: 1.1fr 1fr; gap: 14px; width: 100%; }
+  @media (max-width: 720px) { .n1 { grid-template-columns: 1fr; } }
+  .qlog { display: grid; gap: 4px; max-height: 260px; overflow-y: auto; }
+  .qlog div { font: 12px var(--mono); padding: 4px 8px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--border); }
+  .qlog div.new { border-color: var(--warn); background: var(--warn-soft); }
+  .qlog div.join { border-color: var(--ok); background: var(--ok-soft); }
+  .counter { font: 700 40px var(--mono); line-height: 1; }
+  .counter.bad { color: var(--bad); }
+  .counter.ok { color: var(--ok); }
+  .mode-btns { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .mode-btns .btn.on { background: var(--accent-soft); border-color: var(--accent); }
+  .rows-tbl { width: 100%; font-size: .85rem; }
+  .rows-tbl td { padding: 4px 8px; font-family: var(--mono); }
+  .rows-tbl tr.cur td { background: var(--accent-soft); }
+  .mig { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; width: 100%; }
+  .mig h4 { margin: 0 0 6px; font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .dbrow { font: 12px var(--mono); padding: 3px 8px; border-left: 3px solid var(--border); margin: 3px 0; }
+  .dbrow.new { border-left-color: var(--ok); background: var(--ok-soft); }
+  .dbrow.gone { border-left-color: var(--bad); background: var(--bad-soft); text-decoration: line-through; }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ============================ ЗАЧЕМ ============================ -->
+<section data-tab="why" data-title="Зачем">
+  <h2>С этого урока ты пишешь диплом</h2>
+  <p>В BE 4 ты сделал учебный «Справочник клиник» на SQLite. Теперь начинается настоящий код в репозитории <code>doctor-appointment-system</code>. Первым идёт фундамент, на котором стоит всё остальное: <b>модели данных</b>. Если схема БД кривая, потом криво будет всё: API, алгоритм подбора слотов, защита от двойной записи. Поэтому урок длинный и подробный.</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="mt0">Сможешь</h3>
+      <ul>
+        <li>описывать таблицы классами: поля, <code>choices</code>, <code>Meta</code>, ограничения и индексы;</li>
+        <li>выбирать связь (<code>ForeignKey</code>, <code>OneToOneField</code>, <code>ManyToManyField</code>) и <code>on_delete</code> и объяснять выбор на защите;</li>
+        <li>создавать, читать и откатывать миграции, писать миграцию данных;</li>
+        <li>писать запросы через QuerySet и видеть SQL, который за ними стоит;</li>
+        <li>находить и убирать N+1 через <code>select_related</code> и <code>prefetch_related</code>;</li>
+        <li>настраивать Django admin и заполнять базу командой <code>python manage.py seed</code>.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="mt0">Сдашь</h3>
+      <ul>
+        <li>11 упражнений в ветке диплома (каждое проверяется командой);</li>
+        <li>задачу <b>DIP-N «Модели и админка»</b>: все 13 сущностей из ТЗ, миграции, админку и команду <code>seed</code> (5 клиник, 30 врачей, 200 пациентов). Это демо-срез руководителю на неделе 5.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout diploma">
+    <span class="ct">Где это в дипломе</span>
+    <p>ТЗ, раздел 7 «Модель данных»: 13 сущностей, центральная — <b>Appointment</b>. Раздел 9 «Вместе»: «Тестовые данные: 5 клиник, 30 врачей, 200 пациентов». Бэкенд: «Модели БД, миграции, exclusion constraint» и «Django admin для клиник и графиков» (это F17, MVP). По плану <code>docs/10-management.md</code> это этап M2. Он уже отстаёт, поэтому неделя 5 — та неделя, когда в репозитории наконец появляется код.</p>
+    <p>Exclusion constraint (запрет пересечения записей одного врача) делаем в BE 10. Но поля времени записи спроектируем уже сейчас так, чтобы ограничение потом легло без переделок.</p>
+  </div>
+
+  <h3>Как устроен бэкенд диплома</h3>
+  <p>Один Django-проект в <code>src/backend/</code>: настройки лежат в пакете <code>config/</code>, предметная область разбита на шесть приложений. Эту структуру держим во всех следующих уроках.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Приложение</th><th>Модели</th><th>Требования ТЗ</th></tr>
+    <tr><td><code>accounts</code></td><td>User, PatientProfile</td><td>F1, F2, роли</td></tr>
+    <tr><td><code>clinics</code></td><td>Clinic, Specialty, Doctor, ScheduleTemplate, ScheduleException</td><td>F3, F6, F17; шаблоны графика для F4</td></tr>
+    <tr><td><code>appointments</code></td><td>Appointment, Waitlist</td><td>F4, F5, F7, F12–F14</td></tr>
+    <tr><td><code>referrals</code></td><td>Referral, ReferralStep</td><td>F8–F11</td></tr>
+    <tr><td><code>notifications</code></td><td>Notification</td><td>F15, F16</td></tr>
+    <tr><td><code>audit</code></td><td>AuditLog</td><td>NFR «журнал доступа к медданным»</td></tr>
+  </table></div>
+  <div class="callout tip"><span class="ct">Почему шесть приложений, а не девять модулей</span>
+    <p>В <code>docs/07-architecture.md</code> нарисованы модули catalog, scheduling, booking, analytics, ml и другие. Это логическое деление. В коде мы объединяем catalog и scheduling в <code>clinics</code>, а booking в <code>appointments</code>: так меньше перекрёстных импортов между моделями. Алгоритмы (генерация слотов, подбор) будут жить в <code>services.py</code> внутри приложений. Аналитика и ML появятся позже отдельными приложениями. В PR стоит добавить одну строку в docs, как модули соответствуют приложениям.</p>
+  </div>
+
+  <h3>Как проходить урок</h3>
+  <ol>
+    <li><b>Визуально</b> (20 минут): покликай ER-схему, собери пару запросов в «переводчике» и посмотри, как растёт счётчик запросов при N+1.</li>
+    <li><b>Теория</b>: читай с открытым <code>python manage.py shell</code>. Каждый запрос из теории выполни руками на своих моделях.</li>
+    <li><b>Практика</b>: упражнения идут в том же порядке, в каком растёт код диплома. Делай их прямо в ветке задачи.</li>
+    <li><b>Проект</b>: доведи модели до всех 13, напиши seed, открой PR, получи ревью Айгерим.</li>
+  </ol>
+</section>
+
+<!-- ============================ ВИЗУАЛЬНО ============================ -->
+<section data-tab="viz" data-title="Визуально">
+  <h2>ER диплома → модели Django</h2>
+  <p>Это схема из <code>diagrams/src/er.mmd</code>, разложенная по приложениям. Кликни сущность: увидишь, в каком файле живёт класс, какие у него поля и какие решения тебе нужно принять (<code>on_delete</code>, <code>related_name</code>, длина строк). Полные классы двух моделей (Specialty и Clinic) есть в теории, остальные ты пишешь сам по этим скелетам.</p>
+  <div class="viz">
+    <div class="viz-title">13 сущностей ТЗ: кликни любую</div>
+    <div class="legend">
+      <span style="--c:var(--accent)">accounts</span>
+      <span style="--c:var(--back)">clinics</span>
+      <span style="--c:var(--dip)">appointments</span>
+      <span style="--c:var(--algo)">referrals</span>
+      <span style="--c:var(--warn)">notifications</span>
+      <span style="--c:var(--faint)">audit</span>
+    </div>
+    <div class="er-wrap"><svg class="er-svg" id="er-svg" viewBox="0 0 880 440" role="img" aria-label="ER-диаграмма диплома"></svg></div>
+    <div class="er-info" id="er-info"></div>
+  </div>
+
+  <h2>Переводчик QuerySet → SQL</h2>
+  <p>ORM не волшебство: каждая цепочка методов превращается в один SQL-запрос. Включай куски цепочки и смотри, что меняется в SQL: где появляется <code>JOIN</code>, где <code>GROUP BY</code>, где <code>LIMIT</code>. Модели — из диплома (Doctor, Clinic, Specialty, Appointment).</p>
+  <div class="viz">
+    <div class="viz-title">Doctor.objects…</div>
+    <div class="viz-sub">SQL упрощён в одном месте: Django перечисляет все колонки (<code>"clinics_doctor"."id", "clinics_doctor"."room", …</code>), а здесь вместо них стоит <code>.*</code>. Значения параметров подставлены для наглядности. На деле они уходят в БД отдельно, поэтому SQL-инъекции нет.</div>
+    <div class="q-ctrl" id="q-ctrl">
+      <label><input type="checkbox" data-k="spec" checked> <code>.filter(specialty__name_ru="Кардиолог")</code></label>
+      <label><input type="checkbox" data-k="lang"> <code>.filter(languages__contains=["kk"])</code></label>
+      <label><input type="checkbox" data-k="clinic"> <code>.filter(clinic__name__icontains="аст")</code></label>
+      <label><input type="checkbox" data-k="active"> <code>.exclude(is_active=False)</code></label>
+      <label><input type="checkbox" data-k="sel"> <code>.select_related("clinic", "specialty")</code></label>
+      <label><input type="checkbox" data-k="ann"> <code>.annotate(n=Count("appointments"))</code></label>
+      <label>order_by:
+        <select data-k="ord">
+          <option value="">— нет —</option>
+          <option value="slot">"slot_minutes"</option>
+          <option value="-clinic">"-clinic__name"</option>
+        </select></label>
+      <label>чем закончить:
+        <select data-k="end">
+          <option value="list">list(qs)</option>
+          <option value="slice">qs[:5]</option>
+          <option value="first">qs.first()</option>
+          <option value="count">qs.count()</option>
+          <option value="exists">qs.exists()</option>
+        </select></label>
+    </div>
+    <div class="compare">
+      <div><div class="lbl">Python</div><div class="codebox" id="q-py"></div></div>
+      <div><div class="lbl">SQL (PostgreSQL)</div><div class="codebox sql" id="q-sql"></div></div>
+    </div>
+    <div class="viz-note" id="q-note"></div>
+  </div>
+
+  <h2>N+1: откуда берутся лишние запросы</h2>
+  <p>Самая частая проблема производительности в Django. Код выглядит невинно: цикл по врачам и обращение к <code>d.clinic.name</code>. Но каждый <code>d.clinic</code> без подготовки — это отдельный поход в БД. Переключай режимы и иди по шагам, следи за счётчиком.</p>
+  <div id="n1-wrap" class="viz">
+    <div class="viz-title">for d in Doctor.objects.all()[:5]: print(d.room, d.clinic.name)</div>
+    <div class="mode-btns" id="n1-modes">
+      <button class="btn on" data-m="plain">Без подготовки</button>
+      <button class="btn" data-m="sel">.select_related("clinic")</button>
+      <button class="btn" data-m="pre">.prefetch_related("clinic")</button>
+    </div>
+    <div id="n1"></div>
+  </div>
+
+  <h2>Жизнь одной миграции</h2>
+  <p>Миграция — это файл-рецепт «как изменить схему». Пройди путь от правки <code>models.py</code> до строки в служебной таблице <code>django_migrations</code> и обратно.</p>
+  <div id="viz-mig"></div>
+</section>
+
+<!-- ============================ ТЕОРИЯ ============================ -->
+<section data-tab="theory" data-title="Теория">
+  <h2 id="t1">1. ORM: класс — это таблица, объект — это строка</h2>
+  <p>ORM (Object-Relational Mapping) переводит классы Python в таблицы, атрибуты в колонки, объекты в строки. Ты пишешь <code>Doctor.objects.filter(clinic=c)</code>, Django строит SQL, выполняет его и возвращает объекты <code>Doctor</code>. SQL из BE 3 никуда не делся: ORM его генерирует, и тебе нужно уметь его читать, иначе не поймёшь, почему запрос медленный.</p>
+<pre data-label="clinics/models.py">
+from django.db import models
+
+
+class Specialty(models.Model):
+    name_ru = models.CharField(max_length=100)
+</pre>
+<pre data-lang="text" data-label="что создаст Django в PostgreSQL">
+CREATE TABLE "clinics_specialty" (
+    "id" bigint NOT NULL PRIMARY KEY GENERATED BY DEFAULT AS IDENTITY,
+    "name_ru" varchar(100) NOT NULL
+);
+</pre>
+  <ul>
+    <li>Имя таблицы: <code>&lt;приложение&gt;_&lt;модель в нижнем регистре&gt;</code>, то есть <code>clinics_specialty</code>.</li>
+    <li>Если первичный ключ не объявлен, Django добавит <code>id</code> типа <code>BigAutoField</code> (настройка <code>DEFAULT_AUTO_FIELD</code>). В дипломе по ER-схеме ключи — <b>UUID</b>, их объявляем явно (раздел 2).</li>
+    <li>Каждое поле по умолчанию <code>NOT NULL</code>. Пустоту нужно разрешать явно.</li>
+  </ul>
+  <div class="callout java"><span class="ct">Как на Java</span>
+    <p>Это то же, что JPA/Hibernate: <code>@Entity</code> — это <code>models.Model</code>, <code>@Column(nullable=false, length=100)</code> — это <code>CharField(max_length=100)</code>, <code>@ManyToOne</code> — это <code>ForeignKey</code>. Отличие в том, что в Django схема меняется только через <b>миграции</b>, а не через <code>hibernate.ddl-auto=update</code>.</p>
+  </div>
+  <div class="callout js"><span class="ct">Как было в Web2 (Mongoose)</span>
+    <p>В Express ты писал <code>new mongoose.Schema({ name: { type: String, required: true } })</code> и <code>mongoose.model('Clinic', schema)</code>. Похоже, но MongoDB не хранит схему: документ с лишним полем просто сохранится, и миграций нет. В PostgreSQL схема жёсткая, поэтому у Django есть миграции, а у Mongoose их нет. Связи в Mongo делались через <code>ref</code> и <code>populate()</code>. В Django их место занимают <code>ForeignKey</code> и <code>select_related()</code>, только JOIN выполняет сама база, а не драйвер.</p>
+  </div>
+
+  <h2 id="t2">2. Поля и их параметры</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Поле</th><th>Тип в PostgreSQL</th><th>Где в дипломе</th></tr>
+    <tr><td><code>CharField(max_length=…)</code></td><td>varchar(n)</td><td>ИИН, телефон, название клиники, код МКБ-10</td></tr>
+    <tr><td><code>TextField</code></td><td>text</td><td>адрес, комментарий</td></tr>
+    <tr><td><code>IntegerField</code>, <code>PositiveSmallIntegerField</code></td><td>integer, smallint + CHECK ≥ 0</td><td>длительность приёма, номер шага, часы готовности</td></tr>
+    <tr><td><code>DecimalField(max_digits, decimal_places)</code></td><td>numeric(p, s)</td><td>координаты клиники и адреса пациента</td></tr>
+    <tr><td><code>FloatField</code></td><td>double precision</td><td>риск неявки 0..1 (точность не критична)</td></tr>
+    <tr><td><code>DateTimeField</code></td><td>timestamp with time zone</td><td>начало и конец записи, время отправки уведомления</td></tr>
+    <tr><td><code>DateField</code>, <code>TimeField</code></td><td>date, time</td><td>дата рождения и срок направления; начало смены в шаблоне</td></tr>
+    <tr><td><code>BooleanField</code></td><td>boolean</td><td>«нужно ли направление», «член семьи»</td></tr>
+    <tr><td><code>JSONField</code></td><td>jsonb</td><td>часы работы клиники по дням</td></tr>
+    <tr><td><code>UUIDField</code></td><td>uuid</td><td>первичные ключи всех 13 моделей</td></tr>
+  </table></div>
+  <p>Общие параметры полей:</p>
+  <ul>
+    <li><code>null=True</code> разрешает <code>NULL</code> <b>в базе</b>; <code>blank=True</code> разрешает пустое значение <b>в формах и админке</b> (валидация).</li>
+    <li><code>default=…</code> задаёт значение по умолчанию. Можно передать функцию без скобок: <code>default=uuid.uuid4</code>.</li>
+    <li><code>unique=True</code> создаёт уникальный индекс; <code>db_index=True</code> создаёт обычный индекс.</li>
+    <li><code>choices=…</code> ограничивает список допустимых значений (см. ниже); <code>verbose_name</code> и <code>help_text</code> задают подписи в админке.</li>
+  </ul>
+  <div class="callout bug"><span class="ct">null и blank</span>
+    <p>Для строк <b>не</b> ставь <code>null=True</code>: иначе у «пусто» будет два значения, <code>NULL</code> и <code>""</code>, и фильтры начнут врать. Для необязательной строки пиши <code>blank=True, default=""</code>. Для дат, чисел и FK, наоборот, <code>null=True, blank=True</code>. Исключение — уникальная необязательная строка (ИИН у пользователя, который зарегистрировался по телефону): там нужен <code>null=True</code>, потому что две пустые строки нарушат <code>unique</code>, а два <code>NULL</code> — нет.</p>
+  </div>
+
+  <h3>choices через TextChoices</h3>
+  <p>Статусы, роли и типы храним строками, но допустимые значения перечисляем в классе. Это и документация, и проверка в админке и в сериализаторах DRF.</p>
+<pre data-label="пример не из диплома">
+class Order(models.Model):
+    class Status(models.TextChoices):
+        NEW = "new", "Новый"            # значение в БД, подпись для людей
+        PAID = "paid", "Оплачен"
+        CANCELLED = "cancelled", "Отменён"
+
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.NEW)
+</pre>
+<pre data-lang="text" data-label="в shell">
+&gt;&gt;&gt; o = Order.objects.create()
+&gt;&gt;&gt; o.status, o.get_status_display()
+('new', 'Новый')
+&gt;&gt;&gt; Order.objects.filter(status=Order.Status.PAID).count()
+3
+</pre>
+  <div class="callout warn"><span class="ct">choices не проверяются базой</span>
+    <p><code>Order.objects.create(status="oops")</code> пройдёт: choices проверяет только <code>full_clean()</code> (формы, админка, DRF). Если значение критично (статус записи), добавь <code>CheckConstraint</code> (раздел 3). Для чисел есть <code>IntegerChoices</code>: пригодится для дня недели в ScheduleTemplate.</p>
+  </div>
+
+  <h3>Образец: две модели диплома целиком</h3>
+  <p>Эти две модели можно взять как есть: по ним видно стиль, которого держимся во всём проекте. Остальные 11 пишешь сам по скелетам из вкладки «Визуально».</p>
+<pre data-label="src/backend/clinics/models.py">
+import uuid
+
+from django.db import models
+
+
+class Specialty(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name_kk = models.CharField("название (каз)", max_length=100)
+    name_ru = models.CharField("название (рус)", max_length=100, unique=True)
+    referral_required = models.BooleanField(
+        "нужно направление", default=False,
+        help_text="F9: к узкому специалисту записываются только по активному направлению",
+    )
+
+    class Meta:
+        ordering = ["name_ru"]
+        verbose_name = "специальность"
+        verbose_name_plural = "специальности"
+
+    def __str__(self):
+        return self.name_ru
+
+
+class Clinic(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField("название", max_length=200)
+    address = models.CharField("адрес", max_length=300)
+    lat = models.DecimalField("широта", max_digits=9, decimal_places=6)
+    lon = models.DecimalField("долгота", max_digits=9, decimal_places=6)
+    # {"mon": ["08:00", "20:00"], ..., "sun": null}
+    opening_hours = models.JSONField("часы работы", default=dict, blank=True)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name = "клиника"
+        verbose_name_plural = "клиники"
+        constraints = [
+            models.CheckConstraint(condition=models.Q(lat__gte=-90, lat__lte=90), name="clinic_lat_range"),
+            models.CheckConstraint(condition=models.Q(lon__gte=-180, lon__lte=180), name="clinic_lon_range"),
+        ]
+
+    def __str__(self):
+        return self.name
+</pre>
+  <ul>
+    <li><b>UUID вместо 1, 2, 3.</b> В API ID будут видны всем. По последовательным номерам легко перебрать чужие записи (<code>/appointments/41</code>, <code>/42</code>…), а для медицинских данных это недопустимо. Так решено и в ER-схеме.</li>
+    <li><b>DecimalField для координат.</b> 6 знаков после точки — это около 10 см, хватает с запасом. С Decimal расстояние до клиники в F6 не поплывёт из-за двоичного округления. FloatField тоже допустим, в ER так и написано (<code>float</code>). Главное — выбрать один вариант и объяснить его.</li>
+    <li><b>JSONField для часов работы.</b> Структура «7 дней × интервал» читается целиком и почти не участвует в запросах, поэтому отдельная таблица не нужна. Расписание врачей — другое дело: по нему ищут слоты, поэтому оно лежит в таблице ScheduleTemplate.</li>
+  </ul>
+
+  <h2 id="t3">3. Meta: порядок, ограничения, индексы</h2>
+  <p>Внутренний класс <code>Meta</code> описывает таблицу целиком, а не отдельное поле.</p>
+<pre data-label="пример не из диплома">
+class Booking(models.Model):
+    room = models.ForeignKey("hotel.Room", on_delete=models.CASCADE, related_name="bookings")
+    check_in = models.DateField()
+    check_out = models.DateField()
+    guest_email = models.EmailField()
+
+    class Meta:
+        ordering = ["check_in"]                       # порядок по умолчанию
+        verbose_name = "бронь"
+        verbose_name_plural = "брони"
+        constraints = [
+            models.CheckConstraint(                   # CHECK в базе
+                condition=models.Q(check_out__gt=models.F("check_in")),
+                name="booking_checkout_after_checkin",
+            ),
+            models.UniqueConstraint(                  # UNIQUE на пару полей
+                fields=["room", "check_in"], name="booking_unique_room_day",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["guest_email", "check_in"], name="booking_guest_idx"),
+        ]
+</pre>
+  <ul>
+    <li><b>constraints</b> проверяет сама база, поэтому их не обойти ни через shell, ни через баг в коде. <code>CheckConstraint</code> принимает <code>condition=Q(...)</code>. До Django 5.1 аргумент назывался <code>check=</code>, и в старых статьях ты увидишь именно его.</li>
+    <li><b>indexes</b> нужны полям, по которым часто фильтруют и сортируют. В дипломе это (doctor, start_at) у Appointment, (status, send_at) у Notification и (object_type, object_id) у AuditLog.</li>
+    <li><b>ordering</b> удобен, но добавляет <code>ORDER BY</code> в <b>каждый</b> запрос, даже в <code>count()</code>-подзапросы и агрегаты. На больших таблицах (Appointment, AuditLog) лучше его не ставить и сортировать явно.</li>
+  </ul>
+  <div class="callout tip"><span class="ct">Имена ограничений</span>
+    <p>Имя ограничения уникально на всю базу и попадает в текст ошибки <code>IntegrityError</code>. Называй осмысленно: <code>appointment_end_after_start</code>. В BE 10 ты будешь ловить ошибку exclusion constraint именно по имени.</p>
+  </div>
+
+  <h2 id="t4">4. Связи: ForeignKey, OneToOneField, ManyToManyField</h2>
+  <h3>ForeignKey (N : 1)</h3>
+<pre data-label="пример не из диплома">
+class Pharmacy(models.Model):
+    name = models.CharField(max_length=200)
+
+
+class Pharmacist(models.Model):
+    pharmacy = models.ForeignKey(
+        Pharmacy,
+        on_delete=models.PROTECT,      # что делать при удалении аптеки
+        related_name="pharmacists",    # имя обратной связи
+    )
+    full_name = models.CharField(max_length=200)
+</pre>
+<pre data-lang="text" data-label="в shell">
+&gt;&gt;&gt; p = Pharmacist.objects.first()
+&gt;&gt;&gt; p.pharmacy            # объект Pharmacy (+1 запрос, если не подгружен)
+&gt;&gt;&gt; p.pharmacy_id         # только UUID/число из колонки, без запроса
+&gt;&gt;&gt; ph = Pharmacy.objects.first()
+&gt;&gt;&gt; ph.pharmacists.all()  # обратная сторона: QuerySet фармацевтов этой аптеки
+&gt;&gt;&gt; Pharmacist.objects.filter(pharmacy__name__startswith="Аптека")   # JOIN через __
+</pre>
+  <div class="table-wrap"><table>
+    <tr><th>on_delete</th><th>Что произойдёт при удалении «родителя»</th><th>Когда брать в дипломе</th></tr>
+    <tr><td><code>CASCADE</code></td><td>удалятся и дочерние строки</td><td>шаблоны графика врача, шаги направления (без родителя они бессмысленны)</td></tr>
+    <tr><td><code>PROTECT</code></td><td>удаление запрещено (<code>ProtectedError</code>)</td><td>клиника с врачами, пациент с записями: медицинскую историю терять нельзя</td></tr>
+    <tr><td><code>RESTRICT</code></td><td>как PROTECT, но разрешает удаление, если родитель удаляется каскадом через другую связь</td><td>редко</td></tr>
+    <tr><td><code>SET_NULL</code></td><td>поле становится NULL (нужно <code>null=True</code>)</td><td>направление у записи: направление отменили, запись осталась</td></tr>
+    <tr><td><code>SET_DEFAULT</code>, <code>DO_NOTHING</code></td><td>подставить default / ничего не делать на уровне Django</td><td>почти никогда</td></tr>
+  </table></div>
+  <div class="callout warn"><span class="ct">CASCADE по умолчанию опасен</span>
+    <p>Удалил в админке клинику, а с ней каскадом ушли врачи, их записи и направления пациентов. На медицинских данных это недопустимо. Правило диплома: по умолчанию <code>PROTECT</code>, а <code>CASCADE</code> только там, где дочерняя запись без родителя не имеет смысла. «Удалить» врача — значит <code>is_active=False</code> (AC17.1 говорит «деактивировать»), а не <code>DELETE</code>.</p>
+  </div>
+  <p><b>related_name</b> — имя, по которому связь доступна с другой стороны. Без него Django назовёт её <code>pharmacist_set</code>. Называй во множественном числе: <code>clinic.doctors</code>, <code>doctor.appointments</code>, <code>referral.steps</code>. Если на одну модель ссылаются два FK (у Referral есть <code>patient</code> и врач <code>issued_by</code>), related_name обязателен, иначе Django не сможет создать обратные имена и выдаст ошибку <code>fields.E304</code>.</p>
+  <p>Ссылаться на модель из другого приложения можно строкой: <code>"clinics.Doctor"</code>. Тогда не нужен импорт и не будет циклических импортов между <code>appointments</code> и <code>referrals</code>. Как выглядит такой файл целиком — в разделе 13.</p>
+
+  <h3>Обратная связь и on_delete на живом примере</h3>
+  <p>Зачем: увидеть, что именно появляется «с другой стороны» связи и что происходит при удалении родителя. Пример — библиотека: автор и его книги.</p>
+<pre data-label="пример не из диплома: catalog/models.py">
+from django.db import models
+
+
+class Author(models.Model):
+    name = models.CharField(max_length=200)
+
+    def __str__(self):
+        return self.name
+
+
+class Book(models.Model):
+    author = models.ForeignKey(Author, on_delete=models.PROTECT, related_name="books")
+    title = models.CharField(max_length=300)
+
+    def __str__(self):
+        return self.title
+</pre>
+<pre data-lang="text" data-label="python manage.py shell">
+&gt;&gt;&gt; a = Author.objects.create(name="Абай")
+&gt;&gt;&gt; Book.objects.create(author=a, title="Слова назидания")
+&lt;Book: Слова назидания&gt;
+&gt;&gt;&gt; Book.objects.create(author=a, title="Стихи")
+&lt;Book: Стихи&gt;
+&gt;&gt;&gt; a.books.all()                      # обратная сторона: имя из related_name
+&lt;QuerySet [&lt;Book: Слова назидания&gt;, &lt;Book: Стихи&gt;]&gt;
+&gt;&gt;&gt; a.books.count()
+2
+&gt;&gt;&gt; a.book_set.all()                   # имя по умолчанию исчезло, раз задан related_name
+AttributeError: 'Author' object has no attribute 'book_set'
+&gt;&gt;&gt; Author.objects.filter(books__title__startswith="Стих")   # в фильтрах — то же имя
+&lt;QuerySet [&lt;Author: Абай&gt;]&gt;
+&gt;&gt;&gt; b = Book.objects.first()
+&gt;&gt;&gt; b.author, b.author_id                # объект и «сырой» id из колонки author_id
+(&lt;Author: Абай&gt;, 1)
+&gt;&gt;&gt; a.delete()
+ProtectedError: ("Cannot delete some instances of model 'Author' because they are referenced through protected foreign keys: 'Book.author'.", {…})
+</pre>
+  <p>Что будет при <code>a.delete()</code> с разными <code>on_delete</code>, посмотри по шагам. Переключай режим: таблицы те же, меняется только правило у <code>Book.author</code>.</p>
+  <div class="viz">
+    <div class="mode-btns" id="od-modes">
+      <button class="btn on" data-m="CASCADE">CASCADE</button>
+      <button class="btn" data-m="PROTECT">PROTECT</button>
+      <button class="btn" data-m="SET_NULL">SET_NULL</button>
+    </div>
+    <div id="viz-ondelete"></div>
+  </div>
+  <div class="callout tip"><span class="ct">Как выбрать on_delete: один вопрос</span>
+    <p>Спроси себя: «Если родителя не станет, имеет ли ребёнок смысл сам по себе?» Нет (строка заказа без заказа) — <code>CASCADE</code>. Да, и его нельзя терять (книга, история выдач) — <code>PROTECT</code>, а родителя «удаляют» флагом <code>is_active=False</code>. Да, и связь необязательна (книга без серии) — <code>SET_NULL</code> с <code>null=True</code>.</p>
+  </div>
+
+  <h3>OneToOneField (1 : 1)</h3>
+  <p>Это ForeignKey с <code>unique=True</code>. Обратная сторона возвращает один объект, а не QuerySet. В дипломе так связаны <code>Doctor.user</code> и аккаунт: у врача ровно один аккаунт, у аккаунта не больше одного врача.</p>
+<pre>
+from django.conf import settings
+
+class Pharmacist(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="pharmacist")
+
+# user.pharmacist       -&gt; объект Pharmacist или исключение Pharmacist.DoesNotExist (RelatedObjectDoesNotExist)
+# hasattr(user, "pharmacist") -&gt; удобная проверка «этот пользователь — фармацевт?»
+</pre>
+
+  <h3>ManyToManyField и through</h3>
+  <p>M:N в SQL — это промежуточная таблица (BE 3). Django создаст её сам. Но как только у связи появляются свои данные (количество, цена, дата), промежуточную модель объявляют явно через <code>through</code>.</p>
+<pre data-label="пример не из диплома">
+class Medicine(models.Model):
+    name = models.CharField(max_length=200)
+
+
+class Pharmacy(models.Model):
+    name = models.CharField(max_length=200)
+    medicines = models.ManyToManyField(Medicine, through="Stock", related_name="pharmacies")
+
+
+class Stock(models.Model):                       # строка связи со своими полями
+    pharmacy = models.ForeignKey(Pharmacy, on_delete=models.CASCADE)
+    medicine = models.ForeignKey(Medicine, on_delete=models.CASCADE)
+    quantity = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["pharmacy", "medicine"], name="stock_unique")]
+</pre>
+<pre data-lang="text" data-label="в shell">
+&gt;&gt;&gt; ph.medicines.all()                                  # лекарства аптеки
+&gt;&gt;&gt; Medicine.objects.filter(stock__quantity__gt=0, pharmacies=ph)
+&gt;&gt;&gt; Stock.objects.create(pharmacy=ph, medicine=m, quantity=5)   # с through добавляем так
+</pre>
+  <div class="callout diploma"><span class="ct">M2M в дипломе</span>
+    <p>В ТЗ все 13 связей — N:1 и 1:1. Явных M:N нет. Кандидат один: <b>языки приёма врача</b> (F3, фильтр «язык»). Варианты: M2M к модели Language (появится 14-я сущность), <code>JSONField</code> со списком или <code>ArrayField(CharField)</code> из <code>django.contrib.postgres</code>. Берём <b>ArrayField</b>: языков всего два (kk, ru), отдельная таблица избыточна, а фильтр <code>languages__contains=["kk"]</code> превращается в оператор <code>@&gt;</code>, который умеет использовать GIN-индекс. Привязка к PostgreSQL здесь не минус: без него не будет и exclusion constraint.</p>
+  </div>
+
+  <h2 id="t5">5. Свой User: до первой миграции</h2>
+  <p>У Django есть встроенная модель <code>auth.User</code> с <code>username</code>. В дипломе пользователь входит по ИИН или телефону и у него есть роль. Значит, нужен свой User. Главное правило:</p>
+  <div class="callout bug"><span class="ct">AUTH_USER_MODEL — до самой первой миграции</span>
+    <p>Если выполнить <code>migrate</code> со встроенным User, а потом переключиться на свой, у тебя уже будут таблицы <code>auth_user</code>, <code>admin_log</code> со ссылками на неё и миграции других приложений с зависимостью от <code>auth</code>. Django официально не поддерживает такую смену на живой базе. На старте проекта лечится одним способом: удалить базу и все файлы миграций и начать заново. Поэтому свой User создаём <b>сейчас</b>, даже если подробно им займёмся только в BE 7.</p>
+  </div>
+<pre data-label="src/backend/accounts/models.py — заглушка, доработаем в BE 7">
+import uuid
+
+from django.contrib.auth.models import AbstractUser
+from django.db import models
+
+
+class User(AbstractUser):
+    class Role(models.TextChoices):
+        PATIENT = "patient", "Пациент"
+        DOCTOR = "doctor", "Врач"
+        CLINIC_ADMIN = "clinic_admin", "Администратор клиники"
+        SUPERADMIN = "superadmin", "Суперадмин"
+
+    class Language(models.TextChoices):
+        KK = "kk", "Қазақша"
+        RU = "ru", "Русский"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    iin = models.CharField("ИИН", max_length=12, unique=True, null=True, blank=True)
+    phone = models.CharField("телефон", max_length=12, unique=True, null=True, blank=True)
+    role = models.CharField(max_length=20, choices=Role.choices, default=Role.PATIENT)
+    language = models.CharField(max_length=2, choices=Language.choices, default=Language.RU)
+</pre>
+<pre data-label="src/backend/config/settings.py">
+INSTALLED_APPS = [
+    # ... django.contrib.*
+    "django.contrib.postgres",
+    "accounts",
+    "clinics",
+    "appointments",
+    "referrals",
+    "notifications",
+    "audit",
+]
+
+AUTH_USER_MODEL = "accounts.User"
+</pre>
+  <ul>
+    <li>Наследуемся от <code>AbstractUser</code>: получаем пароль, <code>is_staff</code>, группы и права, и админка работает сразу. В BE 7 уберём <code>username</code>, назначим вход по ИИН или телефону и напишем свой менеджер.</li>
+    <li>В других моделях ссылаемся не на класс, а на настройку: <code>models.ForeignKey(settings.AUTH_USER_MODEL, ...)</code>. В коде (не в моделях) берём модель через <code>get_user_model()</code>.</li>
+  </ul>
+
+  <h2 id="t6">6. Миграции</h2>
+  <p>Миграция — это Python-файл в папке <code>&lt;app&gt;/migrations/</code> со списком операций. Django сравнивает модели с последним состоянием миграций и пишет разницу. Миграции <b>коммитятся в Git</b>, это часть кода.</p>
+<pre data-lang="sh">
+python manage.py makemigrations                 # создать файлы миграций по изменениям моделей
+python manage.py makemigrations clinics --name doctor_is_active   # с понятным именем
+python manage.py migrate                        # применить всё, что ещё не применено
+python manage.py showmigrations clinics         # [X] применена, [ ] нет
+python manage.py sqlmigrate clinics 0002        # какой SQL выполнит миграция (ничего не меняет)
+python manage.py migrate clinics 0001           # откатить clinics до 0001
+python manage.py makemigrations --check --dry-run   # для CI: упасть, если миграции забыли создать
+</pre>
+<pre data-label="clinics/migrations/0002_doctor_is_active.py — так выглядит файл">
+from django.db import migrations, models
+
+
+class Migration(migrations.Migration):
+
+    dependencies = [
+        ("clinics", "0001_initial"),          # после какой миграции её можно применять
+    ]
+
+    operations = [
+        migrations.AddField(
+            model_name="doctor",
+            name="is_active",
+            field=models.BooleanField(default=True),
+        ),
+    ]
+</pre>
+  <p>Применённые миграции записываются в таблицу <code>django_migrations</code> (app, name, applied). Поэтому повторный <code>migrate</code> ничего не делает.</p>
+  <div class="callout bug"><span class="ct">Три правила, которые спасут нервы</span>
+    <ul>
+      <li><b>Не редактируй применённую миграцию</b>, особенно если она уже в <code>main</code>: у Айгерим и в CI она уже применена. Нужна правка — сделай новую миграцию.</li>
+      <li><b>Не удаляй миграции из репозитория.</b> Пока проект не задеплоен и данные только тестовые, допустимо одно исключение: перед первым PR с моделями пересоздать <code>0001_initial</code> начисто.</li>
+      <li>Если в двух ветках появились две миграции <code>0003_…</code>, Django скажет «Conflicting migrations detected». Решение: <code>python manage.py makemigrations --merge</code>.</li>
+    </ul>
+  </div>
+
+  <h3>Миграция данных</h3>
+  <p>Кроме схемы, миграция может менять данные: например, заполнить справочник специальностей, без которого система не работает. Это <code>RunPython</code> с функцией вперёд и функцией назад.</p>
+<pre data-label="пример не из диплома: medicines/migrations/0003_seed_forms.py">
+from django.db import migrations
+
+FORMS = ["таблетки", "сироп", "мазь"]
+
+
+def forwards(apps, schema_editor):
+    DosageForm = apps.get_model("medicines", "DosageForm")   # историческая модель, не import!
+    DosageForm.objects.bulk_create([DosageForm(name=n) for n in FORMS])
+
+
+def backwards(apps, schema_editor):
+    DosageForm = apps.get_model("medicines", "DosageForm")
+    DosageForm.objects.filter(name__in=FORMS).delete()
+
+
+class Migration(migrations.Migration):
+    dependencies = [("medicines", "0002_dosageform")]
+    operations = [migrations.RunPython(forwards, backwards)]
+</pre>
+  <div class="callout warn"><span class="ct">apps.get_model, а не import</span>
+    <p>В миграции нельзя писать <code>from medicines.models import DosageForm</code>: через полгода у модели будут другие поля, а миграция должна работать с моделью <b>в том состоянии, в каком она была в момент миграции</b>. <code>apps.get_model</code> возвращает именно такую историческую версию. Справочник специальностей диплома (терапевт, педиатр, кардиолог…) уместно положить в миграцию данных. Тестовые клиники и пациенты сюда не кладём: они нужны только для демо, их место — в команде <code>seed</code>.</p>
+  </div>
+
+  <h2 id="t7">7. Время записи: start/end или DateTimeRangeField</h2>
+  <p>У Appointment в ТЗ поле «временной интервал», в ER-схеме это <code>tstzrange time_range</code>. В Django есть два способа хранить интервал:</p>
+  <div class="compare">
+    <div><div class="lbl">Вариант А: два поля</div>
+<pre>
+start_at = models.DateTimeField()
+end_at = models.DateTimeField()
+# + CheckConstraint end_at &gt; start_at
+</pre></div>
+    <div><div class="lbl">Вариант Б: диапазон PostgreSQL</div>
+<pre>
+from django.contrib.postgres.fields import DateTimeRangeField
+
+time_range = DateTimeRangeField()
+# пересечение: time_range__overlap=...
+</pre></div>
+  </div>
+  <div class="table-wrap"><table>
+    <tr><th></th><th>А: start_at / end_at</th><th>Б: DateTimeRangeField</th></tr>
+    <tr><td>Фильтры и сортировка</td><td><code>start_at__date=…</code>, <code>order_by("start_at")</code>: просто</td><td><code>time_range__startswith__date=…</code>: работает, но непривычно</td></tr>
+    <tr><td>DRF и фронт</td><td>два обычных поля ISO 8601, Айгерим сразу кладёт их в FullCalendar</td><td>во встроенном DRF сериализатора для диапазонов нет, придётся писать свой</td></tr>
+    <tr><td>Генерация слотов (BE 9)</td><td>сравнения <code>a.start &lt; b.end</code>, как в PY 1</td><td>нужно постоянно доставать <code>.lower</code> / <code>.upper</code></td></tr>
+    <tr><td>Exclusion constraint (BE 10)</td><td>работает: диапазон строится выражением <code>TSTZRANGE(start_at, end_at)</code> прямо в ограничении (так в документации Django)</td><td>работает напрямую</td></tr>
+  </table></div>
+  <p><b>Решение для диплома: вариант А</b>, поля <code>start_at</code> и <code>end_at</code> плюс <code>CheckConstraint(end_at &gt; start_at)</code>. В базе ограничение всё равно будет работать с <code>tstzrange</code>, как написано в архитектуре. Просто диапазон вычисляется из двух колонок, а не хранится. Так же поступаем с ScheduleException (<code>start_date</code>, <code>end_date</code> вместо <code>daterange period</code>) и с Waitlist (<code>wanted_from</code>, <code>wanted_to</code>). В PR обнови <code>diagrams/src/er.mmd</code>, чтобы схема и код не расходились: на предзащите это заметят.</p>
+  <div class="callout tip"><span class="ct">Часовые пояса</span>
+    <p>В <code>settings.py</code>: <code>USE_TZ = True</code>, <code>TIME_ZONE = "Asia/Almaty"</code>. В базе время лежит в UTC (<code>timestamptz</code>), в админке и шаблонах показывается по Алматы. В коде текущее время берём только через <code>django.utils.timezone.now()</code>, а не <code>datetime.now()</code>: иначе получишь «наивное» время и предупреждение <code>RuntimeWarning: received a naive datetime</code>.</p>
+  </div>
+
+  <h2 id="t8">8. QuerySet: ленивые запросы</h2>
+  <p><code>Model.objects</code> — это менеджер, через него получаем QuerySet. QuerySet <b>ленивый</b>: пока ты строишь цепочку, к базе нет ни одного запроса. Запрос уходит только при «вычислении»: итерация, <code>list()</code>, <code>len()</code>, срез с шагом, <code>bool()</code>, <code>print</code> в shell, а также методы <code>get()</code>, <code>first()</code>, <code>count()</code>, <code>exists()</code>.</p>
+  <p>Посмотри на механику на чистом Python: «игрушечный» QuerySet копит условия и идёт «в базу» только при итерации.</p>
+<pre data-run>
+class ToyQuerySet:
+    def __init__(self, table, where=(), order=None):
+        self.table, self.where, self.order = table, list(where), order
+        self._cache = None
+
+    def filter(self, cond):            # возвращает НОВЫЙ объект, старый не меняется
+        return ToyQuerySet(self.table, self.where + [cond], self.order)
+
+    def order_by(self, field):
+        return ToyQuerySet(self.table, self.where, field)
+
+    def sql(self):
+        s = f"SELECT * FROM {self.table}"
+        if self.where:
+            s += " WHERE " + " AND ".join(self.where)
+        if self.order:
+            s += f" ORDER BY {self.order}"
+        return s
+
+    def __iter__(self):                # вот тут и только тут «идём в базу»
+        if self._cache is None:
+            print("  -&gt; запрос в БД:", self.sql())
+            self._cache = ["врач 1", "врач 2"]
+        return iter(self._cache)
+
+
+qs = ToyQuerySet("clinics_doctor")
+qs = qs.filter("specialty_id = 7")
+qs = qs.filter("is_active")
+qs = qs.order_by("room")
+print("цепочка построена, запросов пока не было")
+for d in qs:
+    print(d)
+print("второй проход берёт кэш:")
+for d in qs:
+    print(d)
+</pre>
+  <p>Настоящий QuerySet устроен так же: каждый метод возвращает новый QuerySet, а результат кэшируется в объекте после первого вычисления.</p>
+
+  <h3>Основные методы</h3>
+<pre data-label="на моделях диплома">
+from django.db.models import Count, F, Q
+
+Doctor.objects.all()
+Doctor.objects.filter(clinic=clinic, is_active=True)        # AND
+Doctor.objects.exclude(room="")                              # NOT
+Doctor.objects.get(pk=doctor_id)                             # ровно один, иначе исключение
+Doctor.objects.filter(specialty__name_ru="Кардиолог")        # __ идёт через связь (JOIN)
+Doctor.objects.order_by("clinic__name", "-slot_minutes")     # минус = по убыванию
+Doctor.objects.filter(clinic=clinic).first()                 # объект или None
+Doctor.objects.filter(languages__contains=["kk"]).exists()   # SELECT 1 ... LIMIT 1
+Doctor.objects.values("id", "room")                          # словари вместо объектов
+Doctor.objects.values_list("id", flat=True)                  # плоский список UUID
+</pre>
+  <div class="callout bug"><span class="ct">get() бросает исключения</span>
+    <p><code>get()</code> выбрасывает <code>Doctor.DoesNotExist</code>, если ничего не нашлось, и <code>Doctor.MultipleObjectsReturned</code>, если нашлось больше одного. Во вьюхах DRF вместо него будет <code>get_object_or_404</code>. Если «нет» — нормальный случай, используй <code>filter(...).first()</code>.</p>
+  </div>
+
+  <h3>Lookups: условия через двойное подчёркивание</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Lookup</th><th>SQL</th><th>Пример из диплома</th></tr>
+    <tr><td><code>__exact</code> (по умолчанию)</td><td><code>=</code></td><td><code>status="booked"</code></td></tr>
+    <tr><td><code>__gte</code>, <code>__gt</code>, <code>__lt</code>, <code>__lte</code></td><td><code>&gt;=</code>, <code>&gt;</code>, <code>&lt;</code>, <code>&lt;=</code></td><td><code>start_at__gte=timezone.now()</code></td></tr>
+    <tr><td><code>__in</code></td><td><code>IN (…)</code></td><td><code>status__in=["booked", "in_progress"]</code></td></tr>
+    <tr><td><code>__icontains</code></td><td><code>UPPER(x) LIKE UPPER('%…%')</code></td><td><code>name__icontains="аст"</code></td></tr>
+    <tr><td><code>__isnull</code></td><td><code>IS NULL</code></td><td><code>referral__isnull=False</code></td></tr>
+    <tr><td><code>__range</code></td><td><code>BETWEEN</code></td><td><code>start_at__range=(d1, d2)</code></td></tr>
+    <tr><td><code>__date</code>, <code>__year</code>, <code>__iso_week_day</code></td><td>извлечение части даты</td><td><code>start_at__date=date(2026, 12, 1)</code></td></tr>
+    <tr><td><code>__contains</code> (ArrayField / JSONField)</td><td><code>@&gt;</code></td><td><code>languages__contains=["kk"]</code></td></tr>
+  </table></div>
+  <div class="callout bug"><span class="ct">__week_day и weekday() считают по-разному</span>
+    <p>В Python <code>date.weekday()</code>: понедельник = 0. В Django <code>__week_day</code>: воскресенье = 1, суббота = 7. А <code>__iso_week_day</code>: понедельник = 1. В ScheduleTemplate день недели храни как в Python (0–6, через <code>IntegerChoices</code>), тогда генератор слотов в BE 9 обойдётся без перевода между системами.</p>
+  </div>
+
+  <h3>Q и F</h3>
+  <p><code>Q</code> собирает условия с ИЛИ и НЕ, <code>F</code> ссылается на значение другой колонки той же строки. Вычисление идёт в базе, без загрузки данных в Python.</p>
+<pre>
+# ИЛИ: врачи-кардиологи ИЛИ все врачи клиники
+Doctor.objects.filter(Q(specialty__name_ru="Кардиолог") | Q(clinic=clinic))
+# НЕ: все записи, кроме отменённых
+Appointment.objects.filter(~Q(status="cancelled"))
+# F: сравнить два поля одной строки (ошибочные записи, где конец раньше начала)
+Appointment.objects.filter(end_at__lte=F("start_at"))
+# F в update: атомарно, без гонки «прочитал-изменил-записал»
+Stock.objects.filter(pk=stock_id).update(quantity=F("quantity") - 1)
+</pre>
+
+  <h3>annotate и aggregate</h3>
+  <p><code>aggregate</code> сворачивает весь QuerySet в одно число и возвращает словарь. <code>annotate</code> добавляет вычисляемое поле <b>каждому</b> объекту, в SQL это <code>GROUP BY</code>.</p>
+<pre>
+from django.db.models import Avg, Count, Q
+
+Doctor.objects.aggregate(avg_slot=Avg("slot_minutes"))
+# {'avg_slot': 21.3}
+
+clinics = Clinic.objects.annotate(n_doctors=Count("doctors")).order_by("-n_doctors")
+for c in clinics:
+    print(c.name, c.n_doctors)
+
+# сколько неявок у каждого врача (заготовка для F19)
+Doctor.objects.annotate(
+    no_shows=Count("appointments", filter=Q(appointments__status="no_show"))
+)
+</pre>
+  <div class="callout bug"><span class="ct">Два Count через разные связи</span>
+    <p><code>annotate(Count("appointments"), Count("referrals"))</code> даст неверные числа: два JOIN перемножат строки. Добавь <code>distinct=True</code> в каждый Count или считай подзапросами. Такую ошибку часто находят на демо дашборда.</p>
+  </div>
+
+  <h3>Запись и массовые операции</h3>
+<pre>
+s = Specialty.objects.create(name_ru="Кардиолог", name_kk="Кардиолог")
+obj, created = Specialty.objects.get_or_create(name_ru="Педиатр", defaults={"name_kk": "Педиатр"})
+Specialty.objects.bulk_create([Specialty(...), Specialty(...)])   # один INSERT на пачку
+Appointment.objects.filter(end_at__lt=now, status="booked").update(status="no_show")   # один UPDATE
+Notification.objects.filter(status="sent", send_at__lt=old).delete()
+</pre>
+  <div class="callout tip"><span class="ct">Как увидеть SQL</span>
+    <p><code>print(qs.query)</code> показывает SQL (с подставленными параметрами, только для чтения глазами). <code>qs.explain()</code> показывает план выполнения PostgreSQL (BE 15). В shell_plus флаг <code>--print-sql</code> печатает каждый выполненный запрос.</p>
+  </div>
+
+  <h2 id="t9">9. N+1 и select_related / prefetch_related</h2>
+  <p>N+1: один запрос за списком и ещё N запросов за связанным объектом каждого элемента. На 30 врачах это 31 запрос вместо одного, на списке записей за неделю — сотни. ТЗ требует 500 мс на 95 % запросов, и N+1 съест этот запас первым.</p>
+<pre>
+# select_related: FK и OneToOne «вперёд». Один запрос с JOIN.
+Doctor.objects.select_related("clinic", "specialty", "user")
+
+# prefetch_related: обратные FK и M2M. Второй запрос WHERE ... IN (...), склейка в Python.
+Doctor.objects.prefetch_related("schedule_templates")
+
+# Prefetch с фильтром: подгрузить только будущие записи
+from django.db.models import Prefetch
+Doctor.objects.prefetch_related(
+    Prefetch("appointments", queryset=Appointment.objects.filter(start_at__gte=now), to_attr="upcoming")
+)
+</pre>
+  <div class="table-wrap"><table>
+    <tr><th></th><th>select_related</th><th>prefetch_related</th></tr>
+    <tr><td>Связи</td><td>ForeignKey, OneToOne (к «одному»)</td><td>обратный FK, M2M (к «многим»); с FK тоже работает</td></tr>
+    <tr><td>Запросов</td><td>1 (JOIN)</td><td>1 + по одному на каждую связь</td></tr>
+    <tr><td>Где склеивается</td><td>в БД</td><td>в Python</td></tr>
+  </table></div>
+  <p>Как измерить. В shell:</p>
+<pre>
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+
+with CaptureQueriesContext(connection) as ctx:
+    for d in Doctor.objects.all()[:30]:
+        _ = d.clinic.name
+print(len(ctx.captured_queries))   # 31 — проблема
+</pre>
+  <p>В тестах (BE 8) то же проверяет фикстура pytest-django <code>django_assert_num_queries</code>. Тест упадёт, если кто-то уберёт <code>select_related</code>.</p>
+
+  <h2 id="t10">10. Менеджеры и свои методы QuerySet</h2>
+  <p>Условие «активные записи» понадобится в десятке мест: в подборе слотов, в кабинете врача, в напоминаниях. Чтобы не копировать <code>filter(status__in=[...])</code>, его выносят в метод QuerySet.</p>
+<pre data-label="пример не из диплома">
+class MedicineQuerySet(models.QuerySet):
+    def in_stock(self):
+        return self.filter(stock__quantity__gt=0).distinct()
+
+    def by_form(self, form):
+        return self.filter(form=form)
+
+
+class Medicine(models.Model):
+    name = models.CharField(max_length=200)
+    form = models.CharField(max_length=50)
+
+    objects = MedicineQuerySet.as_manager()   # методы доступны и на менеджере, и в цепочке
+
+
+# Medicine.objects.in_stock().by_form("сироп").order_by("name")
+</pre>
+  <p>В дипломе так сделай <code>Appointment.objects.active()</code>: статусы «записан» и «на приёме». Этот же список статусов войдёт в условие exclusion constraint в BE 10. Держи его в одном месте, например константой <code>ACTIVE_STATUSES</code> в <code>appointments/models.py</code>.</p>
+
+  <h2 id="t11">11. Django admin</h2>
+  <p>Админка — готовый интерфейс для CRUD по моделям. В дипломе это не «временная штука для разработчика», а требование F17 и архитектуры («Django admin: клиники, графики»). Суперадмин заводит клиники и специальности именно здесь.</p>
+<pre data-label="пример не из диплома: pharmacy/admin.py">
+from django.contrib import admin
+
+from .models import Pharmacist, Pharmacy, Stock
+
+
+class StockInline(admin.TabularInline):        # строки Stock прямо на странице аптеки
+    model = Stock
+    extra = 0
+    autocomplete_fields = ["medicine"]
+
+
+@admin.register(Pharmacy)
+class PharmacyAdmin(admin.ModelAdmin):
+    list_display = ["name", "city", "is_active", "staff_count"]
+    list_filter = ["city", "is_active"]
+    search_fields = ["name", "address"]
+    inlines = [StockInline]
+
+    @admin.display(description="сотрудников")
+    def staff_count(self, obj):
+        return obj.pharmacists.count()         # осторожно: запрос на каждую строку (N+1)!
+
+
+@admin.register(Pharmacist)
+class PharmacistAdmin(admin.ModelAdmin):
+    list_display = ["full_name", "pharmacy"]
+    list_select_related = ["pharmacy"]         # убирает N+1 в списке
+    search_fields = ["full_name"]
+    autocomplete_fields = ["pharmacy"]         # поиск вместо выпадающего списка на 1000 строк
+    readonly_fields = ["created_at"]
+</pre>
+<pre data-lang="sh">
+python manage.py createsuperuser
+python manage.py runserver
+# открыть http://127.0.0.1:8000/admin/
+</pre>
+  <div class="callout tip"><span class="ct">Свой User в админке</span>
+    <p>Для модели User регистрируй не голый <code>ModelAdmin</code>, а наследника <code>django.contrib.auth.admin.UserAdmin</code>. Иначе пароль будет редактироваться как обычная строка, и хеш сломается. Новые поля добавляются через <code>fieldsets = UserAdmin.fieldsets + (("Диплом", {"fields": ("iin", "phone", "role", "language")}),)</code>.</p>
+  </div>
+  <div class="callout warn"><span class="ct">autocomplete_fields требует search_fields</span>
+    <p>Если в одном ModelAdmin указать <code>autocomplete_fields = ["clinic"]</code>, то у ModelAdmin клиники обязательно должны быть <code>search_fields</code>. Иначе <code>python manage.py check</code> выдаст ошибку <code>admin.E040</code>.</p>
+  </div>
+
+  <h2 id="t12">12. shell, shell_plus и команда seed</h2>
+<pre data-lang="sh">
+python manage.py shell              # в Django 5.2 модели всех приложений импортируются сами
+pip install django-extensions       # + "django_extensions" в INSTALLED_APPS
+python manage.py shell_plus --print-sql   # печатает SQL каждого запроса
+</pre>
+  <p>Для тестовых данных пишут свою management-команду. Это класс <code>Command</code> в файле <code>&lt;app&gt;/management/commands/&lt;имя&gt;.py</code>. Запускается она так: <code>python manage.py &lt;имя&gt;</code>.</p>
+<pre data-label="пример не из диплома: pharmacy/management/commands/seed_pharmacies.py">
+import random
+
+from django.core.management.base import BaseCommand
+from django.db import transaction
+from faker import Faker
+
+from pharmacy.models import Pharmacy
+
+
+class Command(BaseCommand):
+    help = "Заполняет базу тестовыми аптеками"
+
+    def add_arguments(self, parser):
+        parser.add_argument("--count", type=int, default=10)
+        parser.add_argument("--reset", action="store_true", help="сначала удалить старые данные")
+
+    @transaction.atomic                       # либо всё, либо ничего
+    def handle(self, *args, **options):
+        fake = Faker("ru_RU")
+        Faker.seed(42)                        # одинаковые данные при каждом запуске
+        random.seed(42)
+        if options["reset"]:
+            Pharmacy.objects.all().delete()
+        Pharmacy.objects.bulk_create(
+            [Pharmacy(name=f"Аптека №{i + 1}", address=fake.street_address()) for i in range(options["count"])]
+        )
+        self.stdout.write(self.style.SUCCESS(f"Создано аптек: {options['count']}"))
+</pre>
+<pre data-lang="sh">
+pip install Faker
+python manage.py seed_pharmacies --count 5 --reset
+</pre>
+<pre class="out" data-label="вывод">
+Создано аптек: 5
+</pre>
+  <ul>
+    <li><b>Папки</b> <code>management/</code> и <code>management/commands/</code> должны быть пакетами (с <code>__init__.py</code>), иначе Django не увидит команду.</li>
+    <li><b>bulk_create</b> вставляет пачку одним запросом. 200 пациентов по одному — это 200 запросов и несколько секунд, пачкой — доли секунды. Учти: <code>bulk_create</code> не вызывает <code>save()</code> и сигналы. Пользователей с паролями создавай через <code>set_password</code> или <code>make_password</code> до вставки.</li>
+    <li><b>Детерминированность</b> (<code>Faker.seed</code>, <code>random.seed</code>): у тебя, у Айгерим и на демо одинаковые данные. «Пациент №17» везде один и тот же.</li>
+    <li><b>Никаких настоящих данных.</b> Репозиторий публичный: ИИН, телефоны и ФИО только сгенерированные.</li>
+  </ul>
+  <p>Структура папок, порядок создания и удаления, пароли для сотен пользователей — в разделе 17.</p>
+
+  <h2 id="t13">13. Файл models.py целиком: импорты, порядок, связи между приложениями</h2>
+  <p>Зачем: в дипломе шесть приложений, и модели ссылаются друг на друга через границы приложений. Если не знать трёх правил, получишь <code>ImportError</code> из-за циклических импортов или ошибку «модель не найдена». Пример — библиотека из трёх приложений.</p>
+<pre data-lang="text" data-label="пример не из диплома: структура проекта">
+library/
+├── manage.py
+├── config/settings.py         # INSTALLED_APPS = [..., "catalog", "members", "loans"]
+├── catalog/models.py          # Author, Book, Magazine
+├── members/models.py          # Reader (профиль читателя)
+└── loans/models.py            # Loan (выдача) — ссылается на всё остальное
+</pre>
+<pre data-label="пример не из диплома: loans/models.py целиком">
+import uuid                                         # 1) стандартная библиотека
+
+from django.conf import settings                    # 2) Django
+from django.db import models
+from django.db.models import F, Q
+
+ACTIVE_LOAN_STATUSES = ["issued", "overdue"]        # 3) константы модуля — над классами
+
+
+class Loan(models.Model):
+    class Status(models.TextChoices):               # 4) choices — внутри своей модели
+        ISSUED = "issued", "Выдана"
+        RETURNED = "returned", "Возвращена"
+        OVERDUE = "overdue", "Просрочена"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    # связи с другими приложениями — строкой "приложение.Модель", без import
+    book = models.ForeignKey("catalog.Book", on_delete=models.PROTECT,
+                             null=True, blank=True, related_name="loans")
+    magazine = models.ForeignKey("catalog.Magazine", on_delete=models.PROTECT,
+                                 null=True, blank=True, related_name="loans")
+    reader = models.ForeignKey("members.Reader", on_delete=models.PROTECT, related_name="loans")
+    # пользователь — всегда через настройку, а не через класс
+    issued_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                                  related_name="issued_loans")
+    issued_at = models.DateTimeField(auto_now_add=True)       # ставится сам при создании
+    due_at = models.DateTimeField()
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.ISSUED)
+
+    class Meta:
+        verbose_name = "выдача"
+        verbose_name_plural = "выдачи"
+        constraints = [
+            # «хотя бы одно из двух полей заполнено»: ИЛИ через |
+            models.CheckConstraint(condition=Q(book__isnull=False) | Q(magazine__isnull=False),
+                                   name="loan_book_or_magazine"),
+            models.CheckConstraint(condition=Q(due_at__gt=F("issued_at")), name="loan_due_after_issue"),
+        ]
+        indexes = [models.Index(fields=["reader", "due_at"], name="loan_reader_due_idx")]
+
+    def __str__(self):
+        return f"{self.reader} — {self.book or self.magazine}"
+</pre>
+  <ul>
+    <li><b>Строка <code>"catalog.Book"</code></b> — это «метка приложения + имя класса». Django найдёт модель сам, когда загрузит все приложения. Импорт <code>from catalog.models import Book</code> в models.py тоже работает, но как только catalog начнёт ссылаться на loans, получится цикл.</li>
+    <li><b>Внутри одного файла</b> класс, на который ссылаешься объектом (<code>ForeignKey(Author, …)</code>), должен стоять <b>выше</b>. Если неудобно — пиши строкой без приложения: <code>ForeignKey("Author", …)</code>.</li>
+    <li><b>Пользователь</b> — всегда <code>settings.AUTH_USER_MODEL</code> (это строка <code>"accounts.User"</code>). В миграции из-за этого появится зависимость <code>migrations.swappable_dependency(settings.AUTH_USER_MODEL)</code>.</li>
+    <li><b>Два FK на разные модели</b> могут иметь одинаковый <code>related_name="loans"</code>: у Book будет <code>book.loans</code>, у Reader — <code>reader.loans</code>. Конфликт бывает только когда два FK указывают на <b>одну и ту же</b> модель.</li>
+  </ul>
+  <div class="callout java"><span class="ct">Как на Java</span>
+    <p>В JPA сущности из разных пакетов связываются через импорт класса, и циклы импортов Java не пугают: компилятор видит все классы сразу. Python выполняет модуль сверху вниз, поэтому взаимные импорты двух модулей ломаются. Строковая ссылка — способ отложить поиск класса до момента, когда загружено всё.</p>
+  </div>
+
+  <h3>Список значений в одном поле: ArrayField с choices</h3>
+<pre data-label="пример не из диплома: catalog/models.py">
+from django.contrib.postgres.fields import ArrayField
+
+
+class Book(models.Model):
+    class Genre(models.TextChoices):
+        PROSE = "prose", "Проза"
+        POETRY = "poetry", "Поэзия"
+        KIDS = "kids", "Детская"
+
+    title = models.CharField(max_length=300)
+    genres = ArrayField(
+        models.CharField(max_length=10, choices=Genre.choices),   # тип одного элемента
+        default=list,                                              # функция без скобок!
+        blank=True,
+    )
+</pre>
+<pre data-lang="text" data-label="в shell">
+&gt;&gt;&gt; b = Book.objects.create(title="Стихи", genres=["poetry", "kids"])
+&gt;&gt;&gt; b.genres
+['poetry', 'kids']
+&gt;&gt;&gt; Book.objects.filter(genres__contains=["poetry"]).count()   # массив содержит значение
+1
+&gt;&gt;&gt; Book.objects.filter(genres__overlap=["prose", "kids"]).count()   # есть хотя бы одно из
+1
+</pre>
+
+  <h3>День недели числом: IntegerChoices</h3>
+<pre data-label="пример не из диплома: catalog/models.py">
+class ReadingRoomHours(models.Model):
+    class Weekday(models.IntegerChoices):
+        MON = 0, "Понедельник"        # 0..6 — как date.weekday() в Python
+        TUE = 1, "Вторник"
+        WED = 2, "Среда"
+        THU = 3, "Четверг"
+        FRI = 4, "Пятница"
+        SAT = 5, "Суббота"
+        SUN = 6, "Воскресенье"
+
+    weekday = models.PositiveSmallIntegerField(choices=Weekday.choices)
+    opens = models.TimeField()
+    closes = models.TimeField()
+</pre>
+<pre data-lang="text" data-label="в shell">
+&gt;&gt;&gt; h = ReadingRoomHours(weekday=ReadingRoomHours.Weekday.SAT)
+&gt;&gt;&gt; h.weekday, h.get_weekday_display()
+(5, 'Суббота')
+&gt;&gt;&gt; from datetime import date
+&gt;&gt;&gt; date(2026, 12, 5).weekday() == ReadingRoomHours.Weekday.SAT    # IntegerChoices сравнивается с int
+True
+</pre>
+
+  <h3>UUID-ключ: что видно в shell и в JSON</h3>
+  <p>С UUID ты будешь сталкиваться постоянно: в shell id — объект <code>UUID</code>, а в JSON и в URL — строка. Сравнение объекта со строкой молча даёт <code>False</code>, это частая причина «непонятно почему падающих» тестов в BE 8.</p>
+<pre data-run>
+import uuid
+
+a = uuid.uuid4()
+print(type(a).__name__, len(str(a)))   # UUID 36
+s = str(a)                             # так id приходит в JSON
+print(a == s)                          # False: UUID и строка — разные типы
+print(a == uuid.UUID(s))               # True: сначала превратили строку в UUID
+print(str(a) == s)                     # True: или сравнивай строки
+
+try:
+    uuid.UUID("42")
+except ValueError as e:
+    print("ValueError:", e)
+</pre>
+<pre class="out" data-label="вывод">
+UUID 36
+False
+True
+True
+ValueError: badly formed hexadecimal UUID string
+</pre>
+  <ul>
+    <li><code>Book.objects.get(pk="3f2b…")</code> принимает и строку: Django сам превратит её в UUID. А <code>filter(pk="42")</code> на UUID-поле бросит <code>ValidationError: ['“42” is not a valid UUID.']</code>.</li>
+    <li><code>obj.pk</code> — то же, что <code>obj.id</code>, когда ключ называется <code>id</code>. В коде и тестах удобнее <code>pk</code>: он работает при любом имени ключа.</li>
+    <li><code>default=uuid.uuid4</code> — без скобок. Со скобками UUID вычислится один раз при загрузке модуля, и второй объект упадёт с нарушением уникальности ключа.</li>
+  </ul>
+
+  <h2 id="t14">14. Миграции: как читать файл и чинить поломки</h2>
+  <p>Зачем: <code>makemigrations</code> пишет файл за тебя, но коммитишь его ты. Перед коммитом открой файл и проверь, что Django понял тебя правильно. Вот что получится для <code>Loan</code> из раздела 13 (сокращено):</p>
+<pre data-label="пример не из диплома: loans/migrations/0001_initial.py">
+import uuid
+
+import django.db.models.deletion
+from django.conf import settings
+from django.db import migrations, models
+
+
+class Migration(migrations.Migration):
+
+    initial = True                                   # первая миграция приложения
+
+    dependencies = [                                 # что должно быть применено раньше
+        ("catalog", "0002_magazine"),
+        ("members", "0001_initial"),
+        migrations.swappable_dependency(settings.AUTH_USER_MODEL),   # «после таблицы User»
+    ]
+
+    operations = [
+        migrations.CreateModel(
+            name="Loan",
+            fields=[
+                ("id", models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False)),
+                ("issued_at", models.DateTimeField(auto_now_add=True)),
+                ("due_at", models.DateTimeField()),
+                ("status", models.CharField(choices=[("issued", "Выдана"), ...], default="issued", max_length=20)),
+                ("book", models.ForeignKey(blank=True, null=True,
+                    on_delete=django.db.models.deletion.PROTECT, related_name="loans", to="catalog.book")),
+                ("issued_by", models.ForeignKey(on_delete=django.db.models.deletion.PROTECT,
+                    related_name="issued_loans", to=settings.AUTH_USER_MODEL)),
+                # ... magazine, reader
+            ],
+            options={"verbose_name": "выдача", "verbose_name_plural": "выдачи"},
+        ),
+        # ограничения и индексы: либо в options={"constraints": [...], "indexes": [...]},
+        # либо отдельными операциями AddConstraint / AddIndex — смысл одинаковый
+    ]
+</pre>
+  <div class="table-wrap"><table>
+    <tr><th>Операция в файле</th><th>Что сделает в БД</th><th>На что смотреть</th></tr>
+    <tr><td><code>CreateModel</code></td><td><code>CREATE TABLE</code></td><td>все ли поля на месте, правильный ли <code>on_delete</code></td></tr>
+    <tr><td><code>AddField</code> / <code>RemoveField</code></td><td><code>ADD COLUMN</code> / <code>DROP COLUMN</code></td><td>RemoveField <b>удаляет данные</b> колонки</td></tr>
+    <tr><td><code>AlterField</code></td><td>смена типа, NULL, длины, индекса</td><td>уменьшение <code>max_length</code> упадёт, если есть длинные строки</td></tr>
+    <tr><td><code>RenameField</code></td><td><code>RENAME COLUMN</code>, данные сохраняются</td><td>Django спросит «Was book.name renamed to book.title? [y/N]». Ответ <code>N</code> даст RemoveField + AddField, и данные пропадут</td></tr>
+    <tr><td><code>AddConstraint</code> / <code>AddIndex</code></td><td><code>ADD CONSTRAINT</code> / <code>CREATE INDEX</code></td><td>на существующих данных ограничение может не встать (см. таблицу ошибок)</td></tr>
+    <tr><td><code>RunPython</code></td><td>твой Python-код</td><td>есть ли функция назад (раздел 6)</td></tr>
+  </table></div>
+
+  <h3>Конфликт миграций в двух ветках</h3>
+  <p>Ты работаешь в двух ветках, и в каждой создал миграцию. Обе получили номер 0003, потому что обе выросли из 0002. Git не видит конфликта (имена файлов разные), а Django видит. Пройди по шагам:</p>
+  <div id="viz-migconf"></div>
+  <div class="callout tip"><span class="ct">Merge-миграция или пересоздать</span>
+    <p>Если твоя 0003 ещё не ушла в <code>main</code> и её никто не применял, чище удалить свой файл, откатить базу (<code>migrate loans 0002</code> до удаления файла) и снова сделать <code>makemigrations</code>: получится обычная 0004 без merge. Если обе 0003 уже в <code>main</code>, делай <code>makemigrations --merge</code>.</p>
+  </div>
+
+  <h3>Типичные ошибки миграций</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Текст ошибки</th><th>Что значит</th><th>Как исправить</th></tr>
+    <tr><td><code>ProgrammingError: relation "loans_loan" does not exist</code></td><td>таблицы нет в базе: миграцию не создали или не применили</td><td><code>makemigrations loans</code>, затем <code>migrate</code>; проверь <code>showmigrations loans</code></td></tr>
+    <tr><td><code>column loans_loan.due_at does not exist</code> (PostgreSQL) или <code>no such column: loans_loan.due_at</code> (SQLite, как в BE 4)</td><td>поле есть в models.py, а в базе колонки нет</td><td>то же: создать и применить миграцию. Если миграция есть, а колонки нет — ты переключил ветку Git, и база осталась от другой ветки</td></tr>
+    <tr><td><code>Your models in app(s): 'loans' have changes that are not yet reflected in a migration, and so won't be applied.</code></td><td>предупреждение <code>migrate</code>: модели менялись, а <code>makemigrations</code> не запускали</td><td><code>makemigrations</code>, посмотреть файл, <code>migrate</code></td></tr>
+    <tr><td><code>It is impossible to add a non-nullable field 'renewals' to loan without specifying a default.</code></td><td>в таблице уже есть строки, и Django не знает, что записать в новую колонку</td><td>выбери «2) Quit» и добавь в поле <code>default=0</code> или <code>null=True</code>; вариант «1» подставит значение один раз, это тоже допустимо</td></tr>
+    <tr><td><code>Conflicting migrations detected; multiple leaf nodes in the migration graph: (0003_loan_note, 0003_loan_renewals in loans).</code></td><td>две миграции с одним «родителем» (визуализация выше)</td><td><code>makemigrations --merge</code> или пересоздать свою</td></tr>
+    <tr><td><code>InconsistentMigrationHistory: Migration admin.0001_initial is applied before its dependency accounts.0001_initial on database 'default'.</code></td><td>свой User добавили после первого <code>migrate</code> (раздел 5)</td><td>на учебной базе: удалить базу и свои файлы миграций, начать заново</td></tr>
+    <tr><td><code>No changes detected</code>, хотя модель менялась</td><td>приложения нет в <code>INSTALLED_APPS</code> или в <code>migrations/</code> нет <code>__init__.py</code></td><td>проверить оба места; <code>makemigrations loans</code> с именем приложения</td></tr>
+    <tr><td><code>could not create unique index "catalog_book_isbn_key"</code> / <code>Key (isbn)=() is duplicated.</code></td><td>добавил <code>unique=True</code>, а в данных уже есть дубли (здесь — пустые строки)</td><td>сначала почистить данные (миграция данных или shell), потом ограничение; для необязательного уникального поля — <code>null=True</code> (раздел 2)</td></tr>
+    <tr><td><code>null value in column "due_at" of relation "loans_loan" violates not-null constraint</code></td><td>INSERT без обязательного значения; часто после переключения ветки, где поля ещё нет в коде</td><td>передать значение; вернуться на нужную ветку и выполнить <code>migrate</code></td></tr>
+  </table></div>
+  <div class="callout warn"><span class="ct">Сброс учебной базы на старте проекта</span>
+    <p>Пока данные только тестовые, иногда проще начать с нуля: удалить контейнер БД (<code>docker rm -f dip-postgres</code>) и создать заново, затем удалить свои файлы миграций. Сначала <b>посмотри</b>, что удалишь, и не задень <code>.venv</code>: <code>find . -path ./.venv -prune -o -path "*/migrations/0*.py" -print</code>. Миграцию данных (раздел 6) перед этим скопируй в сторону. После <code>main</code> так делать уже нельзя.</p>
+  </div>
+
+  <h2 id="t15">15. Админка: что даёт каждая настройка</h2>
+  <p>Зачем: в упражнении 10 и в F17 нужна не «какая-нибудь» админка, а удобная: с фильтрами, поиском и графиком прямо на странице врача. Каждый атрибут <code>ModelAdmin</code> отвечает за конкретный кусок экрана.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Атрибут</th><th>Что появится на экране</th><th>Заметки</th></tr>
+    <tr><td><code>list_display</code></td><td>колонки таблицы в списке</td><td>FK показывается через <code>__str__</code>; метод с <code>@admin.display</code> — своя колонка</td></tr>
+    <tr><td><code>list_filter</code></td><td>панель фильтров справа</td><td>по FK — список объектов, по Boolean — «Да / Нет», по дате — «Сегодня / 7 дней / Этот месяц»</td></tr>
+    <tr><td><code>search_fields</code></td><td>строка поиска над списком</td><td>через связь: <code>"author__name"</code>; <code>"^title"</code> — «начинается с», <code>"=isbn"</code> — точное совпадение</td></tr>
+    <tr><td><code>list_select_related</code></td><td>ничего, но список грузится одним запросом</td><td>нужно, если в <code>list_display</code> есть FK</td></tr>
+    <tr><td><code>autocomplete_fields</code></td><td>выбор связанного объекта с поиском</td><td>у админки целевой модели обязательны <code>search_fields</code></td></tr>
+    <tr><td><code>inlines</code></td><td>дочерние строки на странице родителя</td><td><code>TabularInline</code> — таблицей, <code>StackedInline</code> — карточками; <code>extra</code> — сколько пустых строк</td></tr>
+    <tr><td><code>fields</code> / <code>fieldsets</code></td><td>порядок и группы полей на странице объекта</td><td>поле, которого нет в списке, не показывается</td></tr>
+    <tr><td><code>readonly_fields</code></td><td>поле видно, но не редактируется</td><td>для <code>auto_now_add</code> и вычисляемых значений</td></tr>
+    <tr><td><code>date_hierarchy</code></td><td>навигация «год → месяц → день» над списком</td><td>одно поле даты или даты-времени</td></tr>
+    <tr><td><code>ordering</code>, <code>list_per_page</code></td><td>порядок и размер страницы списка</td><td>по умолчанию 100 строк на страницу</td></tr>
+  </table></div>
+<pre data-label="пример не из диплома: loans/admin.py">
+from django.contrib import admin
+
+from .models import Loan, VisitLog
+
+
+@admin.register(Loan)
+class LoanAdmin(admin.ModelAdmin):
+    list_display = ["reader", "item", "due_at", "status", "is_overdue"]
+    list_filter = ["status", "due_at"]
+    search_fields = ["reader__full_name", "book__title"]
+    list_select_related = ["reader", "book", "magazine"]
+    autocomplete_fields = ["reader", "book", "magazine"]
+    date_hierarchy = "due_at"
+    readonly_fields = ["issued_at"]
+
+    @admin.display(description="что выдано", ordering="book__title")
+    def item(self, obj):
+        return obj.book or obj.magazine
+
+    @admin.display(description="просрочена", boolean=True)    # зелёная галочка / красный крестик
+    def is_overdue(self, obj):
+        return obj.status == Loan.Status.OVERDUE
+
+
+@admin.register(VisitLog)
+class VisitLogAdmin(admin.ModelAdmin):        # журнал: смотреть можно, менять нельзя
+    list_display = ["reader", "created_at"]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+</pre>
+  <ul>
+    <li>Инлайн к родителю подключается через <code>inlines = [LoanInline]</code> в админке родителя (например, ReaderAdmin). Если у дочерней модели два FK на одну и ту же модель, укажи в инлайне <code>fk_name = "…"</code>.</li>
+    <li>Админка не обходит ограничения БД: если CheckConstraint нарушен, на форме появится ошибка (Django 5 проверяет constraints в <code>full_clean()</code>), а не 500.</li>
+    <li>После каждой правки <code>admin.py</code> запускай <code>python manage.py check</code>: ошибки конфигурации админки (<code>admin.E…</code>) видны сразу, без открытия браузера.</li>
+  </ul>
+
+  <h2 id="t16">16. Запросы для упражнений: группировка, даты, prefetch и count</h2>
+  <h3>values() + annotate(): «по каждому X посчитать Y»</h3>
+  <p>Зачем: запросы «сколько книг у каждого автора», «средняя длина по жанру» — это <code>GROUP BY</code>. В Django его задаёт <code>values()</code>, поставленный <b>перед</b> <code>annotate()</code>.</p>
+<pre data-label="пример не из диплома">
+from django.db.models import Avg, Count
+
+Book.objects.values("author__name").annotate(n=Count("id"), avg_pages=Avg("pages")).order_by("-n")
+</pre>
+<pre class="out" data-label="результат (список словарей, а не объектов)">
+&lt;QuerySet [{'author__name': 'Абай', 'n': 2, 'avg_pages': 180.0},
+           {'author__name': 'Ауэзов', 'n': 1, 'avg_pages': 640.0}]&gt;
+</pre>
+<pre data-lang="text" data-label="SQL (упрощённо)">
+SELECT "catalog_author"."name", COUNT("catalog_book"."id") AS "n", AVG("catalog_book"."pages") AS "avg_pages"
+FROM "catalog_book" INNER JOIN "catalog_author" ON ("catalog_book"."author_id" = "catalog_author"."id")
+GROUP BY "catalog_author"."name"
+ORDER BY "n" DESC
+</pre>
+  <div class="table-wrap"><table>
+    <tr><th>Запись</th><th>Что получится</th></tr>
+    <tr><td><code>Author.objects.annotate(n=Count("books"))</code></td><td>объекты Author, у каждого атрибут <code>a.n</code></td></tr>
+    <tr><td><code>Book.objects.values("author__name").annotate(n=Count("id"))</code></td><td>словари, группировка по имени автора</td></tr>
+    <tr><td><code>Book.objects.annotate(n=Count("id")).values("author__name")</code></td><td>группировки по автору <b>нет</b>: каждая книга — своя группа, <code>n</code> = 1</td></tr>
+    <tr><td><code>Book.objects.aggregate(avg=Avg("pages"))</code></td><td>одно число на всю таблицу: <code>{'avg': 333.3}</code></td></tr>
+  </table></div>
+
+  <h3>Даты: «сегодня», «завтра» и часовой пояс</h3>
+  <p>В базе время лежит в UTC, а «завтра» для пользователя — по Алматы. Посмотри на чистом Python, почему это важно:</p>
+<pre data-run>
+from datetime import datetime, timedelta, timezone
+
+ALMATY = timezone(timedelta(hours=5))            # UTC+5, как в Казахстане
+
+t = datetime(2026, 12, 2, 1, 0, tzinfo=ALMATY)   # 2 декабря, 01:00 по Алматы
+utc = t.astimezone(timezone.utc)
+print(utc)                    # так это лежит в PostgreSQL (timestamptz хранит UTC)
+print(t.date(), utc.date())   # дата зависит от пояса!
+
+naive = datetime(2026, 12, 2, 1, 0)              # без пояса — «наивное» время
+print(naive.tzinfo)
+try:
+    print(naive &lt; t)
+except TypeError as e:
+    print("TypeError:", e)
+
+print(t.date() + timedelta(days=1))              # «завтра» от даты
+</pre>
+<pre class="out" data-label="вывод">
+2026-12-01 20:00:00+00:00
+2026-12-02 2026-12-01
+None
+TypeError: can't compare offset-naive and offset-aware datetimes
+2026-12-03
+</pre>
+  <p>В Django при <code>USE_TZ = True</code> lookup <code>__date</code> сначала переводит время в <code>TIME_ZONE</code> (у нас Алматы), а потом берёт дату. Поэтому «выдачи со сроком завтра» пишутся так:</p>
+<pre data-label="пример не из диплома">
+from datetime import timedelta
+
+from django.utils import timezone
+
+tomorrow = timezone.localdate() + timedelta(days=1)      # дата по Алматы, а не по UTC
+Loan.objects.filter(due_at__date=tomorrow, status=Loan.Status.ISSUED)
+Loan.objects.filter(due_at__lt=timezone.now())            # «уже прошло» — сравнение с aware-временем
+</pre>
+  <div class="callout bug"><span class="ct">date.today() и datetime.now()</span>
+    <p><code>date.today()</code> берёт дату компьютера, <code>datetime.now()</code> даёт наивное время. В Django-коде пиши <code>timezone.localdate()</code> и <code>timezone.now()</code>. Иначе с 00:00 до 05:00 по Алматы «сегодня» и «завтра» сдвинутся на день, а в логе появится <code>RuntimeWarning: DateTimeField Loan.due_at received a naive datetime</code>.</p>
+  </div>
+
+  <h3>prefetch_related и count(): почему запросы вернулись</h3>
+<pre data-label="пример не из диплома, в shell">
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+
+authors = Author.objects.prefetch_related("books")
+
+with CaptureQueriesContext(connection) as ctx:
+    for a in authors:
+        print(a.name, len(a.books.all()))     # .all() берёт из кэша prefetch
+print("запросов:", len(ctx.captured_queries))
+
+with CaptureQueriesContext(connection) as ctx:
+    for a in authors:
+        print(a.name, a.books.filter(pages__gt=100).count())   # filter() — это новый запрос
+print("запросов:", len(ctx.captured_queries))
+</pre>
+<pre class="out" data-label="вывод при 10 авторах">
+Абай 2
+...
+запросов: 2
+Абай 1
+...
+запросов: 10
+</pre>
+  <p>Во втором цикле 10, а не 11: список авторов уже вычислен и закэширован в переменной <code>authors</code> первым циклом, остаются 10 запросов <code>COUNT</code> — по одному на автора. Правило: после <code>prefetch_related</code> <code>.all()</code>, <code>len()</code>, цикл и <code>.count()</code> на связи берут данные из кэша. А любой метод, который меняет запрос (<code>.filter()</code>, <code>.exclude()</code>, <code>.order_by()</code>, <code>.values()</code>), кэш игнорирует и снова идёт в базу. Нужна отфильтрованная связь — подгрузи её заранее через <code>Prefetch(..., queryset=...)</code> (раздел 9).</p>
+
+  <h2 id="t17">17. Команда seed: папки, порядок, скорость</h2>
+  <p>Зачем: в упражнении 11 нужно за 30 секунд создать сотни связанных объектов, причём одинаково при каждом запуске. Три вещи решают всё: где лежит файл, в каком порядке создавать и удалять, как не хешировать пароль 230 раз.</p>
+<pre data-lang="text" data-label="пример не из диплома: где лежит команда">
+loans/
+├── __init__.py
+├── models.py
+└── management/
+    ├── __init__.py            # без него Django команду не увидит
+    └── commands/
+        ├── __init__.py        # и без этого тоже
+        └── seed_library.py    # имя файла = имя команды: python manage.py seed_library
+</pre>
+<pre data-label="пример не из диплома: loans/management/commands/seed_library.py (фрагмент handle)">
+import random
+from datetime import timedelta
+
+from django.contrib.auth import get_user_model
+from django.contrib.auth.hashers import make_password
+from django.core.management.base import BaseCommand
+from django.db import transaction
+from django.utils import timezone
+from faker import Faker
+
+from catalog.models import Author, Book
+from loans.models import Loan
+from members.models import Reader
+
+
+class Command(BaseCommand):
+    help = "Тестовая библиотека: 10 авторов, 50 книг, 100 читателей"
+
+    def add_arguments(self, parser):
+        parser.add_argument("--reset", action="store_true")
+
+    @transaction.atomic
+    def handle(self, *args, **options):
+        User = get_user_model()
+        fake = Faker("ru_RU")
+        Faker.seed(42)
+        random.seed(42)
+
+        if options["reset"]:                       # удаляем от «детей» к «родителям»
+            Loan.objects.all().delete()
+            Reader.objects.all().delete()
+            Book.objects.all().delete()
+            Author.objects.all().delete()
+            User.objects.filter(is_superuser=False).delete()
+
+        password = make_password("demo12345")      # хешируем ОДИН раз (~0,5 с)
+        users = User.objects.bulk_create(
+            [User(username=f"reader{i:03d}", password=password) for i in range(100)]
+        )
+        readers = Reader.objects.bulk_create([Reader(user=u, full_name=fake.name()) for u in users])
+        authors = Author.objects.bulk_create([Author(name=fake.name()) for _ in range(10)])
+        books = Book.objects.bulk_create(
+            [Book(author=random.choice(authors), title=fake.sentence(nb_words=3)) for _ in range(50)]
+        )
+        now = timezone.now()
+        Loan.objects.bulk_create([
+            Loan(reader=random.choice(readers), book=random.choice(books),
+                 issued_by=users[0], due_at=now + timedelta(days=random.randint(1, 14)))
+            for _ in range(30)
+        ])
+        self.stdout.write(self.style.SUCCESS(
+            f"Авторов: {len(authors)}, книг: {len(books)}, читателей: {len(readers)}"
+        ))
+</pre>
+<pre data-lang="sh">
+time python manage.py seed_library --reset
+</pre>
+<pre class="out" data-label="вывод">
+Авторов: 10, книг: 50, читателей: 100
+
+real    0m2.104s
+</pre>
+  <ul>
+    <li><b>Порядок создания</b> — от того, на что ссылаются, к тому, что ссылается: пользователи и авторы → читатели и книги → выдачи. <b>Порядок удаления</b> — обратный, иначе <code>PROTECT</code> не даст удалить родителя.</li>
+    <li><b><code>bulk_create</code> возвращает список объектов с уже заполненным <code>pk</code></b> (на PostgreSQL), поэтому <code>users</code> сразу можно передавать в <code>Reader(user=u)</code>. С UUID-ключом это работает всегда: UUID генерирует Python ещё до INSERT.</li>
+    <li><b><code>auto_now_add</code></b> поля (<code>issued_at</code>) <code>bulk_create</code> заполняет сам. А вот <code>save()</code> и сигналы он не вызывает: если в <code>save()</code> у тебя есть логика, она не выполнится.</li>
+    <li><b><code>@transaction.atomic</code></b>: если на середине упадёт ошибка, база вернётся в исходное состояние, и не останется «половины seed».</li>
+  </ul>
+  <p>Почему <code>random.seed(42)</code> даёт одинаковые данные у тебя и у Айгерим:</p>
+<pre data-run>
+import random
+
+NAMES = ["Алия", "Ерлан", "Дана", "Тимур", "Жанар"]
+
+
+def make_readers(n):
+    random.seed(42)                       # как Faker.seed(42) в seed-команде
+    return [f"{random.choice(NAMES)}-{random.randint(100, 999)}" for _ in range(n)]
+
+
+print(make_readers(3))
+print(make_readers(3))                    # то же самое: seed фиксирует последовательность
+random.seed()                             # без аргумента — снова «настоящая» случайность
+print(len(make_readers(200)), "читателей")
+</pre>
+<pre class="out" data-label="вывод">
+['Алия-125', 'Дана-350', 'Ерлан-242']
+['Алия-125', 'Дана-350', 'Ерлан-242']
+200 читателей
+</pre>
+<pre data-lang="sh">
+# быстрая проверка чисел без входа в интерактивный shell
+python manage.py shell -c "from catalog.models import Book; print(Book.objects.count())"
+</pre>
+
+  <h2 id="t18">18. Частые ошибки: модели, shell, админка</h2>
+  <p>Ошибки миграций — в разделе 14. Здесь то, что встречается при работе с моделями и данными.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Текст ошибки</th><th>Что значит</th><th>Как исправить</th></tr>
+    <tr><td><code>fields.E304: Reverse accessor 'User.loan_set' for 'loans.Loan.reader' clashes with reverse accessor for 'loans.Loan.issued_by'.</code></td><td>два FK на одну модель, и Django хочет дать обоим одно обратное имя</td><td>разные <code>related_name</code> у обоих полей</td></tr>
+    <tr><td><code>fields.E300: Field defines a relation with model 'catalog.Boook', which is either not installed, or is abstract.</code></td><td>опечатка в строковой ссылке или приложения нет в <code>INSTALLED_APPS</code></td><td>проверить строку <code>"приложение.Модель"</code></td></tr>
+    <tr><td><code>Cannot assign "'3f2b…'": "Loan.book" must be a "Book" instance.</code></td><td>в поле-связь передали id вместо объекта</td><td><code>Loan(book=book_obj)</code> или <code>Loan(book_id=book_uuid)</code></td></tr>
+    <tr><td><code>Book matching query does not exist.</code></td><td><code>get()</code> ничего не нашёл (<code>Book.DoesNotExist</code>)</td><td>проверить условие; если «нет» — нормально, то <code>filter(...).first()</code></td></tr>
+    <tr><td><code>get() returned more than one Book -- it returned 2!</code></td><td>условие не уникально</td><td>уточнить условие или взять <code>filter()</code></td></tr>
+    <tr><td><code>RelatedObjectDoesNotExist: User has no reader.</code></td><td>у пользователя нет связанного объекта по OneToOne</td><td><code>hasattr(user, "reader")</code> перед обращением</td></tr>
+    <tr><td><code>ProtectedError: ("Cannot delete some instances of model 'Author' …")</code></td><td>сработал <code>PROTECT</code></td><td>так и задумано; удаляй детей первыми или деактивируй родителя</td></tr>
+    <tr><td><code>IntegrityError: new row for relation "loans_loan" violates check constraint "loan_due_after_issue"</code></td><td>нарушено твоё CheckConstraint (имя — в кавычках)</td><td>исправить данные; имя ограничения подсказывает, какое правило</td></tr>
+    <tr><td><code>IntegrityError: duplicate key value violates unique constraint "…"</code></td><td>повтор значения в <code>unique</code>-поле или UniqueConstraint</td><td>в seed — <code>Sequence</code> или счётчик в имени; в коде — <code>get_or_create</code></td></tr>
+    <tr><td><code>admin.E108: The value of 'list_display[2]' refers to 'genre', which is not a callable or attribute of 'BookAdmin', or an attribute, method, or field on 'catalog.Book'.</code></td><td>в <code>list_display</code> опечатка или поле из другой модели</td><td>правильное имя или метод с <code>@admin.display</code></td></tr>
+    <tr><td><code>admin.E109: The value of 'list_display[1]' must not be a many-to-many field or a reverse foreign key.</code></td><td>в колонку поставили обратную связь (<code>books</code>)</td><td>метод, который считает или склеивает значения</td></tr>
+    <tr><td><code>admin.E040: AuthorAdmin must define "search_fields", because it's referenced by BookAdmin.autocomplete_fields.</code></td><td>автокомплиту не по чему искать</td><td>добавить <code>search_fields</code> в админку целевой модели</td></tr>
+    <tr><td><code>Unknown command: 'seed_library'</code></td><td>Django не нашёл команду</td><td>проверить три <code>__init__.py</code> (раздел 17) и что приложение в <code>INSTALLED_APPS</code></td></tr>
+    <tr><td><code>RuntimeWarning: DateTimeField Loan.due_at received a naive datetime …</code></td><td>передали время без часового пояса</td><td><code>timezone.now()</code>, а не <code>datetime.now()</code> (раздел 16)</td></tr>
+  </table></div>
+  <div class="callout tip"><span class="ct">Как читать длинный traceback</span>
+    <p>Читай <b>снизу вверх</b>. Последняя строка — тип и текст ошибки. Выше ищи первую строку с путём к <b>твоему</b> файлу (<code>loans/models.py</code>, <code>seed_library.py</code>), а не к <code>site-packages/django/…</code>: это место, где ты вызвал то, что упало.</p>
+  </div>
+</section>
+
+<!-- ============================ ПРАКТИКА ============================ -->
+<section data-tab="practice" data-title="Практика">
+  <h2>Упражнения в ветке диплома</h2>
+  <p>Все упражнения делаются в ветке задачи DIP-N «Модели и админка» (см. вкладку «Проект») и вместе дают её результат. Отмечай галочку, когда проверка из упражнения прошла. Команды — в Git Bash из папки <code>src/backend</code> с активированным <code>.venv</code>.</p>
+  <div class="callout warn"><span class="ct">Правило</span>
+    <p>Модели пишешь сам. ИИ (по правилам <code>CLAUDE.local.md</code>) можно спрашивать «какой on_delete выбрать и почему», но не «напиши модель Appointment». На предзащите попросят объяснить каждое поле.</p>
+  </div>
+
+  <h3>Перед заданиями</h3>
+  <p>Каждое упражнение опирается на разделы теории. Если застрял — сначала перечитай раздел из ссылки в задании, потом подсказку.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Упражнения</th><th>Разделы теории</th><th>Главное</th></tr>
+    <tr><td>1–2. Каркас и User</td><td><a href="#theory:t5">5</a>, <a href="#theory:t13">13</a>, <a href="#theory:t14">14</a>; приложения — <a href="04-django-pervoe-prilozhenie.html#theory">BE 4, раздел 4</a></td><td>приложения в <code>INSTALLED_APPS</code>; свой User до первого <code>migrate</code></td></tr>
+    <tr><td>3–7. Модели и миграции</td><td><a href="#theory:t2">2</a>, <a href="#theory:t3">3</a>, <a href="#theory:t4">4</a>, <a href="#theory:t6">6</a>, <a href="#theory:t13">13</a>, <a href="#theory:t14">14</a></td><td>поле → колонка; связи строкой <code>"app.Model"</code>; on_delete; CheckConstraint; читать файл миграции</td></tr>
+    <tr><td>8–9. Запросы</td><td><a href="#theory:t8">8</a>, <a href="#theory:t9">9</a>, <a href="#theory:t16">16</a></td><td>lookups через <code>__</code>; <code>values()</code> + <code>annotate()</code>; даты по Алматы; select/prefetch</td></tr>
+    <tr><td>10–11. Админка и seed</td><td><a href="#theory:t11">11</a>, <a href="#theory:t12">12</a>, <a href="#theory:t15">15</a>, <a href="#theory:t17">17</a></td><td>list_display, фильтры, инлайны; порядок создания и удаления, один хеш пароля, <code>bulk_create</code></td></tr>
+    <tr><td>Проект DIP-N</td><td>всё выше + <a href="#theory:t18">18</a></td><td>таблица частых ошибок: текст → причина → исправление</td></tr>
+  </table></div>
+
+  <h3>Каркас и User</h3>
+  <div class="tasks">
+    <div class="task" data-id="be5-apps">
+      <span class="task-title">1. Шесть приложений в проекте</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Создай приложения <code>accounts</code>, <code>clinics</code>, <code>appointments</code>, <code>referrals</code>, <code>notifications</code>, <code>audit</code> командой <code>python manage.py startapp …</code> и добавь их в <code>INSTALLED_APPS</code> вместе с <code>django.contrib.postgres</code>. Проверка: <code>python manage.py check</code> печатает «System check identified no issues (0 silenced).» <a class="theory-link" href="#theory:t5">Теория: раздел 5</a> <a class="theory-link" href="#theory:t13">Теория: раздел 13</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Если проекта ещё нет, сначала шаг 0 из вкладки «Проект»: <code>django-admin startproject config .</code> внутри <code>src/backend</code>. Точка в конце значит «в текущую папку», иначе получится лишний уровень вложенности.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Если <code>check</code> пишет <code>ModuleNotFoundError: No module named 'clinics'</code>, папка приложения оказалась не рядом с <code>manage.py</code>: ты запускал <code>startapp</code> из другой папки. Имя в <code>INSTALLED_APPS</code> — это имя папки приложения.</div></details>
+    </div>
+    <div class="task" data-id="be5-user">
+      <span class="task-title">2. Свой User до первого migrate</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Опиши заглушку <code>accounts.User(AbstractUser)</code> из теории (UUID, iin, phone, role, language), пропиши <code>AUTH_USER_MODEL</code>, выполни <code>makemigrations accounts</code>. Проверка: <code>python manage.py showmigrations accounts</code> показывает <code>[ ] 0001_initial</code>. Только после этого выполняй <code>migrate</code>. <a class="theory-link" href="#theory:t5">Теория: раздел 5</a> <a class="theory-link" href="#theory:t14">Теория: раздел 14</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Если <code>migrate</code> уже успел пройти со встроенным User: на пустом проекте проще всего удалить базу (<code>docker rm -f</code> контейнера PostgreSQL или <code>DROP DATABASE</code>) и все <code>0001_initial.py</code>, а потом начать заново.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Открой созданный <code>accounts/migrations/0001_initial.py</code> и посмотри на <code>dependencies</code>. Строка <code>("auth", "0012_…")</code> — это нормально: AbstractUser ссылается на группы и права из приложения auth. Ненормально, если <code>showmigrations admin</code> уже показывает <code>[X]</code>: тогда см. InconsistentMigrationHistory в разделе 14.</div></details>
+    </div>
+  </div>
+
+  <h3>Модели и миграции</h3>
+  <div class="tasks">
+    <div class="task" data-id="be5-specialty">
+      <span class="task-title">3. Specialty и Clinic + sqlmigrate</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Перенеси две модели-образца из теории в <code>clinics/models.py</code>, выполни <code>makemigrations clinics</code> и <code>python manage.py sqlmigrate clinics 0001</code>. Найди в выводе <code>CREATE TABLE "clinics_clinic"</code>, тип <code>jsonb</code> и строки с <code>CHECK</code> для широты. <a class="theory-link" href="#theory:t2">Теория: раздел 2</a> <a class="theory-link" href="#theory:t3">Теория: раздел 3</a> <a class="theory-link" href="#theory:t14">Теория: раздел 14</a></p>
+      <details class="hint"><summary>Подсказка</summary><div><code>sqlmigrate</code> ничего не меняет в базе, он только печатает SQL. Ограничения появляются отдельной командой <code>ALTER TABLE ... ADD CONSTRAINT ... CHECK</code>. Сравни с тем, что ты писал руками в BE 3.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Вывод длинный. В Git Bash отфильтруй нужное: <code>python manage.py sqlmigrate clinics 0001 | grep -nE "CREATE TABLE|jsonb|CHECK"</code>. Найди, на какую строку Python-модели похожа каждая строка SQL.</div></details>
+    </div>
+    <div class="task" data-id="be5-doctor">
+      <span class="task-title">4. Doctor: три вида связи</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Напиши Doctor по скелету из ER-визуализации: <code>OneToOneField</code> на пользователя, два <code>ForeignKey</code> (клиника, специальность), <code>ArrayField</code> языков, <code>is_active</code>. Проверка в shell: <code>clinic.doctors.count()</code> работает, а <code>user.doctor</code> на враче возвращает объект Doctor. <a class="theory-link" href="#theory:t4">Теория: раздел 4</a> <a class="theory-link" href="#theory:t13">Теория: раздел 13</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Что должно случиться с врачом, если суперадмин удалит клинику? А с клиникой, если удалить врача? Ответ определяет <code>on_delete</code> и то, у какой модели стоит FK.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Для языков сначала объяви <code>class Language(models.TextChoices)</code> (можно переиспользовать <code>User.Language</code>). <code>ArrayField(base_field, default=list)</code>: <code>default=list</code> без скобок, иначе один и тот же список окажется общим для всех врачей.</div></details>
+    </div>
+    <div class="task" data-id="be5-constraint">
+      <span class="task-title">5. Appointment и CheckConstraint</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Опиши Appointment с <code>start_at</code> / <code>end_at</code>, статусом через TextChoices (booked, cancelled, in_progress, completed, no_show), <code>no_show_risk</code> и ограничением <code>end_at &gt; start_at</code>. Проверка: в shell <code>Appointment.objects.create(..., start_at=t, end_at=t)</code> падает с <code>IntegrityError</code>, в тексте которой видно имя твоего ограничения. <a class="theory-link" href="#theory:t3">Теория: раздел 3</a> <a class="theory-link" href="#theory:t13">Теория: раздел 13</a> <a class="theory-link" href="#theory:t18">Теория: раздел 18</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Условие — <code>Q(end_at__gt=F("start_at"))</code>. Если после ошибки shell начнёт ругаться «current transaction is aborted», просто открой shell заново. Почему так происходит, разберём в BE 10.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Для <code>create()</code> нужны пациент и врач. Не создавай их руками с нуля: возьми готовых <code>Doctor.objects.first()</code> и профиль пациента (создай один в админке). Время — <code>t = timezone.now()</code>, раздел 16. Имя ограничения в ошибке стоит в кавычках после «violates check constraint».</div></details>
+    </div>
+    <div class="task" data-id="be5-datamig">
+      <span class="task-title">6. Миграция данных: справочник специальностей</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Создай пустую миграцию <code>python manage.py makemigrations clinics --empty --name seed_specialties</code> и заполни через <code>RunPython</code> 10–12 специальностей (часть с <code>referral_required=True</code>: кардиолог, эндокринолог, невропатолог…). Проверка: после <code>migrate</code> <code>Specialty.objects.count()</code> возвращает твоё число. После <code>python manage.py migrate clinics &lt;номер предыдущей&gt;</code> специальности удаляются, после повторного <code>migrate</code> возвращаются. <a class="theory-link" href="#theory:t6">Теория: раздел 6</a> <a class="theory-link" href="#theory:t14">Теория: раздел 14</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Функция назад обязательна, иначе откат упадёт с «irreversible». Внутри используй <code>apps.get_model("clinics", "Specialty")</code>, а не import.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Номер предыдущей миграции смотри в <code>showmigrations clinics</code>. Если после «откат + migrate» специальностей стало вдвое больше, значит функция назад ничего не удалила: проверь, что она фильтрует по тем же названиям, что создавала функция вперёд.</div></details>
+    </div>
+    <div class="task" data-id="be5-check">
+      <span class="task-title">7. Все 13 моделей без забытых миграций</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Допиши остальные модели по скелетам, создай и примени миграции. Проверка: <code>python manage.py makemigrations --check --dry-run</code> печатает «No changes detected» и возвращает код 0 (<code>echo $?</code> → <code>0</code>). Эта же команда будет стоять в CI (BE 8). <a class="theory-link" href="#theory:t13">Теория: раздел 13</a> <a class="theory-link" href="#theory:t14">Теория: раздел 14</a> <a class="theory-link" href="#theory:t18">Теория: раздел 18</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Если Django ругается <code>fields.E304 Reverse accessor clashes</code>, значит у двух FK на одну модель нет разных <code>related_name</code>. Посмотри на Referral: <code>patient</code> и <code>issued_by</code>.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Если команда вместо «No changes detected» печатает список операций, модели и миграции разошлись. Запусти <code>makemigrations</code> без флагов, открой новый файл (раздел 14: что в нём должно быть) и закоммить его вместе с моделью.</div></details>
+    </div>
+  </div>
+
+  <h3>Запросы</h3>
+  <div class="tasks">
+    <div class="task" data-id="be5-queries">
+      <span class="task-title">8. Пять запросов в shell</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>После seed (упражнение 11) или на паре созданных руками объектов напиши в <code>shell_plus --print-sql</code>: (а) врачей специальности «Кардиолог» в конкретной клинике; (б) врачей, принимающих на казахском; (в) клиники с числом врачей, по убыванию; (г) среднюю длительность приёма по каждой специальности; (д) записи на завтра со статусом «записан». Для каждого запроса сверь SQL с ожиданием: где JOIN, где GROUP BY. <a class="theory-link" href="#theory:t8">Теория: раздел 8</a> <a class="theory-link" href="#theory:t16">Теория: раздел 16</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>(в) — это <code>annotate(Count(...))</code> + <code>order_by("-…")</code>. (г) — это <code>values("specialty__name_ru").annotate(Avg(...))</code>: <code>values</code> перед <code>annotate</code> задаёт, по чему группировать. (д) — это <code>start_at__date=</code> и <code>timezone.localdate() + timedelta(days=1)</code>.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>(а) — одно <code>filter()</code> с двумя условиями через <code>__</code>: по специальности и по клинике. (б) — lookup для массива из таблицы lookups раздела 8 и пример ArrayField из раздела 13. Пиши каждый запрос сначала словами: «из какой таблицы, какие условия, что посчитать».</div></details>
+    </div>
+    <div class="task" data-id="be5-n1">
+      <span class="task-title">9. Поймай и убери N+1</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>В shell посчитай запросы через <code>CaptureQueriesContext</code> для цикла по 30 врачам с выводом <code>d.clinic.name</code>, <code>d.specialty.name_ru</code> и <code>d.user.phone</code>. Ожидание без подготовки: 91 запрос. Добейся одного запроса. Затем выведи у каждого врача число шаблонов графика и добейся двух запросов. <a class="theory-link" href="#theory:t9">Теория: раздел 9</a> <a class="theory-link" href="#theory:t16">Теория: раздел 16</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Первое решается через <code>select_related</code> с тремя именами. Второе — через <code>prefetch_related("schedule_templates")</code> (или как ты назвал related_name) и <code>len(d.schedule_templates.all())</code>. А вот <code>d.schedule_templates.filter(...)</code> внутри цикла снова даст N запросов: <code>filter()</code> строит новый запрос и мимо кэша prefetch (раздел 16).</div></details>
+    </div>
+  </div>
+
+  <h3>Админка и данные</h3>
+  <div class="tasks">
+    <div class="task" data-id="be5-admin">
+      <span class="task-title">10. Админка врача с графиком внутри</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Зарегистрируй DoctorAdmin: <code>list_display</code> (ФИО или телефон, клиника, специальность, кабинет, активен), <code>list_filter</code> по клинике, специальности и активности, <code>search_fields</code>, инлайны ScheduleTemplate и ScheduleException, <code>list_select_related</code>. Проверка: на <code>/admin/clinics/doctor/</code> фильтры справа работают, а на странице врача можно добавить график Пн–Пт и отпуск без перехода на другие страницы. <a class="theory-link" href="#theory:t11">Теория: раздел 11</a> <a class="theory-link" href="#theory:t15">Теория: раздел 15</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Колонка из связанной модели в <code>list_display</code> делается методом с <code>@admin.display(description=..., ordering="user__last_name")</code>. Без <code>list_select_related</code> каждая строка списка сделает лишний запрос: проверь в django-debug-toolbar или по логу <code>--print-sql</code>.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Инлайн — отдельный класс на каждую дочернюю модель (<code>admin.TabularInline</code> с <code>model = …</code> и <code>extra = 0</code>), а у DoctorAdmin — <code>inlines = [два класса]</code>. Пример с ReaderAdmin и <code>fk_name</code> — в разделе 15.</div></details>
+    </div>
+    <div class="task" data-id="be5-seed">
+      <span class="task-title">11. Команда seed: 5 / 30 / 200</span>
+      <span class="task-meta"><span class="lvl hard">Hard</span></span>
+      <p>Напиши <code>python manage.py seed [--reset]</code>, которая создаёт 5 клиник, 30 врачей (с аккаунтами role=doctor и графиком Пн–Пт), 200 пользователей-пациентов с профилями и немного записей на ближайшие дни. Проверка: <code>python manage.py seed --reset</code> дважды подряд даёт одинаковые числа, а <code>python manage.py shell -c "from clinics.models import Doctor; print(Doctor.objects.count())"</code> печатает <code>30</code>. Время выполнения — меньше 30 секунд. <a class="theory-link" href="#theory:t12">Теория: раздел 12</a> <a class="theory-link" href="#theory:t17">Теория: раздел 17</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Порядок важен: сначала то, на что ссылаются (пользователи, клиники, специальности), потом то, что ссылается (врачи, профили, графики, записи). При <code>--reset</code> удалять нужно в обратном порядке, иначе PROTECT не даст.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Хеширование пароля медленное (сотни миллисекунд на один пароль, BE 7). Посчитай <code>make_password("demo12345")</code> <b>один раз</b> и присвой готовый хеш всем 230 пользователям, а потом <code>bulk_create</code>. ИИН генерируй отдельной функцией <code>fake_iin()</code>: в BE 7 появится проверка контрольной цифры, и поправить нужно будет одно место.</div></details>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ ПРОЕКТ ============================ -->
+<section data-tab="project" data-title="Проект">
+  <h2>DIP-N: модели данных, миграции, админка и seed</h2>
+  <div class="mission">
+    <div class="mission-head">Задача DIP-N <span class="pill">≈ 10–12 ч</span> <span class="pill">ветка DIP-N-models-admin</span> <span class="pill">неделя 5: демо-срез</span></div>
+    <div class="mission-body">
+      <p>Заведи задачу в YouTrack (номер возьми оттуда), например «Backend: модели данных, миграции, админка, тестовые данные». В описании задачи укажи <i>Expected outcome</i> и <i>Acceptance criteria</i> из списка ниже, как в образцовой DIP-17.</p>
+
+      <h3>Шаг 0. Каркас (если его ещё нет)</h3>
+      <p>Если в <code>src/backend</code> пока только README, сначала сделай отдельный маленький PR «DIP-M: Backend skeleton». Ревьюить один большой PR тяжело, поэтому каркас лучше отделить.</p>
+<pre data-lang="sh">
+git switch main &amp;&amp; git pull
+git switch -c DIP-M-backend-skeleton
+cd src/backend
+python -m venv .venv
+source .venv/Scripts/activate
+pip install "django&gt;=5.2,&lt;5.3" "psycopg[binary]" django-extensions Faker
+pip freeze &gt; requirements.txt
+django-admin startproject config .
+# PostgreSQL 17 для разработки (в BE 12 переедет в docker compose)
+docker run --name dip-postgres -e POSTGRES_DB=appointments -e POSTGRES_USER=appointments \
+  -e POSTGRES_PASSWORD=devpass -p 5432:5432 -d postgres:17
+</pre>
+<pre data-label="config/settings.py — подключение к БД из переменных окружения">
+import os
+
+DATABASES = {
+    "default": {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": os.environ.get("POSTGRES_DB", "appointments"),
+        "USER": os.environ.get("POSTGRES_USER", "appointments"),
+        "PASSWORD": os.environ.get("POSTGRES_PASSWORD", ""),
+        "HOST": os.environ.get("POSTGRES_HOST", "localhost"),
+        "PORT": os.environ.get("POSTGRES_PORT", "5432"),
+    }
+}
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "dev-only-insecure-key")
+DEBUG = os.environ.get("DJANGO_DEBUG", "False") == "True"
+LANGUAGE_CODE = "ru"
+TIME_ZONE = "Asia/Almaty"
+USE_TZ = True
+</pre>
+      <p>Имена переменных уже есть в <code>.env.example</code> корня репозитория. Пароль в <code>settings.py</code> не пиши никогда: репозиторий публичный.</p>
+
+      <h3>Шаг 1. Что сделать в ветке DIP-N-models-admin</h3>
+      <ul>
+        <li><b>accounts/models.py</b>: User (заглушка из теории, <code>AUTH_USER_MODEL</code>), PatientProfile (<code>owner</code> → User, full_name, birth_date, iin, lat, lon, is_family_member). <a class="theory-link" href="#theory:t5">Теория: раздел 5</a> <a class="theory-link" href="#theory:t13">Теория: раздел 13</a></li>
+        <li><b>clinics/models.py</b>: Specialty, Clinic (образцы), Doctor, ScheduleTemplate (weekday через IntegerChoices 0–6, start_time, end_time, break_start, break_end), ScheduleException (start_date, end_date, kind: vacation / sick_leave / day_off). <a class="theory-link" href="#theory:t3">Теория: раздел 3</a> <a class="theory-link" href="#theory:t13">Теория: раздел 13</a></li>
+        <li><b>appointments/models.py</b>: Appointment (patient → PatientProfile, doctor, referral nullable, start_at, end_at, status, no_show_risk), Waitlist (patient, specialty, doctor nullable, wanted_from, wanted_to, created_at) и менеджер <code>active()</code>. <a class="theory-link" href="#theory:t7">Теория: раздел 7</a> <a class="theory-link" href="#theory:t10">Теория: раздел 10</a></li>
+        <li><b>referrals/models.py</b>: Referral (patient, issued_by → Doctor, specialty или service, icd10_code, status: issued / used / closed / expired / cancelled, valid_until), ReferralStep (referral, position, service, result_ready_hours). <a class="theory-link" href="#theory:t4">Теория: раздел 4</a> <a class="theory-link" href="#theory:t13">Теория: раздел 13</a></li>
+        <li><b>notifications/models.py</b>: Notification (user, channel: email / telegram, kind, send_at, status). <b>audit/models.py</b>: AuditLog (user, action, object_type, object_id, created_at). <a class="theory-link" href="#theory:t3">Теория: раздел 3</a></li>
+        <li>Миграция данных со справочником специальностей; <code>admin.py</code> во всех приложениях; команда <code>seed</code>. <a class="theory-link" href="#theory:t6">Теория: раздел 6</a> <a class="theory-link" href="#theory:t15">Теория: раздел 15</a> <a class="theory-link" href="#theory:t17">Теория: раздел 17</a></li>
+        <li>Обновлённые <code>diagrams/src/er.mmd</code> и PNG: start_at / end_at вместо tstzrange, поле <code>is_active</code>, имя Waitlist. Одной строкой в <code>docs/07-architecture.md</code> опиши, как модули соответствуют приложениям.</li>
+      </ul>
+      <div class="callout tip"><span class="ct">Имя Waitlist</span>
+        <p>В ТЗ (раздел 7) сущность называется <b>Waitlist</b>, в ER-схеме — <code>WAITLIST_ENTRY</code>. Класс называй <code>Waitlist</code>, как в ТЗ и в пути API <code>/waitlist</code>, а в <code>er.mmd</code> приведи имя к ТЗ. Одна строка таблицы — это одна заявка пациента, поэтому в <code>verbose_name</code> можно написать «заявка в листе ожидания».</p>
+      </div>
+
+      <h3>Критерии приёмки</h3>
+      <ul class="accept">
+        <li>Есть все 13 моделей из раздела 7 ТЗ с полями из <code>er.mmd</code>. Первичные ключи — UUID. У каждой модели осмысленные <code>__str__</code> и <code>verbose_name</code>.</li>
+        <li><code>AUTH_USER_MODEL = "accounts.User"</code> задан, и первая миграция accounts не зависит от встроенного <code>auth.User</code>.</li>
+        <li>Статусы Appointment, Referral, Notification и роли User объявлены через TextChoices со значениями из ER-схемы.</li>
+        <li>Ограничения в БД: <code>end_at &gt; start_at</code> у Appointment, <code>end_time &gt; start_time</code> у ScheduleTemplate, <code>end_date &gt;= start_date</code> у ScheduleException, уникальность (doctor, weekday) у шаблона, «specialty или service» у Referral.</li>
+        <li>Для каждого FK осознанно выбран <code>on_delete</code>; ни одна медицинская запись (Appointment, Referral) не удаляется каскадом при удалении клиники или врача.</li>
+        <li>Индексы на (doctor, start_at) у Appointment, (status, send_at) у Notification, (object_type, object_id) у AuditLog.</li>
+        <li><code>python manage.py makemigrations --check --dry-run</code> → «No changes detected»; <code>python manage.py migrate</code> на пустой базе проходит без ошибок.</li>
+        <li>В админке (F17): клиники, специальности, врачи с инлайнами графика и исключений, фильтры и поиск; User зарегистрирован через <code>UserAdmin</code>.</li>
+        <li><code>python manage.py seed --reset</code> создаёт 5 клиник, 30 врачей, 200 пациентов (как в ТЗ, раздел 9), повторяем, работает меньше 30 с и не содержит реальных персональных данных.</li>
+        <li>Число SQL-запросов на странице списка врачей в админке не растёт с числом врачей: на 10 и на 30 строках оно одинаковое (проверь по логу <code>--print-sql</code> или в django-debug-toolbar).</li>
+      </ul>
+
+      <h3>Как проверить перед PR</h3>
+<pre data-lang="sh">
+python manage.py check
+python manage.py makemigrations --check --dry-run
+python manage.py migrate
+python manage.py seed --reset
+python manage.py shell -c "from clinics.models import Clinic, Doctor; from accounts.models import PatientProfile; print(Clinic.objects.count(), Doctor.objects.count(), PatientProfile.objects.count())"
+python manage.py runserver      # и пройтись по /admin/
+</pre>
+<pre class="out" data-label="ожидаемый вывод shell -c">
+5 30 200
+</pre>
+<pre data-lang="sh">
+git add .
+git commit -m "DIP-N: Add data models for 13 entities, admin and seed command"
+git push -u origin DIP-N-models-admin
+# PR в main: задача, что сделано, как проверено (команды выше), скриншот админки
+</pre>
+
+      <details class="hint"><summary>С чего начать</summary><div>Иди от листьев к центру: Specialty и Clinic (без FK) → User и PatientProfile → Doctor → ScheduleTemplate и ScheduleException → Referral → Appointment (ссылается на всё) → ReferralStep, Waitlist, Notification, AuditLog. После каждого шага делай <code>makemigrations</code> и <code>migrate</code>: найти ошибку в одной модели проще, чем в тринадцати сразу. Перед PR можно пересоздать <code>0001_initial</code> во всех приложениях одним махом: удалить файлы миграций (кроме миграции данных — её перенеси) и базу, затем выполнить <code>makemigrations</code>. Так в main уйдёт чистая история.</div></details>
+      <details class="hint"><summary>Вопросы, которые задаст Айгерим на ревью</summary><div>Какие поля ей отдадут в <code>/doctors</code>, чтобы показать «языки приёма»? В каком формате придёт время записи, ISO 8601 с часовым поясом? Как она узнает, что специальности нужно направление? Подготовь ответы, они пригодятся в BE 6 для контракта API.</div></details>
+
+      <div class="task" data-id="project" style="margin-top:14px">
+        <span class="task-title">DIP-N смержена: PR одобрен Айгерим, замечания исправлены</span>
+        <p>Отмечай, когда PR в <code>main</code>, а в задаче YouTrack стоит ссылка на PR и статус Done.</p>
+      </div>
+      <p data-review="Модели диплома и команда seed (src/backend/*/models.py, clinics/management/commands/seed.py)"></p>
+    </div>
+  </div>
+
+  <div class="callout diploma"><span class="ct">Что дальше</span>
+    <p>В BE 6 эти модели станут API каталога: <code>/api/v1/clinics</code>, <code>/specialties</code>, <code>/doctors</code> с фильтрами из F3, и у Айгерим появится Swagger. В BE 7 User получит вход по ИИН или телефону и JWT. В BE 8 на модели и ограничения появятся тесты, а seed превратится в фабрики factory_boy. В BE 10 на <code>start_at</code> / <code>end_at</code> ляжет exclusion constraint.</p>
+  </div>
+</section>
+
+</main>
+
+<script src="../assets/registry.js"></script>
+<script src="../assets/lab.js"></script>
+<script>
+Lab.init({ id: 'back-05' });
+
+/* ---------- общий помощник: подсветка SQL ---------- */
+function sqlHl(s) {
+  return Lab.esc(s)
+    .replace(/'[^']*'/g, m => '<span class="sql-str">' + m + '</span>')
+    .replace(/\b(SELECT|FROM|WHERE|AND|OR|NOT|INNER JOIN|LEFT OUTER JOIN|ON|ORDER BY|GROUP BY|LIMIT|COUNT|AS|ASC|DESC|UPPER|LIKE|IN|EXISTS|BEGIN|COMMIT|ALTER TABLE|ADD COLUMN|DROP COLUMN|DROP DEFAULT|ALTER COLUMN|DEFAULT|NOT NULL|INSERT INTO|VALUES|DELETE FROM)\b/g, '<span class="sql-kw">$1</span>')
+    .replace(/(&quot;|")(\w+_\w+)(&quot;|")(?=\.)/g, '<span class="sql-tbl">"$2"</span>');
+}
+
+/* ---------- 1. ER → модели ---------- */
+(function () {
+  const W = 180, H = 44;
+  const C = { accounts: 'var(--accent)', clinics: 'var(--back)', appointments: 'var(--dip)', referrals: 'var(--algo)', notifications: 'var(--warn)', audit: 'var(--faint)' };
+  const E = {
+    User:              { x: 240, y: 20,  app: 'accounts' },
+    Notification:      { x: 20,  y: 20,  app: 'notifications' },
+    AuditLog:          { x: 460, y: 20,  app: 'audit' },
+    Clinic:            { x: 680, y: 20,  app: 'clinics' },
+    PatientProfile:    { x: 20,  y: 140, app: 'accounts' },
+    Doctor:            { x: 460, y: 140, app: 'clinics' },
+    Specialty:         { x: 680, y: 140, app: 'clinics' },
+    Waitlist:          { x: 20,  y: 260, app: 'appointments' },
+    Appointment:       { x: 240, y: 260, app: 'appointments' },
+    ScheduleTemplate:  { x: 460, y: 260, app: 'clinics' },
+    ScheduleException: { x: 680, y: 260, app: 'clinics' },
+    Referral:          { x: 240, y: 380, app: 'referrals' },
+    ReferralStep:      { x: 460, y: 380, app: 'referrals' },
+  };
+  const EDGES = [
+    ['User', 'PatientProfile'], ['User', 'Doctor'], ['User', 'Notification'], ['User', 'AuditLog'],
+    ['Clinic', 'Doctor'], ['Specialty', 'Doctor'], ['Doctor', 'ScheduleTemplate'], ['Doctor', 'ScheduleException'],
+    ['Doctor', 'Appointment'], ['PatientProfile', 'Appointment'], ['PatientProfile', 'Referral'], ['Doctor', 'Referral'],
+    ['Specialty', 'Referral'], ['Referral', 'ReferralStep'], ['Referral', 'Appointment'], ['PatientProfile', 'Waitlist'],
+    ['Specialty', 'Waitlist'], ['Doctor', 'Waitlist'],
+  ];
+  // скелеты: тип поля и решение, которое нужно принять самому
+  const SK = {
+    User: ['class User(AbstractUser):',
+      '    id       = UUIDField(primary_key=True, default=uuid.uuid4)',
+      '    iin      = CharField(12, unique, null)     # null: можно зарегистрироваться по телефону',
+      '    phone    = CharField(12, unique, null)     # +7XXXXXXXXXX',
+      '    email    = (уже есть в AbstractUser)',
+      '    password = (уже есть: хранится ХЕШ, BE 7)',
+      '    role     = CharField(choices=Role)         # patient, doctor, clinic_admin, superadmin',
+      '    language = CharField(choices=Language)     # kk, ru (F21)'],
+    PatientProfile: ['class PatientProfile(models.Model):',
+      '    id               = UUIDField(primary_key)',
+      '    owner            = ForeignKey(User)        # у одного User несколько профилей (семья, F2)',
+      '                                              # on_delete = ?  related_name = "profiles"',
+      '    full_name        = CharField(200)',
+      '    birth_date       = DateField()',
+      '    iin              = CharField(12)           # unique? у ребёнка свой ИИН',
+      '    lat, lon         = DecimalField(9, 6, null) # адрес для расстояния (F6)',
+      '    is_family_member = BooleanField(default=False)'],
+    Clinic: ['# полный код — в теории, раздел 2',
+      'class Clinic(models.Model):',
+      '    id, name, address, lat, lon, opening_hours (JSONField), is_active'],
+    Specialty: ['# полный код — в теории, раздел 2',
+      'class Specialty(models.Model):',
+      '    id, name_kk, name_ru, referral_required'],
+    Doctor: ['class Doctor(models.Model):',
+      '    id           = UUIDField(primary_key)',
+      '    user         = OneToOneField(User)         # on_delete = ?  related_name = "doctor"',
+      '    clinic       = ForeignKey(Clinic)          # on_delete = ?  related_name = "doctors"',
+      '    specialty    = ForeignKey(Specialty)       # on_delete = ?  related_name = "doctors"',
+      '    room         = CharField(20, blank)        # кабинет',
+      '    slot_minutes = PositiveSmallIntegerField(default=20)',
+      '    languages    = ArrayField(CharField(2, choices=Language))   # F3: фильтр по языку',
+      '    is_active    = BooleanField(default=True)  # AC17.1: «деактивировать», а не удалять'],
+    ScheduleTemplate: ['class ScheduleTemplate(models.Model):',
+      '    id          = UUIDField(primary_key)',
+      '    doctor      = ForeignKey(Doctor)           # CASCADE? related_name = "schedule_templates"',
+      '    weekday     = PositiveSmallIntegerField(choices=Weekday)   # 0 = Пн, как date.weekday()',
+      '    start_time  = TimeField()',
+      '    end_time    = TimeField()',
+      '    break_start = TimeField(null)',
+      '    break_end   = TimeField(null)',
+      '    # Meta: UniqueConstraint(doctor, weekday), Check(end_time &gt; start_time)'],
+    ScheduleException: ['class ScheduleException(models.Model):',
+      '    id         = UUIDField(primary_key)',
+      '    doctor     = ForeignKey(Doctor)            # related_name = "schedule_exceptions"',
+      '    start_date = DateField()                   # ER: daterange period -&gt; два поля',
+      '    end_date   = DateField()',
+      '    kind       = CharField(choices=Kind)       # vacation, sick_leave, day_off',
+      '    # Meta: Check(end_date &gt;= start_date)'],
+    Appointment: ['class Appointment(models.Model):           # центральная сущность',
+      '    id           = UUIDField(primary_key)',
+      '    patient      = ForeignKey(PatientProfile)  # PROTECT: история визитов не теряется',
+      '    doctor       = ForeignKey(Doctor)          # related_name = "appointments"',
+      '    referral     = ForeignKey("referrals.Referral", null)   # SET_NULL?',
+      '    start_at     = DateTimeField()             # ER: tstzrange -&gt; start/end (теория, раздел 7)',
+      '    end_at       = DateTimeField()',
+      '    status       = CharField(choices=Status)   # booked, cancelled, in_progress, completed, no_show',
+      '    no_show_risk = FloatField(null)            # ML, v2',
+      '    created_at   = DateTimeField(auto_now_add=True)',
+      '    # Meta: Check(end_at &gt; start_at), Index(doctor, start_at)',
+      '    # BE 10: ExclusionConstraint (doctor =, TSTZRANGE(start_at, end_at) &amp;&amp;)'],
+    Waitlist: ['class Waitlist(models.Model):              # ER: WAITLIST_ENTRY',
+      '    id          = UUIDField(primary_key)',
+      '    patient     = ForeignKey(PatientProfile)',
+      '    specialty   = ForeignKey(Specialty)',
+      '    doctor      = ForeignKey(Doctor, null)     # «желаемая специальность ИЛИ врач»',
+      '    wanted_from = DateField()                  # ER: daterange wanted_period',
+      '    wanted_to   = DateField()',
+      '    created_at  = DateTimeField(auto_now_add=True)   # кто раньше встал — тот первый (F7)'],
+    Referral: ['class Referral(models.Model):',
+      '    id          = UUIDField(primary_key)',
+      '    patient     = ForeignKey(PatientProfile)   # related_name = ?',
+      '    issued_by   = ForeignKey(Doctor)           # related_name = ? (два FK -&gt; обязателен!)',
+      '    specialty   = ForeignKey(Specialty, null)  # куда: специальность...',
+      '    service     = CharField(200, blank)        # ...или услуга (анализ, обследование)',
+      '    icd10_code  = CharField(10)                # код МКБ-10, например "I10"',
+      '    status      = CharField(choices=Status)    # issued, used, closed, expired, cancelled',
+      '    valid_until = DateField()                  # по умолчанию +30 дней (F10)',
+      '    created_at  = DateTimeField(auto_now_add=True)',
+      '    # Meta: Check(specialty IS NOT NULL OR service != "")'],
+    ReferralStep: ['class ReferralStep(models.Model):',
+      '    id                 = UUIDField(primary_key)',
+      '    referral           = ForeignKey(Referral)  # CASCADE, related_name = "steps"',
+      '    position           = PositiveSmallIntegerField()',
+      '    service            = CharField(200)',
+      '    result_ready_hours = PositiveIntegerField(default=0)',
+      '    # Meta: UniqueConstraint(referral, position), ordering = ["position"]'],
+    Notification: ['class Notification(models.Model):',
+      '    id      = UUIDField(primary_key)',
+      '    user    = ForeignKey(User)                 # related_name = "notifications"',
+      '    channel = CharField(choices=Channel)       # email, telegram',
+      '    kind    = CharField(50)                    # reminder_24h, reminder_2h, confirmation...',
+      '    send_at = DateTimeField()',
+      '    status  = CharField(choices=Status)        # pending, sent, failed',
+      '    # Meta: Index(status, send_at) — Celery ищет «что пора отправить» (BE 13)'],
+    AuditLog: ['class AuditLog(models.Model):',
+      '    id          = UUIDField(primary_key)',
+      '    user        = ForeignKey(User, null)       # кто. on_delete: журнал не должен пропасть',
+      '    action      = CharField(50)                # view_patient_card, view_referral...',
+      '    object_type = CharField(50)                # "PatientProfile"',
+      '    object_id   = UUIDField()                  # без FK: объект любого типа',
+      '    created_at  = DateTimeField(auto_now_add=True)',
+      '    # Meta: Index(object_type, object_id). Записи только добавляются, не меняются.'],
+  };
+  const FILE = { accounts: 'accounts/models.py', clinics: 'clinics/models.py', appointments: 'appointments/models.py', referrals: 'referrals/models.py', notifications: 'notifications/models.py', audit: 'audit/models.py' };
+  const svg = Lab.$('#er-svg');
+  const NS = 'http://www.w3.org/2000/svg';
+  const mk = (t, a) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  const center = n => [E[n].x + W / 2, E[n].y + H / 2];
+  const edgeEls = EDGES.map(([a, b]) => {
+    const [x1, y1] = center(a), [x2, y2] = center(b);
+    const l = mk('line', { x1, y1, x2, y2, class: 'edge' });
+    svg.append(l);
+    return { a, b, el: l };
+  });
+  const entEls = {};
+  Object.entries(E).forEach(([name, e]) => {
+    const g = mk('g', { class: 'ent', tabindex: '0', role: 'button', 'aria-label': name });
+    g.append(mk('rect', { x: e.x, y: e.y, width: W, height: H, rx: 9, style: 'stroke:' + C[e.app] }));
+    const t1 = mk('text', { x: e.x + 12, y: e.y + 19 }); t1.textContent = name;
+    const t2 = mk('text', { x: e.x + 12, y: e.y + 35, class: 'app' }); t2.textContent = e.app;
+    g.append(t1, t2);
+    g.addEventListener('click', () => select(name));
+    g.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); select(name); } });
+    svg.append(g);
+    entEls[name] = g;
+  });
+  function select(name) {
+    const rel = new Set();
+    edgeEls.forEach(ed => {
+      const on = ed.a === name || ed.b === name;
+      ed.el.classList.toggle('on', on); ed.el.classList.toggle('dim', !on);
+      if (on) rel.add(ed.a === name ? ed.b : ed.a);
+    });
+    Object.entries(entEls).forEach(([n, g]) => {
+      g.classList.toggle('sel', n === name);
+      g.classList.toggle('rel', rel.has(n));
+      g.classList.toggle('dim', n !== name && !rel.has(n));
+    });
+    const app = E[name].app;
+    const code = SK[name].join('\n').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+    Lab.$('#er-info').innerHTML =
+      `<h4>${name} <span class="pill">src/backend/${FILE[app]}</span></h4>` +
+      `<div class="rels">Связан с: ${[...rel].map(r => '<code>' + r + '</code>').join(', ')}</div>` +
+      `<div class="codebox">${Lab.highlightPy(code)}</div>` +
+      `<div class="muted small">Это скелет, а не готовый код: типы полей и вопросы, на которые ты отвечаешь сам (<code>on_delete</code>, <code>related_name</code>, <code>max_length</code>, <code>Meta</code>). Сокращения: <code>CharField(12)</code> = <code>models.CharField(max_length=12)</code>.</div>`;
+  }
+  select('Appointment');
+})();
+
+/* ---------- 2. QuerySet → SQL ---------- */
+(function () {
+  const box = Lab.$('#q-ctrl');
+  function st() {
+    const o = {};
+    Lab.$$('input[data-k]', box).forEach(i => o[i.dataset.k] = i.checked);
+    Lab.$$('select[data-k]', box).forEach(s => o[s.dataset.k] = s.value);
+    return o;
+  }
+  function build() {
+    const s = st();
+    const py = ['Doctor.objects'];
+    if (s.spec) py.push('.filter(specialty__name_ru="Кардиолог")');
+    if (s.lang) py.push('.filter(languages__contains=["kk"])');
+    if (s.clinic) py.push('.filter(clinic__name__icontains="аст")');
+    if (s.active) py.push('.exclude(is_active=False)');
+    if (s.sel) py.push('.select_related("clinic", "specialty")');
+    if (s.ann) py.push('.annotate(n=Count("appointments"))');
+    if (s.ord === 'slot') py.push('.order_by("slot_minutes")');
+    if (s.ord === '-clinic') py.push('.order_by("-clinic__name")');
+    let pyStr = 'qs = (' + py.join('\n      ') + ')\n';
+    pyStr += { list: 'doctors = list(qs)', slice: 'doctors = list(qs[:5])', first: 'doctor = qs.first()', count: 'n = qs.count()', exists: 'ok = qs.exists()' }[s.end];
+
+    const D = '"clinics_doctor"', CL = '"clinics_clinic"', SP = '"clinics_specialty"', AP = '"appointments_appointment"';
+    const needSpec = s.spec || s.sel, needClinic = s.clinic || s.sel || s.ord === '-clinic';
+    const joins = [];
+    if (needSpec) joins.push(`INNER JOIN ${SP} ON (${D}."specialty_id" = ${SP}."id")`);
+    if (needClinic) joins.push(`INNER JOIN ${CL} ON (${D}."clinic_id" = ${CL}."id")`);
+    if (s.ann) joins.push(`LEFT OUTER JOIN ${AP} ON (${D}."id" = ${AP}."doctor_id")`);
+    const where = [];
+    if (s.spec) where.push(`${SP}."name_ru" = 'Кардиолог'`);
+    if (s.lang) where.push(`${D}."languages" @> ARRAY['kk']`);
+    if (s.clinic) where.push(`UPPER(${CL}."name"::text) LIKE UPPER('%аст%')`);
+    if (s.active) where.push(`NOT (${D}."is_active" = false)`);
+    let cols = `${D}.*`;
+    if (s.sel) cols += `, ${CL}.*, ${SP}.*`;
+    if (s.ann) cols += `,\n       COUNT(${AP}."id") AS "n"`;
+    let order = '';
+    if (s.ord === 'slot') order = `ORDER BY ${D}."slot_minutes" ASC`;
+    if (s.ord === '-clinic') order = `ORDER BY ${CL}."name" DESC`;
+    const group = s.ann ? `GROUP BY ${D}."id"` + (s.sel ? `, ${CL}."id", ${SP}."id"` : '') : '';
+    const body = (c) => [`SELECT ${c}`, `  FROM ${D}`, ...joins.map(j => '  ' + j),
+      where.length ? ' WHERE ' + where.join('\n   AND ') : '', group ? ' ' + group : ''].filter(Boolean);
+    let sql, notes = [];
+    if (s.end === 'count') {
+      if (s.ann) { sql = ['SELECT COUNT(*) FROM (', ...body(`${D}."id"` + `, COUNT(${AP}."id") AS "n"`).map(l => '  ' + l), ') subquery'].join('\n'); notes.push('С annotate Django не может просто посчитать строки: GROUP BY уходит в подзапрос.'); }
+      else { sql = body('COUNT(*) AS "__count"').join('\n'); notes.push('<code>count()</code> не тащит строки в Python, считает база. Сортировка в count не нужна, и Django её выбрасывает.'); }
+    } else if (s.end === 'exists') {
+      sql = body('1 AS "a"').join('\n') + '\n LIMIT 1';
+      notes.push('<code>exists()</code> — самый дешёвый способ спросить «есть ли хоть один». Не пиши <code>if qs.count() &gt; 0</code>.');
+    } else {
+      const lines = body(cols);
+      let ord = order;
+      if (s.end === 'first' && !ord) { ord = `ORDER BY ${D}."id" ASC`; notes.push('У <code>first()</code> на неотсортированном QuerySet Django сам добавляет сортировку по pk, иначе «первый» был бы случайным.'); }
+      if (ord) lines.push(' ' + ord);
+      if (s.end === 'slice') lines.push(' LIMIT 5');
+      if (s.end === 'first') lines.push(' LIMIT 1');
+      sql = lines.join('\n');
+      if (s.end === 'slice') notes.push('Срез <code>[:5]</code> не загружает все строки, он превращается в <code>LIMIT</code>.');
+    }
+    if (s.sel) notes.push('<code>select_related</code> добавил колонки клиники и специальности в тот же запрос: <code>d.clinic.name</code> потом не сходит в базу.');
+    else if (needClinic || needSpec) notes.push('JOIN появился из-за фильтра или сортировки через <code>__</code>, но колонки связанных таблиц <b>не</b> выбраны: обращение к <code>d.clinic</code> всё равно сделает отдельный запрос.');
+    if (s.ann) notes.push('<code>annotate(Count)</code> добавил LEFT JOIN и GROUP BY: врачи без записей тоже попадут в результат с n = 0.');
+    if (!py.slice(1).length) notes.push('Пустая цепочка — это просто все строки таблицы.');
+    Lab.$('#q-py').innerHTML = Lab.highlightPy(pyStr);
+    Lab.$('#q-sql').innerHTML = sqlHl(sql);
+    Lab.$('#q-note').innerHTML = notes.join(' ') + ` <b>Запросов к БД: 1.</b>`;
+  }
+  box.addEventListener('input', build);
+  box.addEventListener('change', build);
+  build();
+})();
+
+/* ---------- 3. N+1 ---------- */
+(function () {
+  const rows = [
+    ['a1f…', '101', 'Поликлиника №4', 'c-1'], ['b7c…', '205', 'Медцентр «Жулдыз»', 'c-2'],
+    ['c03…', '12', 'Поликлиника №4', 'c-1'], ['d9e…', '310', 'Клиника «Береке»', 'c-3'],
+    ['e44…', '7', 'Медцентр «Жулдыз»', 'c-2'],
+  ];
+  const SQL = {
+    list: 'SELECT "clinics_doctor".* FROM "clinics_doctor" LIMIT 5',
+    one: id => `SELECT "clinics_clinic".* FROM "clinics_clinic" WHERE "clinics_clinic"."id" = '${id}' LIMIT 21`,
+    join: 'SELECT "clinics_doctor".*, "clinics_clinic".* FROM "clinics_doctor" INNER JOIN "clinics_clinic" ON (...) LIMIT 5',
+    pre: 'SELECT "clinics_clinic".* FROM "clinics_clinic" WHERE "clinics_clinic"."id" IN (\'c-1\', \'c-2\', \'c-3\')',
+  };
+  function steps(mode) {
+    const out = [];
+    const log = [];
+    const push = (q, cls) => log.push({ q, cls });
+    if (mode === 'plain') {
+      push(SQL.list, 'new');
+      out.push({ printed: 0, log: log.map(l => ({ ...l })), cur: -1, note: 'Цикл начинается: QuerySet вычисляется, и уходит <b>1 запрос</b> за пятью врачами. Колонок клиники в нём нет, только <code>clinic_id</code>.' });
+      rows.forEach((r, i) => {
+        log.forEach(l => l.cls = '');
+        push(SQL.one(r[3]), 'new');
+        out.push({ printed: i + 1, log: log.map(l => ({ ...l })), cur: i, note: `Итерация ${i + 1}: <code>d.clinic</code> не загружен, Django делает <b>ещё один запрос</b> по <code>clinic_id = ${r[3]}</code>.` + (i === 2 ? ' Клиника та же, что у врача №1, но кэша между разными объектами нет: запрос повторяется.' : '') + (i === 1 ? ' (LIMIT 21 Django добавляет, чтобы заметить «нашлось больше одного».)' : '') });
+      });
+      out.push({ printed: 5, log: log.map(l => ({ q: l.q, cls: '' })), cur: -1, note: '<b>Итого 1 + N = 6 запросов.</b> На 30 врачах будет 31, на странице записей за неделю — сотни. Каждый запрос — это сетевой поход к PostgreSQL, примерно 0,5–2 мс.' });
+    } else if (mode === 'sel') {
+      push(SQL.join, 'join');
+      out.push({ printed: 0, log: log.map(l => ({ ...l })), cur: -1, note: '<code>select_related("clinic")</code>: <b>один запрос с JOIN</b>, колонки клиники пришли вместе с врачом.' });
+      rows.forEach((r, i) => out.push({ printed: i + 1, log: log.map(l => ({ q: l.q, cls: '' })), cur: i, note: `Итерация ${i + 1}: <code>d.clinic</code> уже собран из той же строки результата. <b>Запросов нет.</b>` }));
+      out.push({ printed: 5, log: log.map(l => ({ q: l.q, cls: '' })), cur: -1, note: '<b>Итого 1 запрос</b> при любом N. Подходит для FK и OneToOne, то есть связей «к одному».' });
+    } else {
+      push(SQL.list, 'new');
+      out.push({ printed: 0, log: log.map(l => ({ ...l })), cur: -1, note: '<code>prefetch_related("clinic")</code>: сначала обычный запрос за врачами.' });
+      log.forEach(l => l.cls = '');
+      push(SQL.pre, 'join');
+      out.push({ printed: 0, log: log.map(l => ({ ...l })), cur: -1, note: 'Сразу же <b>второй запрос</b>: все нужные клиники одним <code>WHERE id IN (...)</code>. Склейка «врач → клиника» происходит в Python.' });
+      rows.forEach((r, i) => out.push({ printed: i + 1, log: log.map(l => ({ q: l.q, cls: '' })), cur: i, note: `Итерация ${i + 1}: клиника берётся из уже загруженного словаря. Запросов нет.` }));
+      out.push({ printed: 5, log: log.map(l => ({ q: l.q, cls: '' })), cur: -1, note: '<b>Итого 2 запроса</b> при любом N. Для FK лучше select_related, но для обратных связей (<code>doctor.appointments</code>, <code>referral.steps</code>) и M2M работает только prefetch.' });
+    }
+    return out;
+  }
+  function draw(mode) {
+    const ss = steps(mode);
+    Lab.stepper('#n1', ss.map(s => ({
+      note: s.note,
+      render(stage) {
+        const n = s.log.length;
+        stage.innerHTML = `<div class="n1">
+          <div><table class="rows-tbl"><tr><th>d.id</th><th>d.room</th><th>d.clinic.name</th></tr>
+            ${rows.map((r, i) => `<tr class="${i === s.cur ? 'cur' : ''}"><td>${r[0]}</td><td>${r[1]}</td><td>${i < s.printed ? Lab.esc(r[2]) : '…'}</td></tr>`).join('')}
+          </table></div>
+          <div><div class="muted small">Запросов к БД</div><div class="counter ${n > 2 ? 'bad' : 'ok'}">${n}</div>
+            <div class="qlog">${s.log.map(l => `<div class="${l.cls}">${Lab.esc(l.q)}</div>`).join('')}</div></div>
+        </div>`;
+      },
+    })), { interval: 1200 });
+  }
+  Lab.$('#n1-modes').addEventListener('click', e => {
+    const b = e.target.closest('button[data-m]');
+    if (!b) return;
+    Lab.$$('#n1-modes .btn').forEach(x => x.classList.toggle('on', x === b));
+    draw(b.dataset.m);
+  });
+  draw('plain');
+})();
+
+/* ---------- 4. Жизнь миграции ---------- */
+(function () {
+  const files0 = ['0001_initial.py'];
+  const S = [
+    { code: 'class Doctor(models.Model):\n    ...\n    is_active = models.BooleanField(default=True)   # новое поле', files: files0, db: [['clinics', '0001_initial', '']], tbl: 'clinics_doctor: id, user_id, clinic_id, specialty_id, room, slot_minutes, languages',
+      note: 'Ты добавил поле в <code>models.py</code>. В базе пока ничего не изменилось: Django не трогает схему сам.' },
+    { code: '$ python manage.py makemigrations clinics\nMigrations for \'clinics\':\n  clinics/migrations/0002_doctor_is_active.py\n    + Add field is_active to doctor', files: [...files0, '0002_doctor_is_active.py (новый)'], db: [['clinics', '0001_initial', '']], tbl: 'clinics_doctor: id, user_id, clinic_id, specialty_id, room, slot_minutes, languages',
+      note: '<code>makemigrations</code> сравнил модели с состоянием по миграциям и записал разницу в <b>новый файл</b>. Этот файл коммитится вместе с <code>models.py</code>.' },
+    { code: '$ python manage.py showmigrations clinics\nclinics\n [X] 0001_initial\n [ ] 0002_doctor_is_active', files: [...files0, '0002_doctor_is_active.py'], db: [['clinics', '0001_initial', '']], tbl: 'clinics_doctor: id, user_id, clinic_id, specialty_id, room, slot_minutes, languages',
+      note: '<code>showmigrations</code> сверяет файлы с таблицей <code>django_migrations</code>. 0002 есть на диске, но в таблице её нет, поэтому <code>[ ]</code>.' },
+    { code: '$ python manage.py sqlmigrate clinics 0002\nBEGIN;\n--\n-- Add field is_active to doctor\n--\nALTER TABLE "clinics_doctor" ADD COLUMN "is_active" boolean DEFAULT true NOT NULL;\nALTER TABLE "clinics_doctor" ALTER COLUMN "is_active" DROP DEFAULT;\nCOMMIT;', files: [...files0, '0002_doctor_is_active.py'], db: [['clinics', '0001_initial', '']], tbl: 'clinics_doctor: id, user_id, clinic_id, specialty_id, room, slot_minutes, languages',
+      note: '<code>sqlmigrate</code> показывает SQL и ничего не выполняет. DEFAULT ставится только на время миграции, чтобы заполнить старые строки, и сразу снимается: значение по умолчанию дальше подставляет Django, а не база.' },
+    { code: '$ python manage.py migrate\nOperations to perform:\n  Apply all migrations: accounts, admin, appointments, auth, clinics, ...\nRunning migrations:\n  Applying clinics.0002_doctor_is_active... OK', files: [...files0, '0002_doctor_is_active.py'], db: [['clinics', '0001_initial', ''], ['clinics', '0002_doctor_is_active', 'new']], tbl: 'clinics_doctor: id, user_id, clinic_id, specialty_id, room, slot_minutes, languages, <b>is_active</b>',
+      note: '<code>migrate</code> выполнил SQL в транзакции и добавил строку в <code>django_migrations</code>. Повторный <code>migrate</code> скажет «No migrations to apply».' },
+    { code: '$ python manage.py migrate clinics 0001\nRunning migrations:\n  Unapplying clinics.0002_doctor_is_active... OK', files: [...files0, '0002_doctor_is_active.py'], db: [['clinics', '0001_initial', ''], ['clinics', '0002_doctor_is_active', 'gone']], tbl: 'clinics_doctor: id, user_id, clinic_id, specialty_id, room, slot_minutes, languages',
+      note: 'Откат: Django выполняет обратную операцию (<code>DROP COLUMN</code>) и удаляет строку из <code>django_migrations</code>. Файл остаётся на диске. Данные из колонки при этом <b>теряются</b>.' },
+  ];
+  Lab.stepper('#viz-mig', S.map(s => ({
+    note: s.note,
+    render(stage) {
+      stage.innerHTML = `<div class="mig">
+        <div><h4>Терминал / код</h4><div class="codebox">${Lab.esc(s.code)}</div></div>
+        <div><h4>clinics/migrations/</h4>${s.files.map(f => `<div class="dbrow ${/новый/.test(f) ? 'new' : ''}">${Lab.esc(f)}</div>`).join('')}
+          <h4 style="margin-top:12px">таблица django_migrations</h4>${s.db.map(r => `<div class="dbrow ${r[2]}">${r[0]} | ${r[1]}</div>`).join('')}
+          <h4 style="margin-top:12px">колонки в PostgreSQL</h4><div class="dbrow">${s.tbl}</div></div>
+      </div>`;
+    },
+  })), { title: 'Добавляем Doctor.is_active', sub: 'Нажимай «Вперёд» и следи за тремя местами: файлы, служебная таблица, реальная схема.', interval: 1800 });
+})();
+
+/* ---------- 5. on_delete по шагам (теория, раздел 4) ---------- */
+(function () {
+  const books = [['1', 'Слова назидания'], ['2', 'Стихи']];
+  const NOTE = {
+    CASCADE: 'Django сам удаляет книги автора, а потом автора. Если на книги ссылаются выдачи тоже с CASCADE, удалятся и они: каскад идёт дальше по цепочке. Одна команда — и пропала история.',
+    PROTECT: 'Django находит книги с <code>PROTECT</code> и <b>ничего не удаляет</b>: бросает <code>ProtectedError</code>. Автор и книги остались. Чтобы удалить автора, сначала нужно разобраться с его книгами.',
+    SET_NULL: 'Книги остаются, а в их колонке <code>author_id</code> теперь <code>NULL</code>. Работает только при <code>null=True</code> у поля, иначе <code>python manage.py check</code> выдаст ошибку fields.E320.',
+  };
+  const row = (text, cls) => `<div class="dbrow ${cls || ''}">${text}</div>`;
+  const table = (authorCls, bookCls, authorVal) => `<div class="mig">
+      <div><h4>catalog_author (id | name)</h4>${row('1 | Абай', authorCls)}</div>
+      <div><h4>catalog_book (id | title | author_id)</h4>${books.map(b => row(`${b[0]} | ${Lab.esc(b[1])} | ${authorVal}`, bookCls)).join('')}</div>
+    </div>`;
+  const code = t => `<div class="codebox" style="width:100%">${Lab.esc(t)}</div>`;
+  function steps(mode) {
+    const res = {
+      CASCADE: { html: table('gone', 'gone', '1'), sql: 'DELETE FROM "catalog_book" WHERE "id" IN (1, 2)\nDELETE FROM "catalog_author" WHERE "id" IN (1)' },
+      PROTECT: { html: table('', '', '1'), sql: 'ProtectedError: ("Cannot delete some instances of model \'Author\' because they are referenced through protected foreign keys: \'Book.author\'.", {…})' },
+      SET_NULL: { html: table('gone', 'new', 'NULL'), sql: 'UPDATE "catalog_book" SET "author_id" = NULL WHERE "id" IN (1, 2)\nDELETE FROM "catalog_author" WHERE "id" IN (1)' },
+    }[mode];
+    return [
+      { note: `Исходное состояние. У поля <code>Book.author</code> стоит <code>on_delete=models.${mode}</code>.`,
+        html: '<div style="width:100%">' + code(`author = models.ForeignKey(Author, on_delete=models.${mode}, related_name="books")`) + table('', '', '1') + '</div>' },
+      { note: 'Вызываем <code>a.delete()</code>. Django сначала <b>собирает</b> всё, что ссылается на автора: делает SELECT по <code>catalog_book</code>. Правило on_delete выполняет Django, а не база.',
+        html: '<div style="width:100%">' + code('>>> a.delete()\nSELECT ... FROM "catalog_book" WHERE "author_id" IN (1)') + table('', '', '1') + '</div>' },
+      { note: NOTE[mode], html: '<div style="width:100%">' + code(res.sql) + res.html + '</div>' },
+    ];
+  }
+  function draw(mode) {
+    Lab.stepper('#viz-ondelete', steps(mode), { title: 'a.delete(): что станет с книгами', interval: 2000 });
+  }
+  Lab.$('#od-modes').addEventListener('click', e => {
+    const b = e.target.closest('button[data-m]');
+    if (!b) return;
+    Lab.$$('#od-modes .btn').forEach(x => x.classList.toggle('on', x === b));
+    draw(b.dataset.m);
+  });
+  draw('CASCADE');
+})();
+
+/* ---------- 6. Конфликт миграций (теория, раздел 14) ---------- */
+(function () {
+  const M2 = ['0001_initial', '0002_loan_status'];
+  const S = [
+    { main: M2, a: null, b: null,
+      term: '$ git switch main\n$ python manage.py showmigrations loans\nloans\n [X] 0001_initial\n [X] 0002_loan_status',
+      note: 'В <code>main</code> у приложения loans две миграции. От этого состояния ты создаёшь две ветки.' },
+    { main: M2, a: [...M2, '0003_loan_renewals (новый)'], b: null,
+      term: '$ git switch -c feature-renewals\n# в Loan добавил renewals = models.PositiveSmallIntegerField(default=0)\n$ python manage.py makemigrations loans\nMigrations for \'loans\':\n  loans/migrations/0003_loan_renewals.py',
+      note: 'Ветка A: добавил поле <code>renewals</code>. Django посмотрел на последнюю миграцию (0002), назвал новую <b>0003</b> и записал <code>dependencies = [("loans", "0002_loan_status")]</code>.' },
+    { main: M2, a: [...M2, '0003_loan_renewals'], b: [...M2, '0003_loan_note (новый)'],
+      term: '$ git switch main\n$ git switch -c feature-note\n# в Loan добавил note = models.TextField(blank=True, default="")\n$ python manage.py makemigrations loans\nMigrations for \'loans\':\n  loans/migrations/0003_loan_note.py',
+      note: 'Ветка B выросла тоже из main. Файла 0003_loan_renewals в ней нет, поэтому новая миграция тоже получила номер <b>0003</b> и тоже зависит от 0002.' },
+    { main: [...M2, '0003_loan_renewals (новый)'], a: null, b: [...M2, '0003_loan_note'],
+      term: '# PR ветки A смержен в main',
+      note: 'Ветку A смержили в <code>main</code>. Пока всё спокойно.' },
+    { main: [...M2, '0003_loan_renewals'], a: null, b: [...M2, '0003_loan_note', '0003_loan_renewals'], bad: true,
+      term: '$ git switch feature-note\n$ git merge main          # конфликта в Git нет: файлы называются по-разному\n$ python manage.py migrate\nCommandError: Conflicting migrations detected; multiple leaf nodes in the migration graph: (0003_loan_note, 0003_loan_renewals in loans).\nTo fix them run \'python manage.py makemigrations --merge\'',
+      note: 'В ветке B теперь <b>две</b> миграции с одним родителем 0002. У графа миграций два «листа», и Django не знает, какая из них последняя. Git этого не заметил: для него это просто два разных файла.' },
+    { main: [...M2, '0003_loan_renewals'], a: null, b: [...M2, '0003_loan_note', '0003_loan_renewals', '0004_merge_… (новый)'],
+      term: '$ python manage.py makemigrations --merge\nMerging loans\n  Branch 0003_loan_note\n    + Add field note to loan\n  Branch 0003_loan_renewals\n    + Add field renewals to loan\n\nMerge migrations for \'loans\'? [y/N] y\nCreated new merge migration loans/migrations/0004_merge_….py',
+      note: 'Merge-миграция — файл без операций, у которого <b>две</b> зависимости: 0003_loan_note и 0003_loan_renewals. Граф снова сходится в одну точку.' },
+    { main: [...M2, '0003_loan_renewals'], a: null, b: [...M2, '0003_loan_note', '0003_loan_renewals', '0004_merge_…'],
+      term: '$ python manage.py migrate\nRunning migrations:\n  Applying loans.0003_loan_note... OK\n  Applying loans.0004_merge_…... OK\n$ git add loans/migrations\n$ git commit -m "DIP-N: Merge loans migrations"',
+      note: 'Применилось. Merge-миграцию коммить вместе с веткой B. Совет на будущее: перед <code>makemigrations</code> в долгой ветке сначала подтяни <code>main</code>, тогда номер сразу будет правильным.' },
+  ];
+  const col = (title, arr, bad) => `<div><h4>${title}</h4>${arr
+    ? arr.map(f => `<div class="dbrow ${/новый/.test(f) ? 'new' : ''} ${bad && /^0003/.test(f) ? 'gone' : ''}">${Lab.esc(f)}</div>`).join('')
+    : '<div class="dbrow" style="opacity:.5">—</div>'}</div>`;
+  Lab.stepper('#viz-migconf', S.map(s => ({
+    note: s.note,
+    render(stage) {
+      stage.innerHTML = `<div style="width:100%"><div class="mig">
+          ${col('main: loans/migrations/', s.main)}
+          ${col('ветка A: feature-renewals', s.a)}
+          ${col('ветка B: feature-note', s.b, s.bad)}
+        </div>
+        <div class="codebox" style="margin-top:10px">${Lab.esc(s.term)}</div></div>`;
+    },
+  })), { title: 'Две ветки, две миграции 0003', sub: 'Следи за третьей колонкой: в какой момент в ней появляются два «листа» с одним родителем.', interval: 2400 });
+})();
+</script>
+</body>
+</html>

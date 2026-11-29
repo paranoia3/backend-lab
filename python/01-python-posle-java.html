@@ -1,0 +1,1026 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Python после Java</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  /* только для этого урока */
+  .labels { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; width: 100%; max-width: 620px; }
+  .labels h4 { margin: 0 0 8px; font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .name-tag { font: 600 14px var(--mono); padding: 6px 10px; border: 2px solid var(--accent); border-radius: 8px; background: var(--accent-soft); margin-bottom: 8px; display: flex; justify-content: space-between; gap: 8px; }
+  .name-tag em { font-style: normal; color: var(--muted); }
+  .obj { font: 600 14px var(--mono); padding: 6px 10px; border: 2px solid var(--border); border-radius: 8px; margin-bottom: 8px; background: var(--surface); }
+  .obj.new { border-color: var(--ok); background: var(--ok-soft); }
+  .obj.gone { opacity: .35; text-decoration: line-through; }
+  .pipe { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 560px; }
+  .pipe-row { display: grid; grid-template-columns: 170px 1fr; gap: 10px; align-items: center; }
+  .pipe-row code { font-size: .85rem; }
+  .pipe-row .val { font: 600 15px var(--mono); padding: 6px 10px; border-radius: 8px; border: 2px solid var(--border); background: var(--surface); }
+  .pipe-row.on .val { border-color: var(--accent); background: var(--accent-soft); }
+  .pipe-row.off { opacity: .3; }
+  .range-ctrl { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 8px; }
+  .range-ctrl label { font-size: .85rem; color: var(--muted); display: grid; gap: 4px; }
+  .div-table td, .div-table th { font-family: var(--mono); text-align: center; }
+  .div-table td.diff { color: var(--bad); font-weight: 700; }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ============================ ЗАЧЕМ ============================ -->
+<section data-tab="why" data-title="Зачем">
+  <h2>Что ты получишь после этого урока</h2>
+  <p>Ты уже писал на Java (ADS) и на JavaScript (Web2). Логику программирования учить заново не нужно: нужно перевести её на Python. Этот урок про то, <b>как писать на Python то, что ты и так умеешь</b>, и про места, где Python ведёт себя иначе и где на этом чаще всего ошибаются.</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="mt0">Сможешь</h3>
+      <ul>
+        <li>читать ввод в формате олимпиадных задач (одна строка, несколько строк, числа через пробел);</li>
+        <li>писать условия и циклы без скобок и точек с запятой;</li>
+        <li>форматировать вывод через f-строки;</li>
+        <li>объяснить, почему <code>-7 // 2 == -4</code> в Python и <code>-3</code> в Java.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="mt0">Сдашь</h3>
+      <ul>
+        <li>15 задач ACMP (минимум 12, чтобы перейти дальше);</li>
+        <li>мини-проект «Нарезка расписания на слоты»: маленькая версия того, что в дипломе делает модуль подбора времени.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout diploma">
+    <span class="ct">Где это в дипломе</span>
+    <p>Весь бэкенд диплома пишется на Python (Django, DRF, Celery, ML-модуль). В ТЗ Python выбран, чтобы прогноз неявки работал в том же проекте. Сегодняшний мини-проект с нарезкой рабочего дня врача на приёмы по 20 минут через несколько недель станет функцией <code>generate_slots()</code> в модуле записи.</p>
+  </div>
+
+  <h3>Как проходить урок</h3>
+  <ol>
+    <li><b>Визуально</b>: 10 минут. Покрути схемы и запусти примеры.</li>
+    <li><b>Теория</b>: читай с открытым редактором. Каждый пример перепиши руками и запусти. Не копируй.</li>
+    <li><b>Практика</b>: решай задачи сам. Подсказку открывай не раньше чем через 15 минут попыток.</li>
+    <li><b>Проект</b>: напиши, закоммить, попроси ИИ сделать ревью кнопкой внизу задания, исправь замечания.</li>
+  </ol>
+</section>
+
+<!-- ============================ ВИЗУАЛЬНО ============================ -->
+<section data-tab="viz" data-title="Визуально">
+  <h2>Переменная в Python — это ярлык, а не коробка</h2>
+  <p>В Java <code>int a = 5</code> кладёт число в «коробку» с именем a. В Python всё устроено иначе: <b>любое значение — это объект</b>, а имя — ярлык, который на объект указывает. Посмотри по шагам.</p>
+  <div id="viz-labels"></div>
+
+  <h2>Как читается строка ввода</h2>
+  <p>Почти каждая задача ACMP начинается со строки <code>a, b = map(int, input().split())</code>. Разберём, что в ней происходит, по шагам.</p>
+  <div id="viz-input"></div>
+
+  <h2>range(): потрогай руками</h2>
+  <div class="viz">
+    <div class="viz-title">range(start, stop, step)</div>
+    <div class="viz-sub">Меняй ползунки и смотри, какие числа выдаст цикл и как тот же цикл выглядит на Java. Обрати внимание: <b>stop не входит</b>.</div>
+    <div class="range-ctrl">
+      <label>start = <b id="r-start-v"></b><input type="range" id="r-start" min="-5" max="10" value="0"></label>
+      <label>stop = <b id="r-stop-v"></b><input type="range" id="r-stop" min="-5" max="15" value="6"></label>
+      <label>step = <b id="r-step-v"></b><input type="range" id="r-step" min="-3" max="4" value="1"></label>
+    </div>
+    <div class="viz-stage" id="r-cells"></div>
+    <div class="compare">
+      <div><div class="lbl">Python</div><pre id="r-py" data-lang="text" data-notools></pre></div>
+      <div><div class="lbl">Java</div><pre id="r-java" data-lang="text" data-notools></pre></div>
+    </div>
+  </div>
+
+  <h2>Деление: где Python и Java расходятся</h2>
+  <div class="viz">
+    <div class="viz-title">// и % в Python против / и % в Java</div>
+    <div class="viz-sub">Python округляет целочисленное деление <b>вниз</b> (к минус бесконечности), а Java — <b>к нулю</b>. Для положительных чисел разницы нет, для отрицательных она есть. Красным отмечены расхождения.</div>
+    <div class="range-ctrl">
+      <label>a = <b id="d-a-v"></b><input type="range" id="d-a" min="-20" max="20" value="-7"></label>
+      <label>b = <b id="d-b-v"></b><input type="range" id="d-b" min="-6" max="6" value="2"></label>
+    </div>
+    <div class="table-wrap"><table class="div-table" id="d-table"></table></div>
+  </div>
+</section>
+
+<!-- ============================ ТЕОРИЯ ============================ -->
+<section data-tab="theory" data-title="Теория">
+  <h2 id="t1">1. Запуск и структура программы</h2>
+  <p>В Python нет <code>class Main</code> и <code>public static void main</code>. Файл выполняется сверху вниз. Блоки задаются <b>отступом в 4 пробела</b>, а не фигурными скобками.</p>
+  <div class="compare">
+    <div><div class="lbl">Java</div>
+<pre data-lang="text">public class Main {
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        int a = in.nextInt(), b = in.nextInt();
+        if (a > b) {
+            System.out.println("first");
+        }
+    }
+}</pre></div>
+    <div><div class="lbl">Python</div>
+<pre>a, b = map(int, input().split())
+if a &gt; b:
+    print("first")</pre></div>
+  </div>
+  <div class="callout tip"><span class="ct">Запуск</span>
+    <p>Файл <code>solution.py</code> запускается так: <code>python solution.py</code>. Чтобы не вводить данные руками при каждой проверке, положи их в файл и передай на вход: <code>python solution.py &lt; input.txt</code> (в PowerShell: <code>Get-Content input.txt | python solution.py</code>).</p>
+  </div>
+
+  <h2 id="t2">2. Типы и переменные</h2>
+  <p>Тип объявлять не нужно: он есть у <b>значения</b>, а не у имени. Основные типы: <code>int</code>, <code>float</code>, <code>str</code>, <code>bool</code>, <code>None</code> (аналог <code>null</code>).</p>
+<pre data-run>
+x = 10            # int
+pi = 3.14         # float
+name = "Ерке"     # str, кавычки " и ' равноправны
+ok = True         # bool: True / False с большой буквы
+nothing = None    # «ничего», как null
+
+print(type(x), type(pi), type(name), type(ok), type(nothing))
+
+big = 2 ** 100    # int в Python не переполняется!
+print(big)
+</pre>
+  <div class="callout java"><span class="ct">Отличие от Java</span>
+    <p>В Python нет <code>long</code> и переполнения: <code>int</code> растёт сколько угодно. Задачу ACMP «2^N» (№40) на Java решают длинной арифметикой, а в Python это одна строка. Обратная сторона: большие числа считаются медленнее.</p>
+  </div>
+
+  <h3>Преобразование типов</h3>
+<pre data-run>
+s = "42"
+n = int(s)        # "42" -> 42
+f = float("2.5")  # "2.5" -> 2.5
+back = str(n)     # 42 -> "42"
+print(n + 1, f * 2, back + "!")
+print(int(3.99))  # отбрасывает дробную часть: 3
+print(round(2.5), round(3.5))  # банковское округление: 2 4
+</pre>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p><code>input()</code> <b>всегда возвращает строку</b>. <code>input() + 1</code> — ошибка, <code>input() * 2</code> — повтор строки. Сначала <code>int(input())</code>.</p>
+  </div>
+
+  <h2 id="t3">3. Ввод и вывод</h2>
+  <p>Четыре шаблона, которые покрывают 95 % задач ACMP:</p>
+<pre>
+n = int(input())                        # одно число в строке
+a, b = map(int, input().split())        # несколько чисел в одной строке
+nums = list(map(int, input().split()))  # список чисел в одной строке
+rows = [int(input()) for _ in range(n)] # n строк по одному числу
+</pre>
+  <p>Вывод: <code>print</code> разделяет аргументы пробелом и в конце переводит строку. Это можно изменить параметрами <code>sep</code> и <code>end</code>.</p>
+<pre data-run>
+a, b = 3, 7
+print(a, b)                 # 3 7
+print(a, b, sep=", ")       # 3, 7
+print("без перевода", end="")
+print(" строки")
+print(f"{a} + {b} = {a + b}")         # f-строка
+print(f"Время: {9:02d}:{5:02d}")      # 09:05 — ведущие нули
+print(f"Доля: {2/3:.2f}")             # 0.67 — 2 знака после точки
+</pre>
+  <div class="callout tip"><span class="ct">ACMP и файлы</span>
+    <p>В условиях ACMP написано «входной файл INPUT.TXT». Python-решения на ACMP читают тот же ввод и через <code>input()</code>. Если решение вдруг не принимается из-за ввода, прочитай файл явно: <code>data = open("INPUT.TXT").read().split()</code>.</p>
+  </div>
+
+  <h3 id="t3-lines">Когда строк ввода много: цикл и имя <code>_</code></h3>
+  <p>Зачем: часто в первой строке написано N, а дальше идут N строк с данными («N монет, по одной в строке», «4 четверти матча»). Каждый <code>input()</code> читает <b>ровно одну следующую строку</b>, поэтому читаем их в цикле.</p>
+<pre data-run data-stdin="4
+15
+42
+18
+7">
+n = int(input())          # первая строка: сколько чисел будет дальше
+adults = 0
+for _ in range(n):        # повторить n раз; номер шага не нужен, поэтому имя _
+    age = int(input())    # каждый проход читает следующую строку
+    if age &gt;= 18:
+        adults += 1
+print(adults)             # 2  (возраст 42 и 18)
+</pre>
+  <p>Если в каждой строке по два числа, внутри цикла пиши шаблон из начала раздела: <code>a, b = map(int, input().split())</code>. Если числа нужно сохранить, а не только посчитать, есть короткая запись <code>ages = [int(input()) for _ in range(n)]</code> (это list comprehension, подробно в <a href="02-stroki-i-kollekcii.html#theory:t4">PY 2, раздел 4</a>).</p>
+<pre class="out" data-label="как input() идёт по строкам этого ввода">
+строка ввода   кто её читает
+4              n = int(input())       — до цикла
+15             age = int(input())     — проход 1
+42             age = int(input())     — проход 2
+18             age = int(input())     — проход 3
+7              age = int(input())     — проход 4
+</pre>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p>Числа записаны <b>в разных строках</b>, а читаешь их через <code>input().split()</code>: получишь только первое. И наоборот: числа в одной строке через пробел, а читаешь двумя <code>input()</code>: второй <code>input()</code> упадёт или прочитает не то. Перед кодом посмотри на пример ввода в условии: где переводы строк?</p>
+  </div>
+
+  <h2 id="t4">4. Арифметика</h2>
+  <table>
+    <tr><th>Операция</th><th>Python</th><th>Пример</th><th>Java</th></tr>
+    <tr><td>Деление</td><td><code>/</code> всегда float</td><td><code>7 / 2 == 3.5</code></td><td><code>7 / 2 == 3</code> для int</td></tr>
+    <tr><td>Целочисленное</td><td><code>//</code> (вниз)</td><td><code>-7 // 2 == -4</code></td><td><code>-7 / 2 == -3</code></td></tr>
+    <tr><td>Остаток</td><td><code>%</code> (знак делителя)</td><td><code>-7 % 2 == 1</code></td><td><code>-7 % 2 == -1</code></td></tr>
+    <tr><td>Степень</td><td><code>**</code></td><td><code>2 ** 10 == 1024</code></td><td><code>Math.pow</code></td></tr>
+    <tr><td>Частное и остаток</td><td><code>divmod</code></td><td><code>divmod(17, 5) == (3, 2)</code></td><td>два действия</td></tr>
+  </table>
+  <p>Последняя цифра числа — <code>n % 10</code>, число без последней цифры — <code>n // 10</code>. В Python с отрицательными числами это работает не так, как ожидаешь: для <code>-123</code> бери <code>abs(n)</code>.</p>
+
+  <h3 id="t4-digits">Цифры числа: отрезаем по одной с конца</h3>
+  <p>Зачем: задачи «сумма цифр», «палиндром», «первая и последняя цифра» требуют добраться до каждой цифры. Есть два способа: арифметикой (<code>%</code> и <code>//</code>) или строкой (<code>str(n)</code> и индексы, раздел 7). Здесь — арифметика.</p>
+  <p>Идея: <code>n % 10</code> даёт последнюю цифру, <code>n //= 10</code> её отрезает. Повторяем, пока от числа что-то осталось. Посмотри по шагам на числе 52817: ищем сумму цифр и самую большую цифру.</p>
+  <div id="viz-digits"></div>
+<pre data-run>
+n = 52817
+total = 0
+biggest = 0
+while n &gt; 0:
+    d = n % 10          # последняя цифра
+    total += d
+    if d &gt; biggest:
+        biggest = d
+    n //= 10            # отрезали её: 52817 -&gt; 5281
+print(total, biggest)   # 23 8
+</pre>
+  <p>Если длина числа известна заранее (год, четырёхзначный номер), каждую цифру можно взять сразу, без цикла. Делим, чтобы нужная цифра оказалась последней, и берём <code>% 10</code>:</p>
+<pre data-run>
+y = 2026
+print(y // 1000, y // 100 % 10, y // 10 % 10, y % 10)   # 2 0 2 6
+print(y % 100)                  # 26 — две последние цифры
+a, b, c = 4, 0, 7
+print(100 * a + 10 * b + c)     # 407 — собрать число из цифр обратно
+print(int(str(20) + str(26)))   # 2026 — или склеить строками и перевести в int
+</pre>
+  <div class="callout bug"><span class="ct">Две ловушки</span>
+    <p><b>Ноль.</b> Для <code>n = 0</code> цикл <code>while n &gt; 0</code> не выполнится ни разу. Сумма цифр получится 0 (верно), а «количество цифр» — 0 (неверно, у нуля одна цифра). <b>Минус.</b> <code>-123 % 10 == 7</code> в Python, поэтому сначала <code>n = abs(n)</code>.</p>
+  </div>
+  <div class="callout tip"><span class="ct">Где ещё</span>
+    <p>Проверка контрольной цифры номера карты или ИИН, «счастливые» номера, перевод в другие системы счисления (в PY 3 вместо 10 будет любое основание k).</p>
+  </div>
+
+  <h3 id="t4-builtin">Встроенные min, max, abs, sum</h3>
+  <p>Зачем: многие «маленькие» задачи решаются без <code>if</code>, если знать эти четыре функции.</p>
+<pre data-run>
+print(max(3, 9, 4), min(3, 9, 4))   # 9 3 — сколько угодно аргументов
+print(abs(-7), abs(7))              # 7 7 — модуль числа
+print(sum(range(10, 21)))           # 165 — сумма 10 + 11 + ... + 20
+print(sum([4, -2, 10]))             # 12 — сумма списка
+lo, hi = min(8, -3), max(8, -3)     # упорядочить два числа: меньшее и большее
+print(lo, hi)                       # -3 8
+</pre>
+  <div class="callout java"><span class="ct">Как это было в Java</span>
+    <p><code>Math.max(a, b)</code> принимает только два аргумента, поэтому для трёх чисел пишут <code>Math.max(a, Math.max(b, c))</code>. В Python <code>max(a, b, c)</code>. Не называй свои переменные <code>max</code>, <code>min</code>, <code>sum</code>: имя закроет встроенную функцию, и следующий вызов <code>max(...)</code> упадёт.</p>
+  </div>
+
+  <h2 id="t5">5. Условия</h2>
+<pre data-run>
+t = 17
+if t &lt; 12:
+    print("утро")
+elif t &lt; 18:             # elif, а не else if
+    print("день")
+else:
+    print("вечер")
+
+age = 20
+if 18 &lt;= age &lt; 65:      # цепочка сравнений, в Java так нельзя
+    print("взрослый")
+
+if age &gt;= 18 and age != 30 or not False:   # and / or / not словами
+    print("логика словами")
+
+status = "ok" if age &gt;= 18 else "too young"  # тернарный оператор
+print(status)
+</pre>
+  <h3>Истинность (truthiness)</h3>
+  <p>В условии можно писать не только <code>bool</code>. Ложью считаются <code>0</code>, <code>0.0</code>, <code>""</code>, <code>[]</code>, <code>{}</code>, <code>None</code>. Всё остальное считается истиной. Поэтому вместо <code>if len(items) &gt; 0:</code> пишут <code>if items:</code>.</p>
+  <div class="callout bug"><span class="ct">== и is</span>
+    <p><code>==</code> сравнивает значения (как <code>equals</code> в Java), <code>is</code> проверяет, тот же ли это объект. <code>is</code> используют только с <code>None</code>: <code>if x is None:</code>.</p>
+  </div>
+
+  <h2 id="t6">6. Циклы</h2>
+<pre data-run>
+for i in range(5):          # 0 1 2 3 4
+    print(i, end=" ")
+print()
+
+for i in range(10, 0, -3):  # 10 7 4 1
+    print(i, end=" ")
+print()
+
+for ch in "abc":            # по строке — посимвольно
+    print(ch.upper(), end="")
+print()
+
+n, steps = 27, 0
+while n != 1:               # гипотеза Коллатца
+    n = n // 2 if n % 2 == 0 else 3 * n + 1
+    steps += 1              # ++ в Python нет!
+print("шагов:", steps)
+</pre>
+  <h3>break, continue и редкий, но полезный for…else</h3>
+<pre data-run>
+n = 97
+for d in range(2, int(n ** 0.5) + 1):
+    if n % d == 0:
+        print(n, "составное, делитель", d)
+        break
+else:                       # выполнится, только если break НЕ сработал
+    print(n, "простое")
+</pre>
+
+  <h2 id="t7">7. Строки — минимум для задач</h2>
+  <p>Во многих задачах ACMP ввод — это одна строка символов: «00101110000110», номер билета «385916», число, которое удобнее читать по цифрам. Подробно строки разбираются в PY 2, здесь только то, без чего не решить задачи этого урока.</p>
+
+  <h3>Строка — последовательность символов с номерами</h3>
+  <p>У каждого символа есть индекс. Счёт идёт <b>с нуля</b>, как в массивах Java. Отрицательный индекс считает с конца: <code>s[-1]</code> — последний символ. Отдельного типа <code>char</code> в Python нет: символ — это строка длины 1.</p>
+  <div class="viz" id="str-idx">
+    <div class="viz-title">Индексы строки</div>
+    <div class="viz-sub">Введи любую строку и двигай ползунок: увидишь, что вернёт <code>s[i]</code>.</div>
+    <div class="range-ctrl">
+      <label>s = <input type="text" id="si-s" value="00101110" maxlength="16"></label>
+      <label>i = <b id="si-i-v"></b><input type="range" id="si-i" min="-8" max="7" value="2"></label>
+    </div>
+    <div class="viz-stage" id="si-cells" style="min-height:90px"></div>
+    <div class="viz-note" id="si-note"></div>
+  </div>
+<pre data-run>
+s = "385916"
+print(len(s))        # 6 — длина строки
+print(s[0], s[5])    # 3 6 — первый и последний по индексу
+print(s[-1])         # 6 — последний, считая с конца
+print(s[0] == "3")   # True — символ сравнивается со строкой из одного символа
+print(int(s[0]) + int(s[1]))   # 11 — символ-цифру в число через int()
+print(s[0] + s[1])   # 38 — а это склейка строк, не сумма!
+</pre>
+  <div class="callout java"><span class="ct">Как это было в Java</span>
+    <p><code>s.charAt(i)</code> → в Python <code>s[i]</code>. <code>s.length()</code> → <code>len(s)</code>. Символ в Java — <code>char</code> в одинарных кавычках, и <code>'0' == c</code> сравнивает коды. В Python <code>'0'</code> и <code>"0"</code> — одно и то же: строка длины 1. Пишешь <code>ch == "0"</code>, и это работает.</p>
+  </div>
+
+  <h3>Перебор символов: два способа</h3>
+<pre data-run>
+s = "a1b2"
+for ch in s:                 # сами символы — так пишут чаще всего
+    print(ch, end=" ")
+print()
+
+for i in range(len(s)):      # индексы — когда нужен номер или сосед s[i-1]
+    print(i, s[i], end=" | ")
+print()
+
+for i, ch in enumerate(s):   # и индекс, и символ сразу
+    print(f"{i}:{ch}", end=" ")
+print()
+</pre>
+  <p>Первый способ — когда номер символа не нужен. Второй — когда сравниваешь символ с соседним. <code>enumerate</code> даёт и то, и другое, и считается «питоновским» вариантом второго.</p>
+
+  <h3>Чтение строки из ввода</h3>
+<pre>
+s = input()          # вся строка как есть, например "00101110000110"
+s = input().strip()  # то же, но без пробелов и перевода строки по краям
+</pre>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p><code>int(input())</code> на строке «00101» даст число <code>101</code>: ведущие нули пропадут, а по цифрам числа уже не пройти. Если задача про символы (нули и единицы, цифры билета), читай <b>строку</b>, а не число. И добавляй <code>.strip()</code>: в файлах ACMP в конце строки бывает невидимый <code>\r</code> или пробел, и он посчитается как ещё один символ.</p>
+  </div>
+
+  <h3>Ещё пять вещей, которые пригодятся уже сейчас</h3>
+<pre data-run>
+s = "6116"
+print(s[::-1])          # 6116 — строка задом наперёд (срез с шагом -1)
+print(s == s[::-1])     # True — палиндром?
+print(s[:3], s[3:])     # 611 6 — первые 3 символа и всё начиная с индекса 3
+print(s.count("1"))     # 2 — сколько раз встречается символ
+print("0" in "1011")    # True — есть ли символ в строке
+</pre>
+  <p>Срезы <code>s[a:b]</code> работают как <code>range(a, b)</code>: начало входит, конец нет. Подробнее со всеми вариантами — в PY 2.</p>
+
+  <h2 id="t8">8. Приём «считаем на ходу»: счётчик, сумма, максимум, серия</h2>
+  <p>Почти все задачи на цикл решаются одним приёмом. Перед циклом заводишь переменные, внутри обновляешь их по одному элементу, после цикла печатаешь ответ. Массив целиком помнить не нужно.</p>
+<pre data-run>
+temps = [3, -2, -5, 1, -1, -4, -6, -2, 4]   # температура по дням
+
+count = 0          # сколько морозных дней
+total = 0          # сумма всех температур
+coldest = temps[0] # самый холодный день; начинаем с первого элемента, а не с 0!
+for t in temps:
+    if t &lt; 0:
+        count += 1
+    total += t
+    if t &lt; coldest:
+        coldest = t
+
+print(count, total, coldest)   # 6 -12 -6
+</pre>
+  <div class="callout bug"><span class="ct">Ловушка начального значения</span>
+    <p>Если начать <code>coldest = 0</code>, на списке из одних положительных чисел ответ будет 0, а такого дня нет. Минимум и максимум начинают с первого элемента. Счётчик и сумма начинают с нуля.</p>
+  </div>
+
+  <h3>Самая длинная серия подряд</h3>
+  <p>Задача: какое наибольшее число морозных дней <b>подряд</b>? Одного счётчика мало: он считает все морозные дни, а не идущие подряд. Нужны две переменные:</p>
+  <ul>
+    <li><code>cur</code> — длина <b>текущей</b> серии, которая идёт прямо сейчас;</li>
+    <li><code>best</code> — самая длинная серия из всех, что уже закончились или идут.</li>
+  </ul>
+  <p>Подходящий день продлевает текущую серию (<code>cur += 1</code>) и, может быть, бьёт рекорд. Неподходящий день серию обрывает (<code>cur = 0</code>). Посмотри по шагам:</p>
+  <div id="viz-streak"></div>
+<pre data-run>
+temps = [3, -2, -5, 1, -1, -4, -6, -2, 4]
+
+cur = 0
+best = 0
+for t in temps:
+    if t &lt; 0:            # условие «день подходит»
+        cur += 1         # серия продолжается
+        if cur &gt; best:
+            best = cur   # новый рекорд
+    else:
+        cur = 0          # серия оборвалась
+print(best)              # 4  (дни -1, -4, -6, -2)
+</pre>
+  <div class="callout tip"><span class="ct">Где ещё этот приём</span>
+    <p>Самая длинная серия чего угодно: одинаковых символов в строке, побед подряд, дней без пропуска занятий, свободных слотов подряд в расписании врача. Меняется только условие «элемент подходит» и то, по чему идёт цикл: по списку чисел или по символам строки. В ALG 2 этот же приём вырастет в «скользящее окно».</p>
+  </div>
+
+  <h2 id="t9">9. Как решать задачу: шесть шагов</h2>
+  <p>Если не понимаешь, с чего начать, дело обычно не в синтаксисе, а в том, что пропущен шаг между условием и кодом. Иди по порядку:</p>
+  <ol>
+    <li><b>Что на входе и что на выходе.</b> Запиши одной фразой: «вход — строка из 0 и 1, выход — одно число».</li>
+    <li><b>Реши пример руками.</b> Возьми пример из условия и найди ответ на бумаге. Обрати внимание, <i>как</i> ты это сделал глазами: обычно это и есть алгоритм.</li>
+    <li><b>Узнай приём.</b> «Пройти и посчитать», «серия подряд», «максимум» (<a href="#theory:t8">раздел 8</a>), «разобрать число на цифры» (<a href="#theory:t4-digits">раздел 4</a>), «НОД» (<a href="#theory:t12">раздел 12</a>), «шагать, пока помещается» (<a href="#theory:t13">раздел 13</a>).</li>
+    <li><b>Заведи переменные и сделай таблицу трассировки.</b> Столбцы — шаг, текущий элемент, значения переменных. Заполни на примере из условия, как в анимации выше.</li>
+    <li><b>Напиши код и сверь с таблицей.</b> Если ответ не совпал, добавь внутрь цикла <code>print(ch, cur, best)</code> и найди шаг, где значения разошлись с таблицей.</li>
+    <li><b>Проверь крайние случаи.</b> Один символ. Все элементы подходят. Ни один не подходит. Подходящая серия в самом конце (не забыл ли ты её учесть?).</li>
+  </ol>
+<pre class="out" data-label="пример таблицы трассировки (морозные дни)">
+шаг   t    подходит?   cur   best
+ 1    3    нет          0     0
+ 2   -2    да           1     1
+ 3   -5    да           2     2
+ 4    1    нет          0     2
+ 5   -1    да           1     2
+ ...
+</pre>
+
+  <h2 id="t10">10. Обмен и множественное присваивание</h2>
+<pre data-run>
+a, b = 1, 2
+a, b = b, a        # обмен без временной переменной
+print(a, b)
+
+x = y = 0          # оба имени указывают на один 0
+q, r = divmod(17, 5)
+print(q, r)
+</pre>
+
+  <h2 id="t11">11. Стиль: PEP 8 за одну минуту</h2>
+  <ul>
+    <li>Имена переменных и функций — <code>snake_case</code> (<code>max_salary</code>), классов — <code>CamelCase</code>, констант — <code>UPPER_CASE</code>.</li>
+    <li>Отступ — 4 пробела, никаких табов.</li>
+    <li>Пробелы вокруг операторов: <code>a = b + 1</code>, но не внутри скобок.</li>
+    <li>В PyCharm <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>L</kbd> форматирует файл. Привыкай к этому с первого дня: в Django-проекте код будет читать твоя напарница и проверяющие.</li>
+  </ul>
+
+  <h2 id="t12">12. Алгоритм Евклида: НОД и НОК</h2>
+  <p>Зачем: НОД (наибольший общий делитель) нужен, чтобы сократить дробь, найти пропорции экрана (1920×1080 → 16:9), посчитать, когда два расписания снова совпадут. Перебирать все делители до 10⁹ слишком долго: это миллиард шагов. Евклид находит НОД за несколько десятков шагов.</p>
+  <h3>Идея одной фразой</h3>
+  <p>Любой общий делитель чисел a и b делит и остаток <code>a % b</code>. Значит, у пары (a, b) и у пары (b, a % b) общие делители <b>одинаковые</b>, а числа во второй паре меньше. Заменяем пару, пока второе число не станет нулём. Тогда первое число и есть НОД: НОД(x, 0) = x.</p>
+  <div id="viz-euclid"></div>
+<pre class="out" data-label="трассировка НОД(1071, 462)">
+шаг    a      b     a % b
+ 1   1071    462    147
+ 2    462    147     21
+ 3    147     21      0
+ 4     21      0     — стоп, ответ a = 21
+</pre>
+  <p>Каждый шаг — это множественное присваивание из раздела 10: новая пара собирается из старой <b>одновременно</b>. Напиши цикл сам: условие продолжения — «второе число не ноль». В стандартной библиотеке НОД уже есть, им удобно проверять себя:</p>
+<pre data-run>
+from math import gcd
+num, den = 1071, 462
+g = gcd(num, den)
+print(g)                                    # 21
+print(f"{num}/{den} = {num // g}/{den // g}")   # 1071/462 = 51/22 — сократили дробь
+w, h = 1920, 1080
+k = gcd(w, h)
+print(f"{w // k}:{h // k}")                 # 16:9 — пропорции экрана
+</pre>
+  <div class="callout bug"><span class="ct">Частые ошибки</span>
+    <p><b>Присваивание по очереди.</b> <code>a = b</code>, а потом <code>b = a % b</code> — к этому моменту <code>a</code> уже изменилось, и ответ будет неверным. Только одной строкой через запятую. <b>Не тот ответ.</b> Когда цикл закончился, <code>b</code> равно 0, а ответ лежит в <code>a</code>.</p>
+  </div>
+
+  <h3>НОК: когда два расписания снова совпадут</h3>
+  <p>Автобус №1 уходит каждые 12 минут, автобус №2 — каждые 18. В 9:00 они ушли вместе. Когда снова уйдут вместе? Это НОК (наименьшее общее кратное) — первое число, которое делится и на 12, и на 18.</p>
+<pre data-run>
+a, b = 12, 18
+for k in range(1, 7):
+    print(a * k, end=" ")     # 12 24 36 48 60 72
+print()
+for k in range(1, 5):
+    print(b * k, end=" ")     # 18 36 54 72
+print()
+print(a * b, 6 * 36)          # 216 216 — произведение чисел = НОД * НОК
+</pre>
+  <p>Первое общее число в двух рядах — 36: через 36 минут, в 9:36. Перебирать кратные медленно, если числа большие. Но посмотри на последнюю строку: <b>a · b = НОД · НОК</b> (12 · 18 = 6 · 36). Отсюда НОК выражается через НОД, который ты уже умеешь считать быстро.</p>
+  <div class="callout tip"><span class="ct">Где ещё</span>
+    <p>Сокращение дробей, пропорции, «через сколько дней совпадут дежурства», «когда два периодических события снова случатся одновременно». Алгоритм Евклида — один из самых старых алгоритмов, и он ещё встретится в ALG-треке.</p>
+  </div>
+
+  <h2 id="t13">13. Время как число и шаг «пока помещается»</h2>
+  <p>Зачем: со временем <code>"09:20"</code> неудобно считать: нельзя прибавить 20 минут к строке. Удобно перевести время в <b>минуты от полуночи</b> (9:20 → 560), посчитать всё в целых числах, а в <code>ЧЧ:ММ</code> вернуть только при выводе. Так устроен мини-проект этого урока.</p>
+  <h3>Туда и обратно</h3>
+<pre data-run>
+film = "1:45"                       # длительность фильма в формате ч:мм
+h, m = film.split(":")              # split с разделителем: ['1', '45'] — это строки!
+total = int(h) * 60 + int(m)
+print(total)                        # 105 минут
+h2, m2 = divmod(total + 30, 60)     # плюс 30 минут рекламы; divmod — частное и остаток
+print(f"{h2}:{m2:02d}")             # 2:15 — :02d добавит ведущий ноль, если минут меньше 10
+</pre>
+  <p><code>split(":")</code> режет строку по двоеточию (без аргумента <code>split()</code> режет по пробелам, это ты уже видел). Подробно все методы строк — в <a href="02-stroki-i-kollekcii.html#theory:t2">PY 2, раздел 2</a>.</p>
+
+  <h3>Шаг за шагом, пока следующий кусок помещается целиком</h3>
+  <p>Лента длиной 70 см режется на куски по 20 см. Сколько целых кусков? Заводим <code>cur</code> — где сейчас начинается следующий кусок. Перед каждым разрезом спрашиваем: <b>кусок поместится целиком?</b> То есть <code>cur + 20 &lt;= 70</code>. Если да — режем и сдвигаем <code>cur</code>. Если нет — останавливаемся, остаток не считается.</p>
+  <div id="viz-ribbon"></div>
+  <p>Тот же цикл со сдвигом, но для моментов времени, а не отрезков: таблетка каждые 8 часов, начиная с 07:00, до полуночи. Здесь важно только, чтобы <b>момент</b> был раньше полуночи, поэтому условие другое:</p>
+<pre data-run>
+t = 7 * 60              # 07:00 в минутах от полуночи
+step = 8 * 60           # каждые 8 часов
+while t &lt; 24 * 60:      # пока не наступила полночь
+    h, m = divmod(t, 60)
+    print(f"{h:02d}:{m:02d}")   # 07:00, 15:00, 23:00
+    t += step
+</pre>
+  <div class="callout bug"><span class="ct">Граница и бесконечный цикл</span>
+    <p>Сравни условия: <code>cur &lt; end</code> пропустит последний кусок, который <b>торчит</b> за край, а <code>cur + step &lt;= end</code> — нет. Если по смыслу нужен целый отрезок, проверяй его <b>конец</b>. И проверь шаг до цикла: при <code>step = 0</code> переменная не сдвигается, и <code>while</code> не закончится никогда.</p>
+  </div>
+  <div class="callout diploma"><span class="ct">Где ещё</span>
+    <p>Нарезка рабочего дня врача на приёмы (мини-проект этого урока, а потом алгоритм 4.1 в дипломе), разбивка длинного текста на страницы, напоминания по расписанию.</p>
+  </div>
+
+  <h2 id="sandbox">Песочница</h2>
+  <p>Попробуй здесь, а потом перенеси в редактор. Первый запуск загружает Python в браузер, это занимает несколько секунд.</p>
+  <div class="sandbox" data-stdin="5 7">
+    <textarea class="code-edit">
+a, b = map(int, input().split())
+print(f"{a} * {b} = {a * b}")
+print("больше:", max(a, b))
+    </textarea>
+  </div>
+</section>
+
+<!-- ============================ ПРАКТИКА ============================ -->
+<section data-tab="practice" data-title="Практика">
+  <h2>Задачи ACMP</h2>
+  <p>Зарегистрируйся на <a href="https://acmp.ru" target="_blank" rel="noopener">acmp.ru</a> и сдавай решения на <b>Python 3</b>. Задача засчитана, только когда получен статус <b>Accepted</b>. Тогда ставь галочку. Код храни в своей папке практики: <code>practice/py-01/acmp_0001.py</code> (как её устроить, написано в разделе «Как учиться»).</p>
+  <div class="callout warn"><span class="ct">Правило</span>
+    <p>Сначала 15 минут сам. Потом первая подсказка. Потом ещё 10 минут. Если не выходит, спроси ИИ <b>о подходе</b> и не проси готовый код. Задача, решённая с чужим кодом, не засчитывается: галочку не ставь, вернись к ней через 2 дня.</p>
+  </div>
+
+  <h3 id="before-tasks">Перед задачами</h3>
+  <p>Каждая задача опирается на раздел теории. Ссылка «Теория: раздел N» в задаче откроет нужное место. Если не знаешь, с чего начать, иди по шести шагам из <a href="#theory:t9">раздела 9</a>.</p>
+  <table>
+    <tr><th>Задачи</th><th>Что перечитать</th><th>Главный приём</th></tr>
+    <tr><td>Разминка: 1, 33, 21, 92, 3</td><td><a href="#theory:t3">3</a>, <a href="#theory:t4">4</a> (цифры числа, min/max)</td><td>прочитать числа из строки, <code>//</code> и <code>%</code>, формула вместо перебора</td></tr>
+    <tr><td>Условия: 25, 8, 61, 324, 52</td><td><a href="#theory:t3-lines">3</a> (много строк), <a href="#theory:t5">5</a>, <a href="#theory:t7">7</a></td><td>где во вводе переводы строк, <code>if/elif</code>, число как строка цифр</td></tr>
+    <tr><td>Циклы: 106, 2, 43</td><td><a href="#theory:t6">6</a>, <a href="#theory:t8">8</a></td><td>счётчик и сумма на ходу, самая длинная серия</td></tr>
+    <tr><td>Циклы: 148, 14, 4</td><td><a href="#theory:t12">12</a>, <a href="#theory:t10">10</a>, <a href="#theory:t4-digits">4</a></td><td>алгоритм Евклида, НОК через НОД, закономерность на бумаге</td></tr>
+    <tr><td>Мини-проект</td><td><a href="#theory:t13">13</a>, <a href="#theory:t3">3</a>, <a href="#theory:t5">5</a></td><td>время в минутах от полуночи, шаг «пока помещается целиком»</td></tr>
+  </table>
+
+  <h3>Разминка: ввод, вывод, арифметика</h3>
+  <div class="tasks">
+    <div class="task" data-id="acmp-1">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=1" target="_blank" rel="noopener">ACMP 1 · A+B</a>
+      <span class="task-meta"><span class="lvl easy">2%</span></span>
+      <p>Два натуральных числа в одной строке, вывести сумму. Проверка, что ввод-вывод работает. <a class="theory-link" href="#theory:t3">Теория: раздел 3</a></p>
+    </div>
+    <div class="task" data-id="acmp-33">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=33" target="_blank" rel="noopener">ACMP 33 · Два бандита</a>
+      <span class="task-meta"><span class="lvl easy">4%</span></span>
+      <p>Гарри и Ларри стреляют по банкам с разных концов и попадают в одну последнюю. Сколько банок не прострелил каждый? <a class="theory-link" href="#theory:t3">Теория: раздел 3</a> <a class="theory-link" href="#theory:t4">раздел 4</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Нарисуй ряд банок для примера «4 7»: Гарри идёт слева, Ларри справа, одна банка у них общая. Сколько банок было всего?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Если Гарри прострелил h банок, а Ларри l, и одна банка общая, то всего банок <code>h + l - 1</code>. Банки, которые не прострелил Гарри, — это все банки Ларри, кроме общей.</div></details>
+    </div>
+    <div class="task" data-id="acmp-21">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=21" target="_blank" rel="noopener">ACMP 21 · Зарплата</a>
+      <span class="task-meta"><span class="lvl easy">4%</span></span>
+      <p>Разница между максимальной и минимальной из трёх зарплат. <a class="theory-link" href="#theory:t4-builtin">Теория: раздел 4, min и max</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Встроенные <code>max()</code> и <code>min()</code> принимают несколько аргументов. Попробуй решить без <code>if</code>.</div></details>
+    </div>
+    <div class="task" data-id="acmp-92">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=92" target="_blank" rel="noopener">ACMP 92 · Журавлики</a>
+      <span class="task-meta"><span class="lvl easy">7%</span></span>
+      <p>Петя и Серёжа сделали поровну, Катя — вдвое больше, чем они вместе. Всего S. Сколько у каждого? <a class="theory-link" href="#theory:t4">Теория: раздел 4</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Пусть Петя сделал x. Тогда Серёжа сделал x, Катя 4x, а всего 6x. Используй <code>//</code>, чтобы получить int, а не float.</div></details>
+    </div>
+    <div class="task" data-id="acmp-3">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=3" target="_blank" rel="noopener">ACMP 3 · Пятью пять — двадцать пять!</a>
+      <span class="task-meta"><span class="lvl easy">8%</span></span>
+      <p>Возвести в квадрат число, оканчивающееся на 5. <a class="theory-link" href="#theory:t4-digits">Теория: раздел 4, цифры числа</a> <a class="theory-link" href="#theory:t7">раздел 7</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Можно просто <code>a * a</code>, и это будет верно. А чтобы потренироваться, реализуй описанный в условии трюк через <code>//</code> и сложение строк.</div></details>
+    </div>
+  </div>
+
+  <h3>Условия</h3>
+  <div class="tasks">
+    <div class="task" data-id="acmp-25">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=25" target="_blank" rel="noopener">ACMP 25 · Больше-меньше</a>
+      <span class="task-meta"><span class="lvl easy">3%</span></span>
+      <p>Числа A и B записаны <b>в двух строках</b>. Вывести &lt;, &gt; или =. <a class="theory-link" href="#theory:t3-lines">Теория: раздел 3, много строк</a> <a class="theory-link" href="#theory:t5">раздел 5</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Здесь два <code>input()</code>, а не <code>split()</code>: это самая частая ошибка в этой задаче.</div></details>
+    </div>
+    <div class="task" data-id="acmp-8">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=8" target="_blank" rel="noopener">ACMP 8 · Арифметика</a>
+      <span class="task-meta"><span class="lvl easy">5%</span></span>
+      <p>Даны A, B, C. Вывести YES, если A·B = C, иначе NO. <a class="theory-link" href="#theory:t3">Теория: раздел 3</a> <a class="theory-link" href="#theory:t5">раздел 5</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Все три числа в одной строке, значит, один <code>input()</code> и распаковка в три переменные. Сравнение произведения с C — обычный <code>if</code> с <code>==</code>.</div></details>
+    </div>
+    <div class="task" data-id="acmp-61">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=61" target="_blank" rel="noopener">ACMP 61 · Баскетбол</a>
+      <span class="task-meta"><span class="lvl easy">5%</span></span>
+      <p>Счёт четырёх четвертей матча. Вывести номер победившей команды или DRAW. <a class="theory-link" href="#theory:t3-lines">Теория: раздел 3, ввод в цикле</a> <a class="theory-link" href="#theory:t8">раздел 8</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Сколько строк во вводе и сколько чисел в каждой? Что нужно знать про матч в конце, чтобы назвать победителя?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Цикл <code>for _ in range(4)</code> и две суммы, по одной на команду. Имя <code>_</code> означает «переменная цикла мне не нужна».</div></details>
+    </div>
+    <div class="task" data-id="acmp-324">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=324" target="_blank" rel="noopener">ACMP 324 · Четырёхзначный палиндром</a>
+      <span class="task-meta"><span class="lvl easy">10%</span></span>
+      <p>Проверить, читается ли четырёхзначное число одинаково в обе стороны. <a class="theory-link" href="#theory:t4-digits">Теория: раздел 4, цифры числа</a> <a class="theory-link" href="#theory:t7">раздел 7</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Палиндром из четырёх цифр: какие пары цифр должны совпасть? Как достать первую и последнюю цифру числа, вторую и третью?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Реши двумя способами: цифрами через <code>%</code> и <code>//</code> и строкой (<code>s[::-1]</code> разворачивает строку, подробнее в PY 2). Сравни, какой код читается легче.</div></details>
+    </div>
+    <div class="task" data-id="acmp-52">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=52" target="_blank" rel="noopener">ACMP 52 · Счастливый билет</a>
+      <span class="task-meta"><span class="lvl easy">12%</span></span>
+      <p>Шесть цифр без пробелов: равна ли сумма первых трёх сумме последних трёх? <a class="theory-link" href="#theory:t7">Теория: раздел 7</a> <a class="theory-link" href="#theory:t8">раздел 8</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Шесть цифр без пробелов — это одно число или строка? Что будет с номером <code>012345</code>, если прочитать его через <code>int(input())</code>?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Читай как строку. <code>int(s[0])</code> превращает символ в цифру. Можно и через цикл по первым трём индексам.</div></details>
+    </div>
+  </div>
+
+  <h3>Циклы</h3>
+  <div class="tasks">
+    <div class="task" data-id="acmp-106">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=106" target="_blank" rel="noopener">ACMP 106 · Монетки</a>
+      <span class="task-meta"><span class="lvl easy">8%</span></span>
+      <p>N монет по одной в строке (1 — решка, 0 — герб). Сколько минимум перевернуть, чтобы все лежали одинаково? <a class="theory-link" href="#theory:t3-lines">Теория: раздел 3, ввод в цикле</a> <a class="theory-link" href="#theory:t8">раздел 8</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Можно перевернуть монеты так, чтобы все стали решкой, а можно — чтобы все стали гербом. Сколько переворотов нужно в каждом случае?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Посчитай единицы в цикле чтения. Нулей тогда <code>n - единицы</code>. Ответ — меньшее из двух, это <code>min</code>.</div></details>
+    </div>
+    <div class="task" data-id="acmp-2">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=2" target="_blank" rel="noopener">ACMP 2 · Сумма</a>
+      <span class="task-meta"><span class="lvl easy">19%</span></span>
+      <p>Сумма целых чисел между 1 и N включительно. N по модулю до 10⁴. <a class="theory-link" href="#theory:t4-builtin">Теория: раздел 4, sum и min/max</a> <a class="theory-link" href="#theory:t6">раздел 6</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Перечитай условие: «по абсолютной величине». N бывает отрицательным и нулём. Что тогда значит «между 1 и N»?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Для N = -2 это числа -2, -1, 0, 1. <code>range(min(1, n), max(1, n) + 1)</code> покрывает оба случая.</div></details>
+    </div>
+    <div class="task" data-id="acmp-43">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=43" target="_blank" rel="noopener">ACMP 43 · Нули</a>
+      <span class="task-meta"><span class="lvl easy">16%</span></span>
+      <p>Самая длинная непрерывная цепочка нулей в строке из 0 и 1. <a class="theory-link" href="#theory:t7">Теория: раздел 7</a> <a class="theory-link" href="#theory:t8">раздел 8</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Иди по символам с двумя переменными: <code>cur</code> (текущая серия) и <code>best</code>. На «1» сбрасывай <code>cur</code>. Это первая встреча с приёмом, который в ALG 2 назовём «скользящее окно».</div></details>
+    </div>
+    <div class="task" data-id="acmp-148">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=148" target="_blank" rel="noopener">ACMP 148 · НОД</a>
+      <span class="task-meta"><span class="lvl easy">15%</span></span>
+      <p>НОД двух чисел до 10⁹. <a class="theory-link" href="#theory:t12">Теория: раздел 12</a> <a class="theory-link" href="#theory:t10">раздел 10</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Сколько шагов сделает перебор всех возможных делителей до 10⁹? А сколько шагов делает Евклид на паре 1071 и 462 в разделе 12?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Перебор делителей до 10⁹ не уложится в секунду. Нужен алгоритм Евклида: <code>while b: a, b = b, a % b</code>. Напиши его сам, а потом сравни с <code>math.gcd</code>.</div></details>
+    </div>
+    <div class="task" data-id="acmp-14">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=14" target="_blank" rel="noopener">ACMP 14 · НОК</a>
+      <span class="task-meta"><span class="lvl easy">19%</span></span>
+      <p>НОК двух чисел. <a class="theory-link" href="#theory:t12">Теория: раздел 12, НОК</a></p>
+      <details class="hint"><summary>Подсказка</summary><div><code>НОК(a, b) = a // НОД(a, b) * b</code>. Сначала дели, потом умножай: в Python переполнения нет, но привычка пригодится в Java и C++.</div></details>
+    </div>
+    <div class="task" data-id="acmp-4">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=4" target="_blank" rel="noopener">ACMP 4 · Игра</a>
+      <span class="task-meta"><span class="lvl easy">4%</span></span>
+      <p>Игра «Угадайка» с трёхзначными числами: прочитай условие и найди закономерность. <a class="theory-link" href="#theory:t4-digits">Теория: раздел 4, собрать число</a> <a class="theory-link" href="#theory:t9">раздел 9</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Проверь на бумаге 3–4 примера, например 487 → 784 − 487. На какую цифру всегда заканчивается разность и какая цифра стоит в середине?</div></details>
+    </div>
+  </div>
+
+  <div class="callout tip"><span class="ct">Если хочется ещё</span>
+    <p>Из того же уровня: ACMP 25 → 61 → 66 «Клавиатура», 81 «Арбузы», 131 «Перепись», 149 «Разворот», 263 «Метро». Полный список лёгких задач по темам лежит в файле <code>_dev/acmp-legkie-po-temam.txt</code>.</p>
+  </div>
+</section>
+
+<!-- ============================ ПРОЕКТ ============================ -->
+<section data-tab="project" data-title="Проект">
+  <h2>Мини-проект: нарезка рабочего дня врача на слоты</h2>
+  <div class="mission">
+    <div class="mission-head">Задание PY-01 <span class="pill">≈ 1,5 ч</span> <span class="pill">файл practice/py-01/slots.py</span></div>
+    <div class="mission-body">
+      <p>Программа читает три строки: начало работы врача, конец работы (в формате <code>ЧЧ:ММ</code>) и длительность приёма в минутах. Она печатает все слоты, которые <b>целиком</b> помещаются в рабочий день, с номерами, а последней строкой — сколько слотов получилось.</p>
+<pre class="out" data-label="ввод">
+09:00
+12:10
+20
+</pre>
+<pre class="out" data-label="ожидаемый вывод">
+1) 09:00-09:20
+2) 09:20-09:40
+3) 09:40-10:00
+4) 10:00-10:20
+5) 10:20-10:40
+6) 10:40-11:00
+7) 11:00-11:20
+8) 11:20-11:40
+9) 11:40-12:00
+Всего слотов: 9
+</pre>
+      <h3>Критерии приёмки</h3>
+      <ul class="accept">
+        <li>Время внутри программы хранится в <b>минутах от полуночи</b> (<code>9:00 → 540</code>), а в <code>ЧЧ:ММ</code> переводится только при выводе.</li>
+        <li>Часы и минуты всегда выводятся двумя цифрами (<code>09:05</code>), через f-строку.</li>
+        <li>Слот, который не помещается целиком (12:00–12:20 при конце в 12:10), не выводится.</li>
+        <li>Если конец раньше начала или длительность ≤ 0, выводится <code>Ошибка ввода</code>, и программа не падает.</li>
+      </ul>
+      <h3>Усложнение (по желанию)</h3>
+      <ul>
+        <li>Четвёртая строка — перерыв, например <code>13:00-14:00</code>. Слоты, пересекающиеся с перерывом, пропускаются. Условие пересечения двух интервалов [a, b) и [c, d) записывается одной строкой: <code>a &lt; d and c &lt; b</code>. Запомни его. В дипломе этой же формулой защищаешься от двойной записи, а PostgreSQL проверяет то же самое через exclusion constraint.</li>
+      </ul>
+      <p>Теория к проекту: <a class="theory-link" href="#theory:t13">раздел 13, время в минутах и шаг</a> <a class="theory-link" href="#theory:t3">раздел 3, f-строки</a> <a class="theory-link" href="#theory:t5">раздел 5, условия</a></p>
+      <details class="hint"><summary>С чего начать</summary><div>Напиши две маленькие вещи и проверь их отдельно: перевод <code>"09:20" → 560</code> через <code>split(":")</code> и обратный перевод <code>560 → "09:20"</code> через <code>divmod(m, 60)</code>. Функции подробно разберём в PY 3, пока можно без них.</div></details>
+      <details class="hint"><summary>Подсказка 2: цикл по слотам</summary><div>Нарисуй ленту из раздела 13 для своего примера: день 540…730, кусок 20. Какое условие должно быть у <code>while</code>, чтобы слот 12:00–12:20 <b>не</b> попал в вывод, а слот 11:40–12:00 попал? Номер слота — отдельный счётчик, который заодно даст строку «Всего слотов».</div></details>
+      <details class="hint"><summary>Подсказка 3: «Ошибка ввода»</summary><div>Проверку делай <b>до</b> цикла: если конец не позже начала или длительность не больше нуля, печатай сообщение и не входи в цикл. Почему это важно именно для длительности 0, написано в callout «Граница и бесконечный цикл».</div></details>
+      <div class="task" data-id="project" style="margin-top:14px">
+        <span class="task-title">Проект сделан, ревью пройдено, замечания исправлены</span>
+        <p>Отмечай, только когда ИИ или одногруппник посмотрел код и ты исправил всё, что он нашёл.</p>
+      </div>
+      <p data-review="Нарезка рабочего дня на слоты (practice/py-01/slots.py)"></p>
+    </div>
+  </div>
+
+  <div class="callout diploma"><span class="ct">Что дальше</span>
+    <p>В PY 3 эта программа станет функцией-генератором <code>generate_slots(start, end, duration)</code>, в PY 6 перейдёт на <code>datetime</code>, а в BE 9 будет генерировать слоты на 14 дней вперёд для всех врачей из базы.</p>
+  </div>
+</section>
+
+</main>
+
+<script src="../assets/registry.js"></script>
+<script src="../assets/lab.js"></script>
+<script>
+Lab.init({ id: 'py-01' });
+
+/* ---- 1. Имена и объекты ---- */
+(function () {
+  const S = (names, objs, code) => ({ code, names, objs });
+  const steps = [
+    { code: 'a = 5', names: [['a', '→ 5']], objs: [['5', 'new']], note: 'Создаётся объект <code>5</code> (тип int), и на него вешается ярлык <code>a</code>.' },
+    { code: 'b = a', names: [['a', '→ 5'], ['b', '→ 5']], objs: [['5', '']], note: '<code>b = a</code> не копирует число: теперь на <b>тот же</b> объект указывают два ярлыка.' },
+    { code: 'a = a + 1', names: [['a', '→ 6'], ['b', '→ 5']], objs: [['5', ''], ['6', 'new']], note: 'Числа неизменяемы. <code>a + 1</code> создаёт <b>новый</b> объект 6, и ярлык <code>a</code> переезжает на него. <code>b</code> по-прежнему указывает на 5.' },
+    { code: 'xs = [1, 2]\nys = xs', names: [['xs', '→ [1, 2]'], ['ys', '→ [1, 2]']], objs: [['[1, 2]', 'new']], note: 'Со списком так же: <code>ys = xs</code> вешает второй ярлык на тот же список.' },
+    { code: 'ys.append(3)', names: [['xs', '→ [1, 2, 3]'], ['ys', '→ [1, 2, 3]']], objs: [['[1, 2, 3]', 'new']], note: 'Но список <b>изменяемый</b>. <code>append</code> меняет сам объект, поэтому изменение видно через <b>оба</b> имени. Это частый источник багов (подробнее в PY 2).' },
+  ];
+  Lab.stepper('#viz-labels', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      stage.innerHTML = `<div class="labels">
+        <div><h4>Код</h4><pre data-lang="text" style="margin:0">${Lab.esc(s.code)}</pre></div>
+        <div><h4>Имена → объекты</h4>${s.names.map(([n, v]) => `<div class="name-tag">${n}<em>${Lab.esc(v)}</em></div>`).join('')}
+        <h4 style="margin-top:12px">Объекты в памяти</h4>${s.objs.map(([o, c]) => `<div class="obj ${c}">${Lab.esc(o)}</div>`).join('')}</div></div>`;
+    },
+  })), { title: 'Имена и объекты', sub: 'Нажимай «Вперёд» и следи, куда указывают ярлыки.' });
+})();
+
+/* ---- 2. Разбор строки ввода ---- */
+(function () {
+  const rows = [
+    ['input()', '"12 30"', 'Читаем строку целиком. Это <b>строка</b>, а не числа.'],
+    ['.split()', '["12", "30"]', '<code>split()</code> без аргументов режет по пробелам (любому их количеству) и даёт список строк.'],
+    ['map(int, …)', 'int("12"), int("30")', '<code>map</code> применяет <code>int</code> к каждому элементу. Это ленивый объект: значения считаются по требованию.'],
+    ['a, b = …', 'a = 12, b = 30', 'Распаковка: первое значение получает <code>a</code>, второе <code>b</code>. Если чисел будет не два, получишь ValueError.'],
+  ];
+  Lab.stepper('#viz-input', rows.map((r, i) => ({
+    note: r[2],
+    render(stage) {
+      stage.innerHTML = '<div class="pipe">' + rows.map((x, j) =>
+        `<div class="pipe-row ${j === i ? 'on' : j > i ? 'off' : ''}"><code>${x[0]}</code><span class="val">${Lab.esc(x[1])}</span></div>`).join('') + '</div>';
+    },
+  })), { title: 'a, b = map(int, input().split())', sub: 'Ввод: <code>12 30</code>' });
+})();
+
+/* ---- 3. range ---- */
+(function () {
+  const $ = Lab.$;
+  function upd() {
+    const st = +$('#r-start').value, sp = +$('#r-stop').value; let stp = +$('#r-step').value;
+    $('#r-start-v').textContent = st; $('#r-stop-v').textContent = sp;
+    if (stp === 0) { $('#r-step-v').textContent = '0 — ошибка!'; $('#r-cells').innerHTML = '<span class="muted">ValueError: range() arg 3 must not be zero</span>'; return; }
+    $('#r-step-v').textContent = stp;
+    const out = [];
+    for (let i = st; stp > 0 ? i < sp : i > sp; i += stp) { out.push(i); if (out.length > 40) break; }
+    $('#r-cells').innerHTML = out.length ? Lab.cells(out, {}, { index: false }) : '<span class="muted">Пустой диапазон: цикл не выполнится ни разу</span>';
+    const args = stp === 1 ? (st === 0 ? `${sp}` : `${st}, ${sp}`) : `${st}, ${sp}, ${stp}`;
+    $('#r-py').textContent = `for i in range(${args}):\n    print(i)`;
+    $('#r-java').textContent = `for (int i = ${st}; i ${stp > 0 ? '<' : '>'} ${sp}; i ${stp > 0 ? '+= ' + stp : '-= ' + (-stp)}) {\n    System.out.println(i);\n}`;
+  }
+  ['#r-start', '#r-stop', '#r-step'].forEach(s => $(s).addEventListener('input', upd));
+  upd();
+})();
+
+/* ---- Теория 7: индексы строки ---- */
+(function () {
+  const $ = Lab.$;
+  function upd() {
+    const s = $('#si-s').value;
+    const slider = $('#si-i');
+    slider.min = -Math.max(s.length, 1); slider.max = Math.max(s.length - 1, 0);
+    let i = +slider.value;
+    if (i > +slider.max) i = +slider.max;
+    if (i < +slider.min) i = +slider.min;
+    slider.value = i;
+    $('#si-i-v').textContent = i;
+    if (!s.length) { $('#si-cells').innerHTML = '<span class="muted">Пустая строка: len(s) == 0, любой s[i] — IndexError</span>'; $('#si-note').innerHTML = ''; return; }
+    const pos = i < 0 ? s.length + i : i;
+    const marks = {}; marks[pos] = 'hl';
+    const labels = {}; [...s].forEach((_, k) => { labels[k] = k + ' / ' + (k - s.length); });
+    $('#si-cells').innerHTML = Lab.cells([...s], marks, { labels });
+    $('#si-note').innerHTML = `<code>s[${i}]</code> → <code>"${Lab.esc(s[pos])}"</code>` +
+      (i < 0 ? ` &nbsp;(то же, что <code>s[${pos}]</code>: ${s.length} + (${i}) = ${pos})` : '') +
+      ` &nbsp;·&nbsp; <code>len(s)</code> = ${s.length}, последний индекс ${s.length - 1}` +
+      ` &nbsp;·&nbsp; <code>s[${i}] == "0"</code> → ${s[pos] === '0' ? 'True' : 'False'}`;
+  }
+  $('#si-s').addEventListener('input', upd);
+  $('#si-i').addEventListener('input', upd);
+  upd();
+})();
+
+/* ---- Теория 8: самая длинная серия ---- */
+(function () {
+  const host = document.getElementById('viz-streak');
+  const ctrl = Lab.h('div', { class: 'range-ctrl', style: 'margin-bottom:0' },
+    Lab.h('label', null, 'Температуры через пробел (можно менять):',
+      Lab.h('input', { type: 'text', id: 'st-in', value: '3 -2 -5 1 -1 -4 -6 -2 4' })));
+  host.before(ctrl);
+  function build() {
+    const temps = Lab.$('#st-in').value.trim().split(/\s+/).map(Number).filter(x => !Number.isNaN(x)).slice(0, 14);
+    if (!temps.length) return;
+    const steps = [{ note: 'До цикла: <code>cur = 0</code>, <code>best = 0</code>. Ни одного дня ещё не просмотрено.', state: { i: -1, cur: 0, best: 0, run: [] } }];
+    let cur = 0, best = 0, run = [];
+    temps.forEach((t, i) => {
+      let note;
+      if (t < 0) {
+        cur += 1; run = run.concat(i);
+        if (cur > best) { best = cur; note = `<code>${t} &lt; 0</code> — день подходит: <code>cur</code> → ${cur}. Это больше рекорда, <code>best</code> → ${best}.`; }
+        else note = `<code>${t} &lt; 0</code> — день подходит: <code>cur</code> → ${cur}. Рекорд ${best} не побит, <code>best</code> не меняется.`;
+      } else {
+        note = `<code>${t}</code> не меньше нуля — серия оборвалась: <code>cur</code> → 0. <code>best</code> = ${best} помнит лучший результат.`;
+        cur = 0; run = [];
+      }
+      steps.push({ note, state: { i, cur, best, run: run.slice() } });
+    });
+    steps.push({ note: `Цикл закончился. Ответ — <code>best</code> = ${best}. Обрати внимание: если бы самая длинная серия шла в самом конце, она всё равно была бы учтена, потому что <code>best</code> обновляется сразу, а не при обрыве серии.`, state: { i: temps.length, cur, best, run: [] } });
+    Lab.stepper(host, steps.map(s => ({
+      note: s.note,
+      render(stage) {
+        const marks = {};
+        temps.forEach((t, k) => {
+          if (k === s.state.i) marks[k] = temps[k] < 0 ? 'ok up' : 'bad up';
+          else if (s.state.run.includes(k)) marks[k] = 'ok';
+          else if (k > s.state.i) marks[k] = 'dim';
+        });
+        stage.innerHTML = '<div style="display:grid;gap:14px;justify-items:center;width:100%">' +
+          Lab.cells(temps, marks) +
+          `<div class="cells" style="margin-top:10px"><div class="cell hl" style="min-width:110px">cur = ${s.state.cur}</div><div class="cell warn" style="min-width:110px">best = ${s.state.best}</div></div></div>`;
+      },
+    })), { title: 'Самая длинная серия морозных дней', sub: 'Зелёные — текущая серия, красный — день, который её обрывает.', interval: 1300 });
+  }
+  Lab.$('#st-in').addEventListener('change', build);
+  build();
+})();
+
+/* общий помощник: поле ввода над визуализацией */
+function vizInputs(host, fields, onChange) {
+  const row = Lab.h('div', { class: 'range-ctrl', style: 'margin-bottom:0' },
+    fields.map(f => Lab.h('label', null, f.label, Lab.h('input', { type: f.type || 'number', id: f.id, value: f.value, min: f.min, max: f.max }))));
+  host.before(row);
+  fields.forEach(f => Lab.$('#' + f.id).addEventListener('change', onChange));
+}
+const stateBox = (name, val, cls) => `<div class="cell ${cls || ''}" style="min-width:110px">${name} = ${Lab.esc(String(val))}</div>`;
+
+/* ---- Теория 4: цифры числа ---- */
+(function () {
+  const host = document.getElementById('viz-digits');
+  vizInputs(host, [{ label: 'Число n (натуральное, до 9 цифр):', id: 'dg-n', value: 52817, min: 0, max: 999999999 }], build);
+  function build() {
+    let n = Math.floor(Math.abs(+Lab.$('#dg-n').value || 0));
+    if (n > 999999999) n = 999999999;
+    const digits = String(n).split('');
+    const steps = [{ note: `До цикла: <code>n = ${n}</code>, <code>total = 0</code>, <code>biggest = 0</code>.`, st: { n, d: '—', total: 0, biggest: 0, k: 0, cur: -1 } }];
+    let total = 0, biggest = 0, k = 0, m = n;
+    while (m > 0) {
+      const d = m % 10; total += d;
+      const rec = d > biggest; if (rec) biggest = d;
+      const before = m; m = Math.floor(m / 10); k++;
+      steps.push({ note: `<code>${before} % 10 = ${d}</code> — последняя цифра. <code>total</code> → ${total}. ${rec ? `${d} больше прежнего рекорда, <code>biggest</code> → ${biggest}.` : `<code>biggest</code> остаётся ${biggest}.`} Затем <code>${before} // 10 = ${m}</code>: цифру отрезали.`,
+        st: { n: m, d, total, biggest, k, cur: digits.length - k } });
+    }
+    steps.push({ note: n === 0 ? 'Для <code>n = 0</code> условие <code>n &gt; 0</code> ложно сразу: цикл не выполнился ни разу. Сумма 0 — верно, а вот «цифр 0» было бы неверно.' : `<code>n</code> стало 0 — условие <code>while n &gt; 0</code> ложно, цикл закончен. Цифры шли <b>с конца</b>: справа налево. Ответ: сумма ${total}, наибольшая цифра ${biggest}.`, st: { n: m, d: '—', total, biggest, k, cur: -1 } });
+    Lab.stepper(host, steps.map(s => ({
+      note: s.note,
+      render(stage) {
+        const marks = {};
+        digits.forEach((_, i) => { if (i === s.st.cur) marks[i] = 'hl up'; else if (i > s.st.cur && i >= digits.length - s.st.k) marks[i] = 'dim'; });
+        stage.innerHTML = '<div style="display:grid;gap:14px;justify-items:center;width:100%">' + Lab.cells(digits, marks, { index: false }) +
+          `<div class="cells" style="margin-top:6px">${stateBox('n', s.st.n)}${stateBox('d', s.st.d, 'hl')}${stateBox('total', s.st.total, 'ok')}${stateBox('biggest', s.st.biggest, 'warn')}</div></div>`;
+      },
+    })), { title: 'while n > 0: d = n % 10; n //= 10', sub: 'Синим — цифра, которую сейчас отрезаем. Бледные уже обработаны.', interval: 1300 });
+  }
+  build();
+})();
+
+/* ---- Теория 12: алгоритм Евклида ---- */
+(function () {
+  const host = document.getElementById('viz-euclid');
+  vizInputs(host, [{ label: 'a =', id: 'eu-a', value: 1071, min: 1, max: 1000000000 }, { label: 'b =', id: 'eu-b', value: 462, min: 0, max: 1000000000 }], build);
+  function build() {
+    let a = Math.floor(Math.abs(+Lab.$('#eu-a').value || 0)), b = Math.floor(Math.abs(+Lab.$('#eu-b').value || 0));
+    if (!a && !b) a = 1;
+    const hist = [];
+    const steps = [{ note: `Начинаем с пары <code>(${a}, ${b})</code>.${a < b ? ' Первое число меньше второго — не страшно: первый же шаг поменяет их местами, потому что <code>a % b = a</code>.' : ''}`, a, b, hist: [] }];
+    let guard = 0;
+    while (b !== 0 && guard++ < 60) {
+      const r = a % b;
+      hist.push([a, b, r]);
+      steps.push({ note: `<code>${a} % ${b} = ${r}</code>. Новая пара: <code>a, b = b, a % b</code> → <code>(${b}, ${r})</code>. Общие делители у пар одинаковые, а числа стали меньше.`, a: b, b: r, hist: hist.slice() });
+      a = b; b = r;
+    }
+    steps.push({ note: `<code>b = 0</code> — цикл <code>while b != 0</code> останавливается. НОД(x, 0) = x, значит, ответ — <b>a = ${a}</b>. Шагов: ${hist.length}. Перебор делителей потребовал бы до ${Math.min(+Lab.$('#eu-a').value, +Lab.$('#eu-b').value || Infinity)} проверок.`, a, b, hist: hist.slice(), end: true });
+    Lab.stepper(host, steps.map(s => ({
+      note: s.note,
+      render(stage) {
+        const rows = s.hist.map(([x, y, r], i) => `<tr><td>${i + 1}</td><td>${x}</td><td>${y}</td><td>${r}</td></tr>`).join('');
+        stage.innerHTML = `<div style="display:grid;gap:12px;justify-items:center;width:100%">
+          <div class="cells">${stateBox('a', s.a, s.end ? 'ok' : 'hl')}${stateBox('b', s.b, s.b === 0 ? 'bad' : '')}</div>
+          ${rows ? `<table class="div-table" style="max-width:360px"><tr><th>шаг</th><th>a</th><th>b</th><th>a % b</th></tr>${rows}</table>` : ''}</div>`;
+      },
+    })), { title: 'НОД: a, b = b, a % b', sub: 'Меняй числа и смотри, как быстро сжимается пара.', interval: 1400 });
+  }
+  build();
+})();
+
+/* ---- Теория 13: лента по кускам ---- */
+(function () {
+  const host = document.getElementById('viz-ribbon');
+  vizInputs(host, [{ label: 'длина ленты, см:', id: 'rb-len', value: 70, min: 1, max: 300 }, { label: 'кусок, см:', id: 'rb-step', value: 20, min: 1, max: 300 }], build);
+  function bar(len, step, cut, cand, fits) {
+    const W = Math.max(len, cand != null ? cand + step : 0);
+    const pct = x => (100 * x / W) + '%';
+    let segs = '';
+    for (let i = 0; i < cut; i++) segs += `<div style="position:absolute;top:0;bottom:0;left:${pct(i * step)};width:${pct(step)};background:var(--ok-soft);border:2px solid var(--ok);border-radius:6px;display:flex;align-items:center;justify-content:center;font:600 12px var(--mono)">${i + 1}</div>`;
+    if (cand != null) segs += `<div style="position:absolute;top:0;bottom:0;left:${pct(cand)};width:${pct(step)};background:${fits ? 'var(--accent-soft)' : 'var(--bad-soft)'};border:2px dashed ${fits ? 'var(--accent)' : 'var(--bad)'};border-radius:6px;display:flex;align-items:center;justify-content:center;font:600 12px var(--mono)">${fits ? 'влезет' : 'не влезет'}</div>`;
+    return `<div style="width:100%;max-width:620px">
+      <div style="position:relative;height:44px;margin-bottom:6px"><div style="position:absolute;top:0;bottom:0;left:0;width:${pct(len)};border:2px solid var(--border);border-radius:6px;background:var(--surface)"></div>${segs}</div>
+      <div style="position:relative;height:16px;font:11px var(--mono);color:var(--muted)"><span style="position:absolute;left:0">0</span><span style="position:absolute;left:${pct(len)};transform:translateX(-100%)">${len}</span></div></div>`;
+  }
+  function build() {
+    const len = Math.max(1, Math.floor(+Lab.$('#rb-len').value || 1));
+    const step = Math.max(1, Math.floor(+Lab.$('#rb-step').value || 1));
+    const steps = [{ note: `До цикла: <code>cur = 0</code> (начало следующего куска), <code>count = 0</code>.`, cut: 0, cand: null, cur: 0 }];
+    let cur = 0, count = 0, guard = 0;
+    while (guard++ < 40) {
+      const fits = cur + step <= len;
+      steps.push({ note: `Проверка: <code>cur + ${step} &lt;= ${len}</code> → <code>${cur + step} &lt;= ${len}</code> — ${fits ? '<b>да</b>, кусок помещается целиком.' : '<b>нет</b>, кусок торчал бы за край. Цикл останавливается.'}`, cut: count, cand: cur, fits, cur });
+      if (!fits) break;
+      count++; cur += step;
+      steps.push({ note: `Режем кусок ${count}: от ${cur - step} до ${cur}. <code>cur</code> → ${cur}, <code>count</code> → ${count}.`, cut: count, cand: null, cur });
+    }
+    steps.push({ note: `Итог: <b>${count}</b> кусков, остаток ${len - cur} см не считается. Если бы условие было <code>cur &lt; ${len}</code>, последний «кусок» ${cur}–${cur + step} попал бы в ответ, хотя он не целый.`, cut: count, cand: null, cur });
+    Lab.stepper(host, steps.map(s => ({
+      note: s.note,
+      render(stage) {
+        stage.innerHTML = '<div style="display:grid;gap:12px;justify-items:center;width:100%">' + bar(len, step, s.cut, s.cand, s.fits) +
+          `<div class="cells">${stateBox('cur', s.cur, 'hl')}${stateBox('count', s.cut, 'ok')}</div></div>`;
+      },
+    })), { title: 'while cur + step <= end', sub: 'Зелёные — отрезанные куски, пунктир — кусок, который сейчас проверяем.', interval: 1200 });
+  }
+  build();
+})();
+
+/* ---- 4. Деление ---- */
+(function () {
+  const $ = Lab.$;
+  const pyDiv = (a, b) => Math.floor(a / b);
+  const pyMod = (a, b) => a - b * Math.floor(a / b);
+  const jDiv = (a, b) => Math.trunc(a / b);
+  const jMod = (a, b) => a - b * Math.trunc(a / b);
+  function upd() {
+    const a = +$('#d-a').value, b = +$('#d-b').value;
+    $('#d-a-v').textContent = a; $('#d-b-v').textContent = b;
+    if (b === 0) { $('#d-table').innerHTML = '<tr><td>Деление на ноль: ZeroDivisionError в Python, ArithmeticException в Java</td></tr>'; return; }
+    const r = [
+      ['целая часть', `a // b = ${pyDiv(a, b)}`, `a / b = ${jDiv(a, b)}`, pyDiv(a, b) !== jDiv(a, b)],
+      ['остаток', `a % b = ${pyMod(a, b)}`, `a % b = ${jMod(a, b)}`, pyMod(a, b) !== jMod(a, b)],
+      ['обычное деление', `a / b = ${+(a / b).toFixed(4)}`, `(double) a / b = ${+(a / b).toFixed(4)}`, false],
+    ];
+    $('#d-table').innerHTML = '<tr><th></th><th>Python</th><th>Java</th></tr>' +
+      r.map(x => `<tr><td>${x[0]}</td><td class="${x[3] ? 'diff' : ''}">${x[1]}</td><td class="${x[3] ? 'diff' : ''}">${x[2]}</td></tr>`).join('');
+  }
+  ['#d-a', '#d-b'].forEach(s => $(s).addEventListener('input', upd));
+  upd();
+})();
+</script>
+</body>
+</html>

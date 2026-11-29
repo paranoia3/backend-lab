@@ -1,0 +1,1433 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DRF: API каталога</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  /* только для этого урока */
+  .codebox { background: var(--code-bg); color: var(--code-text); border-radius: 10px; padding: 12px 14px; font: 13px/1.55 var(--mono); white-space: pre; overflow-x: auto; margin: 8px 0; }
+  .codebox.json .k { color: var(--code-fn); }
+  .codebox.json .s { color: var(--code-str); }
+  .codebox.json .n { color: var(--code-num); }
+  .codebox.err { border: 2px solid var(--bad); }
+  .codebox.okb { border: 2px solid var(--ok); }
+  .flow.drf { gap: 6px; }
+  .flow.drf .node { min-width: 0; padding: 8px 10px; font-size: .85rem; }
+  .flow.drf .arrow { font-size: 1rem; }
+  .node.skip { opacity: .35; }
+  .req-line { font: 600 13px var(--mono); padding: 6px 10px; background: var(--surface-2); border-radius: 8px; border: 1px solid var(--border); width: 100%; text-align: center; }
+  .stage-col { display: flex; flex-direction: column; gap: 12px; width: 100%; align-items: center; }
+  .mode-btns { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .mode-btns .btn.on { background: var(--accent-soft); border-color: var(--accent); }
+  .ser { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 720px) { .ser { grid-template-columns: 1fr; } }
+  .ser h4 { margin: 0 0 6px; font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .ser textarea.code-edit { min-height: 230px; }
+  .ser-rules { font-size: .88rem; color: var(--muted); }
+  .ser-rules code { font-size: .8rem; }
+  .preset { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+  .preset button { font: 12px var(--mono); border: 1px solid var(--border); background: var(--surface); color: var(--muted); border-radius: 6px; padding: 3px 9px; cursor: pointer; }
+  .preset button:hover { color: var(--text); }
+  .ladder { display: grid; grid-template-columns: 220px 1fr; gap: 14px; width: 100%; align-items: start; }
+  @media (max-width: 720px) { .ladder { grid-template-columns: 1fr; } }
+  .rung { font: 600 12.5px var(--mono); padding: 7px 10px; border: 2px solid var(--border); border-radius: 8px; margin-bottom: 6px; background: var(--surface); }
+  .rung.on { border-color: var(--accent); background: var(--accent-soft); }
+  .rung.past { opacity: .5; }
+  .loc { display: flex; align-items: center; gap: 8px; font-size: .85rem; color: var(--muted); margin-top: 6px; }
+  .loc .bar { flex: 0 1 220px; }
+  .gives { font-size: .88rem; margin: 6px 0 0; }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ============================ ЗАЧЕМ ============================ -->
+<section data-tab="why" data-title="Зачем">
+  <h2>API — то, через что фронт Айгерим разговаривает с твоим бэкендом</h2>
+  <p>В BE 5 появились модели и админка. Но фронт на React не умеет читать админку: ему нужен <b>JSON по HTTP</b> с понятным контрактом. Django REST Framework (DRF) превращает модели в такое API: сериализует объекты в JSON, проверяет входящие данные, отдаёт правильные коды ответа и сам рисует Swagger-документацию.</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="mt0">Сможешь</h3>
+      <ul>
+        <li>писать сериализаторы: из модели в JSON и обратно, с валидацией полей и объекта целиком;</li>
+        <li>выбирать уровень абстракции: от <code>APIView</code> до <code>ModelViewSet</code> — и понимать, что DRF делает за тебя;</li>
+        <li>подключать роутер, пагинацию, фильтры, поиск и сортировку;</li>
+        <li>отдавать правильные коды ответа и одинаковый формат ошибок;</li>
+        <li>генерировать OpenAPI-схему и Swagger UI через drf-spectacular и разрешать фронту ходить к API (CORS).</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="mt0">Сдашь</h3>
+      <ul>
+        <li>12 упражнений, каждое проверяется через <code>curl</code> или Swagger;</li>
+        <li>задачу <b>DIP-N «API каталога»</b>: <code>GET /api/v1/clinics</code>, <code>/specialties</code>, <code>/doctors</code> с фильтрами из F3, Swagger на <code>/api/docs/</code> и файл схемы для Айгерим.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout diploma">
+    <span class="ct">Где это в дипломе</span>
+    <p><b>F3 (MVP)</b>: «Каталог клиник и врачей с фильтрами: специальность, клиника, язык приёма». Критерии из <code>docs/06-requirements.md</code>: <b>AC3.1</b> — фильтры по специальности, клинике и языку возвращают только врачей, подходящих под <i>все</i> выбранные фильтры; <b>AC3.2</b> — если никто не подошёл, фронт показывает «ничего не найдено», а не ошибку (то есть API отвечает 200 с пустым списком, а не 404).</p>
+    <p>ТЗ, раздел 8: «REST API с префиксом <code>/api/v1/</code>, документация в Swagger генерируется автоматически. Этот список — стартовый контракт между фронтом и бэком». В разделе 9 «Вместе» стоит пункт «Контракт API в Swagger», а у Айгерим в списке — «Моки API (MSW) для работы до готовности бэка». Чем раньше у неё будет схема, тем раньше её моки совпадут с настоящим API.</p>
+  </div>
+
+  <h3>Как проходить урок</h3>
+  <ol>
+    <li><b>Визуально</b>: пройди путь запроса через DRF дважды (GET и POST с ошибкой), поиграй с сериализатором и поднимись по лестнице абстракций.</li>
+    <li><b>Теория</b>: примеры на «Аптеках» (Pharmacy, Medicine) — не из диплома. Повтори их в учебной папке <code>practice/be-06/</code> или прямо в shell диплома.</li>
+    <li><b>Практика</b>: упражнения 1–12 по порядку складываются в DIP-N.</li>
+    <li><b>Проект</b>: PR с API каталога, ссылка на Swagger и схему — Айгерим.</li>
+  </ol>
+</section>
+
+<!-- ============================ ВИЗУАЛЬНО ============================ -->
+<section data-tab="viz" data-title="Визуально">
+  <h2>Путь запроса через DRF</h2>
+  <p>Между «пришёл HTTP-запрос» и «ушёл JSON» DRF проходит одну и ту же цепочку шагов. Если знать её, понятно, куда вставлять свой код: права — в <code>permission_classes</code>, фильтры — в <code>get_queryset</code>, проверки — в сериализатор.</p>
+  <div class="viz">
+    <div class="mode-btns" id="path-modes">
+      <button class="btn on" data-m="get">GET /api/v1/doctors?language=kk</button>
+      <button class="btn" data-m="post">POST /api/v1/me/profiles (с ошибкой)</button>
+      <button class="btn" data-m="postok">POST /api/v1/me/profiles (успех)</button>
+    </div>
+    <div id="viz-path"></div>
+  </div>
+
+  <h2>Сериализатор: туда и обратно</h2>
+  <p>Сериализатор работает в две стороны. <b>Объект → JSON</b> (<code>serializer.data</code>): Decimal, дата и UUID становятся строками. <b>JSON → проверенные данные</b> (<code>is_valid()</code>, затем <code>validated_data</code> и <code>save()</code>): каждое поле проверяется по правилам, а ошибки собираются в словарь по полям. Правь JSON слева и нажимай <code>is_valid()</code>. Встроенные сообщения — английские оригиналы DRF (с <code>LANGUAGE_CODE = "ru"</code> придут их русские переводы).</p>
+  <div class="viz">
+    <div class="viz-title">MedicineSerializer (пример не из диплома)</div>
+    <div class="mode-btns" id="ser-modes">
+      <button class="btn on" data-m="in">JSON → модель (is_valid)</button>
+      <button class="btn" data-m="out">Модель → JSON (serializer.data)</button>
+    </div>
+    <div id="ser-in">
+      <div class="ser">
+        <div>
+          <h4>request.data (можно править)</h4>
+          <div class="preset" id="ser-presets">
+            <button data-p="ok">корректный</button>
+            <button data-p="empty">пустой {}</button>
+            <button data-p="bad">кривые поля</button>
+            <button data-p="syrup">сироп без объёма</button>
+            <button data-p="broken">сломанный JSON</button>
+          </div>
+          <textarea class="code-edit" id="ser-json" spellcheck="false"></textarea>
+          <button class="btn primary" id="ser-run" style="margin-top:6px">serializer.is_valid()</button>
+        </div>
+        <div>
+          <h4>Результат</h4>
+          <div id="ser-out"></div>
+          <div class="ser-rules">
+            Правила: <code>name</code> — CharField(max_length=100); <code>price</code> — DecimalField(max_digits=8, decimal_places=2, min_value=0); <code>form</code> — ChoiceField(tablets / syrup / ointment); <code>expires_at</code> — DateField + <code>validate_expires_at</code> (не в прошлом); <code>volume_ml</code> — IntegerField(required=False); <code>validate()</code>: у сиропа обязателен объём.
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="ser-outmode" hidden>
+      <div class="ser">
+        <div><h4>Объект в Python</h4><div class="codebox" id="ser-obj"></div></div>
+        <div><h4>serializer.data → JSON</h4><div class="codebox json" id="ser-data"></div></div>
+      </div>
+      <label class="small"><input type="checkbox" id="ser-nested"> вложенный сериализатор для <code>pharmacy</code> вместо id</label>
+      <div class="viz-note" id="ser-note"></div>
+    </div>
+  </div>
+
+  <h2>Лестница абстракций: от APIView до ModelViewSet</h2>
+  <p>Один и тот же эндпоинт «список лекарств + создание» на шести уровнях. Чем выше по лестнице, тем меньше пишешь сам и тем больше делает DRF. Но выше — не значит лучше: для нестандартных эндпоинтов вроде <code>/slots/nearest</code> (BE 9) ты спустишься обратно к <code>APIView</code>.</p>
+  <div id="viz-ladder"></div>
+</section>
+
+<!-- ============================ ТЕОРИЯ ============================ -->
+<section data-tab="theory" data-title="Теория">
+  <h2 id="t1">1. Зачем DRF, если есть Django</h2>
+  <p>Отдать JSON можно и голым Django: <code>JsonResponse(list(qs.values()), safe=False)</code>. Проблемы начнутся на втором эндпоинте: разбор входящего JSON, проверка полей и ошибки в JSON, коды 400/401/403, токены вместо сессий, пагинация, фильтры и документация. DRF даёт всё это готовым и одинаковым для всех эндпоинтов.</p>
+  <p>Почему вообще нужен «сериализатор»: стандартный <code>json</code> не умеет типы, которые лежат в моделях.</p>
+<pre data-run>
+import json
+import uuid
+from datetime import datetime, timezone
+from decimal import Decimal
+
+row = {
+    "id": uuid.UUID("7c9e6679-7425-40de-944b-e07fc1f90ae7"),
+    "price": Decimal("1250.50"),
+    "created_at": datetime(2026, 12, 1, 9, 30, tzinfo=timezone.utc),
+}
+try:
+    json.dumps(row)
+except TypeError as e:
+    print("json.dumps упал:", e)
+
+# сериализатор делает это за нас: каждый тип -&gt; строка в понятном формате
+def to_json_value(v):
+    if isinstance(v, uuid.UUID):
+        return str(v)
+    if isinstance(v, Decimal):
+        return str(v)              # DRF по умолчанию отдаёт Decimal строкой
+    if isinstance(v, datetime):
+        return v.isoformat().replace("+00:00", "Z")
+    return v
+
+print(json.dumps({k: to_json_value(v) for k, v in row.items()}))
+</pre>
+  <div class="callout js"><span class="ct">Как было в Web2 (Express + Mongoose)</span>
+    <p>В W8 «REST API» ты писал <code>app.get('/doctors', async (req, res) =&gt; res.json(await Doctor.find()))</code>, а проверку тела запроса делал руками или через <code>express-validator</code>. В DRF роль <code>res.json(...)</code> играет <code>Response(serializer.data)</code>, проверку делает сериализатор, а роль <code>app.get/app.post</code> — ViewSet с роутером. Ещё одно отличие: в Express порядок <code>app.use()</code> задавал middleware вручную, а в DRF аутентификация, права и пагинация — это атрибуты класса вьюхи.</p>
+  </div>
+
+  <h2 id="t2">2. Установка и настройки</h2>
+<pre data-lang="sh">
+pip install djangorestframework django-filter drf-spectacular django-cors-headers
+pip freeze &gt; requirements.txt
+</pre>
+<pre data-label="config/settings.py">
+INSTALLED_APPS += [
+    "rest_framework",
+    "django_filters",
+    "drf_spectacular",
+    "corsheaders",
+]
+
+REST_FRAMEWORK = {
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
+    "PAGE_SIZE": 20,
+    "DEFAULT_FILTER_BACKENDS": [
+        "django_filters.rest_framework.DjangoFilterBackend",
+        "rest_framework.filters.SearchFilter",
+        "rest_framework.filters.OrderingFilter",
+    ],
+    # аутентификацию и права по умолчанию настроим в BE 7 (JWT)
+}
+</pre>
+  <p>Каждую из этих строк дальше разберём в отдельном разделе. Настройки в <code>REST_FRAMEWORK</code> действуют на все вьюхи по умолчанию, а отдельная вьюха может переопределить их своим атрибутом (<code>pagination_class</code>, <code>filter_backends</code>).</p>
+
+  <h2 id="t3">3. Serializer и ModelSerializer</h2>
+  <p>Обычный <code>Serializer</code> описывает поля руками, как форма. <code>ModelSerializer</code> берёт поля, типы и валидаторы из модели и сам пишет <code>create()</code> и <code>update()</code>.</p>
+  <div class="compare">
+    <div><div class="lbl">Serializer: всё руками</div>
+<pre>
+from rest_framework import serializers
+
+class MedicineSerializer(serializers.Serializer):
+    id = serializers.UUIDField(read_only=True)
+    name = serializers.CharField(max_length=100)
+    price = serializers.DecimalField(max_digits=8, decimal_places=2)
+
+    def create(self, validated_data):
+        return Medicine.objects.create(**validated_data)
+
+    def update(self, instance, validated_data):
+        for k, v in validated_data.items():
+            setattr(instance, k, v)
+        instance.save()
+        return instance
+</pre></div>
+    <div><div class="lbl">ModelSerializer: из модели</div>
+<pre>
+from rest_framework import serializers
+
+class MedicineSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Medicine
+        fields = ["id", "name", "price", "form", "expires_at"]
+        read_only_fields = ["id"]
+        extra_kwargs = {"price": {"min_value": 0}}
+</pre></div>
+  </div>
+<pre data-lang="text" data-label="в shell">
+&gt;&gt;&gt; s = MedicineSerializer(Medicine.objects.first())
+&gt;&gt;&gt; s.data
+{'id': '3f2b…', 'name': 'Парацетамол', 'price': '450.00', 'form': 'tablets', 'expires_at': '2027-05-01'}
+&gt;&gt;&gt; MedicineSerializer(Medicine.objects.all()[:2], many=True).data   # список
+&gt;&gt;&gt; print(repr(MedicineSerializer()))    # какие поля и валидаторы DRF вывел из модели
+</pre>
+  <div class="callout bug"><span class="ct">fields = "__all__"</span>
+    <p>Так быстро, но опасно: любое новое поле модели <b>само</b> попадёт в API. Добавил в User поле <code>iin</code> — и ИИН уже отдаётся всем, кто видит этот эндпоинт. В дипломе (медицинские данные, закон РК о персональных данных) поля всегда перечисляем явно списком.</p>
+  </div>
+
+  <h2 id="t4">4. Валидация</h2>
+  <p>Проверки идут в таком порядке: сначала встроенные проверки каждого поля (тип, длина, choices, min/max, уникальность из модели), потом твои <code>validate_&lt;поле&gt;</code>, потом <code>validate(attrs)</code> для правил, в которых участвуют несколько полей.</p>
+<pre data-label="пример не из диплома">
+from django.utils import timezone
+from rest_framework import serializers
+
+class MedicineSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Medicine
+        fields = ["id", "name", "price", "form", "volume_ml", "expires_at"]
+
+    def validate_expires_at(self, value):          # одно поле: получает уже приведённое значение (date)
+        if value &lt; timezone.localdate():
+            raise serializers.ValidationError("Срок годности уже истёк.")
+        return value                               # обязательно вернуть значение!
+
+    def validate(self, attrs):                     # весь объект: attrs — словарь проверенных полей
+        if attrs.get("form") == "syrup" and not attrs.get("volume_ml"):
+            raise serializers.ValidationError({"volume_ml": "Для сиропа укажите объём."})
+        return attrs
+</pre>
+<pre data-lang="text" data-label="в shell">
+&gt;&gt;&gt; s = MedicineSerializer(data={"name": "", "price": "-5", "form": "spray"})
+&gt;&gt;&gt; s.is_valid()
+False
+&gt;&gt;&gt; s.errors
+{'name': ['This field may not be blank.'],
+ 'price': ['Ensure this value is greater than or equal to 0.'],
+ 'form': ['"spray" is not a valid choice.'],
+ 'expires_at': ['This field is required.']}
+&gt;&gt;&gt; s = MedicineSerializer(data=good_data); s.is_valid(raise_exception=True); s.save()
+&lt;Medicine: Парацетамол&gt;
+</pre>
+  <ul>
+    <li><code>is_valid(raise_exception=True)</code> бросает <code>ValidationError</code>, а DRF превращает её в ответ <b>400</b> с тем же словарём ошибок. Во вьюхах пишут именно так.</li>
+    <li>Если ошибка в <code>validate()</code> не привязана к полю (<code>raise ValidationError("…")</code> строкой), она попадёт в ключ <code>non_field_errors</code>.</li>
+    <li>В примерах урока сообщения встроенных проверок — английские оригиналы DRF. В дипломе в BE 5 стоит <code>LANGUAGE_CODE = "ru"</code>, а без <code>LocaleMiddleware</code> эта настройка выбирает язык для всех. Поэтому DRF отдаст те же ошибки в своём русском переводе: текст будет другой, ключи полей — те же. Для F21 фронт показывает свои тексты на двух языках, так что ему важны стабильные <b>ключи</b> полей, а не язык сообщения.</li>
+  </ul>
+  <div class="callout warn"><span class="ct">Бизнес-правила — не только в сериализаторе</span>
+    <p>Сериализатор проверяет, что запрос корректно оформлен. Правило «к узкому специалисту — только по направлению» (F9) или «нет двойной записи» (F5) должно жить в сервисной функции или в БД, потому что запись может прийти не только через этот сериализатор: из админки, из Celery, из бота. Это темы BE 10–11.</p>
+  </div>
+
+  <h2 id="t5">5. Вложенные, вычисляемые и read-only поля</h2>
+<pre data-label="пример не из диплома">
+class PharmacyShortSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Pharmacy
+        fields = ["id", "name"]
+
+
+class MedicineSerializer(serializers.ModelSerializer):
+    pharmacy = PharmacyShortSerializer(read_only=True)            # на чтение — объект
+    pharmacy_id = serializers.PrimaryKeyRelatedField(             # на запись — id
+        queryset=Pharmacy.objects.all(), source="pharmacy", write_only=True,
+    )
+    form_display = serializers.CharField(source="get_form_display", read_only=True)
+    in_stock = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Medicine
+        fields = ["id", "name", "pharmacy", "pharmacy_id", "form", "form_display", "in_stock"]
+
+    def get_in_stock(self, obj):                 # имя: get_&lt;поле&gt;
+        return obj.quantity &gt; 0
+</pre>
+  <ul>
+    <li><code>source="pharmacy.name"</code> достаёт значение через точку, <code>source="get_form_display"</code> вызывает метод.</li>
+    <li>Вложенный сериализатор — значит, при каждом объекте нужна связанная модель. Без <code>select_related("pharmacy")</code> в <code>queryset</code> вьюхи получишь N+1 из BE 5: 20 лекарств на странице — 21 запрос.</li>
+    <li>Писать во вложенный сериализатор DRF «из коробки» не умеет (нужно переопределять <code>create</code>). Поэтому частый приём такой: вложенный объект только на чтение, а рядом <code>…_id</code> только на запись.</li>
+  </ul>
+  <div class="callout tip"><span class="ct">Decimal строкой</span>
+    <p>DRF по умолчанию отдаёт <code>DecimalField</code> строкой (<code>"43.238949"</code>), чтобы JavaScript не потерял точность. Для координат клиники фронту удобнее число: укажи в сериализаторе <code>serializers.DecimalField(max_digits=9, decimal_places=6, coerce_to_string=False)</code> или сразу договорись с Айгерим, что координаты приходят строками. Главное — зафиксировать это в Swagger.</p>
+  </div>
+
+  <h2 id="t6">6. Вьюхи: от APIView до ModelViewSet</h2>
+  <p>Лестница из визуализации в коде. Все шесть вариантов дают одинаковый ответ на <code>GET</code>.</p>
+<pre data-label="пример не из диплома: pharmacy/views.py">
+from rest_framework import generics, mixins, status, viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+
+# 1. APIView: всё руками, но DRF уже разбирает JSON, ловит исключения, проверяет права
+class MedicineListAPIView(APIView):
+    def get(self, request):
+        qs = Medicine.objects.select_related("pharmacy")
+        return Response(MedicineSerializer(qs, many=True).data)
+
+    def post(self, request):
+        s = MedicineSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        s.save()
+        return Response(s.data, status=status.HTTP_201_CREATED)
+
+
+# 2. Generic + mixins: «список» и «создание» — готовые кусочки
+class MedicineListMixins(mixins.ListModelMixin, mixins.CreateModelMixin, generics.GenericAPIView):
+    queryset = Medicine.objects.select_related("pharmacy")
+    serializer_class = MedicineSerializer
+
+    def get(self, request, *args, **kwargs):
+        return self.list(request, *args, **kwargs)
+
+    def post(self, request, *args, **kwargs):
+        return self.create(request, *args, **kwargs)
+
+
+# 3. Готовый generic: ровно то же одной декларацией
+class MedicineListCreate(generics.ListCreateAPIView):
+    queryset = Medicine.objects.select_related("pharmacy")
+    serializer_class = MedicineSerializer
+
+
+# 4. ModelViewSet: list, retrieve, create, update, partial_update, destroy + свои действия
+class MedicineViewSet(viewsets.ModelViewSet):
+    serializer_class = MedicineSerializer
+
+    def get_queryset(self):                      # queryset зависит от запроса
+        return Medicine.objects.select_related("pharmacy").filter(is_active=True)
+
+    def perform_create(self, serializer):        # крючок: что подмешать при save()
+        serializer.save(created_by=self.request.user)
+
+    @action(detail=True, methods=["post"])       # POST /medicines/{id}/archive
+    def archive(self, request, pk=None):
+        med = self.get_object()                  # 404 и проверка прав объекта — внутри
+        med.is_active = False
+        med.save(update_fields=["is_active"])
+        return Response(status=status.HTTP_204_NO_CONTENT)
+</pre>
+  <div class="table-wrap"><table>
+    <tr><th>Класс</th><th>Какие действия даёт</th><th>Где в дипломе</th></tr>
+    <tr><td><code>ReadOnlyModelViewSet</code></td><td>list, retrieve</td><td>каталог: <code>/clinics</code>, <code>/specialties</code>, <code>/doctors</code></td></tr>
+    <tr><td><code>ModelViewSet</code></td><td>всё CRUD</td><td>редко: в дипломе CRUD делает админка</td></tr>
+    <tr><td><code>GenericViewSet</code> + нужные mixins</td><td>только выбранные</td><td><code>/appointments</code>: list, create, partial_update, но без DELETE</td></tr>
+    <tr><td><code>APIView</code></td><td>свои методы</td><td><code>/slots/nearest</code>, <code>/slots/hold</code>, <code>/auth/login</code></td></tr>
+  </table></div>
+  <div class="callout java"><span class="ct">Как на Java</span>
+    <p>Если ты видел Spring: <code>APIView</code> похож на <code>@RestController</code> с методами <code>@GetMapping</code>, а <code>ModelViewSet</code> — на Spring Data REST, который сам строит CRUD по репозиторию. Наследование mixins в Python работает через MRO (порядок разрешения методов): класс-«основа» <code>GenericAPIView</code> пишется <b>последним</b>.</p>
+  </div>
+
+  <h2 id="t7">7. Роутеры и URL: префикс /api/v1/</h2>
+<pre data-label="pharmacy/urls.py">
+from rest_framework.routers import DefaultRouter
+
+from .views import MedicineViewSet, PharmacyViewSet
+
+router = DefaultRouter(trailing_slash=False)    # пути как в ТЗ: /doctors, а не /doctors/
+router.register("medicines", MedicineViewSet, basename="medicine")
+router.register("pharmacies", PharmacyViewSet, basename="pharmacy")
+
+urlpatterns = router.urls
+</pre>
+<pre data-label="config/urls.py">
+from django.contrib import admin
+from django.urls import include, path
+
+urlpatterns = [
+    path("admin/", admin.site.urls),
+    path("api/v1/", include("pharmacy.urls")),
+]
+</pre>
+  <div class="table-wrap"><table>
+    <tr><th>URL</th><th>Метод</th><th>Действие ViewSet</th><th>Имя для reverse()</th></tr>
+    <tr><td><code>/api/v1/medicines</code></td><td>GET / POST</td><td>list / create</td><td><code>medicine-list</code></td></tr>
+    <tr><td><code>/api/v1/medicines/{pk}</code></td><td>GET / PUT / PATCH / DELETE</td><td>retrieve / update / partial_update / destroy</td><td><code>medicine-detail</code></td></tr>
+    <tr><td><code>/api/v1/medicines/{pk}/archive</code></td><td>POST</td><td>@action archive</td><td><code>medicine-archive</code></td></tr>
+    <tr><td><code>/api/v1/</code></td><td>GET</td><td>корень API со списком ресурсов (только у DefaultRouter)</td><td><code>api-root</code></td></tr>
+  </table></div>
+  <p>В дипломе у каждого приложения свой <code>urls.py</code> с роутером (<code>clinics/urls.py</code>, позже <code>appointments/urls.py</code>), и все подключаются под один префикс <code>api/v1/</code>. Имена <code>basename</code> (<code>doctor-list</code>) понадобятся в тестах BE 8: <code>reverse("doctor-list")</code>.</p>
+  <div class="callout bug"><span class="ct">Слеш на конце</span>
+    <p>С <code>trailing_slash=False</code> запрос на <code>/api/v1/doctors/</code> вернёт 404. Договорись с Айгерим об одном варианте и пиши его в Swagger. Мы берём вариант без слеша, как в разделе 8 ТЗ. Админка Django при этом остаётся со слешем (<code>/admin/</code>), это нормально.</p>
+  </div>
+
+  <h2 id="t8">8. Пагинация</h2>
+  <p>Список без пагинации — бомба замедленного действия: сегодня 30 врачей, через год 3000 записей в расписании. С <code>PageNumberPagination</code> ответ меняет форму:</p>
+<pre data-lang="text" data-label="GET /api/v1/medicines?page=2">
+{
+  "count": 47,
+  "next": "http://localhost:8000/api/v1/medicines?page=3",
+  "previous": "http://localhost:8000/api/v1/medicines",
+  "results": [ { "id": "…", "name": "…" }, … ]
+}
+</pre>
+<pre data-label="config/pagination.py">
+from rest_framework.pagination import PageNumberPagination
+
+
+class DefaultPagination(PageNumberPagination):
+    page_size = 20
+    page_size_query_param = "page_size"   # фронт может попросить ?page_size=50
+    max_page_size = 100                   # но не больше 100
+</pre>
+  <ul>
+    <li>Глобально: <code>"DEFAULT_PAGINATION_CLASS": "config.pagination.DefaultPagination"</code>.</li>
+    <li>Маленький справочник (12 специальностей для выпадающего списка) пагинировать не нужно: в его вьюхе <code>pagination_class = None</code>, и ответ — просто массив.</li>
+    <li>Номер страницы за пределами — <b>404</b> «Invalid page.». Пустой результат фильтра — <b>200</b> с <code>"count": 0, "results": []</code>. Это и есть AC3.2.</li>
+  </ul>
+  <div class="callout js"><span class="ct">Как в Express</span>
+    <p>В Mongoose ты писал <code>.skip((page - 1) * limit).limit(limit)</code> и отдельно <code>countDocuments()</code>. Здесь то же самое: срез QuerySet превращается в <code>LIMIT/OFFSET</code>, а <code>count</code> — во второй запрос <code>SELECT COUNT(*)</code>. Поэтому в логе SQL у списка всегда минимум два запроса.</p>
+  </div>
+
+  <h2 id="t9">9. Фильтрация, поиск, сортировка</h2>
+<pre data-label="пример не из диплома: pharmacy/filters.py">
+import django_filters as filters
+
+from .models import Medicine
+
+
+class MedicineFilter(filters.FilterSet):
+    pharmacy = filters.UUIDFilter(field_name="stock__pharmacy")          # ?pharmacy=&lt;uuid&gt;
+    price_max = filters.NumberFilter(field_name="price", lookup_expr="lte")   # ?price_max=500
+    tag = filters.CharFilter(method="filter_tag")                        # ?tag=kids
+
+    class Meta:
+        model = Medicine
+        fields = ["form"]                                                # ?form=syrup (точное)
+
+    def filter_tag(self, queryset, name, value):
+        return queryset.filter(tags__contains=[value])                   # ArrayField
+</pre>
+<pre data-label="views.py">
+class MedicineViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = Medicine.objects.select_related("pharmacy").order_by("name")
+    serializer_class = MedicineSerializer
+    filterset_class = MedicineFilter            # DjangoFilterBackend
+    search_fields = ["name", "^code"]           # SearchFilter: ?search=пара  (^ — «начинается с»)
+    ordering_fields = ["name", "price"]         # OrderingFilter: ?ordering=-price
+    ordering = ["name"]                         # сортировка по умолчанию
+</pre>
+<pre data-lang="sh">
+curl "http://localhost:8000/api/v1/medicines?form=syrup&amp;price_max=500&amp;ordering=-price"
+curl "http://localhost:8000/api/v1/medicines?search=пара"
+curl "http://localhost:8000/api/v1/medicines?form=spray"     # 400: неверное значение choices
+</pre>
+<pre class="out" data-label="ответ на ?form=spray (английский оригинал сообщения)">
+HTTP/1.1 400 Bad Request
+{"form": ["Select a valid choice. spray is not one of the available choices."]}
+</pre>
+  <ul>
+    <li>Несколько фильтров объединяются через <b>И</b> — ровно то, что требует AC3.1.</li>
+    <li>Фильтр по связи «многие» (<code>stock__pharmacy</code>) может размножить строки: одно лекарство в двух подходящих складах придёт дважды. Добавь <code>.distinct()</code> в queryset или в метод фильтра.</li>
+    <li>Swagger сам покажет параметры из FilterSet, <code>search</code> и <code>ordering</code>: drf-spectacular знает про django-filter.</li>
+  </ul>
+
+  <h2 id="t10">10. Коды ответов и ошибки</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Код</th><th>Когда</th><th>Как получить в DRF</th></tr>
+    <tr><td>200 OK</td><td>успешный GET, PATCH</td><td><code>Response(data)</code></td></tr>
+    <tr><td>201 Created</td><td>создан объект</td><td><code>CreateModelMixin</code> или <code>status=201</code></td></tr>
+    <tr><td>204 No Content</td><td>успешно, тела нет (удаление)</td><td><code>DestroyModelMixin</code></td></tr>
+    <tr><td>400 Bad Request</td><td>ошибка валидации, кривой JSON</td><td><code>ValidationError</code>, <code>ParseError</code></td></tr>
+    <tr><td>401 Unauthorized</td><td>нет токена или он истёк</td><td><code>NotAuthenticated</code>, <code>AuthenticationFailed</code> (BE 7)</td></tr>
+    <tr><td>403 Forbidden</td><td>токен есть, прав нет</td><td><code>PermissionDenied</code>, permission вернул False</td></tr>
+    <tr><td>404 Not Found</td><td>объекта нет или его не положено видеть</td><td><code>get_object_or_404</code>, <code>NotFound</code></td></tr>
+    <tr><td>405 Method Not Allowed</td><td>DELETE на ReadOnlyModelViewSet</td><td>само</td></tr>
+    <tr><td>409 Conflict</td><td>слот уже занят (BE 10)</td><td>свой <code>APIException</code> с <code>status_code = 409</code></td></tr>
+    <tr><td>500</td><td>необработанное исключение — баг</td><td>не должно быть никогда; ловит Sentry</td></tr>
+  </table></div>
+<pre data-label="свой тип ошибки (понадобится в BE 10)">
+from rest_framework.exceptions import APIException
+
+
+class SlotTaken(APIException):
+    status_code = 409
+    default_detail = "Этот слот уже занят. Выберите другое время."
+    default_code = "slot_taken"
+</pre>
+  <p>Формат ошибок DRF: при валидации — словарь <code>{"поле": ["сообщение"]}</code>, при остальных ошибках — <code>{"detail": "сообщение"}</code>. Если хочется единого формата (например, всегда <code>{"code": …, "detail": …, "fields": {…}}</code>), пишут свой обработчик и указывают его в <code>"EXCEPTION_HANDLER"</code>. Он вызывает стандартный <code>rest_framework.views.exception_handler</code> и перекладывает результат. Для MVP достаточно стандартного формата, главное — описать его Айгерим.</p>
+  <div class="callout bug"><span class="ct">200 с ошибкой внутри</span>
+    <p>Не отвечай <code>Response({"error": "not found"})</code> с кодом 200. Фронт (TanStack Query у Айгерим) решает «успех или ошибка» по коду ответа. На 200 он покажет пустую карточку вместо сообщения об ошибке.</p>
+  </div>
+
+  <h2 id="t11">11. Версионирование: зачем /api/v1/</h2>
+  <p>Когда фронт и бот (v2, aiogram) уже работают с API, ломать его нельзя. «Ломающее» изменение — это переименовать или удалить поле, сменить тип (строка → число), сделать необязательный параметр обязательным. Добавить новое необязательное поле — не ломающее. Ломающие изменения уходят в <code>/api/v2/</code>, а <code>v1</code> какое-то время живёт рядом. В дипломе до v2, скорее всего, не дойдёт, но префикс стоит с первого дня: так написано в ТЗ, и потом его не придётся добавлять во все URL фронта.</p>
+  <p>Самый простой способ — префикс в <code>config/urls.py</code> (раздел 7). У DRF есть и <code>URLPathVersioning</code>, при котором версия попадает в <code>request.version</code>. Он нужен, только если одна вьюха должна вести себя по-разному в двух версиях.</p>
+
+  <h2 id="t12">12. Swagger через drf-spectacular</h2>
+<pre data-label="config/settings.py">
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Doctor Appointment API",
+    "DESCRIPTION": "Онлайн-запись к врачу: каталог, слоты, записи, направления",
+    "VERSION": "0.1.0",
+    "SERVE_INCLUDE_SCHEMA": False,     # не показывать саму схему как эндпоинт в Swagger
+}
+</pre>
+<pre data-label="config/urls.py">
+from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView, SpectacularSwaggerView
+
+urlpatterns += [
+    path("api/schema/", SpectacularAPIView.as_view(), name="schema"),                         # YAML/JSON схема
+    path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),  # Swagger UI
+    path("api/redoc/", SpectacularRedocView.as_view(url_name="schema"), name="redoc"),
+]
+</pre>
+<pre data-lang="sh">
+python manage.py spectacular --validate --file schema.yml   # проверить схему и сохранить в файл
+</pre>
+  <p>Схема строится сама из сериализаторов, ViewSet и FilterSet. Если вьюха нестандартная (APIView без <code>serializer_class</code>), её описывают декоратором:</p>
+<pre data-label="пример не из диплома">
+from drf_spectacular.utils import OpenApiParameter, extend_schema
+
+
+class NearestPharmacyView(APIView):
+    @extend_schema(
+        summary="Ближайшие аптеки с лекарством",
+        parameters=[
+            OpenApiParameter("medicine", str, required=True, description="UUID лекарства"),
+            OpenApiParameter("lat", float, required=True),
+            OpenApiParameter("lon", float, required=True),
+        ],
+        responses=PharmacyShortSerializer(many=True),
+    )
+    def get(self, request):
+        ...
+</pre>
+  <div class="callout tip"><span class="ct">Предупреждения spectacular</span>
+    <p>Команда <code>spectacular --validate</code> печатает warnings вида «unable to guess serializer» или «could not resolve type hint». Каждое из них — место, где схема у Айгерим будет неточной. Цель — ноль предупреждений перед каждым PR с API. Для <code>SerializerMethodField</code> тип возврата подсказывают аннотацией (<code>def get_in_stock(self, obj) -&gt; bool:</code>) или декоратором <code>@extend_schema_field</code>.</p>
+  </div>
+
+  <h2 id="t13">13. CORS: чтобы фронт на :5173 достучался до :8000</h2>
+  <p>Фронт Айгерим в разработке работает на <code>http://localhost:5173</code> (Vite), бэкенд — на <code>http://localhost:8000</code>. Для браузера это <b>разные источники</b> (origin = схема + хост + порт). По умолчанию браузер не отдаст JS-коду ответ с чужого origin. Сервер должен явно разрешить такой доступ заголовком <code>Access-Control-Allow-Origin</code>. Curl и Postman эту проверку не делают, поэтому «в curl работает, а во фронте ошибка CORS» — классика.</p>
+<pre data-label="config/settings.py">
+MIDDLEWARE = [
+    "corsheaders.middleware.CorsMiddleware",      # как можно выше, до CommonMiddleware
+    "django.middleware.security.SecurityMiddleware",
+    # ...
+    "django.middleware.common.CommonMiddleware",
+    # ...
+]
+
+CORS_ALLOWED_ORIGINS = os.environ.get("CORS_ALLOWED_ORIGINS", "http://localhost:5173").split(",")
+</pre>
+<pre data-lang="sh">
+curl -i -H "Origin: http://localhost:5173" http://localhost:8000/api/v1/specialties
+</pre>
+<pre class="out" data-label="в заголовках ответа должно быть">
+access-control-allow-origin: http://localhost:5173
+</pre>
+  <div class="callout warn"><span class="ct">Не открывай всем</span>
+    <p><code>CORS_ALLOW_ALL_ORIGINS = True</code> «чтобы заработало» — плохая идея даже на дипломе: любой сайт сможет из браузера пользователя ходить в API. Разрешай конкретные origin из переменной окружения. В Docker Compose (BE 12) фронт будет отдаваться nginx с того же origin, и CORS там вообще не понадобится.</p>
+  </div>
+
+  <h2 id="t14">14. Контракт API между фронтом и бэком</h2>
+  <p>Контракт — это договорённость, которую обе стороны соблюдают, пока пишут код параллельно. В дипломе контракт — это OpenAPI-схема. Что в ней нужно зафиксировать с первого PR:</p>
+  <ul>
+    <li><b>Имена полей</b> в <code>snake_case</code>, как в моделях: <code>slot_minutes</code>, <code>referral_required</code>. Переводить в camelCase на бэке не будем: если фронту удобнее camelCase, он сделает это на своей стороне.</li>
+    <li><b>Даты и время</b> в ISO 8601 с часовым поясом: <code>"2026-12-01T09:00:00+05:00"</code>. Даты без времени — <code>"2026-12-01"</code>.</li>
+    <li><b>ID</b> — UUID строкой. <b>Decimal</b> — строкой или числом (решение из раздела 5).</li>
+    <li><b>Пагинация</b> — формат <code>count / next / previous / results</code>. <b>Ошибки</b> — <code>{"поле": [..]}</code> и <code>{"detail": ".."}</code>.</li>
+    <li><b>Пустое состояние</b>: 200 и пустой список (AC3.2). <b>Нет доступа</b>: 401 или 403 (BE 7).</li>
+  </ul>
+  <p>Схему из <code>python manage.py spectacular --file docs/api/openapi.yml</code> коммить в репозиторий. Любое изменение API тогда видно в PR как diff этого файла, и Айгерим на ревью сразу видит, что поменялось в её контракте. По схеме она может сгенерировать TypeScript-типы (например, openapi-typescript) и моки MSW.</p>
+
+  <h2 id="t15">15. Как смотреть API: браузер, curl, Swagger</h2>
+  <p>Зачем: каждое упражнение проверяется запросом. Три инструмента покрывают всё: браузер — посмотреть глазами, curl — точно проверить код ответа и заголовки, Swagger — то же, что увидит Айгерим.</p>
+  <h3>Браузер: Browsable API</h3>
+  <p>Открой <code>http://localhost:8000/api/v1/</code> в браузере. DRF видит, что браузер просит HTML, и рисует страницу: ответ с подсветкой, код и заголовки, кнопку <b>Filters</b> для FilterSet, ссылки <code>next</code> / <code>previous</code> кликаются. Добавь <code>?format=json</code> — получишь «голый» JSON. Страница работает, только если <code>"rest_framework"</code> есть в <code>INSTALLED_APPS</code>: оттуда берутся её шаблоны.</p>
+  <h3>curl: точная проверка</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Флаг</th><th>Что делает</th><th>Пример</th></tr>
+    <tr><td><code>-s</code></td><td>без индикатора загрузки</td><td><code>curl -s URL</code></td></tr>
+    <tr><td><code>-i</code></td><td>показать статус и заголовки ответа</td><td>видно <code>HTTP/1.1 404 Not Found</code>, <code>Allow: GET, HEAD, OPTIONS</code></td></tr>
+    <tr><td><code>-X</code></td><td>метод</td><td><code>-X DELETE</code></td></tr>
+    <tr><td><code>-H</code></td><td>заголовок запроса</td><td><code>-H "Content-Type: application/json"</code></td></tr>
+    <tr><td><code>-d</code></td><td>тело запроса (метод сам станет POST)</td><td><code>-d '{"title": "Стихи"}'</code></td></tr>
+    <tr><td><code>-G --data-urlencode</code></td><td>собрать query-строку с кодированием (кириллица, пробелы)</td><td><code>-G --data-urlencode "search=абай стихи"</code></td></tr>
+    <tr><td><code>-o /dev/null -w "%{http_code}\n"</code></td><td>напечатать только код ответа</td><td>удобно в проверках: <code>400</code>, <code>405</code></td></tr>
+  </table></div>
+<pre data-lang="sh">
+# пример не из диплома: библиотека
+curl -s "http://localhost:8000/api/v1/books?page=2" | python -m json.tool | head -20
+curl -s -G "http://localhost:8000/api/v1/books" --data-urlencode "search=абай"
+curl -s -o /dev/null -w "%{http_code}\n" -X DELETE "http://localhost:8000/api/v1/books"
+curl -s -X POST "http://localhost:8000/api/v1/loans" \
+     -H "Content-Type: application/json" \
+     -d '{"book": "3f2b9c1e-7a4d-4e21-9b0f-2c8d1e5a6b70", "due_at": "2026-12-15T10:00:00+05:00"}'
+</pre>
+<pre class="out" data-label="вывод третьей команды">
+405
+</pre>
+  <div class="callout bug"><span class="ct">POST без Content-Type</span>
+    <p>Без <code>-H "Content-Type: application/json"</code> curl отправит тело как форму (<code>application/x-www-form-urlencoded</code>). DRF честно разберёт его как форму: вся JSON-строка станет <b>именем</b> одного поля, и ты получишь 400 «This field is required.» на все настоящие поля. Если на POST приходят странные «обязательные поля», проверь заголовок первым делом.</p>
+  </div>
+  <h3>Swagger: как у фронта</h3>
+  <ol>
+    <li>Открой <code>http://localhost:8000/api/docs/</code>, раскрой эндпоинт, нажми <b>Try it out</b>.</li>
+    <li>Заполни параметры (фильтры, <code>page</code>) или тело запроса, нажми <b>Execute</b>.</li>
+    <li>Ниже появятся готовая команда <b>curl</b> (её можно скопировать в терминал), <b>Request URL</b>, код и тело ответа.</li>
+    <li>Если параметра фильтра нет в списке — Swagger не знает о нём: проверь <code>filterset_class</code> у вьюхи и запусти <code>spectacular --validate</code> (раздел 12).</li>
+  </ol>
+
+  <h2 id="t16">16. Крючки GenericAPIView: что переопределять и когда</h2>
+  <p>Зачем: готовые <code>list()</code> и <code>create()</code> сами вызывают твои методы в нужный момент (посмотри путь запроса во вкладке «Визуально»). Ты не переписываешь действие целиком, а меняешь один крючок.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Метод</th><th>Когда вызывается</th><th>Что в нём делают</th></tr>
+    <tr><td><code>get_queryset()</code></td><td>в каждом действии, до фильтров</td><td>базовый набор строк: «только активные», «только мои» (BE 7), <code>select_related</code></td></tr>
+    <tr><td><code>get_serializer_class()</code></td><td>когда нужен сериализатор</td><td>разный сериализатор для списка и карточки</td></tr>
+    <tr><td><code>get_serializer_context()</code></td><td>при создании сериализатора</td><td>добавить данные в <code>self.context</code> (там уже есть <code>request</code>)</td></tr>
+    <tr><td><code>perform_create(serializer)</code></td><td>в <code>create()</code> после <code>is_valid()</code></td><td><code>serializer.save(поле=значение)</code> — подставить то, что не приходит от клиента</td></tr>
+    <tr><td><code>perform_update</code>, <code>perform_destroy</code></td><td>в update / destroy</td><td>то же для изменения; «мягкое удаление» вместо <code>DELETE</code></td></tr>
+    <tr><td><code>get_object()</code></td><td>в retrieve, update, destroy, <code>@action(detail=True)</code></td><td>обычно не трогают: внутри поиск по pk в <code>get_queryset()</code>, 404 и проверка прав объекта</td></tr>
+  </table></div>
+<pre data-label="пример не из диплома: catalog/views.py">
+from rest_framework import mixins, viewsets
+
+
+class BookViewSet(viewsets.ReadOnlyModelViewSet):
+    filterset_class = BookFilter
+
+    def get_queryset(self):
+        qs = Book.objects.select_related("author").filter(is_active=True)
+        if self.action == "list":              # self.action: "list", "retrieve", "create", ...
+            qs = qs.order_by("title")
+        return qs
+
+    def get_serializer_class(self):
+        if self.action == "retrieve":
+            return BookDetailSerializer         # в карточке больше полей
+        return BookListSerializer
+
+
+class LoanViewSet(mixins.CreateModelMixin, mixins.ListModelMixin, viewsets.GenericViewSet):
+    serializer_class = LoanSerializer
+
+    def get_queryset(self):
+        return Loan.objects.filter(reader__user=self.request.user).select_related("book")
+
+    def perform_create(self, serializer):
+        # читатель — из того, кто вошёл, а не из тела запроса
+        serializer.save(reader=self.request.user.reader, issued_by=self.request.user)
+</pre>
+  <ul>
+    <li><code>queryset = …</code> атрибутом и <code>get_queryset()</code> — два способа задать одно и то же. Атрибут вычисляется один раз при загрузке модуля, а метод — на каждый запрос. Если набор зависит от запроса (пользователь, параметры, «сейчас»), нужен метод.</li>
+    <li>Если у ViewSet нет атрибута <code>queryset</code>, роутеру нужно явно передать <code>basename</code>: <code>router.register("books", BookViewSet, basename="book")</code>. Иначе ошибка при старте (раздел 20).</li>
+    <li><code>serializer.save(reader=…)</code>: именованные аргументы <code>save()</code> добавляются к <code>validated_data</code> перед <code>create()</code>. Поэтому поле <code>reader</code> в сериализаторе можно сделать <code>read_only</code>, и клиент не сможет его подменить.</li>
+  </ul>
+
+  <h2 id="t17">17. Сериализатор изнутри: initial_data, validated_data, data, errors</h2>
+  <p>Зачем: у сериализатора четыре «словаря», и каждый доступен в свой момент. Перепутаешь — получишь AssertionError или сырые строки вместо дат.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Атрибут</th><th>Что внутри</th><th>Когда доступен</th></tr>
+    <tr><td><code>initial_data</code></td><td>то, что прислал клиент, как есть (строки)</td><td>сразу после <code>Serializer(data=…)</code></td></tr>
+    <tr><td><code>errors</code></td><td>словарь <code>{"поле": ["сообщение"]}</code>, пустой, если всё хорошо</td><td>после <code>is_valid()</code></td></tr>
+    <tr><td><code>validated_data</code></td><td>проверенные значения в типах Python: <code>date</code>, <code>Decimal</code>, объекты моделей вместо id</td><td>после успешного <code>is_valid()</code></td></tr>
+    <tr><td><code>data</code></td><td>то, что уйдёт клиенту в JSON (из объекта)</td><td>для <code>Serializer(obj)</code> — сразу; для <code>Serializer(data=…)</code> — после <code>is_valid()</code>, а лучше после <code>save()</code></td></tr>
+  </table></div>
+<pre data-lang="text" data-label="пример не из диплома, в shell (USE_TZ=True, TIME_ZONE=&quot;Asia/Almaty&quot;)">
+&gt;&gt;&gt; s = LoanSerializer(data={"book": "3f2b9c1e-…", "due_at": "2026-12-15T10:00:00+05:00"})
+&gt;&gt;&gt; s.initial_data
+{'book': '3f2b9c1e-…', 'due_at': '2026-12-15T10:00:00+05:00'}
+&gt;&gt;&gt; s.data
+AssertionError: When a serializer is passed a `data` keyword argument you must call `.is_valid()` before attempting to access the serialized `.data` representation.
+You should either call `.is_valid()` first, or access `.initial_data` instead.
+&gt;&gt;&gt; s.is_valid()
+True
+&gt;&gt;&gt; s.validated_data                    # строка id превратилась в объект, дата — в datetime
+{'book': &lt;Book: Стихи&gt;, 'due_at': datetime.datetime(2026, 12, 15, 10, 0, tzinfo=zoneinfo.ZoneInfo(key='Asia/Almaty'))}
+&gt;&gt;&gt; loan = s.save(reader=reader, issued_by=librarian)
+&gt;&gt;&gt; s.data                              # то, что увидит клиент
+{'id': '9a1c…', 'book': '3f2b9c1e-…', 'due_at': '2026-12-15T10:00:00+05:00', 'status': 'issued'}
+</pre>
+  <ul>
+    <li><b>Где брать ошибки</b>: в shell — <code>s.errors</code>; во вьюхе — <code>is_valid(raise_exception=True)</code>, и тот же словарь уйдёт клиенту с кодом 400. В тестах (BE 8) — <code>response.json()</code>.</li>
+    <li>В <code>validate_&lt;поле&gt;(self, value)</code> приходит значение <b>после</b> встроенной проверки поля: для <code>DateField</code> это уже <code>date</code>, для <code>JSONField</code> — уже <code>dict</code> или <code>list</code>, а не строка.</li>
+    <li>В <code>validate(self, attrs)</code> приходят все поля сразу. Если какое-то поле не прошло свою проверку, <code>validate()</code> не вызывается вовсе.</li>
+  </ul>
+
+  <h3>Проверка поля-словаря: чистая функция + сериализатор</h3>
+  <p>Частый случай — JSON-поле со структурой внутри. Пример: в кофейне у напитка цены по размерам <code>{"S": 900, "M": 1100}</code>. Логику проверки удобно написать обычной функцией: её можно запустить и протестировать без Django.</p>
+<pre data-run>
+SIZES = {"S", "M", "L"}
+
+
+def check_prices(value):
+    """Чистая функция: вернуть значение или бросить ValueError с понятным текстом."""
+    if not isinstance(value, dict):
+        raise ValueError("Ожидается объект вида {\"S\": 900, \"M\": 1100}.")
+    problems = []
+    for size, price in value.items():
+        if size not in SIZES:
+            problems.append(f"{size}: неизвестный размер")
+        elif not isinstance(price, int) or price &lt;= 0:
+            problems.append(f"{size}: цена должна быть целым числом больше 0")
+    if problems:
+        raise ValueError("; ".join(problems))
+    return value
+
+
+for data in [{"S": 900, "M": 1100}, {"XL": 1500}, {"S": -5, "M": "дорого"}, ["S", 900]]:
+    try:
+        print("ok:", check_prices(data))
+    except ValueError as e:
+        print("ошибка:", e)
+</pre>
+<pre class="out" data-label="вывод">
+ok: {'S': 900, 'M': 1100}
+ошибка: XL: неизвестный размер
+ошибка: S: цена должна быть целым числом больше 0; M: цена должна быть целым числом больше 0
+ошибка: Ожидается объект вида {"S": 900, "M": 1100}.
+</pre>
+<pre data-label="пример не из диплома: menu/serializers.py — обёртка для DRF">
+from rest_framework import serializers
+
+from .validators import check_prices
+
+
+class DrinkSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Drink
+        fields = ["id", "name", "prices"]
+
+    def validate_prices(self, value):
+        try:
+            return check_prices(value)
+        except ValueError as e:
+            raise serializers.ValidationError(str(e))   # попадёт в errors["prices"]
+</pre>
+<pre data-lang="text" data-label="в shell">
+&gt;&gt;&gt; s = DrinkSerializer(data={"name": "Латте", "prices": {"XL": 1500}})
+&gt;&gt;&gt; s.is_valid(), s.errors
+(False, {'prices': [ErrorDetail(string='XL: неизвестный размер', code='invalid')]})
+</pre>
+  <p><code>ErrorDetail</code> — это строка с кодом ошибки. В JSON ответа она превращается в обычную строку: <code>{"prices": ["XL: неизвестный размер"]}</code>.</p>
+
+  <h2 id="t18">18. django-filter подробнее и фильтр по связи «многие»</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Фильтр</th><th>Параметр запроса</th><th>Неверное значение</th></tr>
+    <tr><td><code>CharFilter(field_name, lookup_expr="icontains")</code></td><td><code>?title=стих</code></td><td>—</td></tr>
+    <tr><td><code>NumberFilter(field_name="pages", lookup_expr="gte")</code></td><td><code>?pages_min=100</code></td><td>400 «Enter a number.»</td></tr>
+    <tr><td><code>UUIDFilter(field_name="author")</code></td><td><code>?author=&lt;uuid&gt;</code></td><td>400 «Enter a valid UUID.»</td></tr>
+    <tr><td><code>BooleanFilter(field_name="is_active")</code></td><td><code>?is_active=true</code> / <code>false</code></td><td>значение игнорируется</td></tr>
+    <tr><td><code>ChoiceFilter(choices=…)</code></td><td><code>?format=ebook</code></td><td>400 «Select a valid choice…»</td></tr>
+    <tr><td><code>DateFilter(field_name="published", lookup_expr="gte")</code></td><td><code>?published_from=2020-01-01</code></td><td>400 «Enter a valid date.»</td></tr>
+    <tr><td>любой фильтр с <code>method="имя"</code></td><td>как у типа фильтра</td><td>проверка типа та же, потом вызывается твой метод</td></tr>
+  </table></div>
+<pre data-label="пример не из диплома: catalog/filters.py">
+import django_filters as filters
+
+from .models import Book
+
+
+class BookFilter(filters.FilterSet):
+    author = filters.UUIDFilter(field_name="author")
+    format = filters.ChoiceFilter(choices=Book.Format.choices)        # paper / ebook
+    pages_min = filters.NumberFilter(field_name="pages", lookup_expr="gte")
+    available = filters.BooleanFilter(method="filter_available")
+
+    class Meta:
+        model = Book
+        fields = ["author", "format"]
+
+    def filter_available(self, queryset, name, value):
+        # name — имя параметра ("available"), value — уже True / False, а не строка
+        if value:
+            return queryset.exclude(loans__status="issued")
+        return queryset.filter(loans__status="issued").distinct()
+</pre>
+  <ul>
+    <li>Метод фильтра получает <b>queryset, name, value</b> и обязан <b>вернуть</b> новый queryset. Забыл <code>return</code> — получишь <code>None</code> и ошибку вида <code>'NoneType' object has no attribute …</code>.</li>
+    <li>Если параметра в запросе нет, фильтр (и его метод) не вызывается вообще.</li>
+    <li>Короткая запись: <code>fields = {"pages": ["gte", "lte"]}</code> создаст параметры <code>?pages__gte=</code> и <code>?pages__lte=</code>.</li>
+  </ul>
+
+  <h3>Один filter() или два: условия на одну и ту же «книгу»</h3>
+  <p>Когда фильтруешь по обратной связи («авторы, у которых есть книга, такая что…»), важно, в одном вызове <code>filter()</code> условия или в двух. Данные: у Абая «Стихи» (поэзия, 120 страниц) и «Слова назидания» (проза, 400 страниц).</p>
+<pre data-lang="text" data-label="пример не из диплома, в shell">
+&gt;&gt;&gt; # одна и та же книга должна быть И поэзией, И длиннее 300 страниц
+&gt;&gt;&gt; Author.objects.filter(books__genres__contains=["poetry"], books__pages__gt=300)
+&lt;QuerySet []&gt;
+&gt;&gt;&gt; # есть какая-то книга-поэзия И какая-то (может быть, другая) книга длиннее 300
+&gt;&gt;&gt; Author.objects.filter(books__genres__contains=["poetry"]).filter(books__pages__gt=300)
+&lt;QuerySet [&lt;Author: Абай&gt;]&gt;
+&gt;&gt;&gt; # дубли: автор попадает столько раз, сколько у него подходящих книг
+&gt;&gt;&gt; Author.objects.filter(books__pages__gt=100)
+&lt;QuerySet [&lt;Author: Абай&gt;, &lt;Author: Абай&gt;]&gt;
+&gt;&gt;&gt; Author.objects.filter(books__pages__gt=100).distinct()
+&lt;QuerySet [&lt;Author: Абай&gt;]&gt;
+</pre>
+  <p>Почему так — по шагам: один <code>filter()</code> делает один JOIN, и оба условия проверяются на одной строке. Второй <code>filter()</code> по той же связи добавляет второй JOIN.</p>
+  <div class="mode-btns" id="multi-modes"><button class="btn on" data-m="one">один filter()</button><button class="btn" data-m="two">два filter() подряд</button></div>
+  <div id="viz-multi-st"></div>
+
+  <h2 id="t19">19. Поиск и сортировка через связи, SQL в логе runserver</h2>
+<pre data-label="пример не из диплома">
+class BookViewSet(viewsets.ReadOnlyModelViewSet):
+    search_fields = ["title", "author__name"]          # через связь — двойное подчёркивание
+    ordering_fields = ["title", "pages", "author__name"]
+    ordering = ["title"]
+</pre>
+  <ul>
+    <li><code>?search=абай стихи</code>: строка режется на слова, и <b>каждое</b> слово должно найтись хотя бы в одном из полей (<code>icontains</code>). «абай» найдётся в авторе, «стихи» — в названии.</li>
+    <li><code>?ordering=-pages,title</code>: несколько полей через запятую, минус — по убыванию. Поле не из <code>ordering_fields</code> молча игнорируется: так никто не отсортирует по <code>password</code>.</li>
+    <li>Поиск по связи — это JOIN, а по обратной связи (<code>"loans__reader__full_name"</code>) он может дать дубли. DRF сам добавляет <code>distinct()</code>, если в <code>search_fields</code> есть связь «ко многим».</li>
+  </ul>
+  <h3>Как увидеть SQL каждого запроса</h3>
+  <p>Чтобы проверить «2 запроса, а не 41», включи логирование SQL. Оно работает только при <code>DEBUG=True</code>, поэтому включай его переменной окружения, а не навсегда.</p>
+<pre data-label="config/settings.py">
+if os.environ.get("DJANGO_SQL_LOG") == "1":
+    LOGGING = {
+        "version": 1,
+        "disable_existing_loggers": False,
+        "handlers": {"console": {"class": "logging.StreamHandler"}},
+        "loggers": {"django.db.backends": {"handlers": ["console"], "level": "DEBUG"}},
+    }
+</pre>
+<pre data-lang="sh">
+DJANGO_SQL_LOG=1 DJANGO_DEBUG=True python manage.py runserver
+# в другом терминале: curl -s "http://localhost:8000/api/v1/books" &gt; /dev/null
+</pre>
+<pre class="out" data-label="в окне runserver">
+(0.001) SELECT COUNT(*) AS "__count" FROM "catalog_book" WHERE "catalog_book"."is_active"; args=(); alias=default
+(0.002) SELECT "catalog_book"."id", ..., "catalog_author"."name" FROM "catalog_book" INNER JOIN "catalog_author" ON (...) WHERE "catalog_book"."is_active" ORDER BY "catalog_book"."title" ASC LIMIT 20; args=(); alias=default
+"GET /api/v1/books HTTP/1.1" 200 4521
+</pre>
+  <p>Считай строки с <code>SELECT</code> между двумя строками запросов. Если видишь двадцать одинаковых <code>SELECT … FROM "catalog_author" WHERE "id" = …</code> — это N+1 из BE 5.</p>
+
+  <h2 id="t20">20. Частые ошибки DRF</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Текст ошибки или симптом</th><th>Что значит</th><th>Как исправить</th></tr>
+    <tr><td><code>AssertionError: `basename` argument not specified, and could not automatically determine the name from the viewset, as it does not have a `.queryset` attribute.</code></td><td>у ViewSet только <code>get_queryset()</code>, роутер не знает имя</td><td><code>router.register("books", BookViewSet, basename="book")</code></td></tr>
+    <tr><td><code>AssertionError: When a serializer is passed a `data` keyword argument you must call `.is_valid()` …</code></td><td>обратился к <code>.data</code> до проверки</td><td>сначала <code>is_valid()</code> (раздел 17)</td></tr>
+    <tr><td><code>AssertionError: You must call `.is_valid()` before calling `.save()`.</code></td><td>то же для <code>save()</code></td><td><code>is_valid(raise_exception=True)</code>, потом <code>save()</code></td></tr>
+    <tr><td><code>ImproperlyConfigured: Field name `isbn` is not valid for model `Book` …</code></td><td>в <code>Meta.fields</code> поле, которого нет в модели</td><td>опечатка или объяви поле в сериализаторе явно (<code>SerializerMethodField</code>, <code>source=</code>)</td></tr>
+    <tr><td><code>TypeError: The `fields` option must be a list or tuple or "__all__". Got str.</code></td><td><code>fields = ("id")</code> — это строка, а не кортеж</td><td><code>fields = ["id"]</code></td></tr>
+    <tr><td><code>TemplateDoesNotExist: rest_framework/api.html</code></td><td>браузерный API без приложения <code>rest_framework</code></td><td>добавить <code>"rest_framework"</code> в <code>INSTALLED_APPS</code></td></tr>
+    <tr><td>404 на <code>/api/v1/books/</code>, а без слеша работает</td><td>роутер создан с <code>trailing_slash=False</code></td><td>так и задумано (раздел 7); договорись о формате</td></tr>
+    <tr><td>405 <code>"Method \"POST\" not allowed."</code></td><td>у ViewSet нет такого действия (ReadOnly)</td><td>так и задумано для каталога; иначе добавь mixin</td></tr>
+    <tr><td>400 «This field is required.» на все поля, хотя ты их отправил</td><td>тело ушло не как JSON</td><td><code>-H "Content-Type: application/json"</code> в curl, <code>format="json"</code> в тестах</td></tr>
+    <tr><td><code>"JSON parse error - Expecting property name enclosed in double quotes"</code></td><td>кривой JSON: одинарные кавычки, лишняя запятая</td><td>в JSON только двойные кавычки; в Git Bash тело обрамляй одинарными: <code>-d '{"a": 1}'</code></td></tr>
+    <tr><td>фильтр «не работает»: <code>?genre=poetry</code> возвращает всё</td><td>параметр не описан в FilterSet или у вьюхи нет <code>filterset_class</code>; неизвестные параметры DRF молча игнорирует</td><td>сверь имя параметра с FilterSet; Swagger покажет, какие параметры он знает</td></tr>
+    <tr><td>в браузере: <code>… has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header</code></td><td>origin фронта не разрешён</td><td>раздел 13: <code>CORS_ALLOWED_ORIGINS</code> и порядок middleware</td></tr>
+    <tr><td><code>Object of type Decimal is not JSON serializable</code></td><td>отдал в <code>Response</code> сырой объект, минуя сериализатор</td><td>всегда <code>Response(serializer.data)</code></td></tr>
+  </table></div>
+</section>
+
+<!-- ============================ ПРАКТИКА ============================ -->
+<section data-tab="practice" data-title="Практика">
+  <h2>Упражнения</h2>
+  <p>Упражнения 1–3 можно делать в shell диплома или в учебной папке. С 4-го упражнения работа идёт в ветке DIP-N «API каталога». Сервер должен быть запущен: <code>python manage.py runserver</code>, а база заполнена через <code>python manage.py seed --reset</code> из BE 5.</p>
+
+  <h3>Перед заданиями</h3>
+  <p>Каждое упражнение опирается на разделы теории. Ссылка на нужный раздел стоит в конце условия.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Упражнения</th><th>Разделы теории</th><th>Главное</th></tr>
+    <tr><td>1–3. Сериализаторы</td><td><a href="#theory:t2">2</a>, <a href="#theory:t3">3</a>, <a href="#theory:t4">4</a>, <a href="#theory:t17">17</a></td><td><code>many=True</code>; <code>is_valid()</code> → <code>errors</code> / <code>validated_data</code>; проверка поля-словаря чистой функцией</td></tr>
+    <tr><td>4–6. Вьюхи и URL</td><td><a href="#theory:t6">6</a>, <a href="#theory:t7">7</a>, <a href="#theory:t8">8</a>, <a href="#theory:t15">15</a>, <a href="#theory:t16">16</a></td><td>что делает готовый <code>list()</code>; роутер и <code>basename</code>; формат страницы; проверка через curl</td></tr>
+    <tr><td>7–10. Каталог по F3</td><td><a href="#theory:t5">5</a>, <a href="#theory:t9">9</a>, <a href="#theory:t18">18</a>, <a href="#theory:t19">19</a>; lookups для массива — <a href="05-orm-migracii-admin.html#theory:t13">BE 5, раздел 13</a></td><td>вложенные сериализаторы без N+1; FilterSet и метод фильтра; один <code>filter()</code> по связи «ко многим»; SQL в логе</td></tr>
+    <tr><td>11–12. Swagger и CORS</td><td><a href="#theory:t12">12</a>, <a href="#theory:t13">13</a>, <a href="#theory:t15">15</a></td><td>предупреждения spectacular; заголовок <code>Origin</code></td></tr>
+    <tr><td>Проект DIP-N</td><td>всё выше + <a href="#theory:t20">20</a></td><td>частые ошибки DRF: текст → причина → исправление</td></tr>
+  </table></div>
+
+  <h3>Сериализаторы</h3>
+  <div class="tasks">
+    <div class="task" data-id="be6-install">
+      <span class="task-title">1. Установка и настройки DRF</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Поставь djangorestframework, django-filter, drf-spectacular и django-cors-headers, добавь их в INSTALLED_APPS и <code>REST_FRAMEWORK</code> из теории, обнови <code>requirements.txt</code>. Проверка: <code>python manage.py check</code> без ошибок, а <code>pip show djangorestframework</code> показывает версию 3.16.x. <a class="theory-link" href="#theory:t2">Теория: раздел 2</a> <a class="theory-link" href="#theory:t15">Теория: раздел 15</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Имена в <code>INSTALLED_APPS</code> не совпадают с именами пакетов pip: ставишь <code>djangorestframework</code>, а пишешь <code>"rest_framework"</code>; <code>django-filter</code> → <code>"django_filters"</code>. Открой <code>http://localhost:8000/admin/</code> — если сервер стартует без ошибок, настройки читаются.</div></details>
+    </div>
+    <div class="task" data-id="be6-specialty-ser">
+      <span class="task-title">2. SpecialtySerializer в shell</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Напиши <code>clinics/serializers.py</code> с <code>SpecialtySerializer</code> (id, name_kk, name_ru, referral_required). Проверка в shell: <code>SpecialtySerializer(Specialty.objects.all(), many=True).data</code> — список словарей, id в нём строкой. <code>print(repr(SpecialtySerializer()))</code> показывает <code>UniqueValidator</code> у name_ru: DRF взял его из <code>unique=True</code> модели. <a class="theory-link" href="#theory:t3">Теория: раздел 3</a> <a class="theory-link" href="#theory:t17">Теория: раздел 17</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Для списка объектов нужен <code>many=True</code>, иначе DRF попробует прочитать поля у самого QuerySet и упадёт с AttributeError. Вывод <code>repr</code> длинный: найди в нём строку с <code>name_ru</code> и посмотри, что стоит в <code>validators=[…]</code>.</div></details>
+    </div>
+    <div class="task" data-id="be6-validate">
+      <span class="task-title">3. Валидация ClinicSerializer</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Опиши <code>ClinicSerializer</code> и добавь <code>validate_opening_hours</code>: ключи только mon…sun, значение — <code>null</code> или пара <code>["ЧЧ:ММ", "ЧЧ:ММ"]</code>, где открытие раньше закрытия. Проверка в shell: <code>ClinicSerializer(data={..., "opening_hours": {"mon": ["20:00", "08:00"]}})</code> → <code>is_valid()</code> возвращает False, в <code>errors["opening_hours"]</code> твоё сообщение. <a class="theory-link" href="#theory:t4">Теория: раздел 4</a> <a class="theory-link" href="#theory:t17">Теория: раздел 17</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Время из строки удобно разбирать через <code>datetime.strptime(s, "%H:%M").time()</code>, а ловить ValueError. Вспомни PY 6. Вынеси проверку в функцию — в BE 8 на неё будет параметризованный тест.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Повтори схему из раздела 17: чистая функция <code>check_opening_hours(value)</code> бросает <code>ValueError</code>, а <code>validate_opening_hours</code> в сериализаторе переводит её в <code>serializers.ValidationError</code>. Сначала пройди руками три случая: правильный словарь, неизвестный ключ, «открытие позже закрытия».</div></details>
+    </div>
+  </div>
+
+  <h3>Вьюхи и URL</h3>
+  <div class="tasks">
+    <div class="task" data-id="be6-apiview">
+      <span class="task-title">4. Один эндпоинт дважды: APIView, потом generic</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Сначала сделай <code>GET /api/v1/specialties</code> через <code>APIView</code> с методом <code>get</code>. Потом перепиши через <code>ReadOnlyModelViewSet</code>. Проверка: <code>curl -s http://localhost:8000/api/v1/specialties</code> отдаёт одинаковый JSON в обоих вариантах. Объясни себе вслух, какие строки исчезли и кто теперь их делает. <a class="theory-link" href="#theory:t6">Теория: раздел 6</a> <a class="theory-link" href="#theory:t15">Теория: раздел 15</a> <a class="theory-link" href="#theory:t16">Теория: раздел 16</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>В APIView ты сам берёшь queryset, сам создаёшь сериализатор с <code>many=True</code> и сам возвращаешь <code>Response</code>. В ViewSet всё это делает готовый <code>list()</code>, а тебе остаются атрибуты <code>queryset</code> (или <code>get_queryset</code>) и <code>serializer_class</code>. Для APIView в <code>urls.py</code> нужен <code>path(…, View.as_view())</code>, для ViewSet — роутер.</div></details>
+    </div>
+    <div class="task" data-id="be6-router">
+      <span class="task-title">5. Роутер и префикс /api/v1/</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Подключи <code>clinics/urls.py</code> с <code>DefaultRouter(trailing_slash=False)</code> и тремя ViewSet под <code>api/v1/</code>. Проверка: <code>curl -s http://localhost:8000/api/v1/</code> возвращает JSON с ключами <code>clinics</code>, <code>doctors</code>, <code>specialties</code>, а <code>curl -i http://localhost:8000/api/v1/doctors/</code> со слешем даёт 404. <a class="theory-link" href="#theory:t7">Теория: раздел 7</a> <a class="theory-link" href="#theory:t16">Теория: раздел 16</a> <a class="theory-link" href="#theory:t20">Теория: раздел 20</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>В <code>config/urls.py</code> — <code>path("api/v1/", include("clinics.urls"))</code>. Если при старте падает <code>AssertionError: `basename` argument not specified…</code>, у ViewSet нет атрибута <code>queryset</code>: передай <code>basename</code> в <code>register</code> (раздел 20).</div></details>
+    </div>
+    <div class="task" data-id="be6-pagination">
+      <span class="task-title">6. Пагинация</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Подключи <code>config/pagination.py</code> с <code>page_size_query_param</code> и <code>max_page_size</code>, а у специальностей пагинацию отключи. Проверка: <code>/api/v1/doctors</code> → <code>"count": 30</code> и 20 элементов в <code>results</code>; <code>?page=2</code> → 10 элементов; <code>?page_size=500</code> → 30 (ограничение сработало); <code>?page=9</code> → 404; <code>/api/v1/specialties</code> — просто массив. <a class="theory-link" href="#theory:t8">Теория: раздел 8</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Свой класс пагинации подключается строкой-путём в <code>REST_FRAMEWORK</code>, а отключается у конкретной вьюхи атрибутом <code>pagination_class = None</code>. Проверяй числа так: <code>curl -s URL | python -c "import sys, json; d = json.load(sys.stdin); print(d['count'], len(d['results']))"</code>.</div></details>
+    </div>
+  </div>
+
+  <h3>Каталог по F3</h3>
+  <div class="tasks">
+    <div class="task" data-id="be6-nested">
+      <span class="task-title">7. DoctorSerializer с вложенными полями и без N+1</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>В ответе <code>/api/v1/doctors</code> должны быть <code>full_name</code> (из User), вложенные <code>clinic</code> (id, name, address) и <code>specialty</code> (id, name_kk, name_ru, referral_required), а также <code>room</code>, <code>slot_minutes</code>, <code>languages</code>. Никаких ИИН, телефонов и email врача. Проверка: в логе <code>runserver</code> (или через <code>django.db.connection.queries</code> в тесте) на страницу из 20 врачей — 2 запроса (COUNT и SELECT), а не 41. <a class="theory-link" href="#theory:t5">Теория: раздел 5</a> <a class="theory-link" href="#theory:t16">Теория: раздел 16</a> <a class="theory-link" href="#theory:t19">Теория: раздел 19</a></p>
+      <details class="hint"><summary>Подсказка</summary><div><code>source="user.get_full_name"</code> вызовет метод. Чтобы не было N+1, в <code>get_queryset</code> нужен <code>select_related</code> по трём связям: какой из них легко забыть?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Чтобы посчитать запросы, включи лог SQL из раздела 19 и сделай один запрос curl. Если видишь повторяющиеся SELECT по <code>accounts_user</code> или <code>clinics_clinic</code> — в <code>select_related</code> не хватает имени. Для вложенных объектов напиши маленькие «короткие» сериализаторы клиники и специальности.</div></details>
+    </div>
+    <div class="task" data-id="be6-filters">
+      <span class="task-title">8. DoctorFilter: специальность, клиника, язык (AC3.1)</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Напиши <code>clinics/filters.py</code> с <code>DoctorFilter</code>. Скелет — во вкладке «Проект». Проверка: <code>?specialty=&lt;uuid&gt;&amp;language=kk</code> возвращает только казахоязычных врачей этой специальности; <code>?language=en</code> → 400; фильтр, под который никто не подходит, → 200 и <code>"count": 0</code> (AC3.2). <a class="theory-link" href="#theory:t9">Теория: раздел 9</a> <a class="theory-link" href="#theory:t18">Теория: раздел 18</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Для языка обычный lookup не подойдёт: поле — массив. Какой lookup из BE 5 проверяет «массив содержит значение»?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div><code>ChoiceFilter(choices=…, method="filter_language")</code> сам вернёт 400 на неизвестный язык, а метод получит уже проверенное значение.</div></details>
+    </div>
+    <div class="task" data-id="be6-search">
+      <span class="task-title">9. Поиск и сортировка</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Добавь врачам <code>search_fields</code> по фамилии и имени из User, клиникам — по названию и адресу. Сортировку врачей разреши по <code>slot_minutes</code> и <code>user__last_name</code>. Проверка: <code>?search=ива</code> находит «Иванова» без учёта регистра, <code>?ordering=-slot_minutes</code> меняет порядок, а <code>?ordering=password</code> игнорируется (поле не в <code>ordering_fields</code>). <a class="theory-link" href="#theory:t9">Теория: раздел 9</a> <a class="theory-link" href="#theory:t19">Теория: раздел 19</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Поля из User пишутся через связь: <code>"user__last_name"</code>. Кириллицу в curl передавай через <code>-G --data-urlencode "search=ива"</code> (раздел 15), иначе Git Bash может испортить кодировку.</div></details>
+    </div>
+    <div class="task" data-id="be6-clinic-filter">
+      <span class="task-title">10. Клиники, где есть нужный специалист</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p><code>GET /api/v1/clinics?specialty=&lt;uuid&gt;</code> возвращает клиники, в которых есть хотя бы один <b>активный</b> врач этой специальности. Каждая клиника приходит ровно один раз. Проверка: сравни <code>count</code> с запросом в shell <code>Clinic.objects.filter(...).distinct().count()</code>. <a class="theory-link" href="#theory:t18">Теория: раздел 18</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Обратная связь <code>doctors__specialty</code> плюс условие на <code>doctors__is_active</code> в одном <code>filter()</code>. Почему важно, чтобы оба условия стояли в <b>одном</b> вызове filter, а не в двух подряд? (Подсказка: в двух вызовах они могут относиться к разным врачам.)</div></details>
+    </div>
+  </div>
+
+  <h3>Документация и фронт</h3>
+  <div class="tasks">
+    <div class="task" data-id="be6-swagger">
+      <span class="task-title">11. Swagger без предупреждений</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Подключи <code>/api/schema/</code> и <code>/api/docs/</code>. Проверка: на <code>http://localhost:8000/api/docs/</code> видны три ресурса, а у <code>GET /api/v1/doctors</code> — параметры specialty, clinic, language, search, ordering, page и page_size. <code>python manage.py spectacular --validate --file docs/api/openapi.yml</code> завершается без warnings. <a class="theory-link" href="#theory:t12">Теория: раздел 12</a> <a class="theory-link" href="#theory:t15">Теория: раздел 15</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Самые частые предупреждения: у <code>SerializerMethodField</code> нет аннотации типа возврата (<code>-&gt; bool</code>, <code>-&gt; str</code>) и у APIView нет <code>serializer_class</code>. Читай предупреждение целиком: в нём написано имя вьюхи и поля.</div></details>
+    </div>
+    <div class="task" data-id="be6-cors">
+      <span class="task-title">12. CORS для фронта</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Подключи <code>django-cors-headers</code> с origin из переменной окружения и добавь <code>CORS_ALLOWED_ORIGINS</code> в <code>.env.example</code>. Проверка: <code>curl -i -H "Origin: http://localhost:5173" http://localhost:8000/api/v1/specialties</code> содержит <code>access-control-allow-origin: http://localhost:5173</code>, а с <code>Origin: http://evil.example</code> этого заголовка нет. Финальная проверка — когда Айгерим сделает <code>fetch</code> со своего фронта. <a class="theory-link" href="#theory:t13">Теория: раздел 13</a> <a class="theory-link" href="#theory:t15">Теория: раздел 15</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Переменная окружения — одна строка, а <code>CORS_ALLOWED_ORIGINS</code> — список: раздели по запятой. <code>CorsMiddleware</code> должен стоять выше <code>CommonMiddleware</code>. Заголовок <code>access-control-allow-origin</code> появляется только если в запросе есть <code>Origin</code>, поэтому без <code>-H "Origin: …"</code> ты его не увидишь.</div></details>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ ПРОЕКТ ============================ -->
+<section data-tab="project" data-title="Проект">
+  <h2>DIP-N: API каталога (F3) и Swagger</h2>
+  <div class="mission">
+    <div class="mission-head">Задача DIP-N <span class="pill">≈ 8 ч</span> <span class="pill">ветка DIP-N-catalog-api</span> <span class="pill">F3, MVP</span></div>
+    <div class="mission-body">
+      <p>Три эндпоинта только на чтение, доступные всем (в разделе 8 ТЗ в колонке «Кто вызывает» написано «Все»), плюс Swagger и файл схемы для Айгерим.</p>
+      <div class="table-wrap"><table>
+        <tr><th>Метод и путь</th><th>Фильтры и параметры</th><th>Ответ</th></tr>
+        <tr><td><code>GET /api/v1/clinics</code>, <code>/clinics/{id}</code></td><td><code>specialty</code>, <code>search</code> (название, адрес), <code>ordering</code> (name); расстояние — в F6 (v1), пока без него</td><td>страница клиник: id, name, address, lat, lon, opening_hours</td></tr>
+        <tr><td><code>GET /api/v1/specialties</code></td><td><code>referral_required</code>, <code>search</code> (name_ru, name_kk); без пагинации</td><td>массив специальностей</td></tr>
+        <tr><td><code>GET /api/v1/doctors</code>, <code>/doctors/{id}</code></td><td><code>specialty</code>, <code>clinic</code>, <code>language</code> (kk, ru), <code>search</code>, <code>ordering</code></td><td>страница врачей с вложенными clinic и specialty, только активные</td></tr>
+      </table></div>
+
+      <p>Что перечитать по каждому куску: сериализаторы — <a class="theory-link" href="#theory:t5">Теория: раздел 5</a> <a class="theory-link" href="#theory:t17">Теория: раздел 17</a>; ViewSet и <code>get_queryset</code> — <a class="theory-link" href="#theory:t16">Теория: раздел 16</a>; фильтры — <a class="theory-link" href="#theory:t18">Теория: раздел 18</a>; поиск, сортировка, число запросов — <a class="theory-link" href="#theory:t19">Теория: раздел 19</a>; проверка curl и Swagger — <a class="theory-link" href="#theory:t15">Теория: раздел 15</a>.</p>
+
+      <h3>Скелеты (реализацию пишешь сам)</h3>
+<pre data-label="src/backend/clinics/filters.py">
+import django_filters as filters
+
+from accounts.models import User
+from .models import Clinic, Doctor
+
+
+class DoctorFilter(filters.FilterSet):
+    specialty = filters.UUIDFilter(field_name="specialty")
+    clinic = filters.UUIDFilter(field_name="clinic")
+    language = filters.ChoiceFilter(choices=User.Language.choices, method="filter_language")
+
+    class Meta:
+        model = Doctor
+        fields = ["specialty", "clinic", "language"]
+
+    def filter_language(self, queryset, name, value):
+        ...  # TODO: врачи, у которых value есть в списке languages
+
+
+class ClinicFilter(filters.FilterSet):
+    specialty = filters.UUIDFilter(method="filter_specialty")
+
+    class Meta:
+        model = Clinic
+        fields = ["specialty"]
+
+    def filter_specialty(self, queryset, name, value):
+        ...  # TODO: клиники с активным врачом этой специальности, без дублей
+</pre>
+<pre data-label="src/backend/clinics/views.py">
+from rest_framework import viewsets
+from rest_framework.permissions import AllowAny
+
+
+class DoctorViewSet(viewsets.ReadOnlyModelViewSet):
+    serializer_class = DoctorSerializer
+    permission_classes = [AllowAny]          # каталог доступен всем (ТЗ, раздел 8)
+    filterset_class = DoctorFilter
+    search_fields = [...]                    # TODO
+    ordering_fields = [...]                  # TODO
+
+    def get_queryset(self):
+        ...  # TODO: только активные + select_related, чтобы не было N+1
+</pre>
+<pre data-lang="text" data-label="пример ответа GET /api/v1/doctors?language=kk (фрагмент)">
+{
+  "count": 12,
+  "next": "http://localhost:8000/api/v1/doctors?language=kk&amp;page=2",
+  "previous": null,
+  "results": [
+    {
+      "id": "5d0c1c3e-…",
+      "full_name": "Айгуль Сапарова",
+      "clinic": {"id": "…", "name": "Поликлиника №4", "address": "ул. Примерная, 1"},
+      "specialty": {"id": "…", "name_kk": "Кардиолог", "name_ru": "Кардиолог", "referral_required": true},
+      "room": "214",
+      "slot_minutes": 20,
+      "languages": ["kk", "ru"]
+    }
+  ]
+}
+</pre>
+
+      <h3>Критерии приёмки</h3>
+      <ul class="accept">
+        <li>Три ресурса под <code>/api/v1/</code> без слеша на конце, только GET (POST/PUT/DELETE → 405), без авторизации.</li>
+        <li><b>AC3.1</b>: фильтры specialty, clinic и language объединяются через И; неверное значение language или UUID → 400 с понятной ошибкой.</li>
+        <li><b>AC3.2</b>: если под фильтр никто не подходит — 200 и <code>"count": 0, "results": []</code>.</li>
+        <li>Деактивированные врачи (<code>is_active=False</code>) в каталоге не видны; <code>/doctors/{id}</code> неактивного врача → 404.</li>
+        <li>В ответах нет персональных данных врача: ИИН, телефона, email, пароля и <code>is_staff</code>.</li>
+        <li>Страница <code>/doctors</code> выполняется за постоянное число SQL-запросов (2), независимо от размера страницы.</li>
+        <li>Swagger на <code>/api/docs/</code> показывает все параметры фильтров; <code>spectacular --validate</code> без предупреждений; <code>docs/api/openapi.yml</code> лежит в репозитории.</li>
+        <li>CORS разрешён для origin из <code>CORS_ALLOWED_ORIGINS</code>, переменная есть в <code>.env.example</code>.</li>
+        <li>В описании PR — ссылка на <code>docs/api/openapi.yml</code> и инструкция для Айгерим, как поднять бэкенд локально и открыть Swagger.</li>
+      </ul>
+
+      <h3>Как проверить</h3>
+<pre data-lang="sh">
+SPEC=$(curl -s "http://localhost:8000/api/v1/specialties?search=Кардиолог" | python -c "import sys, json; print(json.load(sys.stdin)[0]['id'])")
+curl -s "http://localhost:8000/api/v1/doctors?specialty=$SPEC&amp;language=kk" | python -m json.tool | head -30
+curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:8000/api/v1/doctors?language=en"          # 400
+curl -s -o /dev/null -w "%{http_code}\n" -X DELETE "http://localhost:8000/api/v1/doctors"            # 405
+curl -s "http://localhost:8000/api/v1/doctors?specialty=00000000-0000-0000-0000-000000000000"       # count: 0
+python manage.py spectacular --validate --file docs/api/openapi.yml
+</pre>
+<pre data-lang="sh">
+git add .
+git commit -m "DIP-N: Add read-only catalog API for clinics, specialties and doctors"
+git commit -m "DIP-N: Add OpenAPI schema and Swagger UI"
+git push -u origin DIP-N-catalog-api
+</pre>
+      <details class="hint"><summary>С чего начать</summary><div>Начни со специальностей: модель простая, без связей и без пагинации. Так ты пройдёшь всю цепочку (сериализатор → ViewSet → роутер → Swagger) на самом простом примере. Потом клиники, потом врачи: у них вложенные поля и фильтр по массиву. После каждого ресурса открывай Swagger и жми «Try it out».</div></details>
+      <details class="hint"><summary>Что спросить у Айгерим до PR</summary><div>Нужен ли ей <code>/doctors/{id}</code> или хватит списка? Числами или строками ей удобнее координаты? Сколько врачей на странице она показывает? Какие тексты пустого состояния у неё в макете? Ответы зафиксируй в описании PR.</div></details>
+
+      <div class="task" data-id="project" style="margin-top:14px">
+        <span class="task-title">DIP-N смержена: Айгерим открыла Swagger и подтвердила контракт</span>
+        <p>Отмечай, когда PR одобрен, а Айгерим хотя бы один раз сходила со своего фронта (или из MSW-моков, сверенных со схемой) в <code>/api/v1/doctors</code>.</p>
+      </div>
+      <p data-review="API каталога (src/backend/clinics/serializers.py, views.py, filters.py, urls.py)"></p>
+    </div>
+  </div>
+
+  <div class="callout diploma"><span class="ct">Что дальше</span>
+    <p>Сейчас API открыт всем. В BE 7 появятся JWT и роли: каталог останется публичным, а <code>/me/profiles</code> и всё, что связано с записями, — только для своих. В BE 8 каждое требование отсюда (AC3.1, AC3.2, число запросов, 405) станет тестом. В BE 9 рядом появится нестандартный <code>GET /slots/nearest</code> на <code>APIView</code> с <code>@extend_schema</code>.</p>
+  </div>
+</section>
+
+</main>
+
+<script src="../assets/registry.js"></script>
+<script src="../assets/lab.js"></script>
+<script>
+Lab.init({ id: 'back-06' });
+
+/* ---------- помощник: подсветка JSON ---------- */
+function jsonHl(obj) {
+  const s = typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2);
+  return Lab.esc(s)
+    .replace(/("(?:\\.|[^"\\])*")(\s*:)/g, '<span class="k">$1</span>$2')
+    .replace(/(:\s*|\[\s*|,\s*)("(?:\\.|[^"\\])*")/g, '$1<span class="s">$2</span>')
+    .replace(/(:\s*)(-?\d+(?:\.\d+)?|true|false|null)/g, '$1<span class="n">$2</span>');
+}
+
+/* ---------- 1. Путь запроса ---------- */
+(function () {
+  const NODES = ['URLconf / роутер', 'dispatch: аутентификация, права, троттлинг', 'действие ViewSet', 'queryset и фильтры', 'пагинация', 'сериализатор', 'Response + рендерер'];
+  const SC = {
+    get: { req: 'GET /api/v1/doctors?language=kk&page=1', steps: [
+      [0, 'Django ищет URL в <code>config/urls.py</code>: префикс <code>api/v1/</code> → <code>clinics.urls</code> → роутер. Роутер сопоставил <code>doctors</code> без id и метод GET с действием <b>list</b> у <code>DoctorViewSet</code>.'],
+      [1, '<code>dispatch()</code> → <code>initial()</code>: DRF оборачивает запрос в <code>Request</code> (<code>request.query_params</code>, <code>request.data</code>), запускает классы аутентификации (пока нет, в BE 7 будет JWT), проверяет <code>permission_classes</code> (<code>AllowAny</code> — пропускает) и троттлинг.'],
+      [2, 'Вызывается <code>list()</code> из <code>ListModelMixin</code>. Ты её не писал — она готовая.'],
+      [3, '<code>get_queryset()</code> — твой код: активные врачи + <code>select_related</code>. Затем <code>filter_queryset()</code> по очереди прогоняет бэкенды: DjangoFilterBackend (<code>language=kk</code> → <code>languages @&gt; ARRAY[\'kk\']</code>), SearchFilter, OrderingFilter. К базе ещё не ходили: QuerySet ленивый.'],
+      [4, '<code>paginate_queryset()</code>: первый запрос <code>SELECT COUNT(*)</code>, второй — сам список с <code>LIMIT 20 OFFSET 0</code>.'],
+      [5, '<code>get_serializer(page, many=True).data</code>: каждый Doctor → словарь. UUID и Decimal становятся строками, вложенные clinic и specialty берутся из JOIN без новых запросов.'],
+      [6, '<code>get_paginated_response()</code> заворачивает данные в <code>{count, next, previous, results}</code>. <code>JSONRenderer</code> превращает их в байты. Клиент получает <b>200 OK</b>, <code>Content-Type: application/json</code>.', 'ok'],
+    ] },
+    post: { req: 'POST /api/v1/me/profiles  {"full_name": "Алия", "birth_date": "2031-01-01"}', steps: [
+      [0, 'Роутер: <code>me/profiles</code> + POST → действие <b>create</b>.'],
+      [1, 'Аутентификация по JWT (BE 7) нашла пользователя, <code>IsAuthenticated</code> пропустил. Тело запроса разобрано из JSON в <code>request.data</code>. Если бы JSON был кривой — сразу <b>400</b> «JSON parse error».'],
+      [2, '<code>create()</code> из <code>CreateModelMixin</code>: <code>serializer = self.get_serializer(data=request.data)</code>.'],
+      [5, '<code>serializer.is_valid(raise_exception=True)</code>. Встроенные проверки полей прошли: <code>birth_date</code> — корректная дата. Затем <code>validate_birth_date()</code>: дата в будущем, поэтому <code>raise ValidationError("Дата рождения не может быть в будущем.")</code>.', 'bad'],
+      [6, 'Исключение долетело до <code>handle_exception()</code>, и <code>exception_handler</code> превратил его в <b>400 Bad Request</b> с телом <code>{"birth_date": ["Дата рождения не может быть в будущем."]}</code>. До базы запрос не дошёл, <code>save()</code> не вызывался.', 'bad'],
+    ] },
+    postok: { req: 'POST /api/v1/me/profiles  {"full_name": "Алия", "birth_date": "2019-05-14", ...}', steps: [
+      [0, 'Роутер: <code>me/profiles</code> + POST → <b>create</b>.'],
+      [1, 'Аутентификация и права пройдены (BE 7).'],
+      [2, '<code>create()</code> → <code>get_serializer(data=request.data)</code>.'],
+      [5, '<code>is_valid()</code>: все поля и <code>validate()</code> прошли, в <code>serializer.validated_data</code> лежат уже Python-типы (<code>date(2019, 5, 14)</code>).', 'ok'],
+      [2, '<code>perform_create(serializer)</code> — крючок для твоего кода: <code>serializer.save(owner=self.request.user, is_family_member=True)</code>. Владельца берём из токена, а <b>не из тела запроса</b>, иначе можно создать профиль в чужом аккаунте.'],
+      [5, '<code>save()</code> → <code>ModelSerializer.create()</code> → <code>PatientProfile.objects.create(...)</code> → <code>INSERT</code>. Затем <code>serializer.data</code> — созданный объект с новым <code>id</code>.'],
+      [6, '<b>201 Created</b> с JSON созданного профиля.', 'ok'],
+    ] },
+  };
+  function draw(mode) {
+    const sc = SC[mode];
+    Lab.stepper('#viz-path', sc.steps.map(([idx, note, cls]) => ({
+      note,
+      render(stage) {
+        const used = new Set(sc.steps.map(s => s[0]));
+        stage.innerHTML = `<div class="stage-col"><div class="req-line">${Lab.esc(sc.req)}</div><div class="flow drf">` +
+          NODES.map((n, i) => (i ? '<span class="arrow">→</span>' : '') +
+            `<div class="node ${i === idx ? (cls || 'on') : ''} ${used.has(i) ? '' : 'skip'}">${n}</div>`).join('') + '</div></div>';
+      },
+    })), { title: 'От HTTP-запроса до JSON', sub: 'Подсвечен текущий шаг. Бледные узлы в этом сценарии не участвуют.', interval: 1700 });
+  }
+  Lab.$('#path-modes').addEventListener('click', e => {
+    const b = e.target.closest('button[data-m]'); if (!b) return;
+    Lab.$$('#path-modes .btn').forEach(x => x.classList.toggle('on', x === b));
+    draw(b.dataset.m);
+  });
+  draw('get');
+})();
+
+/* ---------- 2. Сериализатор ---------- */
+(function () {
+  const $ = Lab.$;
+  const today = new Date();
+  const iso = d => d.toISOString().slice(0, 10);
+  const future = iso(new Date(today.getFullYear() + 1, 4, 1));
+  const past = iso(new Date(today.getFullYear() - 1, 0, 15));
+  const P = {
+    ok: { name: 'Парацетамол', price: '450.00', form: 'tablets', expires_at: future },
+    empty: {},
+    bad: { name: '', price: '12345678.999', form: 'spray', expires_at: '01.05.2027', volume_ml: 'много' },
+    syrup: { name: 'Сироп от кашля', price: '1200', form: 'syrup', expires_at: past },
+    broken: '{"name": "Аспирин", "price": 300,}',
+  };
+  function setPreset(k) { $('#ser-json').value = typeof P[k] === 'string' ? P[k] : JSON.stringify(P[k], null, 2); run(); }
+  function validate(d) {
+    const e = {}, v = {};
+    const add = (k, m) => (e[k] = e[k] || []).push(m);
+    // name
+    if (!('name' in d)) add('name', 'This field is required.');
+    else if (d.name === null) add('name', 'This field may not be null.');
+    else if (String(d.name).trim() === '') add('name', 'This field may not be blank.');
+    else if (String(d.name).length > 100) add('name', 'Ensure this field has no more than 100 characters.');
+    else v.name = String(d.name).trim();
+    // price
+    if (!('price' in d)) add('price', 'This field is required.');
+    else {
+      const s = String(d.price).trim();
+      if (!/^-?\d+(\.\d+)?$/.test(s)) add('price', 'A valid number is required.');
+      else {
+        const [ip, fp = ''] = s.replace('-', '').split('.');
+        const digits = ip.replace(/^0+(?=\d)/, '').length + fp.length;
+        if (digits > 8) add('price', 'Ensure that there are no more than 8 digits in total.');
+        else if (fp.length > 2) add('price', 'Ensure that there are no more than 2 decimal places.');
+        else if (parseFloat(s) < 0) add('price', 'Ensure this value is greater than or equal to 0.');
+        else v.price = `Decimal('${(+s).toFixed(2)}')`;
+      }
+    }
+    // form
+    const forms = ['tablets', 'syrup', 'ointment'];
+    if (!('form' in d)) add('form', 'This field is required.');
+    else if (!forms.includes(d.form)) add('form', `"${d.form}" is not a valid choice.`);
+    else v.form = `'${d.form}'`;
+    // volume_ml
+    if ('volume_ml' in d && d.volume_ml !== null) {
+      if (!Number.isInteger(+d.volume_ml) || String(d.volume_ml).trim() === '') add('volume_ml', 'A valid integer is required.');
+      else v.volume_ml = +d.volume_ml;
+    }
+    // expires_at + validate_expires_at
+    if (!('expires_at' in d)) add('expires_at', 'This field is required.');
+    else if (!/^\d{4}-\d{2}-\d{2}$/.test(String(d.expires_at)) || isNaN(Date.parse(d.expires_at))) add('expires_at', 'Date has wrong format. Use one of these formats instead: YYYY-MM-DD.');
+    else if (d.expires_at < iso(today)) add('expires_at', 'Срок годности уже истёк.');
+    else { const [y, m, dd] = d.expires_at.split('-').map(Number); v.expires_at = `datetime.date(${y}, ${m}, ${dd})`; }
+    // validate(): только если поля без ошибок
+    if (!Object.keys(e).length && d.form === 'syrup' && !d.volume_ml) add('volume_ml', 'Для сиропа укажите объём.');
+    return { e, v };
+  }
+  function run() {
+    const raw = $('#ser-json').value;
+    let d;
+    try { d = JSON.parse(raw); } catch (err) {
+      $('#ser-out').innerHTML = `<div class="codebox err">HTTP 400 Bad Request\n${jsonHl({ detail: 'JSON parse error - ' + err.message })}</div><p class="small muted">Тело не разобралось ещё на этапе парсера, до сериализатора дело не дошло.</p>`;
+      return;
+    }
+    if (typeof d !== 'object' || d === null || Array.isArray(d)) {
+      $('#ser-out').innerHTML = `<div class="codebox err">HTTP 400\n${jsonHl({ non_field_errors: ['Invalid data. Expected a dictionary, but got ' + (Array.isArray(d) ? 'list' : typeof d) + '.'] })}</div>`;
+      return;
+    }
+    const { e, v } = validate(d);
+    if (Object.keys(e).length) {
+      const fieldErr = Object.keys(e).some(k => e[k].some(m => /истёк|сиропа/.test(m)));
+      $('#ser-out').innerHTML = `<div class="small"><code>is_valid()</code> → <b style="color:var(--bad)">False</b>. <code>serializer.errors</code> (это же тело ответа 400):</div><div class="codebox json err">${jsonHl(e)}</div>` +
+        (fieldErr ? '<p class="small muted">Русские сообщения — из твоих <code>validate_expires_at</code> и <code>validate</code>. Английские — встроенные сообщения DRF.</p>' : '<p class="small muted">Обрати внимание: DRF собрал ошибки по <b>всем</b> полям сразу, а не остановился на первой. Фронт подсветит все поля формы за один запрос.</p>');
+    } else {
+      const py = '{' + Object.entries(v).map(([k, x]) => `'${k}': ${typeof x === 'string' && !/^(Decimal|datetime|')/.test(x) ? "'" + x + "'" : x}`).join(',\n ') + '}';
+      $('#ser-out').innerHTML = `<div class="small"><code>is_valid()</code> → <b style="color:var(--ok)">True</b>. <code>serializer.validated_data</code> — уже Python-типы:</div><div class="codebox okb">${Lab.highlightPy(py)}</div><div class="small">Дальше <code>serializer.save()</code> → <code>Medicine.objects.create(**validated_data)</code> → <code>INSERT</code> → ответ <b>201</b>.</div>`;
+    }
+  }
+  $('#ser-presets').addEventListener('click', e => { const b = e.target.closest('button[data-p]'); if (b) setPreset(b.dataset.p); });
+  $('#ser-run').addEventListener('click', run);
+  // модель → JSON
+  function out() {
+    const nested = $('#ser-nested').checked;
+    $('#ser-obj').innerHTML = Lab.highlightPy(
+`med = Medicine.objects.select_related("pharmacy").get(name="Парацетамол")
+med.id          # UUID('9b1d6c2e-4f7a-4c55-9d1e-2a7c3b8e0f11')
+med.name        # 'Парацетамол'
+med.price       # Decimal('450.00')
+med.form        # 'tablets'
+med.expires_at  # datetime.date(2027, 5, 1)
+med.created_at  # datetime.datetime(2026, 11, 20, 4, 15, tzinfo=datetime.timezone.utc)
+med.pharmacy    # &lt;Pharmacy: Аптека №3&gt;  (pharmacy_id = UUID('1e6f…'))`.replace('&lt;', '<').replace('&gt;', '>'));
+    const data = {
+      id: '9b1d6c2e-4f7a-4c55-9d1e-2a7c3b8e0f11', name: 'Парацетамол', price: '450.00', form: 'tablets', form_display: 'Таблетки',
+      expires_at: '2027-05-01', created_at: '2026-11-20T09:15:00+05:00',
+      pharmacy: nested ? { id: '1e6f0a52-…', name: 'Аптека №3' } : '1e6f0a52-…',
+    };
+    $('#ser-data').innerHTML = jsonHl(data);
+    $('#ser-note').innerHTML = 'UUID → строка, <code>Decimal</code> → строка <code>"450.00"</code> (чтобы JS не потерял точность), дата → <code>"2027-05-01"</code>, datetime → ISO 8601 <b>в часовом поясе TIME_ZONE</b> (UTC 04:15 стало 09:15+05:00). ' +
+      (nested ? 'Вложенный <code>PharmacyShortSerializer(read_only=True)</code> отдал объект. Без <code>select_related</code> это был бы +1 запрос на каждое лекарство.' : 'По умолчанию FK отдаётся как первичный ключ (<code>PrimaryKeyRelatedField</code>). Фронту придётся отдельно запрашивать аптеку.');
+  }
+  $('#ser-nested').addEventListener('change', out);
+  Lab.$('#ser-modes').addEventListener('click', e => {
+    const b = e.target.closest('button[data-m]'); if (!b) return;
+    Lab.$$('#ser-modes .btn').forEach(x => x.classList.toggle('on', x === b));
+    $('#ser-in').hidden = b.dataset.m !== 'in';
+    $('#ser-outmode').hidden = b.dataset.m !== 'out';
+    if (b.dataset.m === 'out') out();
+  });
+  setPreset('bad');
+})();
+
+/* ---------- 3. Лестница абстракций ---------- */
+(function () {
+  const L = [
+    { name: 'Django View + JsonResponse', loc: 24, code:
+`class MedicineView(View):                       # без DRF
+    def get(self, request):
+        data = [{"id": str(m.id), "name": m.name, "price": str(m.price)}
+                for m in Medicine.objects.all()]
+        return JsonResponse(data, safe=False)
+
+    def post(self, request):
+        try:
+            body = json.loads(request.body)
+        except json.JSONDecodeError:
+            return JsonResponse({"detail": "bad json"}, status=400)
+        errors = {}
+        if not body.get("name"):
+            errors["name"] = ["required"]
+        # ... ещё 10 строк проверок price, form, expires_at
+        if errors:
+            return JsonResponse(errors, status=400)
+        m = Medicine.objects.create(**body)
+        return JsonResponse({"id": str(m.id)}, status=201)`,
+      gives: 'Ничего: JSON, проверки, коды, CSRF (для POST придётся <code>@csrf_exempt</code>) — всё на тебе. Так выглядел твой Express-код в W8.' },
+    { name: 'APIView', loc: 11, code:
+`class MedicineList(APIView):
+    def get(self, request):
+        qs = Medicine.objects.all()
+        return Response(MedicineSerializer(qs, many=True).data)
+
+    def post(self, request):
+        s = MedicineSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        s.save()
+        return Response(s.data, status=201)`,
+      gives: 'DRF даёт: разбор JSON в <code>request.data</code>, ошибки в JSON, 400 из <code>ValidationError</code>, аутентификацию и права, browsable API. Сериализатор берёт на себя проверки и преобразование типов.' },
+    { name: 'GenericAPIView + mixins', loc: 9, code:
+`class MedicineList(mixins.ListModelMixin,
+                   mixins.CreateModelMixin,
+                   generics.GenericAPIView):
+    queryset = Medicine.objects.all()
+    serializer_class = MedicineSerializer
+
+    def get(self, request, *args, **kwargs):
+        return self.list(request, *args, **kwargs)
+    def post(self, request, *args, **kwargs):
+        return self.create(request, *args, **kwargs)`,
+      gives: 'Плюс: <code>get_queryset</code>, <code>get_object</code> (404), <code>get_serializer</code>, <b>пагинация и фильтры</b> из настроек. Тело list/create написано за тебя.' },
+    { name: 'generics.ListCreateAPIView', loc: 3, code:
+`class MedicineList(generics.ListCreateAPIView):
+    queryset = Medicine.objects.all()
+    serializer_class = MedicineSerializer`,
+      gives: 'Те же mixins, уже склеенные с методами get/post. Есть и другие готовые сочетания: ListAPIView, RetrieveUpdateAPIView… URL пишется руками через <code>path()</code>.' },
+    { name: 'ViewSet + Router', loc: 3, code:
+`class MedicineViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = Medicine.objects.all()
+    serializer_class = MedicineSerializer
+
+# urls.py: router.register("medicines", MedicineViewSet, basename="medicine")`,
+      gives: 'Плюс: одно место на ресурс вместо двух классов (список и детали). Роутер сам строит URL <code>/medicines</code> и <code>/medicines/{pk}</code>, а также имена для <code>reverse()</code>.' },
+    { name: 'ModelViewSet', loc: 3, code:
+`class MedicineViewSet(viewsets.ModelViewSet):
+    queryset = Medicine.objects.all()
+    serializer_class = MedicineSerializer`,
+      gives: 'Полный CRUD: list, retrieve, create, update, partial_update, destroy. Удобно, но опасно: <b>DELETE тоже открыт</b>. В дипломе чаще бери ReadOnlyModelViewSet или GenericViewSet с нужными mixins.' },
+  ];
+  const max = L[0].loc;
+  Lab.stepper('#viz-ladder', L.map((l, i) => ({
+    note: l.gives,
+    render(stage) {
+      stage.innerHTML = `<div class="ladder">
+        <div>${L.map((x, j) => `<div class="rung ${j === i ? 'on' : j < i ? 'past' : ''}">${j + 1}. ${x.name}</div>`).slice().reverse().join('')}</div>
+        <div><div class="codebox">${Lab.highlightPy(l.code)}</div>
+          <div class="loc">Строк твоего кода: <b>${l.loc}</b><span class="bar"><i style="width:${100 * l.loc / max}%"></i></span></div></div>
+      </div>`;
+    },
+  })), { title: 'GET список + POST создание: один эндпоинт, шесть уровней', sub: 'Поднимайся по ступеням «Вперёд». Снизу — больше контроля, сверху — меньше кода.', interval: 2200 });
+})();
+
+/* ---------- 4. Один filter() или два (теория, раздел 18) ---------- */
+(function () {
+  const B = [
+    { a: 'Абай', t: 'Стихи', g: 'poetry', p: 120 },
+    { a: 'Абай', t: 'Слова назидания', g: 'prose', p: 400 },
+    { a: 'Ауэзов', t: 'Путь Абая', g: 'prose', p: 640 },
+  ];
+  const c1 = b => b.g === 'poetry';
+  const c2 = b => b.p > 300;
+  const mark = v => v === undefined ? '' : v ? ' style="color:var(--ok);font-weight:700"' : ' style="color:var(--bad)"';
+  function table(rows, head) {
+    return `<div class="table-wrap" style="width:100%"><table style="width:100%;margin:6px 0">
+      <tr>${head.map(h => `<th>${h}</th>`).join('')}</tr>
+      ${rows.map(r => `<tr${r.cls ? ` style="background:var(--${r.cls}-soft)"` : ''}>${r.cells.map(c => `<td${mark(c.ok)}>${Lab.esc(String(c.v))}</td>`).join('')}</tr>`).join('')}
+    </table></div>`;
+  }
+  const code = t => `<div class="codebox" style="width:100%">${Lab.esc(t)}</div>`;
+  const ONE = 'Author.objects.filter(books__genres__contains=["poetry"], books__pages__gt=300)';
+  const TWO = 'Author.objects.filter(books__genres__contains=["poetry"])\n              .filter(books__pages__gt=300)';
+  const head1 = ['автор', 'книга (JOIN)', 'жанры', 'страниц'];
+  const plain = B.map(b => ({ cells: [{ v: b.a }, { v: b.t }, { v: b.g }, { v: b.p }] }));
+  const S = {
+    one: [
+      { note: 'Один <code>filter()</code> с двумя условиями по связи <code>books</code> — это <b>один JOIN</b>: каждая строка — пара «автор + одна его книга».', html: code(ONE) + table(plain, head1) },
+      { note: 'Первое условие проверяется на каждой строке: «Стихи» — поэзия, остальные нет.', html: code(ONE) + table(B.map(b => ({ cells: [{ v: b.a }, { v: b.t }, { v: b.g, ok: c1(b) }, { v: b.p }] })), head1) },
+      { note: 'Второе условие — <b>на той же строке</b>. У «Стихов» 120 страниц, у длинных книг жанр не тот. Ни одна строка не прошла оба условия.', html: code(ONE) + table(B.map(b => ({ cls: c1(b) && c2(b) ? 'ok' : 'bad', cells: [{ v: b.a }, { v: b.t }, { v: b.g, ok: c1(b) }, { v: b.p, ok: c2(b) }] })), head1) },
+      { note: 'Результат: <code>&lt;QuerySet []&gt;</code>. Так задаются условия «на один и тот же объект связи»: одна и та же книга, один и тот же врач.', html: code(ONE + '\n<QuerySet []>') },
+    ],
+    two: [
+      { note: 'Первый <code>filter()</code>: JOIN №1 и условие «поэзия». Подходит только строка «Абай + Стихи».', html: code(TWO) + table(B.map(b => ({ cls: c1(b) ? 'ok' : '', cells: [{ v: b.a }, { v: b.t }, { v: b.g, ok: c1(b) }, { v: b.p }] })), head1) },
+      { note: 'Второй <code>filter()</code> по той же связи добавляет <b>второй JOIN</b> с таблицей книг. Теперь строка — «автор + книга из JOIN №1 + книга из JOIN №2», и это могут быть <b>разные</b> книги.', html: code(TWO) + table([
+        { cls: 'ok', cells: [{ v: 'Абай' }, { v: 'Стихи', ok: true }, { v: 'Стихи (120)', ok: false }] },
+        { cls: 'ok', cells: [{ v: 'Абай' }, { v: 'Стихи', ok: true }, { v: 'Слова назидания (400)', ok: true }] },
+      ], ['автор', 'книга №1: поэзия?', 'книга №2: > 300 страниц?']) },
+      { note: 'Строка «Стихи + Слова назидания» прошла: условие 1 выполнено одной книгой, условие 2 — другой. Абай попадает в результат.', html: code(TWO + '\n<QuerySet [<Author: Абай>]>') },
+      { note: 'Вывод: если оба условия должны относиться к <b>одному</b> объекту связи, пиши их в <b>одном</b> <code>filter()</code>. В методе FilterSet это особенно важно: там легко по привычке дописать второй <code>.filter()</code>. И не забудь <code>.distinct()</code>, если один родитель может совпасть через несколько дочерних строк.', html: code('Author.objects.filter(books__pages__gt=100)            # Абай, Абай\nAuthor.objects.filter(books__pages__gt=100).distinct() # Абай') },
+    ],
+  };
+  function draw(mode) {
+    Lab.stepper('#viz-multi-st', S[mode].map(s => ({ note: s.note, html: '<div style="width:100%">' + s.html + '</div>' })), { title: 'Условия по связи «ко многим»', interval: 2400 });
+  }
+  Lab.$('#multi-modes').addEventListener('click', e => {
+    const b = e.target.closest('button[data-m]');
+    if (!b) return;
+    Lab.$$('#multi-modes .btn').forEach(x => x.classList.toggle('on', x === b));
+    draw(b.dataset.m);
+  });
+  draw('one');
+})();
+</script>
+</body>
+</html>

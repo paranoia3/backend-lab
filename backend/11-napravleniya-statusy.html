@@ -1,0 +1,1095 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Направления и статусы</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  /* только для этого урока */
+  .ctrl { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 14px; margin-bottom: 10px; }
+  .ctrl label { font-size: .85rem; color: var(--muted); display: grid; gap: 4px; }
+  .fsm-svg { width: 100%; height: auto; display: block; }
+  .ev-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .ev-btns .btn.can { border-color: var(--accent); color: var(--accent); }
+  .ev-btns .btn.err { border-color: var(--bad); background: var(--bad-soft); color: var(--bad); }
+  .ev-btns .btn.okb { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
+  .fsm-log { font: 12.5px/1.6 var(--mono); max-height: 170px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; margin-top: 10px; background: var(--surface); }
+  .fsm-log .ok { color: var(--ok); }
+  .fsm-log .bad { color: var(--bad); }
+  .tl-svg { width: 100%; height: auto; display: block; }
+  .tl-now { font-size: .95rem; margin-top: 6px; }
+  .checks { display: grid; gap: 6px; width: 100%; max-width: 640px; }
+  .chk-row { display: grid; grid-template-columns: 28px 1fr; gap: 8px; padding: 7px 10px; border: 2px solid var(--border); border-radius: 9px; background: var(--surface); font-size: .92rem; }
+  .chk-row b.i { font: 700 13px var(--mono); color: var(--muted); }
+  .chk-row.cur { border-color: var(--accent); background: var(--accent-soft); }
+  .chk-row.pass { border-color: var(--ok); }
+  .chk-row.fail { border-color: var(--bad); background: var(--bad-soft); }
+  .chk-row.skip, .chk-row.todo { opacity: .4; }
+  .chk-row small { display: block; color: var(--muted); font-family: var(--mono); font-size: .78rem; }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ============================ ЗАЧЕМ ============================ -->
+<section data-tab="why" data-title="Зачем">
+  <h2>Что ты получишь после этого урока</h2>
+  <p>Вторая половина темы диплома — «electronic referrals». Проблема P2 из интервью: направление живёт 30 дней, пока пациент ждёт узкого специалиста, никак не связано с записью и сгорает. В нашей системе направление — объект с <b>жизненным циклом</b>: его выписывают, им пользуются при записи, оно закрывается после приёма или истекает. Если статус меняется где попало простым <code>referral.status = "..."</code>, через месяц у тебя будут «закрытые» направления без приёма и «использованные» без записи. Поэтому переходы описываются один раз, таблицей, и проверяются одной функцией.</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="mt0">Сможешь</h3>
+      <ul>
+        <li>описать конечный автомат (FSM) статусов таблицей-словарём и написать одну функцию <code>transition()</code> с понятными ошибками;</li>
+        <li>разграничить, кто может делать какой переход: врач-автор, другой врач, система;</li>
+        <li>проверить правило F9 «к узкому специалисту только по активному направлению» в сервисе записи, в той же транзакции;</li>
+        <li>валидировать код МКБ-10, считать срок действия и автоматически истекать направления;</li>
+        <li>писать события в <code>AuditLog</code>.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="mt0">Сдашь</h3>
+      <ul>
+        <li>10 упражнений и 2 задачи LeetCode на конечные автоматы;</li>
+        <li>задачу <b>DIP-N (F8–F10)</b>: <code>referrals/fsm.py</code>, <code>referrals/services.py</code>, <code>POST /referrals</code>, <code>GET /referrals</code>, проверка F9 в записи, команда <code>expire_referrals</code>, тесты на все допустимые и недопустимые переходы.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout diploma">
+    <span class="ct">Где это в дипломе</span>
+    <p><b>ТЗ 4.3</b> «Жизненный цикл направления» и требования <b>F8</b> (врач выписывает направление), <b>F9</b> (к узкому специалисту только по активному направлению), <b>F10</b> (статусы, срок, автоистечение). Все три — MVP. Диаграмма состояний уже есть в <code>diagrams/src/referral-states.mmd</code>.</p>
+    <p>Критерии приёмки из <code>docs/06-requirements.md</code>: AC8.1 (выписать можно только пациенту, у которого есть запись к этому врачу), AC8.2 (специальность или услуга, код МКБ-10, срок 30 дней по умолчанию), AC9.1–AC9.3 (без направления отказ с объяснением, с направлением статус → <i>used</i>, одно направление — одна запись), AC10.1–AC10.5 (только разрешённые переходы, закрытие после приёма, возврат в <i>issued</i> при отмене записи, ежедневное истечение, отменить может только автор). Эндпоинты: <code>POST /api/v1/referrals</code>, <code>GET /api/v1/referrals</code>.</p>
+  </div>
+
+  <h3>Как проходить урок</h3>
+  <ol>
+    <li><b>Визуально</b>: попробуй «сломать» автомат: закрыть невыписанное, отменить чужое, использовать истёкшее. Каждая красная ошибка — будущий тест.</li>
+    <li><b>Теория</b>: автомат показан на примере заказа в магазине, на направления его переносишь сам.</li>
+    <li><b>Практика</b>: сначала чистая функция переходов с параметризованными тестами, потом сервисы и API.</li>
+    <li><b>Проект</b>: DIP-N; в PR приложи обновлённую диаграмму состояний, если переходы поменялись.</li>
+  </ol>
+</section>
+
+<!-- ============================ ВИЗУАЛЬНО ============================ -->
+<section data-tab="viz" data-title="Визуально">
+  <h2>Машина состояний направления</h2>
+  <div class="viz">
+    <div class="viz-title">Кликни событие: токен перейдёт или ты увидишь причину отказа</div>
+    <div class="viz-sub">Синие кнопки — события, допустимые из текущего статуса. Выбери, <b>кто</b> вызывает событие и какой сегодня день: направление выписано в день 0 и действует до дня 30 включительно. Попробуй отменить направление «другим врачом» или пометить истёкшим на 10-й день.</div>
+    <div class="ctrl">
+      <label>Кто вызывает событие
+        <select id="fsm-actor"><option value="author">врач, который выписал</option><option value="doctor">другой врач</option><option value="patient">пациент</option><option value="system" selected>система (сервис / ночная задача)</option></select></label>
+      <label>Сегодня: день <b id="fsm-day-v"></b> (действует до дня 30)<input type="range" id="fsm-day" min="0" max="40" value="5"></label>
+    </div>
+    <svg class="fsm-svg" id="fsm-svg" viewBox="0 100 720 280" role="img" aria-label="Диаграмма состояний направления"></svg>
+    <div class="ev-btns" id="fsm-btns"></div>
+    <div class="fsm-log" id="fsm-log"></div>
+  </div>
+
+  <h2>Жизнь одного направления по дням</h2>
+  <div class="viz">
+    <div class="viz-title">Таймлайн: от выписки до закрытия или истечения</div>
+    <div class="viz-sub">Выбери сценарий и двигай «сегодня». Цветная полоса показывает статус в базе в каждый день, ромбы — события. Обрати внимание на сценарий «отменил запись после срока»: возврат в <i>issued</i> невозможен, потому что направление уже просрочено.</div>
+    <div class="ctrl">
+      <label>Сценарий
+        <select id="tl-sc">
+          <option value="ok">записался и сходил</option>
+          <option value="lazy">не записался вовремя</option>
+          <option value="re">записался, отменил, записался снова</option>
+          <option value="late">отменил запись уже после срока</option>
+          <option value="doc">врач отменил направление</option>
+        </select></label>
+      <label>Сегодня: день <b id="tl-day-v"></b><input type="range" id="tl-day" min="0" max="40" value="15"></label>
+    </div>
+    <svg class="tl-svg" id="tl-svg" viewBox="0 0 720 190" role="img" aria-label="Таймлайн направления"></svg>
+    <div class="tl-now" id="tl-now"></div>
+  </div>
+
+  <h2>Проверка F9 при записи: по шагам</h2>
+  <div class="viz">
+    <div class="viz-title">book_appointment(…, referral=…) → шаг 3c из BE 10</div>
+    <div class="viz-sub">Выбери специальность и направление, которое пациент приложил к записи, и пройди проверки по шагам. Первая же проваленная проверка останавливает запись и даёт свой код ошибки. Обрати внимание на случай «срок прошёл, но ночная задача ещё не отработала».</div>
+    <div class="ctrl">
+      <label>Запись к врачу
+        <select id="f9-spec"><option value="card" selected>кардиолог (referral_required = True)</option><option value="ther">терапевт (referral_required = False)</option></select></label>
+      <label>Направление в запросе
+        <select id="f9-ref">
+          <option value="ok">своё, issued, к кардиологу, срок ок</option>
+          <option value="none">не передано</option>
+          <option value="alien">чужое (другого пациента)</option>
+          <option value="used">своё, но уже used</option>
+          <option value="stale">своё, issued, но valid_until вчера</option>
+          <option value="other">своё, issued, но к неврологу</option>
+          <option value="late">своё, issued, но приём после valid_until</option>
+        </select></label>
+    </div>
+    <div id="viz-f9"></div>
+  </div>
+</section>
+
+<!-- ============================ ТЕОРИЯ ============================ -->
+<section data-tab="theory" data-title="Теория">
+  <h2 id="t1">1. Конечный автомат: состояния, события, переходы</h2>
+  <p><b>Конечный автомат</b> (finite state machine, FSM) — объект, у которого конечное число <b>состояний</b>, и переход между ними происходит только по <b>событию</b> и только по разрешённой стрелке. У направления 5 состояний и 6 событий:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Из</th><th>Событие</th><th>В</th><th>Кто</th><th>Когда (критерий)</th></tr>
+    <tr><td>—</td><td><code>issue</code></td><td><code>issued</code> Выписано</td><td>врач</td><td>у пациента есть запись к этому врачу (AC8.1)</td></tr>
+    <tr><td><code>issued</code></td><td><code>use</code></td><td><code>used</code> Использовано</td><td>система (при записи пациента)</td><td>срок не истёк (AC9.2)</td></tr>
+    <tr><td><code>used</code></td><td><code>release</code></td><td><code>issued</code></td><td>система (при отмене записи)</td><td>срок ещё действует (AC10.3)</td></tr>
+    <tr><td><code>used</code></td><td><code>close</code></td><td><code>closed</code> Закрыто</td><td>система (приём завершён)</td><td>AC10.2</td></tr>
+    <tr><td><code>issued</code></td><td><code>expire</code></td><td><code>expired</code> Истекло</td><td>система (ночная задача)</td><td><code>valid_until &lt; сегодня</code> (AC10.4)</td></tr>
+    <tr><td><code>issued</code></td><td><code>cancel</code></td><td><code>cancelled</code> Отменено</td><td>только выписавший врач</td><td>AC10.5</td></tr>
+  </table></div>
+  <p><code>closed</code>, <code>expired</code> и <code>cancelled</code> — <b>конечные</b> состояния: из них стрелок нет. Это тоже правило, и его надо проверять: «переоткрыть» закрытое направление нельзя.</p>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p>На Java такой автомат часто пишут через <code>enum State</code> с методом <code>next(Event e)</code> и <code>switch</code> внутри, или через <code>EnumMap&lt;State, Set&lt;State&gt;&gt;</code> разрешённых переходов. На Python роль <code>EnumMap</code> играет обычный <code>dict</code>, а роль enum — <code>TextChoices</code> в Django.</p>
+  </div>
+  <div class="callout lecture"><span class="ct">Связь с лекциями</span>
+    <p>Автомат — это ориентированный граф: состояния — вершины, переходы — рёбра (ADS 8–9, ALG 9). «Можно ли из A попасть в B» — это достижимость в графе, а «конечные состояния» — вершины без исходящих рёбер.</p>
+  </div>
+
+  <h2 id="t2">2. Статусы в модели</h2>
+  <p>В BE 5 у <code>Referral</code> уже есть поле <code>status</code> со значениями <code>issued, used, closed, expired, cancelled</code>. Удобно держать их в <code>TextChoices</code>: в базе хранится короткий код, а в админке и Swagger видна подпись на русском.</p>
+<pre data-label="пример формы (у тебя это уже в referrals/models.py)">
+class Status(models.TextChoices):
+    ISSUED = "issued", "Выписано"
+    USED = "used", "Использовано"
+    CLOSED = "closed", "Закрыто"
+    EXPIRED = "expired", "Истекло"
+    CANCELLED = "cancelled", "Отменено"
+
+status = models.CharField(max_length=16, choices=Status.choices, default=Status.ISSUED)
+</pre>
+  <div class="callout bug"><span class="ct">choices не защищают переходы</span>
+    <p><code>choices</code> проверяют только то, что значение из списка, и только в <code>full_clean()</code> и в формах/сериализаторах. <code>referral.status = "closed"; referral.save()</code> пройдёт из любого статуса. Защищают переходы только функция <code>transition()</code> и правило «никто кроме неё не пишет <code>status</code>».</p>
+  </div>
+
+  <h2 id="t3">3. Таблица переходов как данные</h2>
+  <p>Вместо цепочки <code>if status == ... and event == ...</code> переходы записываются словарём: ключ — пара (текущий статус, событие), значение — новый статус. Тогда автомат можно прочитать глазами, распечатать в диплом и проверить тестом «все пары». Пример не из диплома, заказ в магазине:</p>
+<pre data-run>
+# Пример НЕ из диплома: заказ в интернет-магазине
+TRANSITIONS = {
+    # (из какого статуса, событие): в какой статус
+    ("new", "pay"): "paid",
+    ("new", "cancel"): "cancelled",
+    ("paid", "ship"): "shipped",
+    ("paid", "refund"): "new",
+    ("shipped", "deliver"): "delivered",
+}
+
+class InvalidTransition(Exception):
+    pass
+
+def transition(status, event):
+    try:
+        return TRANSITIONS[(status, event)]
+    except KeyError:
+        allowed = sorted(e for (s, e) in TRANSITIONS if s == status)
+        raise InvalidTransition(
+            f"из «{status}» нельзя по событию «{event}»; можно: {allowed or 'ничего'}"
+        ) from None
+
+s = "new"
+for event in ["pay", "ship", "cancel", "deliver", "deliver"]:
+    try:
+        s = transition(s, event)
+        print(f"{event:&lt;8} -&gt; {s}")
+    except InvalidTransition as e:
+        print(f"{event:&lt;8} !  {e}")
+</pre>
+<pre class="out" data-label="вывод">
+pay      -&gt; paid
+ship     -&gt; shipped
+cancel   !  из «shipped» нельзя по событию «cancel»; можно: ['deliver']
+deliver  -&gt; delivered
+deliver  !  из «delivered» нельзя по событию «deliver»; можно: ничего
+</pre>
+  <p>Сообщение ошибки говорит, <b>что можно</b>. Это пригодится и в логах, и в ответе API (409 с понятным текстом).</p>
+  <div class="callout tip"><span class="ct">Таблица = документация</span>
+    <p>Из словаря <code>TRANSITIONS</code> можно сгенерировать Mermaid-диаграмму (<code>stateDiagram-v2</code>) маленьким скриптом и сравнить с <code>diagrams/src/referral-states.mmd</code>. Если код и диаграмма разошлись, на предзащите это заметят первым делом.</p>
+  </div>
+  <h3>Как читать этот код</h3>
+  <ul>
+    <li><b>Ключ словаря — кортеж</b> <code>(статус, событие)</code>. Кортеж можно сделать ключом, потому что он неизменяемый (PY 2). Поиск по нему O(1), как по любому ключу.</li>
+    <li><code>sorted(e for (s, e) in TRANSITIONS if s == status)</code> — генератор прямо по ключам словаря: каждый ключ распаковывается в <code>(s, e)</code>, берём события, у которых статус совпал.</li>
+    <li><code>raise ... from None</code> — бросить своё исключение и <b>скрыть</b> исходный <code>KeyError</code>. Без <code>from None</code> в логе будут две ошибки подряд («During handling of the above exception, another exception occurred»), и читатель решит, что упал сам словарь. Если исходную причину надо сохранить (как с <code>IntegrityError</code> в BE 10), пиши <code>from e</code>.</li>
+  </ul>
+  <h3>Почему ключ находится по обычной строке из базы</h3>
+  <p>В <code>fsm.py</code> ключи записаны через <code>Referral.Status.ISSUED</code>, а из базы в <code>referral.status</code> приходит обычная строка <code>"issued"</code>. Поиск всё равно работает: <code>TextChoices</code> — это enum, члены которого <b>являются строками</b>. Та же механика на стандартной библиотеке:</p>
+<pre data-run>
+from enum import Enum
+
+class Status(str, Enum):           # так устроены TextChoices в Django
+    NEW = "new"
+    PAID = "paid"
+
+TRANSITIONS = {(Status.NEW, "pay"): Status.PAID}
+
+from_db = "new"                                    # из базы приходит обычная строка
+print(Status.NEW == "new")                         # член enum — тоже строка
+print(TRANSITIONS[(from_db, "pay")].value)         # ключ найден по обычной строке
+print(TRANSITIONS[(from_db, "pay")] == "paid")
+print(Status("paid") is Status.PAID)               # строка -&gt; член enum
+try:
+    Status("lost")
+except ValueError as e:
+    print("ValueError:", e)
+</pre>
+<pre class="out" data-label="вывод">
+True
+paid
+True
+True
+ValueError: 'lost' is not a valid Status
+</pre>
+  <h3>Все пары разом: itertools.product</h3>
+  <p>Чтобы доказать, что автомат не пропускает лишнего, проверяют <b>каждую</b> пару (статус, событие), а не только «правильные». Все пары даёт <code>itertools.product</code> — это два вложенных цикла одной строкой:</p>
+<pre data-run>
+from itertools import product
+
+STATUSES = ["new", "paid", "shipped"]
+EVENTS = ["pay", "ship", "cancel"]
+TRANSITIONS = {("new", "pay"): "paid", ("new", "cancel"): "cancelled", ("paid", "ship"): "shipped"}
+
+for status, event in product(STATUSES, EVENTS):     # все пары: 3 × 3 = 9
+    print(f"{status:&lt;8} + {event:&lt;7} -&gt; {TRANSITIONS.get((status, event), 'нельзя')}")
+</pre>
+<pre class="out" data-label="вывод">
+new      + pay     -&gt; paid
+new      + ship    -&gt; нельзя
+new      + cancel  -&gt; cancelled
+paid     + pay     -&gt; нельзя
+paid     + ship    -&gt; shipped
+paid     + cancel  -&gt; нельзя
+shipped  + pay     -&gt; нельзя
+shipped  + ship    -&gt; нельзя
+shipped  + cancel  -&gt; нельзя
+</pre>
+  <p>3 разрешённые пары и 6 запрещённых. В тесте <code>product(...)</code> идёт прямо в <code>@pytest.mark.parametrize</code> (BE 8), и pytest создаёт по отдельному тесту на каждую пару: упавшая пара видна по имени теста.</p>
+
+  <h2 id="t4">4. Функция transition(): одна дверь для смены статуса</h2>
+  <p>Для направлений функция делает больше, чем словарь из примера: проверяет права, условие (guard), сохраняет и пишет аудит. Всё это внутри транзакции, с блокировкой строки, иначе две параллельные записи по одному направлению обе увидят <code>issued</code> (та же гонка, что в BE 10).</p>
+<pre data-label="referrals/fsm.py — скелет (тела пишешь сам)">
+from referrals.models import Referral
+
+S = Referral.Status
+
+TRANSITIONS: dict[tuple[str, str], str] = {
+    (S.ISSUED, "use"): S.USED,
+    # ... ещё 4 перехода из таблицы раздела 1 (issue — это создание, не переход)
+}
+
+ALLOWED_ACTORS: dict[str, set[str]] = {
+    "use": {"system"},
+    "cancel": {"author"},
+    # ...
+}
+
+
+class InvalidTransition(Exception):
+    """Перехода (status, event) нет в таблице. -&gt; 409"""
+
+
+class TransitionNotAllowed(Exception):
+    """Переход есть, но этому участнику нельзя. -&gt; 403"""
+
+
+def actor_of(referral: Referral, user) -&gt; str:
+    """'system' если user is None; 'author' если user — врач, выписавший направление;
+    иначе 'doctor' / 'patient' по роли."""
+    raise NotImplementedError
+
+
+def transition(referral: Referral, event: str, *, user=None, today=None) -&gt; Referral:
+    """Единственное место, где меняется referral.status.
+
+    Вызывать внутри transaction.atomic() на строке, полученной через select_for_update().
+    1. new = TRANSITIONS[(referral.status, event)] иначе InvalidTransition
+    2. actor_of(...) in ALLOWED_ACTORS[event] иначе TransitionNotAllowed
+    3. guard: expire — только если valid_until &lt; today; use — только если valid_until &gt;= today
+    4. referral.status = new; referral.save(update_fields=["status"])
+    5. AuditLog(user=user, action=f"referral_{event}", object_type="Referral", object_id=referral.id)
+    """
+    raise NotImplementedError
+</pre>
+  <h3>Порядок проверок на маленьком примере</h3>
+  <p>Пример не из диплома: бронь книги в библиотеке. Те же четыре шага, что в docstring выше: стрелка → кто → условие → применить. Аудита и базы нет, чтобы был виден только порядок.</p>
+<pre data-run>
+from datetime import date
+
+# Пример НЕ из диплома: бронь книги в библиотеке
+TRANSITIONS = {
+    ("reserved", "issue"): "on_loan",      # выдать книгу
+    ("reserved", "cancel"): "cancelled",   # отменить бронь
+    ("on_loan", "return"): "returned",     # вернуть
+}
+ALLOWED = {"issue": {"librarian"}, "cancel": {"reader", "librarian"}, "return": {"librarian"}}
+HOLD_DAYS = 3                              # бронь держится 3 дня
+
+class InvalidTransition(Exception):
+    pass
+
+class NotAllowed(Exception):
+    pass
+
+def transition(loan, event, actor, today):
+    new = TRANSITIONS.get((loan["status"], event))
+    if new is None:                                      # 1. есть ли такая стрелка
+        raise InvalidTransition(f"из {loan['status']} нельзя {event}")
+    if actor not in ALLOWED[event]:                      # 2. кому можно
+        raise NotAllowed(f"{actor} не может {event}")
+    if event == "issue" and (today - loan["reserved_on"]).days &gt; HOLD_DAYS:
+        raise InvalidTransition("бронь просрочена")      # 3. условие (guard)
+    loan["status"] = new                                 # 4. применить
+    return loan
+
+loan = {"status": "reserved", "reserved_on": date(2026, 12, 1)}
+for event, actor, today in [("issue", "reader", date(2026, 12, 2)),
+                            ("issue", "librarian", date(2026, 12, 9)),
+                            ("issue", "librarian", date(2026, 12, 3)),
+                            ("cancel", "reader", date(2026, 12, 4))]:
+    try:
+        transition(loan, event, actor, today)
+        print(f"{event:&lt;7}{actor:&lt;10}-&gt; {loan['status']}")
+    except (InvalidTransition, NotAllowed) as e:
+        print(f"{event:&lt;7}{actor:&lt;10}!  {type(e).__name__}: {e}")
+</pre>
+<pre class="out" data-label="вывод">
+issue  reader    !  NotAllowed: reader не может issue
+issue  librarian !  InvalidTransition: бронь просрочена
+issue  librarian -&gt; on_loan
+cancel reader    !  InvalidTransition: из on_loan нельзя cancel
+</pre>
+<pre class="out" data-label="трассировка">
+шаг  status до   событие  кто        шаг, на котором остановились       status после
+ 1   reserved    issue    reader     2: reader нет в ALLOWED["issue"]     reserved
+ 2   reserved    issue    librarian  3: прошло 8 дней &gt; 3                reserved
+ 3   reserved    issue    librarian  4: применили                        on_loan
+ 4   on_loan     cancel   reader     1: стрелки (on_loan, cancel) нет    on_loan
+</pre>
+  <p>Почему стрелка проверяется первой: если перехода нет вообще, вопрос «кому можно» бессмысленный, и сообщение «нельзя из on_loan» честнее, чем «читателю нельзя». Почему статус меняется последним: если любая проверка упала, объект остался нетронутым. В Django к этому добавляется <code>atomic</code>: упало сохранение аудита — откатится и смена статуса.</p>
+
+  <h3>Где вызывать transition() и кто ловит исключения</h3>
+  <div class="flow">
+    <div class="node">View<small>формат запроса, права на эндпоинт</small></div><div class="arrow">→</div>
+    <div class="node on">Сервис<small>atomic + select_for_update</small></div><div class="arrow">→</div>
+    <div class="node on">transition()<small>стрелка, кто, guard</small></div><div class="arrow">→</div>
+    <div class="node">save + AuditLog<small>в той же транзакции</small></div>
+  </div>
+  <div class="table-wrap"><table>
+    <tr><th>Исключение</th><th>Кто бросает</th><th>Кто переводит в HTTP</th><th>Код</th></tr>
+    <tr><td><code>InvalidTransition</code></td><td><code>transition()</code></td><td>вьюха или общий <code>EXCEPTION_HANDLER</code> (BE 10, раздел 6)</td><td>409</td></tr>
+    <tr><td><code>TransitionNotAllowed</code></td><td><code>transition()</code></td><td>то же место</td><td>403</td></tr>
+    <tr><td><code>Referral.DoesNotExist</code></td><td>сервис (<code>.get()</code> по чужому id)</td><td>то же место или <code>get_object_or_404</code></td><td>404</td></tr>
+    <tr><td><code>ReferralRequired</code></td><td><code>lock_referral_for_booking</code></td><td>то же место</td><td>400</td></tr>
+  </table></div>
+  <p>Правило простое: <b>сервис не знает про HTTP</b> (он бросает доменные исключения), <b>вьюха не знает про переходы</b> (она только переводит исключения в коды). Ночная команда <code>expire_referrals</code> вызывает тот же сервис, но ловит исключения сама и пишет их в лог.</p>
+
+  <h3>Альтернатива блокировке: условный UPDATE</h3>
+  <p>Иногда проще не блокировать строку, а обновить её <b>только если</b> статус всё ещё старый. Один SQL-запрос, атомарный внутри PostgreSQL:</p>
+<pre>
+changed = (Referral.objects
+           .filter(pk=referral_id, status=Referral.Status.ISSUED)
+           .update(status=Referral.Status.USED))
+if changed == 0:
+    raise InvalidTransition("направление уже не в статусе issued")
+</pre>
+  <p>Это «compare-and-set»: из двух одновременных запросов <code>update</code> вернёт 1 только одному. Минус: <code>update()</code> не вызывает <code>save()</code> и сигналы, а аудит придётся писать отдельно. В уроке основной вариант — <code>select_for_update</code> + <code>transition()</code>, потому что его проще объяснить и он один для всех событий.</p>
+
+  <h2 id="t5">5. Кто имеет право на переход</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Событие</th><th>Врач-автор</th><th>Другой врач</th><th>Пациент</th><th>Система</th></tr>
+    <tr><td><code>issue</code> (создание)</td><td>да, если есть запись пациента к нему (AC8.1)</td><td>то же правило для себя</td><td>нет</td><td>нет</td></tr>
+    <tr><td><code>use</code></td><td colspan="3">нет напрямую: происходит внутри записи пациента</td><td>да</td></tr>
+    <tr><td><code>release</code></td><td colspan="3">нет напрямую: внутри отмены записи</td><td>да</td></tr>
+    <tr><td><code>close</code></td><td colspan="3">нет напрямую: внутри «закончил приём»</td><td>да</td></tr>
+    <tr><td><code>expire</code></td><td>нет</td><td>нет</td><td>нет</td><td>да, ночная задача</td></tr>
+    <tr><td><code>cancel</code></td><td>да (AC10.5)</td><td>нет → 403</td><td>нет → 403</td><td>нет</td></tr>
+  </table></div>
+  <p>«Система» — это не пользователь, а код сервиса: <code>transition(..., user=None)</code>. Пациент сам статус направления не меняет никогда: он записывается и отменяет запись, а статус направления меняет сервис записи. Это защищает от запроса вида <code>PATCH /referrals/{id} {"status": "issued"}</code>, которым пациент «оживил» бы использованное направление.</p>
+  <p>Права на эндпоинт проверяют permission-классы из BE 7 (<code>IsDoctor</code>, <code>IsPatient</code> в <code>accounts/permissions.py</code>), а права на конкретный переход проверяет <code>transition()</code>. Двойная проверка не лишняя: сервис вызовут и бот, и Celery, где DRF-permissions нет.</p>
+
+  <h2 id="t6">6. Готовая библиотека или своё</h2>
+  <p>Для Django есть пакет <b>django-fsm</b>: поле <code>FSMField</code> и декоратор <code>@transition(field=status, source="issued", target="used")</code> над методами модели. Он удобен, когда автоматов много. Мы пишем своё, и вот почему:</p>
+  <ul>
+    <li>вся логика — 40 строк, которые ты понимаешь целиком и объяснишь на защите, а не «так работает библиотека»;</li>
+    <li>таблица переходов — обычный словарь, его легко показать в дипломе и проверить тестом по всем парам;</li>
+    <li>тот же приём ты повторишь для статусов <code>Appointment</code> в BE 14 (<i>booked → in_progress → completed</i>, <i>no_show</i>).</li>
+  </ul>
+  <p>В главе «Реализация» можно одной фразой упомянуть django-fsm как рассмотренную альтернативу.</p>
+
+  <h2 id="t7">7. Правило F9: где проверять</h2>
+  <p>«К узкому специалисту только по активному направлению» — это <b>бизнес-правило записи</b>, а не формат данных. Поэтому оно живёт в сервисе <code>book_appointment</code> (шаг 3c из BE 10), внутри той же транзакции, а не в сериализаторе:</p>
+  <div class="grid-2">
+    <div class="card"><h3 class="mt0">Сериализатор</h3><p>Проверяет форму: <code>referral</code> — UUID или пусто, <code>start</code> — дата-время. Не знает про блокировки и про то, что параллельно идёт другая запись. Telegram-бот и Celery его не вызывают.</p></div>
+    <div class="card"><h3 class="mt0">Сервис</h3><p>Видит всё: врача и его специальность, профиль пациента, строку направления под <code>select_for_update</code>. Один и тот же код для API, бота, листа ожидания и маршрута пациента.</p></div>
+  </div>
+<pre data-label="referrals/services.py — сигнатура проверки">
+class ReferralRequired(Exception): ...        # -&gt; 400 referral_required (AC9.1)
+class ReferralNotUsable(Exception): ...       # -&gt; 409 referral_not_active / referral_expired / referral_wrong_specialty
+
+
+def lock_referral_for_booking(*, referral_id, profile, doctor, start: datetime, today: date):
+    """Вызывается из book_appointment внутри atomic().
+    Возвращает Referral под блокировкой или None, если направление не нужно и не передано.
+    Порядок проверок (первая проваленная — исключение):
+      1. doctor.specialty.referral_required и нет referral_id -&gt; ReferralRequired
+      2. направление этого профиля (иначе Referral.DoesNotExist -&gt; 404, а не 403: не раскрываем чужое)
+      3. select_for_update()
+      4. status == issued (used -&gt; «уже использовано», AC9.3)
+      5. valid_until &gt;= today и valid_until &gt;= дата приёма по Алматы
+      6. referral.specialty == doctor.specialty
+      7. doctor.clinic_id in allowed_clinic_ids(referral) (BE 9, AC4.3)
+    """
+    raise NotImplementedError
+</pre>
+  <div class="callout warn"><span class="ct">Решение, которое надо принять: до какой даты действует направление</span>
+    <p>Срок действия относится к моменту <b>записи</b> или к дате <b>приёма</b>? Если к записи, пациент запишется на 29-й день к врачу через две недели, и приём будет по просроченному направлению. В уроке рекомендуем: дата приёма не позже <code>valid_until</code>. Тогда и поиск слотов по направлению (BE 9) должен ограничивать горизонт датой <code>valid_until</code>. Согласуй с руководителем и запиши в <code>docs/06-requirements.md</code>.</p>
+  </div>
+  <div class="callout tip"><span class="ct">Гарантия в базе для AC9.3</span>
+    <p>Как в BE 10, бизнес-правило можно продублировать ограничением: <code>UniqueConstraint(fields=["referral"], condition=Q(status__in=["booked", "in_progress", "completed"]), name="one_active_appointment_per_referral")</code> на <code>Appointment</code>. Тогда даже код, который забыл про <code>transition()</code>, не сможет повесить одно направление на две живые записи. Отменённые записи под условие не попадают, поэтому после отмены направление можно использовать снова.</p>
+  </div>
+
+  <h2 id="t8">8. Код МКБ-10: валидация формата</h2>
+  <h3>Регулярные выражения: минимум</h3>
+  <p>Регулярное выражение — шаблон строки. Его читают слева направо, кусочек за кусочком. Пример не из диплома, номер кабинета вида «B-204»:</p>
+<pre data-run>
+import re
+
+# Пример НЕ из диплома: номер кабинета вида «B-204» или «B-204a»
+ROOM = re.compile(r"^[A-Z]-[0-9]{3}[a-z]?$")
+for raw in ["B-204", "B-204a", "b-204", "B204", "B-20", "B-2045", "В-204"]:
+    print(f"{raw!r:&lt;9}", bool(ROOM.fullmatch(raw)))
+
+LOOKALIKE = str.maketrans("АВЕКМНОРСТХ", "ABEKMHOPCTX")   # кириллица -&gt; похожая латиница
+fixed = "В-204".translate(LOOKALIKE)
+print(fixed, bool(ROOM.fullmatch(fixed)))
+print(ROOM.search("каб. B-204, 2 этаж"), re.search(r"[A-Z]-[0-9]{3}", "каб. B-204, 2 этаж").group())
+</pre>
+<pre class="out" data-label="вывод">
+'B-204'   True
+'B-204a'  True
+'b-204'   False
+'B204'    False
+'B-20'    False
+'B-2045'  False
+'В-204'   False
+B-204 True
+None B-204
+</pre>
+  <div class="table-wrap"><table>
+    <tr><th>Кусок</th><th>Значит</th></tr>
+    <tr><td><code>r"..."</code></td><td>«сырая» строка: <code>\.</code> остаётся двумя символами, Python не трогает обратный слеш</td></tr>
+    <tr><td><code>^</code> и <code>$</code></td><td>начало и конец строки</td></tr>
+    <tr><td><code>[A-Z]</code>, <code>[0-9]</code>, <code>[a-z]</code></td><td>один символ из диапазона (только латиница: кириллическая «В» сюда не входит)</td></tr>
+    <tr><td><code>{3}</code>, <code>{1,2}</code></td><td>предыдущий кусок ровно 3 раза; от 1 до 2 раз</td></tr>
+    <tr><td><code>?</code></td><td>предыдущий кусок 0 или 1 раз (необязательный)</td></tr>
+    <tr><td><code>( ... )</code></td><td>группа: <code>(\.[0-9]{1,2})?</code> — «точка и 1–2 цифры» необязательны <b>вместе</b></td></tr>
+    <tr><td><code>\.</code></td><td>именно точка. Просто <code>.</code> значит «любой символ»</td></tr>
+    <tr><td><code>fullmatch</code> / <code>match</code> / <code>search</code></td><td>вся строка целиком / с начала строки / где угодно внутри. Для проверки формата бери <code>fullmatch</code></td></tr>
+  </table></div>
+  <p><code>str.maketrans</code> + <code>translate</code> заменяет символы по таблице за один проход. Так «чинят» кириллические буквы, которые выглядят как латинские.</p>
+
+  <p>Код диагноза по МКБ-10 (AC8.2) устроен так: латинская буква, две цифры, затем необязательная точка и уточняющие цифры: <code>I10</code>, <code>E11.9</code>, <code>J45.0</code>. Проверяем формат и нормализуем ввод (пробелы, регистр, запятая вместо точки):</p>
+<pre data-run>
+import re
+
+ICD10 = re.compile(r"^[A-Z][0-9]{2}(\.[0-9]{1,2})?$")
+
+def normalize_icd10(raw):
+    code = raw.strip().upper().replace(",", ".")
+    if not ICD10.fullmatch(code):
+        raise ValueError(f"неверный формат кода МКБ-10: {raw!r}")
+    return code
+
+for raw in ["I10", " e11.9 ", "J45,0", "M54.16", "11.9", "I1", "E11.", "Е11.9"]:
+    try:
+        print(f"{raw!r:&lt;10} -&gt; {normalize_icd10(raw)}")
+    except ValueError as e:
+        print(f"{raw!r:&lt;10} !  {e}")
+</pre>
+<pre class="out" data-label="вывод">
+'I10'      -&gt; I10
+' e11.9 '  -&gt; E11.9
+'J45,0'    -&gt; J45.0
+'M54.16'   -&gt; M54.16
+'11.9'     !  неверный формат кода МКБ-10: '11.9'
+'I1'       !  неверный формат кода МКБ-10: 'I1'
+'E11.'     !  неверный формат кода МКБ-10: 'E11.'
+'Е11.9'    !  неверный формат кода МКБ-10: 'Е11.9'
+</pre>
+  <p>Последний случай выглядит правильно, но первая буква там кириллическая «Е». Врач на русской раскладке так ошибётся обязательно. Вежливый вариант — заменять похожие кириллические буквы на латинские до проверки, строгий — отказывать с подсказкой. Выбери и покрой тестом.</p>
+  <div class="callout warn"><span class="ct">Формат ≠ существование</span>
+    <p>Регулярное выражение пропустит <code>Z99.99</code>, хотя такого кода может не быть. Проверку по справочнику МКБ-10 (таблица кодов и поиск по названию для врача) можно сделать в v1. В MVP честно пишем: проверяется формат.</p>
+  </div>
+  <p>В Django проверку удобно оформить валидатором поля, тогда она сработает и в сериализаторе, и в админке: <code>icd10_code = models.CharField(max_length=10, validators=[validate_icd10])</code>, где <code>validate_icd10</code> бросает <code>django.core.exceptions.ValidationError</code>.</p>
+  <div class="callout bug"><span class="ct">Два разных ValidationError</span>
+    <p><code>django.core.exceptions.ValidationError</code> (валидаторы полей и моделей) и <code>rest_framework.serializers.ValidationError</code> (сериализаторы) — разные классы. <code>ModelSerializer</code> сам запускает валидаторы поля модели и превращает их ошибку в 400 с текстом у поля <code>icd10_code</code>. Но если Django-шный <code>ValidationError</code> вылетит из <b>сервиса</b> во вьюхе, DRF его не узнает, и клиент получит 500. Поэтому формат проверяй валидатором поля, а бизнес-правила — доменными исключениями сервиса.</p>
+  </div>
+
+  <h2 id="t9">9. Срок действия и автоматическое истечение</h2>
+  <p><code>valid_until</code> по умолчанию — дата выписки + 30 дней (AC8.2). Держи 30 в настройках: <code>REFERRAL_VALID_DAYS = 30</code>. «Сегодня» берём по Алматы: <code>timezone.localdate()</code>, а не <code>date.today()</code> (BE 9, раздел 2).</p>
+<pre data-run>
+from datetime import date, timedelta
+
+VALID_DAYS = 30
+
+def valid_until(issued_on, days=VALID_DAYS):
+    return issued_on + timedelta(days=days)
+
+def is_active(status, until, today):
+    # статус в БД мог ещё не смениться: ночная задача не успела — проверяем и дату
+    return status == "issued" and today &lt;= until
+
+issued = date(2026, 12, 1)
+until = valid_until(issued)
+print("действует до:", until)
+for today in [date(2026, 12, 15), until, until + timedelta(days=1)]:
+    print(today, "активно:", is_active("issued", until, today))
+print("использовано, но дата ок:", is_active("used", until, date(2026, 12, 2)))
+</pre>
+<pre class="out" data-label="вывод">
+действует до: 2026-12-31
+2026-12-15 активно: True
+2026-12-31 активно: True
+2027-01-01 активно: False
+использовано, но дата ок: False
+</pre>
+  <p>Ключевая мысль: <b>активность — это статус И дата</b>. Задача истечения меняет статус ночью, но между полуночью и её запуском направление уже просрочено, хотя в базе ещё <code>issued</code>. Если проверять только статус, пациент успеет записаться по просроченному направлению.</p>
+  <h3>Сейчас: management command, в BE 13: Celery beat</h3>
+  <p>Логику истечения пишем в сервисе <code>expire_referrals(today) -&gt; int</code>: он переводит в <code>expired</code> все направления со статусом <code>issued</code> и <code>valid_until &lt; today</code> и возвращает их число. Сейчас его вызывает management command, в BE 13 та же функция станет задачей Celery beat раз в сутки. Сервис один, обёртки разные.</p>
+<pre data-label="пример формы команды НЕ из диплома (library/management/commands/expire_memberships.py)">
+from datetime import date
+
+from django.core.management.base import BaseCommand
+from django.utils import timezone
+
+from library.services import expire_memberships
+
+
+class Command(BaseCommand):
+    help = "Переводит просроченные абонементы в статус expired"
+
+    def add_arguments(self, parser):
+        parser.add_argument("--today", help="дата в формате YYYY-MM-DD (для проверки)")
+
+    def handle(self, *args, **options):
+        today = (date.fromisoformat(options["today"]) if options["today"]
+                 else timezone.localdate())
+        n = expire_memberships(today)
+        self.stdout.write(self.style.SUCCESS(f"истекло: {n}"))
+</pre>
+<pre data-lang="sh">
+python manage.py expire_referrals                     # сегодня по Алматы
+python manage.py expire_referrals --today 2027-01-01  # «машина времени» для ручной проверки
+</pre>
+<pre class="out" data-label="вывод">
+истекло: 3
+</pre>
+  <div class="callout tip"><span class="ct">Через transition() или одним UPDATE?</span>
+    <p>Один <code>update()</code> по всем просроченным быстрее, но обходит <code>transition()</code> и аудит. Компромисс: выбрать id просроченных, <code>select_for_update(skip_locked=True)</code> (если строку прямо сейчас использует запись, её пропустим до следующего запуска) и для каждой вызвать <code>transition(r, "expire", today=today)</code>. Направлений в день десятки, а не миллионы, поэтому цикл здесь нормален. Главное требование AC10.4 и BE 13: повторный запуск в тот же день возвращает 0.</p>
+  </div>
+
+  <h2 id="t10">10. События и аудит</h2>
+  <p>NFR-S3: «каждый просмотр карточки пациента или направления записывается в журнал: кто, когда, что». Плюс каждая смена статуса направления — тоже событие. Модель <code>AuditLog</code> из BE 5: <code>user</code>, <code>action</code>, <code>object_type</code>, <code>object_id</code>, <code>created_at</code>.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Что случилось</th><th><code>action</code></th><th><code>user</code></th></tr>
+    <tr><td>врач выписал</td><td><code>referral_issue</code></td><td>врач</td></tr>
+    <tr><td>смена статуса</td><td><code>referral_use</code>, <code>referral_release</code>, <code>referral_close</code>, <code>referral_cancel</code></td><td>кто вызвал запись/отмену/завершение</td></tr>
+    <tr><td>истечение</td><td><code>referral_expire</code></td><td><code>None</code> (система)</td></tr>
+    <tr><td>просмотр</td><td><code>view_referral</code></td><td>тот, кто открыл <code>GET /referrals</code> или карточку</td></tr>
+  </table></div>
+  <p>Пиши аудит <b>явным вызовом</b> в <code>transition()</code> и в сервисах, а не сигналом <code>post_save</code>. Сигнал не знает, <i>кто</i> сделал изменение и <i>какое</i> это было событие, и не срабатывает на <code>update()</code>. Явный вызов видно при чтении кода, на защите это плюс.</p>
+  <div class="callout bug"><span class="ct">Аудит в той же транзакции</span>
+    <p>Запись <code>AuditLog</code> создаётся внутри того же <code>atomic</code>, что и смена статуса. Если переход откатился, строки аудита тоже не будет, и журнал не врёт. А вот письмо пациенту о новом направлении — через <code>on_commit</code> (BE 10, BE 13).</p>
+  </div>
+
+  <h2 id="t11">11. API: POST /referrals и GET /referrals</h2>
+<pre data-lang="text" data-label="HTTP">
+POST /api/v1/referrals                       # только врач (IsDoctor)
+{"patient": "0b6f…", "specialty": "3f6c…", "icd10_code": "I10", "comment": "…"}
+
+201 Created
+{"id": "a91d…", "status": "issued", "valid_until": "2027-01-14", "issued_by": {"id": "…", "full_name": "…"}, …}
+403  — у пациента нет записи к этому врачу (AC8.1)
+400  — неверный код МКБ-10, не указаны ни specialty, ни service
+</pre>
+<pre data-lang="text" data-label="HTTP">
+GET /api/v1/referrals?status=issued
+# пациент: направления всех своих профилей (семья, F2)
+# врач: выписанные им
+200 OK  {"count": 2, "results": [...]}       # + AuditLog view_referral на каждое показанное
+</pre>
+  <ul>
+    <li><code>issued_by</code> и <code>status</code> в сериализаторе <b>только для чтения</b>: врача берём из <code>request.user.doctor</code>, статус ставит сервис. Иначе врач выпишет направление «от имени» коллеги.</li>
+    <li><code>get_queryset()</code> фильтрует по роли (как в BE 7): чужие направления не попадают даже в список.</li>
+    <li>Отмена направления врачом (AC10.5) в стартовом контракте ТЗ отдельным путём не описана. Предложи <code>POST /api/v1/referrals/{id}/cancel</code> (по аналогии с <code>/appointments/{id}/start</code>) и согласуй его с Айгерим в Swagger.</li>
+  </ul>
+
+  <h2 id="t12">12. Связь Referral ↔ Appointment</h2>
+  <p>Направление меняет статус не само, а вместе с записью. Все три точки уже есть в сервисах из BE 10 и BE 14:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Сервис записи</th><th>Что происходит с направлением</th><th>Критерий</th></tr>
+    <tr><td><code>book_appointment(..., referral=r)</code></td><td><code>lock_referral_for_booking</code> → <code>Appointment(referral=r)</code> → <code>transition(r, "use")</code>, всё в одной транзакции</td><td>AC9.2, AC9.3</td></tr>
+    <tr><td><code>cancel_appointment</code></td><td>если у записи было направление: <code>transition(r, "release")</code>; если <code>valid_until</code> уже прошёл, сразу <code>transition(r, "expire")</code></td><td>AC10.3</td></tr>
+    <tr><td><code>reschedule_appointment</code></td><td>направление переезжает на новую запись: <code>release</code> и <code>use</code> в одной транзакции (статус в итоге <code>used</code>)</td><td>AC5.5 + AC9.3</td></tr>
+    <tr><td><code>finish_appointment</code> (BE 14) или PATCH со статусом <code>completed</code></td><td><code>transition(r, "close")</code></td><td>AC10.2</td></tr>
+  </table></div>
+<pre data-label="referrals/services.py — остальные сигнатуры">
+def issue_referral(*, doctor, patient, specialty=None, service="", icd10_code: str,
+                   today: date | None = None) -&gt; Referral:
+    """AC8.1 (есть запись пациента к этому врачу), AC8.2 (МКБ-10, valid_until = today + 30)."""
+
+def expire_referrals(today: date) -&gt; int:
+    """issued и valid_until &lt; today -&gt; expired. Повторный вызов в тот же день возвращает 0."""
+
+def release_referral(referral: Referral, *, today: date, user=None) -&gt; Referral: ...
+def close_referral(referral: Referral, *, user=None) -&gt; Referral: ...
+def cancel_referral(referral_id, *, user) -&gt; Referral:      # только автор, AC10.5
+    ...
+</pre>
+
+  <h2 id="t13">13. Автомат по символам строки: приём для LeetCode 8 и 65</h2>
+  <p>Та же таблица переходов работает не только со статусами, но и с символами. Состояние — «что мы уже прочитали», событие — <b>класс</b> очередного символа (цифра, знак, двоеточие, прочее). Пример не из диплома: проверить время вида «9:05» или «12:30».</p>
+<pre data-run>
+# Пример НЕ из диплома: время вида "9:05" или "12:30" (что часов не больше 23, не проверяем)
+def kind(ch):
+    if ch in "0123456789":
+        return "digit"
+    if ch == ":":
+        return "colon"
+    return "other"
+
+# состояние -&gt; {класс символа: новое состояние}
+T = {
+    "start": {"digit": "h1"},
+    "h1":    {"digit": "h2", "colon": "colon"},
+    "h2":    {"colon": "colon"},
+    "colon": {"digit": "m1"},
+    "m1":    {"digit": "m2"},
+}
+ACCEPT = {"m2"}                      # состояния, в которых строка может закончиться
+
+def is_time(s):
+    state = "start"
+    for ch in s:
+        state = T.get(state, {}).get(kind(ch))
+        if state is None:            # стрелки нет — дальше можно не смотреть
+            return False
+    return state in ACCEPT
+
+for s in ["9:05", "12:30", "123:00", "12:3", ":30", "1a:00", ""]:
+    print(f"{s!r:&lt;9}", is_time(s))
+</pre>
+<pre class="out" data-label="вывод">
+'9:05'    True
+'12:30'   True
+'123:00'  False
+'12:3'    False
+':30'     False
+'1a:00'   False
+''        False
+</pre>
+<pre class="out" data-label="трассировка для '12:3' и '123:00'">
+'12:3'     start -1-&gt; h1 -2-&gt; h2 -:-&gt; colon -3-&gt; m1    конец строки, m1 не в ACCEPT -&gt; False
+'123:00'   start -1-&gt; h1 -2-&gt; h2 -3-&gt; ?                 у h2 нет стрелки «digit» -&gt; False
+</pre>
+  <ul>
+    <li><b>Классы символов</b> вместо самих символов: таблица остаётся маленькой (не 10 строк для каждой цифры, а одна).</li>
+    <li><code>T.get(state, {}).get(...)</code> — два <code>get</code> подряд: у состояния может не быть стрелок вообще, и тогда первый <code>get</code> вернёт пустой словарь вместо <code>KeyError</code>.</li>
+    <li><b>Принимающие состояния</b> (<code>ACCEPT</code>) — где строка имеет право закончиться. Это аналог конечных статусов направления, только наоборот: закончиться «посередине» нельзя.</li>
+    <li>Если автомат должен не только сказать «да/нет», но и что-то посчитать (число в LC 8), значение накапливают прямо в цикле, в состоянии «читаем цифры»: <code>value = value * 10 + int(ch)</code>. Ограничить результат диапазоном удобно так: <code>max(LO, min(HI, x))</code>.</li>
+  </ul>
+  <div class="callout bug"><span class="ct">str.isdigit() пропускает лишнее</span>
+    <p><code>"²".isdigit()</code> и <code>"٣".isdigit()</code> (арабская цифра) дают <code>True</code>, а <code>int("²")</code> падает. Для разбора ASCII-цифр надёжнее <code>ch in "0123456789"</code>, как в примере.</p>
+  </div>
+
+  <h2 id="t14">14. Частые ошибки урока: текст ошибки → что значит → как исправить</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Текст ошибки</th><th>Что значит</th><th>Как исправить</th></tr>
+    <tr><td><code>KeyError: ('closed', 'use')</code> и ответ 500</td><td>словарь переходов спросили напрямую, без перевода в <code>InvalidTransition</code></td><td><code>try/except KeyError</code> внутри <code>transition()</code> и <code>raise InvalidTransition(...) from None</code> (раздел 3)</td></tr>
+    <tr><td><code>500 Internal Server Error</code> на запрещённый переход</td><td>доменное исключение долетело до DRF, а он про него не знает</td><td>перевод в 409 / 403 во вьюхе или в <code>EXCEPTION_HANDLER</code> (таблица в разделе 4)</td></tr>
+    <tr><td><code>TransactionManagementError: select_for_update cannot be used outside of a transaction.</code></td><td><code>transition()</code> или проверку F9 вызвали без <code>atomic</code></td><td>сервис открывает <code>with transaction.atomic():</code>, внутри блокировка и переход (BE 10, раздел 4)</td></tr>
+    <tr><td><code>Referral.DoesNotExist: Referral matching query does not exist.</code></td><td><code>.get()</code> не нашёл направление (или оно чужое: фильтр по профилю)</td><td>переведи в 404, а не в 403: не раскрываем, что чужое направление существует</td></tr>
+    <tr><td><code>IntegrityError: duplicate key value violates unique constraint "one_active_appointment_per_referral"</code></td><td>сработала гарантия AC9.3 в базе: направление уже висит на живой записи</td><td>переведи в 409 «направление уже использовано» по <code>sqlstate 23505</code></td></tr>
+    <tr><td>после вызова сервиса в тесте <code>referral.status</code> всё ещё <code>"issued"</code></td><td>сервис менял <b>другой</b> объект из базы (тот, что под <code>select_for_update</code>), а твоя переменная в тесте старая</td><td><code>referral.refresh_from_db()</code> перед <code>assert</code></td></tr>
+    <tr><td>валидатор МКБ-10 бросил <code>ValidationError</code>, а клиент получил 500</td><td>Django-шный <code>ValidationError</code> вылетел из сервиса, DRF его не переводит</td><td>валидатор — на поле модели (<code>ModelSerializer</code> вызовет его сам и вернёт 400), раздел 8</td></tr>
+    <tr><td><code>ValueError: Invalid isoformat string: '01.01.2027'</code> в команде</td><td><code>--today</code> передали не в формате <code>ГГГГ-ММ-ДД</code></td><td><code>--today 2027-01-01</code>; в <code>help=</code> опции напиши формат</td></tr>
+    <tr><td>направление «истекло» на день раньше или позже</td><td>перепутано <code>&lt;</code> и <code>&lt;=</code> или «сегодня» взято по UTC</td><td>правило <code>valid_until &lt; today</code> → истекло; <code>today = timezone.localdate()</code> (раздел 9)</td></tr>
+  </table></div>
+</section>
+
+<!-- ============================ ПРАКТИКА ============================ -->
+<section data-tab="practice" data-title="Практика">
+  <h2>Упражнения</h2>
+  <p>Порядок важен: сначала чистый автомат и тесты на него, затем сервисы, затем API и связь с записью.</p>
+  <h3>Перед заданиями</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Группа</th><th>Разделы теории</th><th>Главное</th></tr>
+    <tr><td>Автомат</td><td><a href="#theory:t1">1</a>, <a href="#theory:t3">3</a>, <a href="#theory:t4">4</a>, <a href="#theory:t5">5</a>, <a href="#theory:t9">9</a></td><td>словарь переходов с ключом-кортежем, <code>product</code> для всех пар, порядок проверок «стрелка → кто → условие → применить», границы дат</td></tr>
+    <tr><td>Данные и правила</td><td><a href="#theory:t8">8</a>, <a href="#theory:t10">10</a>, <a href="#theory:t11">11</a></td><td>регулярные выражения и <code>fullmatch</code>, два разных <code>ValidationError</code>, read-only поля, аудит одним <code>bulk_create</code></td></tr>
+    <tr><td>Связь с записью</td><td><a href="#theory:t4">4</a>, <a href="#theory:t7">7</a>, <a href="#theory:t9">9</a>, <a href="#theory:t12">12</a>, <a href="#theory:t14">14</a></td><td>F9 в сервисе внутри <code>atomic</code>, блокировка строки направления, management command, <code>refresh_from_db</code> в тестах</td></tr>
+    <tr><td>LeetCode</td><td><a href="#theory:t3">3</a>, <a href="#theory:t13">13</a></td><td>автомат по классам символов, принимающие состояния, накопление числа и ограничение диапазона</td></tr>
+  </table></div>
+
+  <h3>Автомат</h3>
+  <div class="tasks">
+    <div class="task" data-id="be11-fsm">
+      <span class="task-title">referrals/fsm.py: таблица и transition()</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Заполни <code>TRANSITIONS</code> и <code>ALLOWED_ACTORS</code>, напиши <code>transition()</code> (шаги 1–4 из docstring, аудит пока заглушкой). Проверка: параметризованный тест по <b>всем</b> 5 × 5 парам (статус, событие из <code>use, release, close, expire, cancel</code>): 5 пар проходят и дают нужный статус, остальные 20 бросают <code>InvalidTransition</code>.</p>
+      <p class="small"><a class="theory-link" href="#theory:t1">Теория: раздел 1</a> <a class="theory-link" href="#theory:t3">Теория: раздел 3</a> <a class="theory-link" href="#theory:t4">Теория: раздел 4</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div><code>@pytest.mark.parametrize("status,event", itertools.product(STATUSES, EVENTS))</code> и ожидаемый результат из той же таблицы ТЗ, переписанной в тест руками. Не генерируй ожидания из <code>TRANSITIONS</code>: тогда тест проверяет словарь сам собой.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Для этого теста база не нужна: передай объект-заглушку с полями <code>status</code>, <code>valid_until</code>, <code>issued_by_id</code> и подмени сохранение. Или вынеси чистую часть в <code>next_status(status, event)</code> и тестируй её отдельно.</div></details>
+    </div>
+    <div class="task" data-id="be11-actors">
+      <span class="task-title">Права на переход</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p><code>actor_of()</code> и проверка шага 2. Тесты: <code>cancel</code> автором проходит; другим врачом и пациентом — <code>TransitionNotAllowed</code> (AC10.5); <code>expire</code> пользователем-человеком — <code>TransitionNotAllowed</code>.</p>
+      <p class="small"><a class="theory-link" href="#theory:t4">Теория: раздел 4</a> <a class="theory-link" href="#theory:t5">Теория: раздел 5</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Сначала реши, как <code>actor_of</code> узнаёт автора: сравни <code>referral.issued_by_id</code> с id врача пользователя, а не объекты целиком (лишний запрос). Порядок проверок — как в библиотечном примере раздела 4: если стрелки нет, до проверки прав дело не доходит.</div></details>
+    </div>
+    <div class="task" data-id="be11-guard">
+      <span class="task-title">Условия переходов по дате</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Guard шага 3: <code>expire</code> на 30-й день (последний день срока) отказывает, на 31-й проходит; <code>use</code> на 31-й отказывает. Проверка: 4 теста на границы.</p>
+      <p class="small"><a class="theory-link" href="#theory:t9">Теория: раздел 9</a> <a class="theory-link" href="#theory:t4">Теория: раздел 4</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Граница включительно или нет — частый источник ошибки «на единицу». Сравни с тем, как это сформулировано в AC10.4 и в docstring <code>expire_referrals</code>: <code>valid_until &lt; today</code>.</div></details>
+    </div>
+  </div>
+
+  <h3>Данные и правила</h3>
+  <div class="tasks">
+    <div class="task" data-id="be11-icd">
+      <span class="task-title">Валидатор МКБ-10</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p><code>referrals/validators.py</code>: <code>normalize_icd10</code> и <code>validate_icd10</code>, подключи к полю. Проверка: параметризованный тест на 8 строк из раздела 8 и на свои 4 случая (в том числе решение про кириллицу).</p>
+      <p class="small"><a class="theory-link" href="#theory:t8">Теория: раздел 8</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Разбери шаблон <code>ICD10</code> по таблице «Регулярные выражения: минимум» в разделе 8: какой кусок отвечает за «точка и 1–2 цифры необязательны». Для кириллицы смотри <code>str.maketrans</code> там же. Не забудь, что валидатор поля должен бросать <code>django.core.exceptions.ValidationError</code>, а не <code>ValueError</code>.</div></details>
+    </div>
+    <div class="task" data-id="be11-issue">
+      <span class="task-title">issue_referral и POST /referrals</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Сервис и эндпоинт для врача. Тесты: AC8.1 (нет записи пациента к этому врачу → 403), AC8.2 (<code>valid_until</code> = сегодня по Алматы + 30), <code>issued_by</code> из запроса игнорируется, пациент вызывает POST → 403, в <code>AuditLog</code> появилась строка <code>referral_issue</code>.</p>
+      <p class="small"><a class="theory-link" href="#theory:t11">Теория: раздел 11</a> <a class="theory-link" href="#theory:t10">Теория: раздел 10</a> <a class="theory-link" href="#theory:t9">Теория: раздел 9</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>«Есть запись к этому врачу» — какие статусы записи считать? Только <code>completed</code> (приём был) или и <code>in_progress</code> (выписывает во время приёма)? Реши и запиши в docstring.</div></details>
+    </div>
+    <div class="task" data-id="be11-list">
+      <span class="task-title">GET /referrals с разграничением и аудитом просмотра</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p><code>get_queryset()</code> по роли, фильтр <code>?status=</code>, <code>select_related</code> для специальности и врача. Тесты: пациент видит направления всех своих профилей и не видит чужие; врач видит только выписанные им; каждое показанное направление даёт строку <code>view_referral</code> (NFR-S3); число SQL-запросов не растёт с числом направлений.</p>
+      <p class="small"><a class="theory-link" href="#theory:t10">Теория: раздел 10</a> <a class="theory-link" href="#theory:t11">Теория: раздел 11</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Аудит списка пиши одним <code>AuditLog.objects.bulk_create([...])</code> по странице результатов, а не по строке в цикле.</div></details>
+    </div>
+  </div>
+
+  <h3>Связь с записью</h3>
+  <div class="tasks">
+    <div class="task" data-id="be11-f9">
+      <span class="task-title">F9 в book_appointment</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p><code>lock_referral_for_booking</code> и вызов из шага 3c сервиса записи. Тесты: AC9.1 (кардиолог без направления → 400 <code>referral_required</code> с текстом-объяснением), AC9.2 (с направлением → 201 и направление <code>used</code>), просроченное по дате, но <code>issued</code> → 409 <code>referral_expired</code>, направление к другой специальности → 409, чужое → 404, к терапевту без направления → 201.</p>
+      <p class="small"><a class="theory-link" href="#theory:t7">Теория: раздел 7</a> <a class="theory-link" href="#theory:t12">Теория: раздел 12</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Порядок проверок уже записан в docstring <code>lock_referral_for_booking</code> (раздел 7) и в третьей визуализации. Пиши по одной проверке и по одному тесту на неё, в том же порядке.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Что такое «дата приёма по Алматы»: <code>start</code> приходит aware, дата берётся после перевода в местный пояс: <code>timezone.localtime(start).date()</code> (BE 9, раздел 2). Сравнение с <code>valid_until</code> — даты с датами, не <code>datetime</code> с <code>date</code>.</div></details>
+    </div>
+    <div class="task" data-id="be11-once">
+      <span class="task-title">AC9.3: одно направление — одна запись, даже параллельно</span>
+      <span class="task-meta"><span class="lvl hard">Hard</span></span>
+      <p>Тест с <code>django_db(transaction=True)</code> и двумя потоками (как E2 в BE 10): один пациент с одним направлением одновременно записывается на <b>два разных</b> слота. Проверка: ровно одна запись, вторая получает 409 «направление уже использовано». Добавь <code>UniqueConstraint</code> из раздела 7 и покажи, что он ловит обход сервиса.</p>
+      <p class="small"><a class="theory-link" href="#theory:t7">Теория: раздел 7</a> <a class="theory-link" href="#theory:t4">Теория: раздел 4</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Exclusion constraint из BE 10 тут не поможет: слоты разные, пересечения нет. Защищает только блокировка строки направления (или условный UPDATE) плюс уникальность по <code>referral</code>.</div></details>
+    </div>
+    <div class="task" data-id="be11-release">
+      <span class="task-title">Отмена, перенос и завершение записи</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Встрой <code>release</code>/<code>close</code> в <code>cancel_appointment</code>, <code>reschedule_appointment</code> и завершение приёма. Тесты: AC10.3 (отмена до срока → <code>issued</code>, после срока → <code>expired</code>), перенос оставляет <code>used</code> и переносит связь, AC10.2 (запись <code>completed</code> → направление <code>closed</code>).</p>
+      <p class="small"><a class="theory-link" href="#theory:t12">Теория: раздел 12</a> <a class="theory-link" href="#theory:t14">Теория: раздел 14</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Все три места — сервисы из BE 10 и BE 14, которые уже открывают <code>atomic</code>. Значит, <code>transition()</code> вызывается внутри их транзакции, свой <code>atomic</code> не нужен (а вложенный был бы безвреден). В тестах после вызова сервиса делай <code>referral.refresh_from_db()</code> (раздел 14).</div></details>
+    </div>
+    <div class="task" data-id="be11-expire">
+      <span class="task-title">expire_referrals и management command</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Сервис из раздела 9 и команда <code>expire_referrals</code> с опцией <code>--today</code>. Тесты: просроченное <code>issued</code> → <code>expired</code>, <code>used</code> с прошедшей датой не трогается, повторный вызов возвращает 0, на каждое истечение строка <code>referral_expire</code> с <code>user=None</code>.</p>
+      <p class="small"><a class="theory-link" href="#theory:t9">Теория: раздел 9</a></p>
+<pre data-lang="sh">
+python manage.py expire_referrals --today 2027-01-01
+python manage.py expire_referrals --today 2027-01-01   # второй раз: истекло: 0
+</pre>
+      <details class="hint"><summary>Подсказка</summary><div>Форма команды — пример с абонементами в разделе 9; логика в сервисе <code>expire_referrals(today)</code>, команда только разбирает <code>--today</code> и печатает число. Почему повторный запуск даёт 0: второй раз фильтр <code>status=issued, valid_until__lt=today</code> уже ничего не находит. Проверь это тестом, а не на глаз.</div></details>
+    </div>
+  </div>
+
+  <h2>LeetCode: конечные автоматы</h2>
+  <p>Две классические задачи, которые аккуратно решаются таблицей переходов, как в разделе 3.</p>
+  <div class="tasks">
+    <div class="task" data-id="lc-8">
+      <a class="task-title" href="https://leetcode.com/problems/string-to-integer-atoi/" target="_blank" rel="noopener">LeetCode 8 · String to Integer (atoi)</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Разобрать строку в число по правилам: пробелы, знак, цифры, переполнение 32 бит.</p>
+      <p class="small"><a class="theory-link" href="#theory:t13">Теория: раздел 13</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Состояния: «начало», «после знака», «цифры», «конец». Сначала нарисуй их на бумаге, потом запиши словарём <code>{(состояние, класс символа): новое состояние}</code>.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Раздел 13: в отличие от примера со временем, здесь автомат не отвечает «нет», а <b>останавливается</b> на первом неподходящем символе и возвращает то, что успел накопить. Число копи в состоянии «цифры», знак запомни отдельно, переполнение ограничь через <code>max(LO, min(HI, x))</code>.</div></details>
+    </div>
+    <div class="task" data-id="lc-65">
+      <a class="task-title" href="https://leetcode.com/problems/valid-number/" target="_blank" rel="noopener">LeetCode 65 · Valid Number</a>
+      <span class="task-meta"><span class="lvl hard">Hard</span></span>
+      <p>Проверить, является ли строка числом (знак, точка, экспонента). Задача со звёздочкой.</p>
+      <p class="small"><a class="theory-link" href="#theory:t13">Теория: раздел 13</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Тот же приём, состояний около 9. Классы символов: цифра, знак, точка, <code>e</code>/<code>E</code>, остальное. «Принимающие» состояния — те, где строка может закончиться, это аналог конечных статусов направления.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Выпиши 10–12 примеров из условия в две колонки «число / не число» и прогони каждый по своей таблице карандашом, как трассировку в разделе 13. Особенно: <code>"."</code>, <code>".5"</code>, <code>"5."</code>, <code>"e9"</code>, <code>"1e"</code>, <code>"+.e1"</code>.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Один проход по строке, на каждом символе поиск в словаре O(1): O(n) по времени и O(1) по памяти (таблица фиксированного размера).</div></details>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ ПРОЕКТ ============================ -->
+<section data-tab="project" data-title="Проект">
+  <h2>DIP-N: электронные направления (F8–F10)</h2>
+  <div class="mission">
+    <div class="mission-head">Задача DIP-N · F8 · F9 · F10 <span class="pill">≈ 10–12 ч</span> <span class="pill">ветка DIP-N-referrals</span></div>
+    <div class="mission-body">
+      <p>Реализуй жизненный цикл направления из ТЗ 4.3 и правило F9 в записи. Переходы должны совпадать с <code>diagrams/src/referral-states.mmd</code>; если добавилось событие (например, истечение сразу при отмене записи после срока), поправь диаграмму в том же PR.</p>
+      <h3>Файлы</h3>
+<pre data-lang="text">
+src/backend/
+├── config/settings.py                       # REFERRAL_VALID_DAYS = 30
+└── referrals/
+    ├── fsm.py                               # TRANSITIONS, ALLOWED_ACTORS, InvalidTransition, TransitionNotAllowed, transition()
+    ├── validators.py                        # normalize_icd10, validate_icd10
+    ├── services.py                          # issue_referral, lock_referral_for_booking, release_referral,
+    │                                        # close_referral, cancel_referral, expire_referrals(today) -&gt; int
+    ├── serializers.py                       # ReferralCreate (issued_by, status — read only), ReferralOut
+    ├── views.py                             # ReferralViewSet: create, list (+ cancel action по согласованию)
+    └── management/commands/expire_referrals.py
+src/backend/appointments/services/booking.py  # шаг 3c, release / close в отмене, переносе, завершении
+src/backend/appointments/models.py            # UniqueConstraint one_active_appointment_per_referral
+tests/
+    ├── test_referral_fsm.py                 # 25 пар (статус, событие), права, guard по датам
+    ├── test_referral_api.py                 # AC8.1–AC8.3, GET с разграничением и аудитом
+    ├── test_referral_booking.py             # AC9.1–AC9.3, AC10.2, AC10.3
+    └── test_referral_expiry.py              # AC10.4, повторный запуск, аудит
+</pre>
+      <h3>Критерии приёмки</h3>
+      <ul class="accept">
+        <li>AC10.1: <code>status</code> меняется только через <code>transition()</code> (поиск <code>.status =</code> по <code>referrals/</code> и <code>appointments/</code> находит только его); тест по всем 25 парам зелёный. <a class="theory-link" href="#theory:t3">Теория: раздел 3</a> <a class="theory-link" href="#theory:t4">Теория: раздел 4</a></li>
+        <li>AC8.1: врач без записи этого пациента к нему получает 403; AC8.2: код МКБ-10 нормализован и проверен, <code>valid_until</code> = сегодня (Asia/Almaty) + <code>REFERRAL_VALID_DAYS</code>. <a class="theory-link" href="#theory:t8">Теория: раздел 8</a> <a class="theory-link" href="#theory:t9">Теория: раздел 9</a></li>
+        <li>AC8.3: новое направление сразу видно пациенту в <code>GET /api/v1/referrals</code>; чужие направления не видны никому. <a class="theory-link" href="#theory:t11">Теория: раздел 11</a></li>
+        <li>AC9.1: запись к специальности с <code>referral_required = True</code> без направления → 400 <code>referral_required</code> с объяснением; AC9.2: с активным направлением → 201 и <code>used</code>. <a class="theory-link" href="#theory:t7">Теория: раздел 7</a></li>
+        <li>AC9.3: два параллельных запроса с одним направлением на разные слоты дают ровно одну запись (тест с потоками); в базе стоит частичный <code>UniqueConstraint</code> по <code>referral</code>. <a class="theory-link" href="#theory:t7">Теория: раздел 7</a> <a class="theory-link" href="#theory:t12">Теория: раздел 12</a></li>
+        <li>AC10.2: завершение приёма закрывает направление; AC10.3: отмена записи возвращает <code>issued</code> (или <code>expired</code>, если срок прошёл). <a class="theory-link" href="#theory:t12">Теория: раздел 12</a></li>
+        <li>AC10.4: <code>python manage.py expire_referrals</code> истекает просроченные, повторный запуск даёт 0; функция <code>expire_referrals(today)</code> готова к вызову из Celery beat (BE 13). <a class="theory-link" href="#theory:t9">Теория: раздел 9</a></li>
+        <li>AC10.5: отменить направление может только выписавший врач, остальные получают 403. <a class="theory-link" href="#theory:t5">Теория: раздел 5</a></li>
+        <li>Каждое событие и каждый просмотр пишутся в <code>AuditLog</code> (NFR-S3) в той же транзакции. <a class="theory-link" href="#theory:t10">Теория: раздел 10</a></li>
+      </ul>
+      <h3>Команды проверки</h3>
+<pre data-lang="sh">
+cd src/backend
+source .venv/Scripts/activate
+pytest -q tests/test_referral_fsm.py tests/test_referral_api.py tests/test_referral_booking.py tests/test_referral_expiry.py
+pytest -q --cov=referrals --cov-report=term-missing
+grep -rn "\.status = " referrals/ appointments/      # только внутри transition() и сервисов записи
+python manage.py expire_referrals --today 2027-01-01
+</pre>
+      <details class="hint"><summary>С чего начать</summary><div>С таблицы переходов на бумаге: 5 статусов, 5 событий, 25 клеток. Отметь 5 разрешённых, рядом напиши, кто их вызывает и при каком условии. Эта таблица — и тест, и абзац в диплом. Код <code>fsm.py</code> после неё пишется за полчаса.</div></details>
+      <div class="task" data-id="project" style="margin-top:14px">
+        <span class="task-title">Проект сделан, ревью пройдено, замечания исправлены</span>
+        <p>Отмечай, когда PR смержен, а Айгерим подтвердила формат <code>GET /referrals</code> для кабинета пациента.</p>
+      </div>
+      <p data-review="Направления и статусы F8–F10 (src/backend/referrals/fsm.py, services.py)"></p>
+    </div>
+  </div>
+
+  <div class="callout diploma"><span class="ct">Что дальше</span>
+    <p>В BE 12 проект станет запускаться одной командой в Docker Compose. В BE 13 команда <code>expire_referrals</code> превратится в задачу Celery beat раз в сутки (AC10.4 «at least once a day»), а выписка направления начнёт отправлять пациенту письмо через <code>on_commit</code>. В BE 14 кнопка «Закончил приём» вызовет <code>close_referral</code>. В BE 16 у направления появятся шаги <code>ReferralStep</code> и маршрут пациента (F11).</p>
+  </div>
+</section>
+
+</main>
+
+<script src="../assets/registry.js"></script>
+<script src="../assets/lab.js"></script>
+<script>
+Lab.init({ id: 'back-11' });
+
+const ST = {
+  issued: { ru: 'Выписано', x: 150, y: 170 },
+  used: { ru: 'Использовано', x: 390, y: 170 },
+  closed: { ru: 'Закрыто', x: 620, y: 170 },
+  expired: { ru: 'Истекло', x: 150, y: 330 },
+  cancelled: { ru: 'Отменено', x: 390, y: 330 },
+};
+
+/* ---- 1. Интерактивная машина состояний ---- */
+(function () {
+  const $ = Lab.$;
+  const EV = [
+    { id: 'use', ru: 'Пациент записался', from: 'issued', to: 'used', who: ['system'], guard: d => d <= 30 ? null : 'срок истёк (день > 30): записаться по направлению нельзя' },
+    { id: 'release', ru: 'Запись отменена', from: 'used', to: 'issued', who: ['system'], guard: d => d <= 30 ? null : 'срок истёк: возвращать в «Выписано» нельзя, сервис сразу переведёт в «Истекло»' },
+    { id: 'close', ru: 'Приём завершён', from: 'used', to: 'closed', who: ['system'], guard: () => null },
+    { id: 'expire', ru: 'Ночная задача: истёк срок', from: 'issued', to: 'expired', who: ['system'], guard: d => d > 30 ? null : `рано: valid_until = день 30, сегодня день ${d}` },
+    { id: 'cancel', ru: 'Врач отменил', from: 'issued', to: 'cancelled', who: ['author'], guard: () => null },
+  ];
+  const ACT = { author: 'врач-автор', doctor: 'другой врач', patient: 'пациент', system: 'система' };
+  let cur = 'issued', flash = null;
+  function arrow(a, b, curve, cls) {
+    const A = ST[a], B = ST[b];
+    let x1 = A.x, y1 = A.y, x2 = B.x, y2 = B.y;
+    const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy);
+    const ux = dx / L, uy = dy / L;
+    const rw = 68, rh = 26;
+    const tEdge = (u, v) => Math.min(u ? rw / Math.abs(u) : 1e9, v ? rh / Math.abs(v) : 1e9);
+    const t = tEdge(ux, uy);
+    x1 += ux * t; y1 += uy * t; x2 -= ux * (t + 6); y2 -= uy * (t + 6);
+    const mx = (x1 + x2) / 2 - uy * curve, my = (y1 + y2) / 2 + ux * curve;
+    const col = cls === 'ok' ? 'var(--ok)' : cls === 'bad' ? 'var(--bad)' : cls === 'can' ? 'var(--accent)' : 'var(--faint)';
+    return `<path d="M${x1},${y1} Q${mx},${my} ${x2},${y2}" fill="none" stroke="${col}" stroke-width="${cls ? 3 : 2}" ${cls === 'can' ? 'stroke-dasharray="7 5"' : ''} marker-end="url(#ah-${cls || 'n'})"/>`;
+  }
+  function draw() {
+    const day = +$('#fsm-day').value;
+    $('#fsm-day-v').textContent = day;
+    let g = '<defs>' + ['n', 'ok', 'bad', 'can'].map(k => `<marker id="ah-${k}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${k === 'ok' ? 'var(--ok)' : k === 'bad' ? 'var(--bad)' : k === 'can' ? 'var(--accent)' : 'var(--faint)'}"/></marker>`).join('') + '</defs>';
+    g += `<circle cx="30" cy="170" r="9" fill="var(--text)"/><path d="M40,170 L76,170" stroke="var(--faint)" stroke-width="2" marker-end="url(#ah-n)"/><text x="30" y="150" font-size="11" text-anchor="middle" fill="var(--muted)">issue</text>`;
+    EV.forEach(e => {
+      let cls = '';
+      if (flash && flash.ev === e.id) cls = flash.ok ? 'ok' : 'bad';
+      else if (e.from === cur) cls = 'can';
+      g += arrow(e.from, e.to, e.id === 'release' || e.id === 'use' ? -40 : 0, cls);
+      const A = ST[e.from], B = ST[e.to];
+      const lx = (A.x + B.x) / 2 + (e.id === 'use' ? 0 : e.id === 'release' ? 0 : e.id === 'expire' ? -42 : e.id === 'cancel' ? 34 : 0);
+      const ly = (A.y + B.y) / 2 + (e.id === 'use' ? -34 : e.id === 'release' ? 46 : e.id === 'close' ? -10 : 0);
+      g += `<text x="${lx}" y="${ly}" font-size="12" text-anchor="middle" fill="var(--muted)" font-family="var(--mono)">${e.id}</text>`;
+    });
+    Object.entries(ST).forEach(([k, s]) => {
+      const on = k === cur, fin = ['closed', 'expired', 'cancelled'].includes(k);
+      g += `<rect x="${s.x - 68}" y="${s.y - 26}" width="136" height="52" rx="12" fill="${on ? 'var(--accent-soft)' : 'var(--surface)'}" stroke="${on ? 'var(--accent)' : 'var(--border)'}" stroke-width="${on ? 3 : 2}"/>
+        ${fin ? `<rect x="${s.x - 63}" y="${s.y - 21}" width="126" height="42" rx="9" fill="none" stroke="${on ? 'var(--accent)' : 'var(--border)'}" stroke-width="1"/>` : ''}
+        <text x="${s.x}" y="${s.y - 3}" font-size="14" font-weight="700" text-anchor="middle" fill="var(--text)">${s.ru}</text>
+        <text x="${s.x}" y="${s.y + 15}" font-size="11" text-anchor="middle" fill="var(--muted)" font-family="var(--mono)">${k}</text>
+        ${on ? `<circle cx="${s.x + 58}" cy="${s.y - 22}" r="8" fill="var(--dip)"/>` : ''}`;
+    });
+    g += '<text x="560" y="300" font-size="11" fill="var(--faint)">двойная рамка —</text><text x="560" y="315" font-size="11" fill="var(--faint)">конечное состояние</text>';
+    $('#fsm-svg').innerHTML = g;
+    $('#fsm-btns').innerHTML = EV.map(e => `<button class="btn ${flash && flash.ev === e.id ? (flash.ok ? 'okb' : 'err') : e.from === cur ? 'can' : ''}" data-ev="${e.id}">${e.ru}</button>`).join('') +
+      '<button class="btn" data-ev="reset">↺ Новое направление</button>';
+  }
+  function log(html, cls) { $('#fsm-log').insertAdjacentHTML('afterbegin', `<div class="${cls || ''}">${html}</div>`); }
+  $('#fsm-btns').addEventListener('click', ev => {
+    const b = ev.target.closest('button'); if (!b) return;
+    const id = b.dataset.ev;
+    if (id === 'reset') { cur = 'issued'; flash = null; $('#fsm-log').innerHTML = ''; log('issue: врач выписал направление, статус issued, valid_until = день 30', 'ok'); draw(); return; }
+    const e = EV.find(x => x.id === id), actor = $('#fsm-actor').value, day = +$('#fsm-day').value;
+    let err = null, kind = '';
+    if (e.from !== cur) { err = `из «${ST[cur].ru}» нельзя по событию «${e.id}»; можно: ${EV.filter(x => x.from === cur).map(x => x.id).join(', ') || 'ничего (конечное состояние)'}`; kind = 'InvalidTransition → 409'; }
+    else if (!e.who.includes(actor)) { err = e.id === 'cancel' ? `${ACT[actor]} не может отменить: только врач, который выписал (AC10.5)` : `${ACT[actor]} не вызывает «${e.id}» напрямую: это делает сервис записи или ночная задача`; kind = 'TransitionNotAllowed → 403'; }
+    else { const gmsg = e.guard(day); if (gmsg) { err = gmsg; kind = 'guard не прошёл → 409'; } }
+    if (err) { flash = { ev: id, ok: false }; log(`${e.id} (${ACT[actor]}, день ${day}): <b>${kind}</b>: ${err}`, 'bad'); }
+    else { flash = { ev: id, ok: true }; log(`${e.id} (${ACT[actor]}, день ${day}): ${e.from} → <b>${e.to}</b>; AuditLog referral_${e.id}`, 'ok'); cur = e.to; }
+    draw();
+  });
+  ['#fsm-actor', '#fsm-day'].forEach(s => $(s).addEventListener('input', () => { flash = null; draw(); }));
+  log('issue: врач выписал направление, статус issued, valid_until = день 30', 'ok');
+  draw();
+})();
+
+/* ---- 2. Таймлайн ---- */
+(function () {
+  const $ = Lab.$;
+  const COL = { issued: 'var(--accent)', used: 'var(--warn)', closed: 'var(--ok)', expired: 'var(--faint)', cancelled: 'var(--bad)' };
+  // сегменты статусов [день от, день до, статус] и события [день, подпись]
+  const SC = {
+    ok: { seg: [[0, 12, 'issued'], [12, 20, 'used'], [20, 40, 'closed']], ev: [[0, 'выписано'], [12, 'записался на день 20'], [20, 'приём → close']], txt: 'Обычный путь: issued → used → closed.' },
+    lazy: { seg: [[0, 31, 'issued'], [31, 40, 'expired']], ev: [[0, 'выписано'], [31, 'ночью: expire']], txt: 'Пациент не записался. В ночь на 31-й день задача перевела направление в expired.' },
+    re: { seg: [[0, 5, 'issued'], [5, 10, 'used'], [10, 14, 'issued'], [14, 18, 'used'], [18, 40, 'closed']], ev: [[0, 'выписано'], [5, 'записался на 25'], [10, 'отменил → release'], [14, 'записался на 18'], [18, 'приём → close']], txt: 'Отмена записи вернула направление в issued (AC10.3), и им снова можно воспользоваться.' },
+    late: { seg: [[0, 25, 'issued'], [25, 31, 'used'], [31, 40, 'expired']], ev: [[0, 'выписано'], [25, 'записался на 29'], [31, 'отменил → release + expire']], txt: 'Запись отменена на 31-й день: срок уже прошёл, поэтому сервис после release сразу делает expire.' },
+    doc: { seg: [[0, 3, 'issued'], [3, 40, 'cancelled']], ev: [[0, 'выписано'], [3, 'автор: cancel']], txt: 'Врач, который выписал, отменил направление (AC10.5). Это конечное состояние.' },
+  };
+  const X = d => 30 + d * 16.5;
+  function draw() {
+    const sc = SC[$('#tl-sc').value], day = +$('#tl-day').value;
+    $('#tl-day-v').textContent = day;
+    let g = '';
+    for (let d = 0; d <= 40; d += 5) g += `<line x1="${X(d)}" y1="40" x2="${X(d)}" y2="120" stroke="var(--border)"/><text x="${X(d)}" y="138" font-size="11" text-anchor="middle" fill="var(--faint)">${d}</text>`;
+    sc.seg.forEach(([a, b, s]) => {
+      g += `<rect x="${X(a)}" y="70" width="${X(b) - X(a)}" height="22" fill="${COL[s]}" opacity="${day >= a ? 0.85 : 0.25}"/>`;
+      if (X(b) - X(a) > 46) g += `<text x="${(X(a) + X(b)) / 2}" y="85" font-size="11" text-anchor="middle" fill="var(--surface)" font-weight="700" font-family="var(--mono)">${s}</text>`;
+    });
+    g += `<line x1="${X(30)}" y1="30" x2="${X(30)}" y2="120" stroke="var(--dip)" stroke-width="2" stroke-dasharray="5 4"/><text x="${X(30)}" y="24" font-size="11" text-anchor="middle" fill="var(--dip)">valid_until (день 30)</text>`;
+    sc.ev.forEach(([d, t], i) => {
+      g += `<path d="M${X(d)},58 l6,6 l-6,6 l-6,-6 z" fill="var(--text)"/><text x="${X(d) + (d > 34 ? -4 : 4)}" y="${i % 2 ? 160 : 176}" font-size="11" text-anchor="${d > 34 ? 'end' : 'start'}" fill="var(--muted)">${t}</text><line x1="${X(d)}" y1="94" x2="${X(d)}" y2="${i % 2 ? 150 : 166}" stroke="var(--faint)" stroke-dasharray="2 3"/>`;
+    });
+    g += `<line x1="${X(day)}" y1="44" x2="${X(day)}" y2="118" stroke="var(--text)" stroke-width="2"/><text x="${X(day)}" y="52" font-size="11" text-anchor="middle" fill="var(--text)" font-weight="700">сегодня</text>`;
+    $('#tl-svg').innerHTML = g;
+    const st = (sc.seg.find(([a, b]) => day >= a && day < b) || sc.seg[sc.seg.length - 1])[2];
+    const active = st === 'issued' && day <= 30;
+    $('#tl-now').innerHTML = `День ${day}: в базе <b>${st}</b>, активно для записи: <b style="color:${active ? 'var(--ok)' : 'var(--bad)'}">${active ? 'да' : 'нет'}</b>. ${sc.txt}`;
+  }
+  ['#tl-sc', '#tl-day'].forEach(s => $(s).addEventListener('input', draw));
+  draw();
+})();
+
+/* ---- 3. Проверка F9 по шагам ---- */
+(function () {
+  const $ = Lab.$;
+  const CHECKS = [
+    ['Нужно ли направление?', 'doctor.specialty.referral_required'],
+    ['Направление передано?', 'referral_id is not None'],
+    ['Направление этого пациента?', 'Referral.objects.get(pk=…, patient=profile)'],
+    ['Блокируем строку', 'select_for_update()'],
+    ['Статус issued?', 'referral.status == "issued"'],
+    ['Срок не истёк?', 'valid_until >= today и >= дата приёма'],
+    ['Та же специальность?', 'referral.specialty_id == doctor.specialty_id'],
+    ['Создаём запись и переход', 'Appointment(referral=r) + transition(r, "use") + AuditLog → COMMIT'],
+  ];
+  function evaluate(spec, ref) {
+    // возвращает массив статусов для CHECKS и итог
+    const res = [], push = (s, msg) => res.push([s, msg]);
+    const need = spec === 'card';
+    push('pass', need ? 'да: кардиолог — узкий специалист' : 'нет: терапевт доступен без направления');
+    if (!need && ref === 'none') { for (let i = 1; i < 7; i++) push('skip', 'не нужно'); push('pass', 'запись создана, referral = NULL'); return { res, end: '201 Created' }; }
+    if (ref === 'none') { push('fail', 'нет → ReferralRequired'); return { res, end: '400 referral_required: «Для записи к кардиологу нужно направление от терапевта»' }; }
+    push('pass', 'передано');
+    if (ref === 'alien') { push('fail', 'DoesNotExist: среди направлений профиля его нет'); return { res, end: '404 Not Found (не раскрываем, что направление существует)' }; }
+    push('pass', 'да');
+    push('pass', 'строка заблокирована до COMMIT: вторая запись с ним же ждёт');
+    if (ref === 'used') { push('fail', 'used → уже использовано'); return { res, end: '409 referral_not_active (AC9.3)' }; }
+    push('pass', 'issued');
+    if (ref === 'stale') { push('fail', 'valid_until вчера, хотя статус ещё issued: ночная задача не успела'); return { res, end: '409 referral_expired' }; }
+    if (ref === 'late') { push('fail', 'приём позже valid_until'); return { res, end: '409 referral_expired: «выберите слот до 31.12»' }; }
+    push('pass', 'действует');
+    const refSpec = ref === 'other' ? 'невролог' : 'кардиолог', docSpec = need ? 'кардиолог' : 'терапевт';
+    if (refSpec !== docSpec) { push('fail', `направление к специальности «${refSpec}», а врач — ${docSpec}`); return { res, end: '409 referral_wrong_specialty' }; }
+    push('pass', 'совпадает');
+    push('pass', 'issued → used, AuditLog referral_use');
+    return { res, end: '201 Created, направление used' };
+  }
+  function build() {
+    const spec = $('#f9-spec').value, ref = $('#f9-ref').value;
+    const { res, end } = evaluate(spec, ref);
+    const steps = [];
+    for (let k = 0; k <= res.length; k++) {
+      steps.push({
+        note: k < res.length ? `<b>Шаг ${k + 1}.</b> ${CHECKS[k][0]} ${res[k][1]}` : `<b>Итог:</b> ${end}`,
+        render(stage) {
+          stage.innerHTML = '<div class="checks">' + CHECKS.map((c, i) => {
+            let cls = 'todo';
+            if (i < res.length && i < k) cls = res[i][0];
+            else if (i < res.length && i === k) cls = 'cur ' + res[i][0];
+            const msg = i < res.length && i <= k ? `<small>${Lab.esc(c[1])} → ${res[i][1]}</small>` : `<small>${Lab.esc(c[1])}</small>`;
+            return `<div class="chk-row ${cls}"><b class="i">${i + 1}</b><div>${c[0]}${msg}</div></div>`;
+          }).join('') + (k === res.length ? `<div class="chk-row ${end.startsWith('201') ? 'pass' : 'fail'}"><b class="i">⇒</b><div><b>${end}</b></div></div>` : '') + '</div>';
+        },
+      });
+    }
+    Lab.stepper('#viz-f9', steps, { interval: 1200 });
+  }
+  ['#f9-spec', '#f9-ref'].forEach(s => $(s).addEventListener('input', build));
+  build();
+})();
+</script>
+</body>
+</html>

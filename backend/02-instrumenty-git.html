@@ -1,0 +1,1118 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Терминал, Git, venv</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  /* только для этого урока */
+  .git-ctrl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .git-ctrl input[type="text"] { width: 210px; font-family: var(--mono); }
+  .git-ctrl select { font-family: var(--mono); }
+  .git-svg-wrap { overflow-x: auto; background: var(--surface-2); border-radius: 10px; border: 1px solid var(--border); }
+  .git-svg-wrap svg { display: block; max-width: none; }
+  .g-edge { stroke: var(--faint); stroke-width: 3; fill: none; }
+  .g-node { fill: var(--surface); stroke: var(--accent); stroke-width: 3; }
+  .g-node.merge { stroke: var(--algo); }
+  .g-node.head { fill: var(--accent); }
+  .g-id { font: 600 10px var(--mono); fill: var(--muted); }
+  .g-lbl rect { fill: var(--back-soft); stroke: var(--back); }
+  .g-lbl text { font: 700 11px var(--mono); fill: var(--back); }
+  .g-lbl.cur rect { fill: var(--accent); stroke: var(--accent); }
+  .g-lbl.cur text { fill: var(--surface); }
+  .g-lbl.tag rect { fill: var(--dip-soft); stroke: var(--dip); }
+  .g-lbl.tag text { fill: var(--dip); }
+  .git-term { margin-top: 10px; max-height: 220px; overflow-y: auto; white-space: pre-wrap; }
+  .zones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100%; }
+  .zone { border: 2px solid var(--border); border-radius: 10px; padding: 10px; background: var(--surface); min-height: 170px; }
+  .zone h4 { margin: 0 0 8px; font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .zone.on { border-color: var(--accent); background: var(--accent-soft); }
+  .file { font: 600 13px var(--mono); padding: 5px 8px; border-radius: 6px; border: 2px solid var(--border); margin-bottom: 6px; background: var(--surface); display: flex; justify-content: space-between; gap: 6px; }
+  .file em { font-style: normal; font-weight: 400; color: var(--muted); }
+  .file.mod { border-color: var(--warn); background: var(--warn-soft); }
+  .file.new { border-color: var(--ok); background: var(--ok-soft); }
+  .file.gone { opacity: .35; text-decoration: line-through; }
+  .commit-chip { font: 600 12px var(--mono); padding: 4px 8px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--border); margin-bottom: 6px; }
+  .cmd-line { font: 600 14px var(--mono); background: var(--code-bg); color: var(--code-text); padding: 8px 12px; border-radius: 8px; width: 100%; margin-bottom: 10px; white-space: pre-wrap; }
+  .conf { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; width: 100%; }
+  .conf h4 { margin: 0 0 6px; font-size: .78rem; color: var(--muted); text-transform: uppercase; }
+  .conf pre { margin: 0; white-space: pre-wrap; }
+  .mr-svg .g-edge { stroke-width: 2.5; }
+  .mr-svg text { font: 600 11px var(--mono); fill: var(--text); }
+  .mr-svg .t-muted { fill: var(--muted); font-weight: 400; }
+  @media (max-width: 640px) { .zones { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ============================ ЗАЧЕМ ============================ -->
+<section data-tab="why" data-title="Зачем">
+  <h2>Что ты получишь после этого урока</h2>
+  <p>До сих пор в репозитории диплома были только документы. Со следующей недели там появляется код, который пишут два человека, а на предзащите комиссия откроет историю коммитов и проверит, видна ли трассировка «задача → ветка → PR → ревью». Этот урок — про инструменты, без которых код не начать: терминал, виртуальное окружение, переменные окружения и Git на том уровне, когда ты <b>понимаешь, что происходит</b>, а не копируешь команды.</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="mt0">Сможешь</h3>
+      <ul>
+        <li>уверенно ходить по папкам в Git Bash, искать по коду <code>grep</code>, соединять команды пайпами;</li>
+        <li>создать <code>.venv</code>, поставить зависимости из <code>requirements.txt</code>, держать секреты в <code>.env</code>;</li>
+        <li>объяснить, что такое коммит, индекс, HEAD и почему ветка — это просто указатель;</li>
+        <li>сделать ветку, слить её, разрешить конфликт, безопасно откатить ошибку;</li>
+        <li>работать по правилам вуза: <code>DIP-N</code> в ветке и коммите, PR с ревью Айгерим, теги не трогать.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="mt0">Сдашь</h3>
+      <ul>
+        <li>11 упражнений в песочнице <code>practice/git-lab</code> и в репозитории диплома;</li>
+        <li>проект: репозиторий диплома готов к коду — ветка <code>DIP-N</code>, <code>src/backend/requirements.txt</code>, <code>.venv</code>, <code>CLAUDE.local.md</code>, открытый PR на ревью.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout diploma">
+    <span class="ct">Где это в дипломе</span>
+    <p>Правила Git вуза (из <code>DIPLOMA-CONTEXT.md</code>): один репозиторий, у каждого свой узнаваемый автор коммитов; ID задачи YouTrack в имени ветки и в коммите (<code>DIP-23-database-schema</code>, <code>DIP-23: Add …</code>); <code>main</code> — проверенная база, изменения только через PR с одобрением второго участника; <b>тег на каждую сдачу</b>, ранее сданные теги (<code>prob-period-1</code>) не двигать; никаких паролей, ключей и персональных данных. ТЗ требует «весь проект запускается одной командой» — это начинается с честного <code>requirements.txt</code> и <code>.env.example</code>, которые у тебя уже есть.</p>
+  </div>
+
+  <div class="callout lecture"><span class="ct">Связь с лекциями</span>
+    <p>Web2 W7 «Deployment and Git»: зачем Git, fork / branch / clone, GitHub, pull requests, push / pull, откат. Там это было за несколько слайдов вместе с Heroku. Здесь разберём модель Git изнутри — без неё конфликты и откаты пугают.</p>
+  </div>
+
+  <h3>Как проходить урок</h3>
+  <ol>
+    <li><b>Визуально</b>: поиграй в песочнице Git минимум 10 минут — сделай ветку, слей её fast-forward и через merge-коммит, удали ветку. Пройди три зоны и конфликт по шагам.</li>
+    <li><b>Теория</b>: все команды повторяй в Git Bash в папке <code>practice/git-lab</code>, которую не жалко сломать.</li>
+    <li><b>Практика</b>: упражнения по порядку; последнее — уже в репозитории диплома.</li>
+    <li><b>Проект</b>: PR в репозиторий диплома и ревью Айгерим.</li>
+  </ol>
+</section>
+
+<!-- ============================ ВИЗУАЛЬНО ============================ -->
+<section data-tab="viz" data-title="Визуально">
+  <h2>Песочница Git: коммиты, ветки, слияние</h2>
+  <div class="viz">
+    <div class="viz-title">Нажимай кнопки — граф перерисовывается так же, как <code>git log --graph</code></div>
+    <div class="viz-sub">Кружок — коммит (снимок проекта), подписи — ветки, <b>синяя</b> — текущая (на неё указывает HEAD). Попробуй: создай ветку, переключись, сделай 2 коммита, вернись на main и слей. Потом повтори, но сначала сделай коммит и в main — увидишь разницу между fast-forward и merge-коммитом.</div>
+    <div class="git-ctrl">
+      <button class="btn primary" id="g-commit">git commit</button>
+      <input type="text" id="g-name" value="DIP-N-backend-skeleton" aria-label="имя ветки">
+      <button class="btn" id="g-branch">git branch</button>
+      <button class="btn" id="g-switch-c">git switch -c</button>
+    </div>
+    <div class="git-ctrl">
+      <select id="g-sel" aria-label="ветка"></select>
+      <button class="btn" id="g-switch">git switch (checkout)</button>
+      <button class="btn" id="g-merge">git merge</button>
+      <button class="btn" id="g-del">git branch -d</button>
+      <button class="btn" id="g-tag">git tag</button>
+      <span class="spacer"></span>
+      <button class="btn" id="g-demo">Сценарий GitHub flow</button>
+      <button class="btn" id="g-reset">↺ Сначала</button>
+    </div>
+    <div class="git-svg-wrap" id="g-svg"></div>
+    <pre class="out git-term" id="g-term" data-label="терминал"></pre>
+  </div>
+
+  <h2>Три зоны Git: рабочая папка, индекс, репозиторий</h2>
+  <p>Главное, что надо понять про Git: между «я поменял файл» и «изменение в истории» есть промежуточная зона — <b>индекс</b> (staging area). <code>git add</code> кладёт снимок файла в индекс, <code>git commit</code> упаковывает весь индекс в коммит.</p>
+  <div id="viz-zones"></div>
+
+  <h2>Конфликт слияния по шагам</h2>
+  <p>Ты в своей ветке добавил зависимость в <code>requirements.txt</code>. Пока ты работал, PR Айгерим с другой зависимостью влили в <code>main</code> — в <b>ту же строку</b> файла. Git не может решить за вас, какой вариант правильный.</p>
+  <div id="viz-conflict"></div>
+</section>
+
+<!-- ============================ ТЕОРИЯ ============================ -->
+<section data-tab="theory" data-title="Теория">
+  <h2 id="t1">1. Терминал Git Bash: минимум, который нужен</h2>
+  <p>Все команды курса пишутся для <b>Git Bash</b>. Он ставится вместе с Git for Windows и даёт привычные Linux-команды. В PowerShell многие из них не работают или работают иначе (<code>mkdir -p</code>, <code>&amp;&amp;</code> в старой версии, <code>curl</code>). Открыть в нужной папке: правый клик → «Open Git Bash here». Вставка — <kbd>Shift</kbd>+<kbd>Insert</kbd>, прервать команду — <kbd>Ctrl</kbd>+<kbd>C</kbd>, автодополнение имени — <kbd>Tab</kbd>, предыдущая команда — <kbd>↑</kbd>.</p>
+<pre data-lang="sh">
+pwd                              # где я? (/c/Users/erkeg/...) — диск C: здесь пишется /c/
+ls -la                           # что в папке, включая скрытые (.git, .env)
+cd ~/doctor-appointment-system   # перейти (~ — домашняя папка)
+cd ..                            # на уровень выше;  cd -  — назад, где был
+mkdir -p practice/be-02/notes    # создать папку вместе с родителями
+touch notes.md                   # создать пустой файл
+cat .env.example                 # показать файл целиком
+less docs/07-architecture.md     # листать длинный файл (q — выйти)
+cp .env.example .env             # копировать;  mv a b — переместить/переименовать
+rm notes.md                      # удалить НАВСЕГДА, без корзины. rm -r — папку
+</pre>
+  <h3>Поиск и пайпы</h3>
+  <p><code>grep</code> ищет строки по шаблону. Пайп <code>|</code> передаёт вывод одной команды на вход другой, <code>&gt;</code> пишет вывод в файл (перезаписывает), <code>&gt;&gt;</code> дописывает в конец.</p>
+<pre data-lang="sh">
+grep -rn "Appointment" docs/             # -r по всем файлам папки, -n с номерами строк
+grep -rn --include="*.py" "def " src/     # только в .py файлах
+git log --oneline | grep "DIP-19"         # пайп: найти коммиты задачи
+git log --oneline | wc -l                 # сколько всего коммитов
+pip freeze | grep -i django               # какая версия Django стоит
+echo "DEBUG=True" &gt;&gt; .env                 # дописать строку в файл
+history | grep docker                     # какие docker-команды я уже запускал
+</pre>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p>Пробелы в путях. <code>cd C:\Users\erkeg\OneDrive\Desktop\Web2</code> в Git Bash не сработает: обратные слэши — escape-символы. Пиши <code>cd "/c/Users/erkeg/OneDrive/Desktop/Web2"</code> или нажимай <kbd>Tab</kbd> — он сам подставит экранирование.</p>
+  </div>
+
+  <h2 id="t2">2. Переменные окружения и .env</h2>
+  <p>Пароль от БД, секретный ключ Django, токен Telegram-бота нельзя писать в коде: код лежит в публичном репозитории. Такие значения программа читает из <b>переменных окружения</b> — пар «имя=значение», которые ОС передаёт процессу при запуске.</p>
+<pre data-lang="sh">
+export POSTGRES_DB=appointments      # задать в текущем окне терминала
+echo $POSTGRES_DB                    # прочитать
+POSTGRES_DB=test python app.py       # задать только для одной команды
+env | grep POSTGRES                  # все переменные, где есть POSTGRES
+</pre>
+  <p>В Python переменные лежат в словаре <code>os.environ</code>:</p>
+<pre data-run>
+import os
+
+os.environ["POSTGRES_DB"] = "appointments"        # обычно это делает ОС, не код
+
+db = os.environ["POSTGRES_DB"]                    # KeyError, если нет — для обязательных
+port = int(os.environ.get("POSTGRES_PORT", "5432"))  # значение по умолчанию — для необязательных
+debug = os.environ.get("DJANGO_DEBUG", "False") == "True"   # всё приходит СТРОКОЙ!
+print(db, port, debug)
+</pre>
+  <div class="callout bug"><span class="ct">Всё приходит строкой</span>
+    <p><code>bool("False")</code> — это <code>True</code> (непустая строка). Поэтому булевы значения сравнивают со строкой или используют библиотеку, которая умеет приводить типы.</p>
+  </div>
+  <p>Каждый раз делать <code>export</code> неудобно, поэтому переменные кладут в файл <code>.env</code> в корне проекта, а при старте программа загружает его. В репозитории диплома уже лежит <code>.env.example</code> — <b>шаблон с заглушками</b>, который коммитится, а настоящий <code>.env</code> игнорируется (смотри <code>.gitignore</code>: <code>.env</code>, <code>.env.*</code>, <code>!.env.example</code>).</p>
+<pre data-lang="text" data-label=".env (не коммитится)">
+DJANGO_SECRET_KEY=dev-only-3k5j...
+DJANGO_DEBUG=True
+POSTGRES_DB=appointments
+POSTGRES_USER=appointments
+POSTGRES_PASSWORD=local-pass
+POSTGRES_HOST=localhost
+POSTGRES_PORT=5432
+</pre>
+  <p>Загрузить его можно пакетом <b>python-dotenv</b> (его и возьмём в дипломе — он простой):</p>
+<pre>
+# pip install python-dotenv
+import os
+from pathlib import Path
+from dotenv import load_dotenv
+
+BASE_DIR = Path(__file__).resolve().parent
+load_dotenv(BASE_DIR / ".env")          # прочитать файл и положить значения в os.environ
+
+SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
+DEBUG = os.environ.get("DJANGO_DEBUG", "False") == "True"
+</pre>
+  <p>Альтернатива — <b>django-environ</b>: умеет сразу приводить типы (<code>env.bool("DJANGO_DEBUG")</code>) и разбирать строку подключения <code>DATABASE_URL</code>. Выбери одно и не смешивай. По умолчанию <code>load_dotenv</code> <b>не перезаписывает</b> переменные, которые уже заданы в окружении: это удобно в Docker, где значения приходят из <code>docker-compose.yml</code>.</p>
+  <h3>Правила файла .env</h3>
+  <ul>
+    <li>Одна переменная на строку: <code>ИМЯ=значение</code>, <b>без пробелов</b> вокруг <code>=</code>.</li>
+    <li>Кавычки не нужны. Если в значении есть пробел или <code>#</code>, возьми значение в кавычки: <code>APP_TITLE="Запись к врачу"</code>.</li>
+    <li>Строка с <code>#</code> в начале — комментарий. Пустые строки можно.</li>
+    <li>Путь к файлу передавай явно, от папки файла с кодом (<code>BASE_DIR / ".env"</code>), а не «откуда запустили». Иначе запуск из другой папки молча не найдёт файл, и переменных не будет.</li>
+  </ul>
+
+  <h3>Понятная ошибка вместо KeyError</h3>
+  <p>Если обязательной переменной нет, <code>os.environ["..."]</code> падает с трейсбеком. Человек, который впервые клонировал проект, не поймёт, что делать:</p>
+<pre class="out" data-label="как выглядит KeyError">
+Traceback (most recent call last):
+  File "C:\...\config.py", line 3, in &lt;module&gt;
+    SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
+  File "&lt;frozen os&gt;", line 714, in __getitem__
+KeyError: 'DJANGO_SECRET_KEY'
+</pre>
+  <p>Лучше заранее проверить наличие (оператор <code>in</code> работает и для <code>os.environ</code>) и завершить программу своим сообщением. <code>raise SystemExit("текст")</code> печатает текст <b>без трейсбека</b> и выходит с кодом 1. Можно и своё исключение с понятным текстом (PY 6). Результат должен выглядеть примерно так:</p>
+<pre class="out" data-label="как должно быть">
+Ошибка конфигурации: нет DJANGO_SECRET_KEY. Скопируй .env.example в .env и заполни значения.
+</pre>
+
+  <div class="callout warn"><span class="ct">POSTGRES_HOST=db или localhost?</span>
+    <p>В <code>.env.example</code> диплома стоит <code>POSTGRES_HOST=db</code> — это имя сервиса в Docker Compose (BE 12). Пока Django запускается прямо на Windows, а PostgreSQL в Docker с проброшенным портом, в своём <code>.env</code> пиши <code>localhost</code>.</p>
+  </div>
+
+  <h2 id="t3">3. pip, venv и requirements.txt</h2>
+  <p>Если ставить пакеты глобально, проекты начнут мешать друг другу: учебному проекту нужен один Django, диплому — другой. <b>Виртуальное окружение</b> — отдельная папка со своим Python и своими пакетами для одного проекта.</p>
+<pre data-lang="sh">
+cd ~/doctor-appointment-system/src/backend
+python -m venv .venv                     # создать окружение в папке .venv
+source .venv/Scripts/activate            # включить (Windows + Git Bash). В начале строки появится (.venv)
+which python                             # должен быть .../src/backend/.venv/Scripts/python
+python -m pip install --upgrade pip
+python -m pip install "Django~=5.2.0"    # поставить пакет в окружение
+pip list                                 # что стоит
+deactivate                               # выключить
+</pre>
+  <p>Как понять, что окружение включено: в начале строки приглашения есть <code>(.venv)</code>, а <code>which python</code> показывает путь <b>внутри</b> проекта:</p>
+<pre class="out" data-label="which python">
+(.venv)
+erkeg@PC MINGW64 ~/practice/be-02
+$ which python
+/c/Users/erkeg/practice/be-02/.venv/Scripts/python
+</pre>
+  <p>Если путь ведёт в <code>/c/Users/.../AppData/...</code> или <code>/c/Python312/</code> — окружение не включено, и <code>pip install</code> поставит пакет глобально. Удалить окружение целиком: <code>deactivate</code>, потом <code>rm -rf .venv</code>. Оно ничего ценного не хранит и создаётся заново за минуту.</p>
+  <p><code>requirements.txt</code> — список зависимостей проекта. Новый участник делает <code>pip install -r requirements.txt</code> и получает то же, что у тебя. <code>pip freeze</code> печатает строки вида <code>имя==версия</code> — по одной на <b>каждый</b> установленный пакет.</p>
+<pre data-lang="text" data-label="requirements.txt">
+Django~=5.2.0               # ~= : 5.2.x, но не 5.3 — LTS-ветка, только исправления
+djangorestframework~=3.16.0
+psycopg[binary]~=3.2        # драйвер PostgreSQL (psycopg 3)
+python-dotenv~=1.0
+</pre>
+  <p>Два подхода: писать <b>вручную</b> только прямые зависимости с диапазоном версий (читаемо, видно, что нужно проекту) или делать <code>pip freeze &gt; requirements.txt</code> (фиксируются все пакеты с точными версиями, включая зависимости зависимостей). Для диплома удобно так: ручной <code>requirements.txt</code> с <code>~=</code>, а если что-то сломается из-за обновления — зафиксировать точную версию.</p>
+  <div class="callout tip"><span class="ct">uv — быстрая замена pip</span>
+    <p><code>uv</code> — менеджер пакетов на Rust, в десятки раз быстрее pip. Команды почти те же: <code>uv venv</code>, <code>uv pip install -r requirements.txt</code>. Можно попробовать, но в дипломе всё должно работать и через обычный <code>pip</code>, потому что Dockerfile (BE 12) проще писать с ним.</p>
+  </div>
+  <div class="callout js"><span class="ct">Как это было на Node</span>
+    <p><code>.venv</code> ≈ <code>node_modules</code>, <code>requirements.txt</code> ≈ <code>dependencies</code> в <code>package.json</code>, <code>pip install -r</code> ≈ <code>npm install</code>. Разница: в Node пакеты всегда локальны по умолчанию, а в Python без venv они ставятся глобально. И <code>.venv</code>, как и <code>node_modules</code>, никогда не коммитится.</p>
+  </div>
+
+  <h2 id="t4">4. Модель Git: снимки, индекс, HEAD, ветки</h2>
+  <p><b>Коммит</b> — это снимок всего проекта в момент фиксации плюс метаданные: автор, дата, сообщение и ссылка на <b>родительский</b> коммит. Коммиты образуют граф: каждый знает своего родителя (у merge-коммита их два). Имя коммита — SHA-1 хеш его содержимого, поэтому изменить старый коммит нельзя: получится другой коммит с другим хешем.</p>
+<pre data-run>
+import hashlib
+
+# Git хранит содержимое файла как объект "blob" и называет его хешем
+content = b"hello\n"
+header = b"blob %d\0" % len(content)
+print(hashlib.sha1(header + content).hexdigest())
+# тот же хеш выдаст:  echo "hello" | git hash-object --stdin
+</pre>
+  <p>Три зоны (посмотри анимацию во вкладке «Визуально»):</p>
+  <ul>
+    <li><b>Рабочая папка</b> (working tree) — файлы, которые ты видишь и редактируешь.</li>
+    <li><b>Индекс</b> (staging area) — черновик следующего коммита. <code>git add</code> копирует туда текущее состояние файла.</li>
+    <li><b>Репозиторий</b> (папка <code>.git</code>) — все коммиты.</li>
+  </ul>
+  <p><b>Ветка</b> — это всего лишь файл с хешем коммита, подвижный указатель. <b>HEAD</b> — указатель на текущую ветку. При коммите ветка, на которую смотрит HEAD, сдвигается на новый коммит. Проверь сам:</p>
+<pre data-lang="sh">
+cat .git/HEAD                    # ref: refs/heads/main
+cat .git/refs/heads/main         # 7105896... — хеш последнего коммита ветки
+git rev-parse HEAD               # тот же хеш
+</pre>
+  <div class="callout tip"><span class="ct">Почему это важно</span>
+    <p>Раз ветка — только указатель, создать её стоит ноль: никакие файлы не копируются. Удалить смерженную ветку тоже безопасно: коммиты остаются в истории <code>main</code>. А «потерянный» коммит почти всегда можно найти через <code>git reflog</code>.</p>
+  </div>
+
+  <h2 id="t5">5. Базовый цикл: status, add, commit, diff, log</h2>
+<pre data-lang="sh">
+git config --global user.name "Yerkegali Yergali"         # один раз на компьютере
+git config --global user.email "почта-привязанная-к-GitHub"
+git config --global init.defaultBranch main
+
+mkdir -p ~/practice/git-lab &amp;&amp; cd ~/practice/git-lab
+git init                          # создать репозиторий (папка .git)
+echo "# Git lab" &gt; README.md
+git status                        # что изменено, что в индексе — запускай постоянно
+git add README.md                 # в индекс (git add . — всё в текущей папке)
+git commit -m "Add README"        # зафиксировать индекс
+git log --oneline --graph --all   # история графом
+git diff                          # рабочая папка vs индекс: что НЕ добавлено
+git diff --staged                 # индекс vs последний коммит: что войдёт в коммит
+git show HEAD                     # что было в последнем коммите
+</pre>
+  <h3>Хорошее сообщение коммита</h3>
+  <p>Формат вуза: <code>DIP-N: Глагол в повелительном наклонении …</code>, по-английски, как уже сделано в репозитории (<code>DIP-19: Add architecture…</code>). Одна логическая правка — один коммит. Сообщение отвечает на вопрос «что сделает этот коммит, если его применить».</p>
+  <table>
+    <tr><th>Плохо</th><th>Хорошо</th></tr>
+    <tr><td><code>fix</code>, <code>update</code>, <code>asdf</code></td><td><code>DIP-N: Add backend requirements</code></td></tr>
+    <tr><td><code>DIP-N: models, auth, tests, readme</code> (всё в одном)</td><td>четыре коммита, по одному на правку</td></tr>
+    <tr><td><code>Added files</code></td><td><code>DIP-N: Ignore CLAUDE.local.md</code></td></tr>
+  </table>
+  <div class="callout bug"><span class="ct">git add . без git status</span>
+    <p>Самый частый путь, которым в репозиторий попадают <code>.env</code>, <code>.venv</code> или дамп базы. Привычка: <code>git status</code> → <code>git add</code> конкретных файлов → <code>git diff --staged</code> → <code>git commit</code>.</p>
+  </div>
+
+  <h2 id="t6">6. Ветки</h2>
+<pre data-lang="sh">
+git branch                         # список локальных веток, * — текущая
+git switch -c DIP-N-backend-skeleton   # создать ветку и перейти на неё
+git switch main                    # перейти на существующую
+git branch -d DIP-N-backend-skeleton   # удалить (только если уже слита)
+git branch -a                      # включая ветки на GitHub (remotes/origin/...)
+</pre>
+  <p><code>git switch</code> — современная команда для переключения веток. Старая <code>git checkout</code> делает то же (<code>git checkout -b имя</code> = <code>git switch -c имя</code>), но заодно умеет откатывать файлы, поэтому в ней легко ошибиться. В лекциях и на Stack Overflow ты встретишь <code>checkout</code> — это то же самое.</p>
+  <div class="callout warn"><span class="ct">Переключение с несохранёнными изменениями</span>
+    <p>Если в рабочей папке есть незакоммиченные правки, Git либо перенесёт их в другую ветку, либо откажется переключаться. Перед <code>git switch</code> делай коммит или временно убери правки: <code>git stash</code> (спрятать) и потом <code>git stash pop</code> (вернуть).</p>
+  </div>
+
+  <h2 id="t7">7. Слияние: merge и rebase</h2>
+  <p><b>Fast-forward.</b> Если в <code>main</code> ничего не появилось с момента создания ветки, слияние просто передвигает указатель <code>main</code> вперёд. Нового коммита нет. <b>Трёхсторонний merge.</b> Если обе ветки ушли вперёд, Git находит общего предка и создаёт <b>merge-коммит</b> с двумя родителями.</p>
+<pre data-lang="sh">
+git switch main
+git merge DIP-N-backend-skeleton    # влить ветку в текущую (в main)
+git merge --abort                    # передумал во время конфликта — вернуть как было
+</pre>
+  <p><b>Rebase</b> — другой способ догнать main: Git «переносит» твои коммиты так, будто ты начал ветку от свежего main. История получается линейной, но коммиты переписываются (новые хеши).</p>
+  <div class="viz">
+    <div class="viz-title">Одна и та же ситуация: merge и rebase</div>
+    <svg class="mr-svg" viewBox="0 0 760 230" width="100%" role="img" aria-label="Сравнение merge и rebase">
+      <text x="10" y="18">git merge main (в своей ветке)</text>
+      <path class="g-edge" d="M30 70 H130 H230"/><path class="g-edge" d="M130 70 C160 70 160 120 190 120 H270 C300 120 300 70 330 70"/><path class="g-edge" d="M230 70 H330"/>
+      <circle class="g-node" cx="30" cy="70" r="10"/><circle class="g-node" cx="130" cy="70" r="10"/><circle class="g-node" cx="230" cy="70" r="10"/>
+      <circle class="g-node" cx="190" cy="120" r="10"/><circle class="g-node" cx="270" cy="120" r="10"/><circle class="g-node merge" cx="330" cy="70" r="11"/>
+      <text x="215" y="50" class="t-muted">main: C</text><text x="175" y="148" class="t-muted">D</text><text x="262" y="148" class="t-muted">E</text><text x="310" y="50">M (2 родителя)</text>
+      <text x="10" y="190" class="t-muted">история честная, но с «ромбами»; ничего не переписано —</text>
+      <text x="10" y="208" class="t-muted">безопасно для веток, которые уже на GitHub</text>
+      <text x="420" y="18">git rebase main (в своей ветке)</text>
+      <path class="g-edge" d="M440 70 H740"/><path class="g-edge" d="M540 70 C560 70 560 120 590 120" style="stroke-dasharray:4 4;opacity:.5"/>
+      <circle class="g-node" cx="440" cy="70" r="10"/><circle class="g-node" cx="540" cy="70" r="10"/><circle class="g-node" cx="620" cy="70" r="10"/>
+      <circle class="g-node head" cx="680" cy="70" r="10"/><circle class="g-node head" cx="740" cy="70" r="10"/>
+      <circle class="g-node" cx="590" cy="120" r="9" style="opacity:.35"/>
+      <text x="605" y="50" class="t-muted">C</text><text x="668" y="50">D'</text><text x="728" y="50">E'</text><text x="570" y="148" class="t-muted">старые D, E</text>
+      <text x="420" y="190" class="t-muted">линейно, но D и E заменены новыми D', E' (другие хеши):</text>
+      <text x="420" y="208" class="t-muted">нельзя делать с веткой, которую уже кто-то скачал</text>
+    </svg>
+  </div>
+  <div class="callout warn"><span class="ct">Правило для диплома</span>
+    <p>Используй <b>merge</b>. Rebase — только для своей ветки, которую ещё <b>никто не видел</b> (не запушена). Никогда не делай rebase или <code>push --force</code> для <code>main</code>: вуз прямо запрещает переписывать историю <code>main</code>, а защита ветки на GitHub это и не даст. Интерактивный rebase (<code>-i</code>) в этом курсе не используем.</p>
+  </div>
+
+  <h2 id="t8">8. Конфликты</h2>
+  <p>Конфликт возникает, когда обе ветки изменили <b>одни и те же строки</b> одного файла (или одна удалила файл, а другая изменила). Git останавливает слияние и размечает спорное место:</p>
+<pre data-lang="text" data-label="src/backend/requirements.txt во время конфликта">
+Django~=5.2.0
+djangorestframework~=3.16.0
+&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD
+python-dotenv~=1.0
+=======
+redis~=5.0
+&gt;&gt;&gt;&gt;&gt;&gt;&gt; main
+</pre>
+  <p>Между <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD</code> и <code>=======</code> — твоя версия (той ветки, где ты стоишь), между <code>=======</code> и <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt; main</code> — версия из сливаемой ветки. Пошагово это показано в анимации <a href="#viz">«Конфликт слияния по шагам»</a>.</p>
+
+  <h3>Как это выглядит в терминале</h3>
+  <p>Пример на списке покупок: в <code>main</code> строку <code>flour</code> заменили на <code>salt</code>, а в ветке <code>sweet</code> — на <code>sugar</code>. Обе ветки отошли от одного коммита и изменили <b>одну и ту же строку</b> — это и есть рецепт конфликта.</p>
+<pre data-lang="sh">
+git merge sweet
+</pre>
+<pre class="out" data-label="вывод">
+Auto-merging list.txt
+CONFLICT (content): Merge conflict in list.txt
+Automatic merge failed; fix conflicts and then commit the result.
+</pre>
+<pre data-lang="sh">
+git status
+</pre>
+<pre class="out" data-label="вывод">
+On branch main
+You have unmerged paths.
+  (fix conflicts and run "git commit")
+  (use "git merge --abort" to abort the merge)
+
+Unmerged paths:
+  (use "git add &lt;file&gt;..." to mark resolution)
+	both modified:   list.txt
+</pre>
+  <div class="compare">
+    <div><div class="lbl">list.txt во время конфликта</div>
+<pre data-lang="text">
+shopping list
+milk
+&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD
+salt
+=======
+sugar
+&gt;&gt;&gt;&gt;&gt;&gt;&gt; sweet
+</pre></div>
+    <div><div class="lbl">после ручного разрешения (нужны обе)</div>
+<pre data-lang="text">
+shopping list
+milk
+salt
+sugar
+</pre></div>
+  </div>
+  <p>Ты просто редактируешь файл в любом редакторе: оставляешь нужные строки и стираешь три строки-маркера. Вариантов результата три: «моё», «их» или «обе/смесь». Какой правильный — решаешь ты по смыслу, Git не знает. В VS Code и PyCharm над конфликтом есть кнопки <i>Accept Current</i> / <i>Accept Incoming</i> / <i>Accept Both</i> — они делают то же самое.</p>
+  <p>Алгоритм разрешения:</p>
+<pre data-lang="sh">
+git status                         # какие файлы в конфликте: "both modified"
+# 1. открой файл, реши, каким должен быть результат (здесь — обе строки),
+#    удали ВСЕ маркеры &lt;&lt;&lt;&lt;&lt;&lt;&lt; ======= &gt;&gt;&gt;&gt;&gt;&gt;&gt;
+grep -rn "&lt;&lt;&lt;&lt;&lt;&lt;&lt;" .              # 2. убедись, что маркеров не осталось
+git add src/backend/requirements.txt   # 3. пометить конфликт как решённый
+git commit                         # 4. завершить merge (сообщение уже подготовлено)
+</pre>
+  <p>После <code>git add</code>, но до <code>git commit</code>, статус подтверждает, что всё готово:</p>
+<pre class="out" data-label="git status после git add">
+On branch main
+All conflicts fixed but you are still merging.
+  (use "git commit" to conclude merge)
+</pre>
+  <div class="callout bug"><span class="ct">git commit открыл непонятный экран</span>
+    <p>Это редактор Vim с готовым сообщением <code>Merge branch 'sweet'</code>. Нажми <kbd>Esc</kbd>, набери <code>:wq</code> и <kbd>Enter</kbd>. Или сразу пиши <code>git commit --no-edit</code>. Подробнее — раздел <a href="#theory:t14">14</a>.</p>
+  </div>
+  <div class="callout tip"><span class="ct">Как реже конфликтовать</span>
+    <p>Маленькие PR и короткоживущие ветки (1–3 дня). Перед PR подтяни свежий main в свою ветку: <code>git switch main &amp;&amp; git pull &amp;&amp; git switch DIP-N-… &amp;&amp; git merge main</code> — конфликты решишь у себя, а не в интерфейсе GitHub. С Айгерим вы почти не пересекаетесь по файлам (<code>src/backend</code> против <code>src/frontend</code>), но общие файлы — README, <code>.gitignore</code>, <code>docker-compose.yml</code> — правьте по договорённости.</p>
+  </div>
+
+  <h2 id="t9">9. Удалённый репозиторий: clone, fetch, pull, push</h2>
+  <p><code>origin</code> — имя удалённого репозитория (на GitHub). У тебя есть локальная <code>main</code> и её «отражение» <code>origin/main</code> — где была main на GitHub при последней синхронизации.</p>
+<pre data-lang="sh">
+git clone https://github.com/paranoia3/doctor-appointment-system.git
+git remote -v                      # куда смотрит origin
+git fetch                          # скачать новое с GitHub, НЕ трогая твои ветки
+git log --oneline main..origin/main   # что пришло и ещё не влито в мою main
+git pull                           # fetch + merge в текущую ветку
+git push -u origin DIP-N-backend-skeleton   # первая отправка ветки (-u запоминает связь)
+git push                           # последующие отправки
+</pre>
+  <div class="callout tip"><span class="ct">pull без сюрпризов</span>
+    <p>Ты никогда не коммитишь напрямую в <code>main</code>, поэтому <code>git pull</code> на main всегда должен быть fast-forward. Включи <code>git config --global pull.ff only</code>: если вдруг что-то пошло не так, pull откажется сливать, вместо того чтобы молча создать merge-коммит.</p>
+  </div>
+
+  <h2 id="t10">10. GitHub flow и правила вуза</h2>
+  <ol>
+    <li>Задача в YouTrack <code>DIP-N</code> с критериями приёмки.</li>
+    <li>Свежий main: <code>git switch main &amp;&amp; git pull</code>.</li>
+    <li>Ветка: <code>git switch -c DIP-N-short-name</code> (коротко, через дефис, латиницей).</li>
+    <li>Коммиты <code>DIP-N: …</code>, маленькие и осмысленные. Перед PR: <code>pytest</code> зелёный, <code>ruff check .</code> чистый (появятся в следующих уроках).</li>
+    <li><code>git push -u origin DIP-N-short-name</code> → на GitHub кнопка «Compare &amp; pull request».</li>
+    <li>PR: заголовок <code>DIP-N: …</code>, в описании — задача, что сделано, <b>как проверено</b> (команды), ревьюер — Айгерим.</li>
+    <li>Ревью: замечания исправляешь новыми коммитами в ту же ветку — PR обновится сам. Merge — только после approve (main защищена: PR + 1 approval, без force push).</li>
+    <li>Ссылку на PR — в задачу YouTrack, статус Done. Ветку можно удалить кнопкой «Delete branch».</li>
+  </ol>
+<pre data-lang="text" data-label="описание PR (шаблон)">
+## Задача
+DIP-N — https://yerkegali.youtrack.cloud/issue/DIP-N
+
+## Что сделано
+- src/backend/requirements.txt: Django 5.2, DRF, psycopg 3, python-dotenv, pytest-django, ruff
+- CLAUDE.local.md добавлен в .gitignore
+
+## Как проверено
+python -m venv .venv &amp;&amp; source .venv/Scripts/activate
+pip install -r src/backend/requirements.txt
+python -c "import django; print(django.get_version())"   # 5.2.x
+</pre>
+  <h3>Теги на сдачи</h3>
+<pre data-lang="sh">
+git tag                                   # список тегов (есть prob-period-1)
+git show prob-period-1                    # на какой коммит указывает
+git tag -a prob-period-2 -m "Pre-defense 2"   # аннотированный тег на текущий коммит main
+git push origin prob-period-2             # теги НЕ уходят с обычным git push
+</pre>
+  <div class="callout warn"><span class="ct">Тег — это обещание</span>
+    <p>Тег, как и ветка, — указатель, но <b>неподвижный</b>: по нему комиссия смотрит, что именно было сдано. Сданный тег нельзя удалять, пересоздавать или двигать (<code>git tag -f</code>, <code>git push --force --tags</code> — запрещено). Ошибку в сданной версии исправляют новым коммитом, который войдёт в следующий тег.</p>
+  </div>
+
+  <h2 id="t11">11. .gitignore: что нельзя коммитить</h2>
+  <p>В репозитории диплома <code>.gitignore</code> уже есть. Разберись, зачем каждая группа:</p>
+  <table>
+    <tr><th>Шаблон</th><th>Почему</th></tr>
+    <tr><td><code>.env</code>, <code>.env.*</code>, <code>!.env.example</code></td><td>секреты; восклицательный знак — исключение из правила</td></tr>
+    <tr><td><code>.venv/</code>, <code>__pycache__/</code>, <code>*.py[cod]</code></td><td>генерируются на каждой машине заново, сотни мегабайт</td></tr>
+    <tr><td><code>media/</code>, <code>*.sqlite3</code></td><td>загруженные файлы и локальные базы — данные, а не код</td></tr>
+    <tr><td><code>*.mp3</code>, <code>docs/interviews/private/</code></td><td>персональные данные (записи интервью) — закон РК о персональных данных</td></tr>
+    <tr><td><code>*.pkl</code>, <code>*.joblib</code>, <code>src/ml/data/</code></td><td>обученные модели и датасеты: большие бинарные файлы</td></tr>
+  </table>
+<pre data-lang="sh">
+git check-ignore -v .env .venv          # какое правило игнорирует файл
+git rm --cached .env                    # файл уже закоммичен: убрать из Git, оставив на диске
+</pre>
+  <div class="callout bug"><span class="ct">Закоммитил секрет — что делать</span>
+    <p><code>.gitignore</code> действует только на неотслеживаемые файлы. Если <code>.env</code> уже попал в коммит и тем более на GitHub, удаление в следующем коммите <b>не помогает</b>: секрет остаётся в истории. Единственно надёжное — считать его скомпрометированным и <b>сменить</b> (новый пароль, новый токен бота). Переписывать историю main в дипломе нельзя.</p>
+  </div>
+
+  <h2 id="t12">12. Как безопасно откатиться</h2>
+  <table>
+    <tr><th>Ситуация</th><th>Команда</th><th>Опасность</th></tr>
+    <tr><td>Испортил файл, не добавлял в индекс</td><td><code>git restore файл</code></td><td>правки в рабочей папке пропадут безвозвратно</td></tr>
+    <tr><td>Добавил в индекс лишнее</td><td><code>git restore --staged файл</code></td><td>нет: файл остаётся изменённым</td></tr>
+    <tr><td>Последний коммит неудачный, ещё <b>не запушен</b></td><td><code>git reset --soft HEAD~1</code></td><td>нет: изменения вернутся в индекс, можно перекоммитить</td></tr>
+    <tr><td>Опечатка в сообщении последнего незапушенного коммита</td><td><code>git commit --amend -m "…"</code></td><td>переписывает коммит — только до push</td></tr>
+    <tr><td>Плохой коммит <b>уже на GitHub</b> или в main</td><td><code>git revert &lt;хеш&gt;</code></td><td>нет: создаётся новый коммит-«антипод», история не переписывается</td></tr>
+    <tr><td>Всё сломалось, коммит «пропал»</td><td><code>git reflog</code></td><td>нет: показывает, где был HEAD, можно вернуться</td></tr>
+  </table>
+  <div class="callout warn"><span class="ct">reset --hard</span>
+    <p><code>git reset --hard</code> выбрасывает незакоммиченные изменения без возможности восстановить. В этом курсе его не используем: почти всегда есть безопасный вариант из таблицы выше.</p>
+  </div>
+  <div class="callout java"><span class="ct">Если ты работал в IntelliJ</span>
+    <p>В IDEA были кнопки Commit, Push, Update Project и Rollback. Они вызывают те же команды. Можно пользоваться и ими, и вкладкой Git в PyCharm, но сначала научись в терминале: на защите и в Docker IDE не будет, а сообщения об ошибках Git понятнее, когда знаешь, какую команду он выполнял.</p>
+  </div>
+
+  <h2 id="t13">13. Как читать вывод Git</h2>
+  <p>Git почти всегда сам пишет, что случилось и какую команду выполнить дальше. Строки в скобках <code>(use "git ...")</code> — это подсказки, их стоит читать. Ниже настоящий вывод на учебном репозитории со списком покупок.</p>
+
+  <h3>git status: три раздела</h3>
+  <p>Ситуация: в <code>list.txt</code> добавили строку <code>bread</code> и сделали <code>git add</code>, потом дописали <code>eggs</code> и не добавили. В <code>notes.md</code> тоже правка, а <code>draft.txt</code> — новый файл.</p>
+<pre class="out" data-label="git status">
+On branch main                                   ← где HEAD
+Changes to be committed:                         ← ИНДЕКС: войдёт в следующий коммит
+  (use "git restore --staged &lt;file&gt;..." to unstage)
+	modified:   list.txt
+
+Changes not staged for commit:                   ← РАБОЧАЯ ПАПКА: изменено, но не добавлено
+  (use "git add &lt;file&gt;..." to update what will be committed)
+  (use "git restore &lt;file&gt;..." to discard changes in working directory)
+	modified:   list.txt
+	modified:   notes.md
+
+Untracked files:                                 ← Git про эти файлы ещё не знает
+  (use "git add &lt;file&gt;..." to include in what will be committed)
+	draft.txt
+</pre>
+  <p><code>list.txt</code> есть в двух разделах сразу: в индексе лежит версия с <code>bread</code>, а в папке — уже с <code>eggs</code>. Короткая форма <code>git status -s</code> показывает то же двумя буквами: левая — индекс, правая — рабочая папка.</p>
+<pre class="out" data-label="git status -s">
+MM list.txt        ← M в индексе и M в папке
+ M notes.md        ← изменён только в папке
+?? draft.txt       ← неотслеживаемый
+</pre>
+
+  <h3>git diff: что значат + и -</h3>
+<pre class="out" data-label="git diff --staged (индекс против последнего коммита)">
+diff --git a/list.txt b/list.txt
+index e8efb76..be765c5 100644
+--- a/list.txt                    ← было
++++ b/list.txt                    ← стало
+@@ -1,2 +1,3 @@                   ← кусок: строки 1–2 было, строки 1–3 стало
+ shopping list                    ← пробел в начале: строка не менялась (контекст)
+ milk
++bread                            ← плюс: строку добавили (минус — удалили)
+</pre>
+  <p><code>git diff</code> без флагов в той же ситуации покажет только <code>+eggs</code>: это разница между папкой и индексом. Изменённая строка выглядит как пара: <code>-старая</code> и <code>+новая</code>.</p>
+
+  <h3>Вывод git merge: fast-forward или merge-коммит</h3>
+<pre class="out" data-label="git merge recipe (main не уходил вперёд)">
+Updating 10b1e21..23548ed
+Fast-forward                      ← указатель main просто передвинули
+ list.txt | 1 +
+ 1 file changed, 1 insertion(+)
+</pre>
+<pre class="out" data-label="git merge poem (обе ветки ушли вперёд)">
+Merge made by the 'ort' strategy. ← создан merge-коммит ('ort' — имя алгоритма слияния)
+ poem.txt | 1 +
+ 1 file changed, 1 insertion(+)
+ create mode 100644 poem.txt
+</pre>
+
+  <h3>git log --oneline --graph --all</h3>
+<pre class="out" data-label="вывод">
+*   68518be Merge branch 'poem'      ← merge-коммит: от него идут две линии
+|\
+| * 7783083 Add poem                 ← коммит ветки poem
+* | 2ec8d9d Update notes             ← коммит в main, сделанный параллельно
+|/
+* 23548ed Add flour
+* 10b1e21 Add eggs, bread, todo, draft
+* d8955e5 Add list and notes         ← самый старый внизу
+</pre>
+  <p>Каждая <code>*</code> — коммит, слева его короткий хеш. Вертикальные черты — линии веток, <code>|\</code> — место, где история разошлась (читая снизу вверх: сошлась). Родителей коммита можно вывести хешами:</p>
+<pre class="out" data-label="git show --format=&quot;%P&quot; -s 68518be">
+2ec8d9d3968b6672f8325e3d0e44e214bfe05e2b 7783083dcc6fdcf145afa6ad0fc074624c9bf09f
+</pre>
+  <p>Два хеша — два родителя: первый — из ветки, куда сливали (<code>main</code>), второй — из сливаемой (<code>poem</code>). У обычного коммита хеш один. Имена коммитов относительно HEAD: <code>HEAD~1</code> — родитель, <code>HEAD~2</code> — «дедушка», <code>HEAD^2</code> — второй родитель merge-коммита.</p>
+
+  <h3>Состояние относительно GitHub</h3>
+  <table>
+    <tr><th>Строка в git status</th><th>Что значит</th><th>Что делать</th></tr>
+    <tr><td><code>Your branch is up to date with 'origin/main'.</code></td><td>совпадает с тем, что Git знал о GitHub на момент последнего <code>fetch</code></td><td>ничего. Но это не значит «совпадает с GitHub прямо сейчас»: сделай <code>git fetch</code></td></tr>
+    <tr><td><code>Your branch is behind 'origin/main' by 1 commit, and can be fast-forwarded.</code></td><td>на GitHub есть новое, у тебя нет</td><td><code>git pull</code></td></tr>
+    <tr><td><code>Your branch is ahead of 'origin/main' by 1 commit.</code></td><td>у тебя есть коммит, которого нет на GitHub</td><td><code>git push</code> (в своей ветке; в main ты не коммитишь!)</td></tr>
+    <tr><td><code>Your branch and 'origin/main' have diverged, and have 1 and 1 different commits each</code></td><td>обе стороны ушли вперёд</td><td>в своей ветке — <code>git pull</code> (будет merge). В main — значит, ты закоммитил в main по ошибке: раздел <a href="#theory:t16">16</a></td></tr>
+  </table>
+<pre class="out" data-label="git branch -vv">
+* DIP-7-setup 13deb72 [origin/DIP-7-setup] Revert "Bad change"   ← * текущая; в [] — с какой веткой GitHub связана
+  main        13deb72 [origin/main] Revert "Bad change"
+  recipe      23548ed Add flour                                  ← без [] — есть только локально
+</pre>
+  <p>Если ветка отстаёт или опережает, в скобках будет, например, <code>[origin/main: behind 1]</code>. Проверить, что две ссылки указывают на один коммит, проще всего так: <code>git rev-parse main origin/main</code> — два одинаковых хеша.</p>
+
+  <h3>Пейджер: длинный вывод открылся «в окне»</h3>
+  <p><code>git log</code>, <code>git log -p</code>, <code>git show</code>, <code>git diff</code> показывают длинный вывод через программу <code>less</code>. Внизу двоеточие <code>:</code> или <code>(END)</code>. Листать — <kbd>Space</kbd> / стрелки, искать — <kbd>/</kbd> + текст + <kbd>Enter</kbd>, <b>выйти — <kbd>q</kbd></b>. Если нужен вывод без пейджера (например, в файл), добавь <code>--no-pager</code> перед командой: <code>git --no-pager log --oneline</code>.</p>
+
+  <h2 id="t14">14. Редактор внутри Git: Vim и как не застрять</h2>
+  <p>Некоторые команды просят текст сообщения и открывают редактор: <code>git commit</code> без <code>-m</code>, <code>git merge</code> с merge-коммитом, <code>git revert</code>, <code>git tag -a</code> без <code>-m</code>. В Git Bash по умолчанию это <b>Vim</b>: экран с текстом, тильды <code>~</code> слева, и обычные клавиши «не работают».</p>
+  <table>
+    <tr><th>Хочу</th><th>Нажми</th></tr>
+    <tr><td>принять сообщение как есть и продолжить</td><td><kbd>Esc</kbd>, затем <code>:wq</code>, <kbd>Enter</kbd></td></tr>
+    <tr><td>написать своё сообщение</td><td><kbd>i</kbd> (режим ввода), пиши текст, <kbd>Esc</kbd>, <code>:wq</code>, <kbd>Enter</kbd></td></tr>
+    <tr><td>выйти и отменить коммит</td><td><kbd>Esc</kbd>, <code>:cq</code>, <kbd>Enter</kbd> (выход с ошибкой — Git поймёт, что коммит отменён)</td></tr>
+  </table>
+  <p>Чтобы редактор вообще не открывался, давай сообщение сразу:</p>
+<pre data-lang="sh">
+git commit -m "Add flour"
+git merge --no-edit feature          # согласиться со стандартным "Merge branch 'feature'"
+git revert --no-edit HEAD
+git tag -a v0.1 -m "First version"
+</pre>
+  <p>Или поменяй редактор один раз на всё время: <code>git config --global core.editor "code --wait"</code> (VS Code; <code>--wait</code> заставляет Git ждать, пока ты закроешь вкладку) или <code>git config --global core.editor nano</code> (простой редактор, есть в Git for Windows: сохранить <kbd>Ctrl</kbd>+<kbd>O</kbd>, выйти <kbd>Ctrl</kbd>+<kbd>X</kbd>).</p>
+
+  <h2 id="t15">15. Detached HEAD: что это и как выбраться</h2>
+  <p>Обычно HEAD указывает на <b>ветку</b>, а ветка — на коммит. Если переключиться прямо на коммит (<code>git checkout 2ec8d9d</code>, <code>git switch --detach 2ec8d9d</code>, а иногда и на тег), HEAD будет указывать на коммит напрямую. Это и есть <b>detached HEAD</b> — «отсоединённый». Смотреть старый код так можно. Опасно только одно: коммиты, сделанные в этом состоянии, не принадлежат ни одной ветке.</p>
+  <div id="viz-detached"></div>
+<pre class="out" data-label="git checkout 2ec8d9d (сокращено)">
+Note: switching to '2ec8d9d'.
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+...
+  git switch -c &lt;new-branch-name&gt;
+...
+  git switch -
+</pre>
+  <table>
+    <tr><th>Ситуация</th><th>Что сделать</th></tr>
+    <tr><td>просто смотрел старую версию, ничего не коммитил</td><td><code>git switch main</code> (или <code>git switch -</code> — туда, где был)</td></tr>
+    <tr><td>сделал коммиты и хочешь их сохранить</td><td><b>сначала</b> <code>git switch -c имя-ветки</code> — ветка встанет на текущий коммит, потом работай как обычно</td></tr>
+    <tr><td>уже ушёл на main, а коммиты остались «висеть»</td><td>Git напечатал хеш при уходе (<code>git branch &lt;new-branch-name&gt; 347d901</code>). Не видишь хеш — найди его в <code>git reflog</code> и сделай <code>git branch спасение 347d901</code></td></tr>
+  </table>
+<pre class="out" data-label="git switch main после коммита в detached HEAD">
+Warning: you are leaving 1 commit behind, not connected to
+any of your branches:
+
+  347d901 Experiment
+
+If you want to keep it by creating a new branch, this may be a good time
+to do so with:
+
+ git branch &lt;new-branch-name&gt; 347d901
+
+Switched to branch 'main'
+</pre>
+  <div class="callout tip"><span class="ct">Как понять, что ты в detached HEAD</span>
+    <p><code>git status</code> в первой строке пишет <code>HEAD detached at 2ec8d9d</code> вместо <code>On branch main</code>, а <code>git branch</code> показывает <code>* (HEAD detached at 2ec8d9d)</code>. В подсказке Git Bash вместо имени ветки будет хеш в скобках.</p>
+  </div>
+
+  <h2 id="t16">16. Частые ошибки Git и окружения</h2>
+  <p>Правило чтения: первая строка с <code>error:</code> или <code>fatal:</code> — что случилось, строки <code>hint:</code> — что Git советует. Сначала прочитай их, потом ищи в таблице.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Что видишь</th><th>Что это значит</th><th>Что делать</th></tr>
+    <tr><td><code>error: Your local changes to the following files would be overwritten by checkout: ... Please commit your changes or stash them before you switch branches.</code></td><td>незакоммиченные правки помешают переключиться</td><td>закоммить, <code>git stash</code> или <code>git restore файл</code> (если правки не нужны)</td></tr>
+    <tr><td><code>error: the branch 'wip' is not fully merged</code></td><td>в ветке есть коммиты, которых нет в текущей</td><td>это защита. Проверь <code>git log main..wip</code>. <code>-D</code> не используй, пока не уверен</td></tr>
+    <tr><td><code>! [rejected] main -&gt; main (non-fast-forward)</code>, <code>Updates were rejected because the tip of your current branch is behind</code></td><td>на GitHub есть коммиты, которых у тебя нет</td><td><code>git pull</code>, разреши конфликты, если будут, и снова <code>git push</code>. <b>Не</b> <code>--force</code></td></tr>
+    <tr><td><code>fatal: Not possible to fast-forward, aborting.</code></td><td>сработал <code>pull.ff only</code>: ветки разошлись</td><td>на main это значит, что ты закоммитил в main по ошибке. Стоя на main: (1) <code>git branch DIP-N-...</code> — новая ветка запомнит твой коммит; (2) <code>git reset --keep origin/main</code> — main вернётся к состоянию GitHub (<code>--keep</code>, в отличие от <code>--hard</code>, откажется работать, если есть незакоммиченные правки); (3) <code>git pull</code>, <code>git switch DIP-N-...</code> и дальше через PR. Это единственный случай в курсе, где нужен reset не <code>--soft</code></td></tr>
+    <tr><td><code>fatal: not a git repository (or any of the parent directories): .git</code></td><td>ты не в папке репозитория</td><td><code>pwd</code>, затем <code>cd</code> в нужную папку</td></tr>
+    <tr><td><code>CONFLICT (content): Merge conflict in ...</code></td><td>конфликт</td><td>раздел <a href="#theory:t8">8</a></td></tr>
+    <tr><td><code>error: Committing is not possible because you have unmerged files.</code></td><td>конфликт ещё не помечен как решённый</td><td>разреши, <code>git add файл</code>, потом <code>git commit</code></td></tr>
+    <tr><td><code>warning: in the working copy of 'list.txt', LF will be replaced by CRLF the next time Git touches it</code></td><td>Windows и Linux по-разному заканчивают строки; Git их выравнивает</td><td>ничего, это предупреждение</td></tr>
+    <tr><td><code>git check-ignore -v .env</code> ничего не печатает, хотя правило есть</td><td>файл уже <b>отслеживается</b> — на отслеживаемые файлы <code>.gitignore</code> не действует</td><td><code>git rm --cached .env</code> (раздел <a href="#theory:t11">11</a>), после этого check-ignore покажет <code>.gitignore:1:.env	.env</code></td></tr>
+    <tr><td><code>remote: Permission to ... denied</code> / <code>fatal: Authentication failed</code></td><td>GitHub не узнал тебя или у тебя нет прав на репозиторий</td><td>при первом push Git for Windows открывает окно входа в GitHub — войди в браузере. Проверь, что тебя добавили в репозиторий</td></tr>
+    <tr><td><code>Python was not found; run without arguments to install from the Microsoft Store...</code></td><td>Windows подставил «ярлык» магазина вместо настоящего Python</td><td>поставь Python с python.org с галочкой «Add to PATH» или отключи ярлык: Параметры → Приложения → Псевдонимы выполнения приложений</td></tr>
+    <tr><td><code>bash: .venv/Scripts/activate: No such file or directory</code></td><td>окружения нет или ты не в той папке</td><td><code>ls -a</code>: есть ли <code>.venv</code>? Если нет — <code>python -m venv .venv</code></td></tr>
+    <tr><td>в PowerShell: <code>Activate.ps1 cannot be loaded because running scripts is disabled on this system</code></td><td>PowerShell запрещает запуск скриптов</td><td>работай в Git Bash: <code>source .venv/Scripts/activate</code></td></tr>
+    <tr><td><code>ModuleNotFoundError: No module named 'dotenv'</code></td><td>пакет стоит не в том Python, который запустился</td><td>включи окружение, проверь <code>which python</code>, поставь пакет заново. Имя пакета для pip — <code>python-dotenv</code>, а импортируется он как <code>dotenv</code></td></tr>
+  </table></div>
+</section>
+
+<!-- ============================ ПРАКТИКА ============================ -->
+<section data-tab="practice" data-title="Практика">
+  <h2>Упражнения</h2>
+  <p>Первые девять — в папке-песочнице <code>~/practice/git-lab</code> (отдельный репозиторий, его можно ломать). Последние — в репозитории диплома, очень аккуратно. Результат каждого упражнения — команда, которая его доказывает (вывод <code>git log --oneline --graph --all</code>, <code>git status</code> и т. п.), запиши её в <code>practice/be-02/notes.md</code>.</p>
+
+  <h3>Перед заданиями</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Группа заданий</th><th>Перечитай в теории</th><th>Главное</th></tr>
+    <tr><td>Терминал и окружение</td><td><a href="#theory:t1">1</a>, <a href="#theory:t2">2</a>, <a href="#theory:t3">3</a>, <a href="#theory:t16">16</a></td><td>пайпы и <code>&gt;</code>; <code>which python</code> показывает путь внутри проекта; всё из окружения — строка</td></tr>
+    <tr><td>Три зоны, ветки, merge</td><td><a href="#theory:t4">4</a>–<a href="#theory:t7">7</a>, <a href="#theory:t13">13</a>, <a href="#theory:t14">14</a></td><td>читать <code>git status</code> по разделам; Fast-forward против «Merge made by»; как выйти из Vim</td></tr>
+    <tr><td>Конфликт</td><td><a href="#theory:t8">8</a>, <a href="#theory:t13">13</a>, <a href="#theory:t14">14</a></td><td>обе ветки меняют одну строку от общего предка; маркеры стираешь руками; <code>git add</code> = «решено»</td></tr>
+    <tr><td>Откаты, .gitignore, теги</td><td><a href="#theory:t10">10</a>–<a href="#theory:t12">12</a>, <a href="#theory:t15">15</a></td><td>reset — только до push, revert — после; <code>.gitignore</code> не действует на отслеживаемые файлы</td></tr>
+    <tr><td>Репозиторий диплома</td><td><a href="#theory:t9">9</a>, <a href="#theory:t10">10</a>, <a href="#theory:t13">13</a>, <a href="#theory:t16">16</a></td><td>ahead / behind / diverged; <code>git branch -vv</code>; никаких <code>--force</code></td></tr>
+  </table></div>
+
+  <h3>Терминал и окружение</h3>
+  <div class="tasks">
+    <div class="task" data-id="be2-bash">
+      <span class="task-title">Терминал без мыши</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Только командами Git Bash: создай <code>practice/be-02/</code>, перейди в репозиторий диплома и найди через <code>grep</code> все упоминания <code>tstzrange</code> в <code>docs/</code> и <code>diagrams/</code> с номерами строк. Сохрани результат в <code>practice/be-02/grep.txt</code> одним пайпом / перенаправлением. Сколько строк получилось (посчитай командой)?</p>
+      <a class="theory-link" href="#theory:t1">Теория: раздел 1</a>
+      <details class="hint"><summary>Подсказка 1</summary><div>Где лежит <code>practice/</code> относительно репозитория диплома? Сначала <code>pwd</code> и <code>ls</code>, потом путь к файлу результата — относительный (<code>../</code>) или полный (<code>~/...</code>).</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div><code>grep -rn</code> принимает несколько папок через пробел, вывод — через <code>&gt;</code> в файл. Посчитать строки: <code>wc -l файл</code> печатает число и имя файла, <code>wc -l &lt; файл</code> — только число.</div></details>
+    </div>
+    <div class="task" data-id="be2-venv">
+      <span class="task-title">venv и requirements.txt</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>В <code>practice/be-02/</code> создай <code>.venv</code>, активируй, поставь <code>python-dotenv</code> и <code>httpie</code>. Сделай <code>pip freeze &gt; requirements.txt</code> и посмотри, сколько там строк — больше, чем 2? Почему? Удали <code>.venv</code>, создай заново и восстанови пакеты из файла.</p>
+      <a class="theory-link" href="#theory:t3">Теория: раздел 3</a> <a class="theory-link" href="#theory:t16">раздел 16</a>
+      <details class="hint"><summary>Подсказка 1</summary><div>Проверка активного окружения — <code>which python</code> (раздел 3). Перед удалением <code>.venv</code> сделай <code>deactivate</code>.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Лишние строки во freeze — зависимости зависимостей. Это и есть разница между «ручным» и «замороженным» requirements. Сравни с <code>pip show httpie</code>: строка <code>Requires:</code>.</div></details>
+    </div>
+    <div class="task" data-id="be2-env">
+      <span class="task-title">Секреты в .env</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Напиши <code>practice/be-02/config.py</code>, который загружает <code>.env</code> через python-dotenv и печатает <code>POSTGRES_DB</code>, <code>POSTGRES_PORT</code> как <b>int</b> и <code>DJANGO_DEBUG</code> как <b>bool</b>. Если обязательной <code>DJANGO_SECRET_KEY</code> нет — понятная ошибка, а не <code>KeyError</code>. Сделай рядом <code>.env.example</code> с заглушками.</p>
+      <a class="theory-link" href="#theory:t2">Теория: раздел 2</a>
+      <details class="hint"><summary>Подсказка 1</summary><div>Что вернёт <code>bool("False")</code>? А <code>int("5432")</code> и <code>int("")</code>?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Понятная ошибка — проверка <code>in os.environ</code> до чтения и <code>raise SystemExit("...")</code> (раздел 2). Проверь, что приоритет у переменной из терминала выше, чем у файла: <code>DJANGO_DEBUG=False python config.py</code>.</div></details>
+    </div>
+  </div>
+
+  <h3>Git в песочнице</h3>
+  <div class="tasks">
+    <div class="task" data-id="be2-init">
+      <span class="task-title">Первый репозиторий и три зоны</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>В <code>~/practice/git-lab</code>: <code>git init</code>, 3 коммита с осмысленными сообщениями. Затем добейся состояния, когда <b>один и тот же файл</b> одновременно есть в «Changes to be committed» и в «Changes not staged for commit». Покажи разницу через <code>git diff</code> и <code>git diff --staged</code>.</p>
+      <a class="theory-link" href="#theory:t5">Теория: раздел 5</a> <a class="theory-link" href="#theory:t13">раздел 13</a>
+      <details class="hint"><summary>Подсказка 1</summary><div>Перечитай разбор <code>git status</code> в разделе 13: какой там файл стоит в двух разделах сразу и как он туда попал?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Измени файл → <code>git add</code> → измени ещё раз. Что попадёт в коммит, если сейчас сделать <code>git commit</code>? Проверь через <code>git diff --staged</code>.</div></details>
+    </div>
+    <div class="task" data-id="be2-ff">
+      <span class="task-title">Ветка и fast-forward</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Создай ветку <code>DIP-1-feature</code>, сделай в ней 2 коммита, вернись на <code>main</code> и слей. Убедись по выводу <code>git merge</code>, что это был fast-forward, и по <code>git log --graph</code>, что merge-коммита нет. Удали ветку через <code>git branch -d</code>.</p>
+      <a class="theory-link" href="#theory:t7">Теория: раздел 7</a> <a class="theory-link" href="#theory:t13">раздел 13</a>
+      <details class="hint"><summary>Подсказка 1</summary><div>Повтори то же в песочнице во вкладке «Визуально» и сравни граф с реальным выводом.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>В выводе <code>git merge</code> ищи слово <code>Fast-forward</code> (раздел 13). Если вместо этого открылся редактор — значит, main ушёл вперёд и Git делает merge-коммит.</div></details>
+    </div>
+    <div class="task" data-id="be2-merge">
+      <span class="task-title">Трёхсторонний merge</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Создай ветку <code>DIP-2-docs</code>, закоммить в ней изменение одного файла, вернись на main и закоммить изменение <b>другого</b> файла. Слей ветку. Найди в <code>git log --graph</code> коммит с двумя родителями и покажи его родителей командой <code>git show --format="%P" -s HEAD</code>.</p>
+      <a class="theory-link" href="#theory:t7">Теория: раздел 7</a> <a class="theory-link" href="#theory:t13">раздел 13</a> <a class="theory-link" href="#theory:t14">раздел 14</a>
+      <details class="hint"><summary>Подсказка 1</summary><div>При слиянии откроется редактор с сообщением <code>Merge branch 'DIP-2-docs'</code>. Как его закрыть — раздел 14, или сразу <code>git merge --no-edit</code>.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Сверь хеши из <code>%P</code> с графом: какой из родителей — коммит main, а какой — коммит ветки? Подпиши это в notes.md.</div></details>
+    </div>
+    <div class="task" data-id="be2-conflict">
+      <span class="task-title">Конфликт и его разрешение</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Воспроизведи конфликт из визуализации: две ветки по-разному меняют <b>одну и ту же строку</b> <code>requirements.txt</code>. Слей, разреши конфликт так, чтобы остались обе зависимости, заверши merge. Потом создай конфликт ещё раз и выйди из него через <code>git merge --abort</code>.</p>
+      <a class="theory-link" href="#theory:t8">Теория: раздел 8</a> <a class="theory-link" href="#theory:t14">раздел 14</a>
+      <details class="hint"><summary>Подсказка 1</summary><div>Чтобы конфликт точно случился, обе ветки должны отходить от одного коммита и менять одну строку (например, последнюю). Порядок: общий коммит в main → ветка → коммит в ветке → <code>git switch main</code> → другой коммит той же строки → <code>git merge</code>.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Перед <code>git add</code> проверь, что маркеров не осталось: <code>grep -n "&lt;&lt;&lt;&lt;" requirements.txt</code> не должен ничего найти.</div></details>
+    </div>
+    <div class="task" data-id="be2-undo">
+      <span class="task-title">Откат: restore, reset --soft, revert</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Три мини-сценария: (1) испорти файл и верни его через <code>git restore</code>; (2) закоммить «случайно» файл <code>secret.txt</code> и отмени коммит через <code>reset --soft</code>, не потеряв остальные изменения; (3) сделай коммит, «запушь мысленно» и отмени его через <code>git revert</code>. Объясни в notes.md, почему в третьем случае нельзя reset.</p>
+      <a class="theory-link" href="#theory:t12">Теория: раздел 12</a> <a class="theory-link" href="#theory:t13">раздел 13</a> <a class="theory-link" href="#theory:t14">раздел 14</a>
+      <details class="hint"><summary>Подсказка 1</summary><div><code>HEAD~1</code> — родитель текущего коммита (раздел 13). После <code>reset --soft HEAD~1</code> посмотри <code>git status</code>: где оказался <code>secret.txt</code>? Как убрать его из индекса, не удаляя остальное?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Сравни <code>git log --oneline</code> до и после <code>revert</code> и после <code>reset --soft</code>: в одном случае коммитов становится больше, в другом — меньше. Какой из вариантов меняет уже опубликованную историю? (<code>git revert</code> откроет редактор — раздел 14.)</div></details>
+    </div>
+    <div class="task" data-id="be2-ignore-tag">
+      <span class="task-title">.gitignore, git rm --cached и тег</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Закоммить файл <code>.env</code> (в песочнице можно), потом исправь: добавь правило в <code>.gitignore</code>, убери файл из индекса, оставив на диске, проверь <code>git check-ignore -v .env</code>. Поставь аннотированный тег <code>v0.1</code> и посмотри его через <code>git show v0.1</code>. Почему <code>.env</code> всё ещё виден в <code>git log -p</code>?</p>
+      <a class="theory-link" href="#theory:t11">Теория: раздел 11</a> <a class="theory-link" href="#theory:t10">раздел 10</a> <a class="theory-link" href="#theory:t16">раздел 16</a>
+      <details class="hint"><summary>Подсказка 1</summary><div>Если <code>check-ignore</code> молчит, хотя правило в <code>.gitignore</code> есть, — перечитай строку про это в таблице раздела 16. После <code>git rm --cached</code> не забудь закоммитить и удаление, и <code>.gitignore</code>.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div><code>git log -p</code> откроется в пейджере: выход — <kbd>q</kbd>, поиск — <kbd>/</kbd> (раздел 13). Вспомни, что коммит — это неизменяемый снимок (раздел 4).</div></details>
+    </div>
+  </div>
+
+  <h3>Репозиторий диплома</h3>
+  <div class="callout warn"><span class="ct">Осторожно</span>
+    <p>Здесь всё по-настоящему. Перед каждой командой — <code>git status</code>. Не трогай тег <code>prob-period-1</code>, не делай push в main, не используй <code>--force</code>.</p>
+  </div>
+  <div class="tasks">
+    <div class="task" data-id="be2-dip-sync">
+      <span class="task-title">Привести локальный репозиторий в порядок</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Сейчас в репозитории диплома у тебя может быть открыта старая ветка (например, <code>DIP-34-…</code>). Убедись, что в ней нет незакоммиченных изменений, перейди на <code>main</code>, подтяни изменения с GitHub. Проверь, что <code>main</code> и <code>origin/main</code> указывают на один коммит. Удали локальные ветки, которые уже влиты в main (<code>git branch --merged main</code> подскажет какие).</p>
+      <a class="theory-link" href="#theory:t9">Теория: раздел 9</a> <a class="theory-link" href="#theory:t13">раздел 13</a> <a class="theory-link" href="#theory:t16">раздел 16</a>
+      <details class="hint"><summary>Подсказка 1</summary><div>Первая строка <code>git status</code> скажет, на какой ты ветке, остальные — есть ли незакоммиченное. «Совпадают ли main и origin/main» — таблица в разделе 13 и <code>git rev-parse</code>.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div><code>git branch -d</code> сам откажется удалять невлитую ветку — это защита. <code>-D</code> (принудительно) не используй. <code>main</code> в списке <code>--merged</code> тоже будет — её, конечно, не удаляешь.</div></details>
+    </div>
+    <div class="task" data-id="be2-dip-branch">
+      <span class="task-title">Ветка DIP-N для каркаса бэкенда</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Создай в YouTrack задачу «Подготовить окружение бэкенда» (номер <code>DIP-N</code> возьми оттуда) с критериями приёмки из проекта этого урока. От свежего main создай ветку <code>DIP-N-backend-setup</code> и отправь её на GitHub с <code>-u</code>. Кода пока не пиши — его содержимое описано во вкладке «Проект».</p>
+      <a class="theory-link" href="#theory:t10">Теория: раздел 10</a> <a class="theory-link" href="#theory:t9">раздел 9</a>
+      <details class="hint"><summary>Подсказка 1</summary><div>«От свежего main» — это два шага до создания ветки (раздел 10, пункт 2). Проверь <code>git status</code>: <i>up to date</i> после <code>git fetch</code>?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Проверка: <code>git branch -vv</code> показывает у ветки <code>[origin/DIP-N-backend-setup]</code> (как читать — раздел 13), а на GitHub она видна в списке веток. Если push просит войти — это окно входа GitHub, а не ошибка (раздел 16).</div></details>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ ПРОЕКТ ============================ -->
+<section data-tab="project" data-title="Проект">
+  <h2>Проект: репозиторий диплома готов к коду</h2>
+  <div class="mission">
+    <div class="mission-head">Задание BE-02 <span class="pill">≈ 2 ч</span> <span class="pill">ветка DIP-N-backend-setup</span> <span class="pill">PR в main</span></div>
+    <div class="mission-body">
+      <p>Подготовить репозиторий <code>doctor-appointment-system</code> так, чтобы в BE 5 ты сразу начал писать модели: окружение, зависимости, настройки ИИ-ментора — и всё это через нормальный PR с ревью.</p>
+      <h3>Что сделать</h3>
+      <ol>
+        <li>В ветке <code>DIP-N-backend-setup</code> создай <code>src/backend/.venv</code> (в Git он не попадёт — проверь, почему).</li>
+        <li>Напиши <code>src/backend/requirements.txt</code> вручную, с <code>~=</code> и комментариями: <code>Django</code> 5.2, <code>djangorestframework</code> 3.16, <code>psycopg[binary]</code> 3, <code>python-dotenv</code> (или <code>django-environ</code> — выбери одно и объясни выбор в PR), <code>pytest-django</code>, <code>ruff</code>. Поставь всё в чистый <code>.venv</code>.</li>
+        <li>Дополни <code>src/backend/README.md</code>: раздел «Локальный запуск» — 4–6 команд от <code>git clone</code> до установленных зависимостей, и ссылка на <code>.env.example</code>.</li>
+        <li>Скопируй <code>mentor/CLAUDE.md</code> курса в корень репозитория как <code>CLAUDE.local.md</code>. Он личный и <b>не коммитится</b>: добавь строку в <code>.gitignore</code>.</li>
+        <li>Создай свой <code>.env</code> из <code>.env.example</code> (<code>POSTGRES_HOST=localhost</code>) и убедись, что он игнорируется.</li>
+        <li>Коммиты <code>DIP-N: …</code> (минимум два: зависимости и игнор), push, PR в main по шаблону из теории, ревьюер — Айгерим. Ссылку на PR — в задачу YouTrack.</li>
+      </ol>
+      <p>Каркас <code>requirements.txt</code> (версии и комментарии допиши сам):</p>
+<pre data-lang="text" data-label="src/backend/requirements.txt (каркас)">
+# --- runtime ---
+Django~=...
+...
+
+# --- dev / tests ---
+pytest-django~=...
+ruff...
+</pre>
+      <h3>Критерии приёмки</h3>
+      <ul class="accept">
+        <li>В свежем окружении проходит: <code>pip install -r src/backend/requirements.txt</code>, затем <code>python -c "import django, rest_framework, psycopg, dotenv; print(django.get_version())"</code> печатает <code>5.2.x</code>; <code>ruff --version</code> и <code>pytest --version</code> работают.</li>
+        <li><code>git check-ignore -v .env CLAUDE.local.md src/backend/.venv</code> показывает правило для каждого из трёх путей.</li>
+        <li>В diff PR нет <code>.env</code>, <code>.venv</code>, <code>__pycache__</code>, личных данных; есть только <code>requirements.txt</code>, README и <code>.gitignore</code>.</li>
+        <li>Имя ветки <code>DIP-N-…</code>, все коммиты начинаются с <code>DIP-N:</code>, автор — твоя учётная запись GitHub (проверь <code>git log --format="%an %ae"</code>).</li>
+        <li>В описании PR: ссылка на задачу, что сделано, команды проверки. PR одобрен Айгерим и влит через GitHub, а не локальным merge в main.</li>
+        <li>После merge: <code>git switch main &amp;&amp; git pull</code>, ветка удалена локально и на GitHub, тег <code>prob-period-1</code> указывает на тот же коммит, что и раньше (<code>git rev-parse prob-period-1</code>).</li>
+      </ul>
+      <p><a class="theory-link" href="#theory:t3">Теория: раздел 3 (venv, requirements)</a> <a class="theory-link" href="#theory:t10">раздел 10 (PR)</a> <a class="theory-link" href="#theory:t11">раздел 11 (.gitignore)</a> <a class="theory-link" href="#theory:t16">раздел 16 (ошибки)</a></p>
+      <details class="hint"><summary>С чего начать</summary><div>Сначала поставь пакеты в <code>.venv</code> по одному и проверь импорт, затем запиши в файл то, что поставил. Посмотреть установленные версии — <code>pip list</code>. Если <code>git status</code> показывает больше файлов, чем ты ожидал, остановись и разберись, прежде чем делать <code>git add</code>.</div></details>
+      <details class="hint"><summary>Подсказка: проверка «в чистом окружении»</summary><div>«Чистое» — значит новое: <code>deactivate</code>, удали <code>.venv</code>, создай заново, поставь <b>только</b> из файла. Если <code>python -c "import ..."</code> падает с <code>ModuleNotFoundError</code>, значит, пакета нет в файле или имя для pip отличается от имени для import (раздел 16).</div></details>
+      <div class="task" data-id="project" style="margin-top:14px">
+        <span class="task-title">PR влит, ревью пройдено, замечания исправлены</span>
+        <p>Отмечай, когда PR одобрен Айгерим и влит в main, а ссылка на него есть в YouTrack.</p>
+      </div>
+      <p data-review="Подготовка репозитория диплома: requirements.txt, README, .gitignore (src/backend/)"></p>
+    </div>
+  </div>
+
+  <div class="callout diploma"><span class="ct">Что дальше</span>
+    <p>В BE 3 поднимешь PostgreSQL в Docker и напишешь схему БД диплома на SQL. В BE 4 научишься Django на учебном проекте, а в BE 5 в этом же репозитории по такому же процессу (задача → ветка → PR) появится Django-проект в <code>src/backend</code> и модели всех 13 сущностей.</p>
+  </div>
+</section>
+
+</main>
+
+<script src="../assets/registry.js"></script>
+<script src="../assets/lab.js"></script>
+<script>
+Lab.init({ id: 'back-02' });
+
+/* ---- 1. Песочница Git ---- */
+(function () {
+  const $ = Lab.$;
+  let G;
+  const STEP_X = 66, X0 = 34;
+  function hash(n) { return ((n * 2654435761 + 0x9e3779b9) >>> 0).toString(16).padStart(8, '0').slice(0, 7); }
+  function reset() {
+    G = { n: 0, commits: [], branches: {}, lanes: {}, tags: {}, head: 'main', nextLane: 1, cnt: {} };
+    const c = { id: hash(++G.n), parents: [], lane: 0, msg: 'Initial commit' };
+    G.commits.push(c); G.branches.main = c.id; G.lanes.main = 0;
+    term = []; say('$ git init && git commit -m "Initial commit"', '[main (root-commit) ' + c.id + '] Initial commit');
+    draw();
+  }
+  let term = [];
+  function say(cmd, out) { term.push(cmd + (out ? '\n' + out : '')); }
+  const byId = id => G.commits.find(c => c.id === id);
+  function isAncestor(a, b) { // a — предок b (или равен)
+    const st = [b], seen = new Set();
+    while (st.length) { const x = st.pop(); if (x === a) return true; if (seen.has(x)) continue; seen.add(x); st.push(...byId(x).parents); }
+    return false;
+  }
+  function msgFor(br) {
+    G.cnt[br] = (G.cnt[br] || 0) + 1;
+    const m = br.match(/^(DIP-[0-9A-Z]+)-/);
+    return m ? `${m[1]}: Change ${G.cnt[br]}` : br === 'main' ? `Update docs ${G.cnt[br]}` : `${br}: change ${G.cnt[br]}`;
+  }
+  function commit(msg) {
+    const parent = G.branches[G.head];
+    const c = { id: hash(++G.n), parents: [parent], lane: G.lanes[G.head], msg: msg || msgFor(G.head) };
+    G.commits.push(c); G.branches[G.head] = c.id;
+    say(`$ git commit -m "${c.msg}"`, `[${G.head} ${c.id}] ${c.msg}`);
+  }
+  function validName(n) { return /^[A-Za-z0-9][A-Za-z0-9._\/-]*$/.test(n) && !n.endsWith('/') && !n.includes('..'); }
+  function branch(name, sw) {
+    const cmd = sw ? `$ git switch -c ${name}` : `$ git branch ${name}`;
+    if (!validName(name)) return say(cmd, `fatal: '${name}' is not a valid branch name`);
+    if (G.branches[name]) return say(cmd, `fatal: a branch named '${name}' already exists`);
+    G.branches[name] = G.branches[G.head]; G.lanes[name] = G.nextLane++ % 5 || 1;
+    if (sw) { G.head = name; say(cmd, `Switched to a new branch '${name}'`); }
+    else say(cmd, '');
+  }
+  function sw(name) {
+    if (!G.branches[name]) return say(`$ git switch ${name}`, `fatal: invalid reference: ${name}`);
+    if (name === G.head) return say(`$ git switch ${name}`, `Already on '${name}'`);
+    G.head = name; say(`$ git switch ${name}`, `Switched to branch '${name}'`);
+  }
+  function merge(name) {
+    const cmd = `$ git merge ${name}`;
+    if (!G.branches[name]) return say(cmd, `merge: ${name} - not something we can merge`);
+    if (name === G.head) return say(cmd, 'Already up to date.');
+    const cur = G.branches[G.head], t = G.branches[name];
+    if (isAncestor(t, cur)) return say(cmd, 'Already up to date.');
+    if (isAncestor(cur, t)) { G.branches[G.head] = t; return say(cmd, `Updating ${cur}..${t}\nFast-forward`); }
+    const c = { id: hash(++G.n), parents: [cur, t], lane: G.lanes[G.head], msg: `Merge branch '${name}'`, merge: true };
+    G.commits.push(c); G.branches[G.head] = c.id;
+    say(cmd, `Merge made by the 'ort' strategy.\n[${G.head} ${c.id}] Merge branch '${name}' into ${G.head}`);
+  }
+  function del(name) {
+    const cmd = `$ git branch -d ${name}`;
+    if (!G.branches[name]) return say(cmd, `error: branch '${name}' not found`);
+    if (name === G.head) return say(cmd, `error: cannot delete branch '${name}' used by worktree`);
+    if (name === 'main') return say(cmd, 'Удалять main в этой песочнице не будем :)');
+    if (!isAncestor(G.branches[name], G.branches[G.head])) return say(cmd, `error: the branch '${name}' is not fully merged.\nЕсли ты уверен, что коммиты не нужны: git branch -D ${name} (в дипломе так не делаем)`);
+    const id = G.branches[name]; delete G.branches[name];
+    say(cmd, `Deleted branch ${name} (was ${id}). Коммиты остались в истории.`);
+  }
+  function tag() {
+    const name = 'prob-period-' + (Object.keys(G.tags).length + 1);
+    G.tags[name] = G.branches[G.head];
+    say(`$ git tag -a ${name} -m "Submission"`, `тег ${name} → ${G.tags[name]} (его больше не двигаем)`);
+  }
+  function draw() {
+    const labelsAt = {};
+    Object.entries(G.branches).forEach(([b, id]) => (labelsAt[id] = labelsAt[id] || []).push({ t: (b === G.head ? 'HEAD → ' : '') + b, cls: b === G.head ? 'cur' : '' }));
+    Object.entries(G.tags).forEach(([t, id]) => (labelsAt[id] = labelsAt[id] || []).push({ t: 'tag: ' + t, cls: 'tag' }));
+    const stack = Math.max(1, ...Object.values(labelsAt).map(l => l.length));
+    const Y0 = 22 + stack * 18, LANE_H = 44 + stack * 18;
+    const W = X0 * 2 + (G.commits.length - 1) * STEP_X + 220;
+    const maxLane = Math.max(...G.commits.map(c => c.lane), ...Object.values(G.lanes));
+    const H = Y0 + maxLane * LANE_H + 34;
+    const pos = {}; G.commits.forEach((c, i) => pos[c.id] = [X0 + i * STEP_X, Y0 + c.lane * LANE_H]);
+    let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+    G.commits.forEach(c => c.parents.forEach(p => {
+      const [x1, y1] = pos[p], [x2, y2] = pos[c.id];
+      s += y1 === y2 ? `<path class="g-edge" d="M${x1} ${y1} L${x2} ${y2}"/>`
+        : `<path class="g-edge" d="M${x1} ${y1} C${x1 + 36} ${y1} ${x2 - 36} ${y2} ${x2} ${y2}"/>`;
+    }));
+    const headId = G.branches[G.head];
+    G.commits.forEach(c => {
+      const [x, y] = pos[c.id];
+      s += `<g><title>${Lab.esc(c.id + ' ' + c.msg)}</title><circle class="g-node${c.merge ? ' merge' : ''}${c.id === headId ? ' head' : ''}" cx="${x}" cy="${y}" r="${c.merge ? 12 : 10}"/>` +
+        `<text class="g-id" x="${x}" y="${y + 24}" text-anchor="middle">${c.id}</text></g>`;
+    });
+    Object.entries(labelsAt).forEach(([id, ls]) => {
+      const [x, y] = pos[id];
+      ls.forEach((l, k) => {
+        const w = l.t.length * 7 + 12, lx = x - 10, ly = y - 32 - k * 18;
+        s += `<g class="g-lbl ${l.cls}"><rect x="${lx}" y="${ly}" width="${w}" height="16" rx="4"/><text x="${lx + 6}" y="${ly + 12}">${Lab.esc(l.t)}</text></g>`;
+      });
+    });
+    s += '</svg>';
+    $('#g-svg').innerHTML = s;
+    $('#g-svg').scrollLeft = 99999;
+    const sel = $('#g-sel'), keep = sel.value;
+    sel.innerHTML = Object.keys(G.branches).map(b => `<option${b === keep ? ' selected' : ''}>${Lab.esc(b)}</option>`).join('');
+    const t = $('#g-term'); t.textContent = term.join('\n'); t.scrollTop = t.scrollHeight;
+  }
+  const act = f => () => { f(); draw(); };
+  $('#g-commit').onclick = act(() => commit());
+  $('#g-branch').onclick = act(() => branch($('#g-name').value.trim(), false));
+  $('#g-switch-c').onclick = act(() => branch($('#g-name').value.trim(), true));
+  $('#g-switch').onclick = act(() => sw($('#g-sel').value));
+  $('#g-merge').onclick = act(() => merge($('#g-sel').value));
+  $('#g-del').onclick = act(() => del($('#g-sel').value));
+  $('#g-tag').onclick = act(tag);
+  $('#g-reset').onclick = reset;
+  $('#g-demo').onclick = () => {
+    reset();
+    term.push('# --- сценарий: твоя задача DIP-N и параллельный PR Айгерим ---');
+    commit('DIP-3: Add structure'); tag();
+    branch('DIP-N-backend-setup', true); commit('DIP-N: Add backend requirements'); commit('DIP-N: Ignore CLAUDE.local.md');
+    sw('main'); branch('DIP-M-frontend-setup', true); commit('DIP-M: Add Vite project');
+    sw('main'); merge('DIP-M-frontend-setup');
+    term.push('# PR Айгерим влит fast-forward. Теперь твой PR: в main уже есть новый коммит → будет merge-коммит');
+    merge('DIP-N-backend-setup'); del('DIP-N-backend-setup'); del('DIP-M-frontend-setup');
+    draw();
+  };
+  reset();
+})();
+
+/* ---- 2. Три зоны ---- */
+(function () {
+  const F = (name, ver, cls) => ({ name, ver, cls: cls || '' });
+  const steps = [
+    { cmd: '$ git status\nOn branch main\nnothing to commit, working tree clean', on: '', w: [F('README.md', 'v1')], i: [F('README.md', 'v1')], r: ['a1b2c3d Add README'],
+      note: 'Чистое состояние: во всех трёх зонах одна и та же версия файла. HEAD → main → a1b2c3d.' },
+    { cmd: '# редактируешь README.md и создаёшь settings.py\n$ git status\nChanges not staged for commit:\n        modified:   README.md\nUntracked files:\n        settings.py', on: 'w',
+      w: [F('README.md', 'v2', 'mod'), F('settings.py', 'v1', 'new')], i: [F('README.md', 'v1')], r: ['a1b2c3d Add README'],
+      note: 'Изменения есть <b>только в рабочей папке</b>. Индекс и репозиторий ничего о них не знают. Новый файл Git пока даже не отслеживает (untracked).' },
+    { cmd: '$ git add README.md\n$ git status\nChanges to be committed:\n        modified:   README.md\nUntracked files:\n        settings.py', on: 'i',
+      w: [F('README.md', 'v2'), F('settings.py', 'v1', 'new')], i: [F('README.md', 'v2', 'mod')], r: ['a1b2c3d Add README'],
+      note: '<code>git add</code> <b>копирует текущее состояние</b> файла в индекс. Это не «пометка», а именно снимок версии v2.' },
+    { cmd: '$ git add settings.py', on: 'i',
+      w: [F('README.md', 'v2'), F('settings.py', 'v1')], i: [F('README.md', 'v2', 'mod'), F('settings.py', 'v1', 'new')], r: ['a1b2c3d Add README'],
+      note: 'Теперь в индексе — черновик следующего коммита: новый README и новый settings.py.' },
+    { cmd: '# ещё раз правишь README.md\n$ git status\nChanges to be committed:\n        modified:   README.md\n        new file:   settings.py\nChanges not staged for commit:\n        modified:   README.md\n\n$ git diff           # v2 → v3 (не в индексе)\n$ git diff --staged  # v1 → v2 (пойдёт в коммит)', on: 'w',
+      w: [F('README.md', 'v3', 'mod'), F('settings.py', 'v1')], i: [F('README.md', 'v2', 'mod'), F('settings.py', 'v1', 'new')], r: ['a1b2c3d Add README'],
+      note: 'Ловушка: README одновременно «готов к коммиту» (v2 в индексе) и «изменён» (v3 в папке). Если сейчас закоммитить, <b>в коммит уйдёт v2</b>, а не то, что ты видишь в редакторе.' },
+    { cmd: '$ git commit -m "DIP-N: Add settings"\n[main e4f5a6b] DIP-N: Add settings\n 2 files changed', on: 'r',
+      w: [F('README.md', 'v3', 'mod'), F('settings.py', 'v1')], i: [F('README.md', 'v2'), F('settings.py', 'v1')], r: ['a1b2c3d Add README', 'e4f5a6b DIP-N: Add settings ← HEAD, main'],
+      note: '<code>git commit</code> упаковывает <b>весь индекс</b> в новый коммит, родитель — a1b2c3d. Ветка main сдвигается на e4f5a6b. v3 в папке осталась незакоммиченной.' },
+    { cmd: '$ git restore README.md\n$ git status\nnothing to commit, working tree clean', on: 'w',
+      w: [F('README.md', 'v2'), F('settings.py', 'v1')], i: [F('README.md', 'v2'), F('settings.py', 'v1')], r: ['a1b2c3d Add README', 'e4f5a6b DIP-N: Add settings ← HEAD, main'],
+      note: '<code>git restore файл</code> возвращает файл в папке к версии из индекса. Правка v3 <b>потеряна безвозвратно</b> — её не было ни в индексе, ни в коммите. Хотел сохранить — нужно было сделать <code>git add</code> и коммит.' },
+  ];
+  Lab.stepper('#viz-zones', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      const files = fs => fs.map(f => `<div class="file ${f.cls}">${f.name}<em>${f.ver}</em></div>`).join('');
+      stage.innerHTML = `<div style="width:100%"><div class="cmd-line">${Lab.esc(s.cmd)}</div><div class="zones">
+        <div class="zone ${s.on === 'w' ? 'on' : ''}"><h4>Рабочая папка</h4>${files(s.w)}</div>
+        <div class="zone ${s.on === 'i' ? 'on' : ''}"><h4>Индекс (staging)</h4>${files(s.i)}</div>
+        <div class="zone ${s.on === 'r' ? 'on' : ''}"><h4>Репозиторий (.git)</h4>${s.r.map(c => `<div class="commit-chip">${Lab.esc(c)}</div>`).join('')}</div>
+      </div></div>`;
+    },
+  })), { title: 'add и commit по шагам', sub: 'Жёлтым — изменённые файлы, зелёным — новые. Подсвечена зона, которую меняет команда.', interval: 2600 });
+})();
+
+/* ---- 3. Конфликт ---- */
+(function () {
+  const base = 'Django~=5.2.0\ndjangorestframework~=3.16.0\n';
+  const steps = [
+    { cmd: '# общий предок: main, коммит 3f1a9c0', l: base, r: base, res: '',
+      note: 'Обе ветки начинаются с одного коммита. В <code>requirements.txt</code> две строки.' },
+    { cmd: '# в твоей ветке DIP-N-backend-setup\n$ git commit -am "DIP-N: Add python-dotenv"', l: base + 'python-dotenv~=1.0\n', r: base, res: '',
+      note: 'Ты дописал в конец файла <code>python-dotenv</code> и закоммитил в своей ветке.' },
+    { cmd: '# тем временем в main влили PR DIP-M\n# (там добавили redis в ту же позицию)', l: base + 'python-dotenv~=1.0\n', r: base + 'redis~=5.0\n', res: '',
+      note: 'В main появилась другая третья строка. Обе ветки изменили <b>одно и то же место</b> файла относительно общего предка.' },
+    { cmd: '$ git merge main\nAuto-merging src/backend/requirements.txt\nCONFLICT (content): Merge conflict in src/backend/requirements.txt\nAutomatic merge failed; fix conflicts and then commit the result.', l: '', r: '',
+      res: base + '<<<<<<< HEAD\npython-dotenv~=1.0\n=======\nredis~=5.0\n>>>>>>> main\n',
+      note: 'Ты подтягиваешь main в свою ветку перед PR. Git слил всё, что мог, а спорное место разметил маркерами. Слияние <b>остановлено</b>: <code>git status</code> покажет <i>both modified</i>.' },
+    { cmd: '# открываешь файл в редакторе и решаешь, каким он должен быть', l: '', r: '',
+      res: base + 'python-dotenv~=1.0\nredis~=5.0\n',
+      note: 'Здесь правильный ответ — <b>обе строки</b>: нужны обе зависимости. Иногда правильна одна сторона или вообще третий вариант. Решает человек, а не Git. Все маркеры удалены.' },
+    { cmd: '$ grep -n "<<<<<<<" src/backend/requirements.txt   # пусто — маркеров нет\n$ git add src/backend/requirements.txt\n$ git commit\n[DIP-N-backend-setup 7c2d1e8] Merge branch \'main\' into DIP-N-backend-setup', l: '', r: '',
+      res: base + 'python-dotenv~=1.0\nredis~=5.0\n',
+      note: '<code>git add</code> помечает конфликт решённым, <code>git commit</code> создаёт merge-коммит. Теперь PR в main сольётся без конфликтов. Передумал посреди разрешения — <code>git merge --abort</code> вернёт всё как было.' },
+  ];
+  Lab.stepper('#viz-conflict', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      const cols = s.res
+        ? `<div><h4>src/backend/requirements.txt (рабочая папка)</h4><pre data-lang="text">${Lab.esc(s.res)}</pre></div>`
+        : `<div><h4>Твоя ветка (HEAD)</h4><pre data-lang="text">${Lab.esc(s.l)}</pre></div><div><h4>main</h4><pre data-lang="text">${Lab.esc(s.r)}</pre></div>`;
+      stage.innerHTML = `<div style="width:100%"><div class="cmd-line">${Lab.esc(s.cmd)}</div><div class="conf">${cols}</div></div>`;
+    },
+  })), { title: 'Конфликт в requirements.txt', sub: 'Слева — твоя версия, справа — версия из main.', interval: 2800 });
+})();
+
+/* ---- Теория 15. Detached HEAD ---- */
+(function () {
+  // commits: [id, row(0 — основная линия, 1 — ответвление)], labels: {id: [подписи]}
+  function graph(commits, labels, head) {
+    const W = 92, y0 = 40, y1 = 100;
+    let svg = '';
+    const pos = {};
+    commits.forEach(([id, row, x]) => { pos[id] = [30 + x * W, row ? y1 : y0]; });
+    commits.forEach(([id, row, x, parent]) => {
+      if (parent) {
+        const [px, py] = pos[parent], [cx, cy] = pos[id];
+        svg += `<path d="M${px} ${py} C${px + 40} ${py} ${cx - 40} ${cy} ${cx} ${cy}" fill="none" stroke="var(--border)" stroke-width="3"/>`;
+      }
+    });
+    commits.forEach(([id]) => {
+      const [x, y] = pos[id];
+      const isHead = head === id || (labels[id] || []).some(l => l === head);
+      svg += `<circle cx="${x}" cy="${y}" r="13" fill="${isHead ? 'var(--accent)' : 'var(--surface)'}" stroke="var(--text)" stroke-width="2"/>`;
+      svg += `<text x="${x}" y="${y + 32}" text-anchor="middle" font-size="12" fill="var(--muted)" font-family="var(--mono)">${id}</text>`;
+      (labels[id] || []).forEach((l, i) => {
+        svg += `<text x="${x}" y="${y - 20 - i * 14}" text-anchor="middle" font-size="12" font-weight="700" fill="${l === head ? 'var(--accent)' : 'var(--text)'}">${l}</text>`;
+      });
+    });
+    const headText = commits.some(c => c[0] === head)
+      ? `HEAD → ${head} (коммит напрямую: detached)` : `HEAD → ${head} → коммит`;
+    return `<div style="width:100%"><svg viewBox="0 0 480 150" width="100%" style="max-width:520px">${svg}</svg>
+      <div class="cmd-line">${Lab.esc(headText)}</div></div>`;
+  }
+  const line = [['d895', 0, 0], ['10b1', 0, 1, 'd895'], ['2ec8', 0, 2, '10b1'], ['6851', 0, 4, '2ec8']];
+  const steps = [
+    { note: 'Обычное состояние. HEAD указывает на ветку <code>main</code>, ветка — на последний коммит <code>6851</code>. Новый коммит сдвинет <code>main</code> вперёд.',
+      html: graph(line, { '6851': ['main'] }, 'main') },
+    { note: '<code>git checkout 2ec8</code>: HEAD теперь указывает <b>прямо на коммит</b>, а не на ветку. Файлы в папке — как в коммите <code>2ec8</code>. Смотреть и запускать старый код можно, ничего не сломано.',
+      html: graph(line, { '6851': ['main'] }, '2ec8') },
+    { note: 'Ты сделал коммит <code>347d</code>. Он ответвился от <code>2ec8</code>, HEAD сдвинулся на него. Но <b>ни одна ветка</b> на него не указывает.',
+      html: graph(line.concat([['347d', 1, 3, '2ec8']]), { '6851': ['main'] }, '347d') },
+    { note: 'Правильный выход: <code>git switch -c experiment</code>. Появилась ветка, HEAD снова указывает на ветку. Коммит в безопасности.',
+      html: graph(line.concat([['347d', 1, 3, '2ec8']]), { '6851': ['main'], '347d': ['experiment'] }, 'experiment') },
+    { note: 'А если бы ты сразу сделал <code>git switch main</code>, коммит <code>347d</code> остался бы без ветки. Git предупредит и напечатает его хеш. Через несколько недель такие коммиты удаляются. Спасение: найти хеш в <code>git reflog</code> и сделать <code>git branch спасение 347d</code>.',
+      html: graph(line.concat([['347d', 1, 3, '2ec8']]), { '6851': ['main'], '347d': ['(ничья)'] }, 'main') },
+  ];
+  Lab.stepper('#viz-detached', steps, { title: 'Detached HEAD по шагам', sub: 'Синий кружок — коммит, на котором стоит HEAD.', interval: 2800 });
+})();
+</script>
+</body>
+</html>

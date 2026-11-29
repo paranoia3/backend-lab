@@ -1,0 +1,1086 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Строки и коллекции</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  /* только для этого урока */
+  .range-ctrl { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 8px; }
+  .range-ctrl label { font-size: .85rem; color: var(--muted); display: grid; gap: 4px; }
+  .range-ctrl .empty { display: flex; gap: 6px; align-items: center; font-size: .8rem; }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+  .presets .btn { font-family: var(--mono); font-size: .82rem; padding: 4px 10px; }
+  .slice-out { font: 600 15px var(--mono); margin-top: 22px; display: grid; gap: 6px; justify-items: center; }
+  .slice-out .res { padding: 6px 12px; border-radius: 8px; border: 2px solid var(--accent); background: var(--accent-soft); min-width: 60px; text-align: center; }
+  .mem { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(220px, 1.3fr); gap: 20px; width: 100%; max-width: 720px; }
+  .mem h4 { margin: 0 0 8px; font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .mem pre { margin: 0; }
+  .tag { font: 600 14px var(--mono); padding: 6px 10px; border: 2px solid var(--border); border-radius: 8px; background: var(--surface); margin-bottom: 8px; display: flex; justify-content: space-between; gap: 8px; }
+  .objbox { font: 600 14px var(--mono); padding: 6px 10px; border: 2px solid var(--border); border-radius: 8px; margin-bottom: 8px; background: var(--surface); display: flex; gap: 10px; align-items: center; }
+  .objbox .id, .tag .id { font-size: 12px; padding: 1px 7px; border-radius: 99px; color: #fff; }
+  .objbox.new { box-shadow: 0 0 0 3px var(--ok-soft); }
+  .objbox.gone { opacity: .35; text-decoration: line-through; }
+  .count-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; width: 100%; max-width: 760px; align-items: end; }
+  .dict-view { font: 600 14px var(--mono); }
+  .dict-view div { padding: 4px 10px; border: 2px solid var(--border); border-radius: 8px; margin-bottom: 6px; background: var(--surface); }
+  .dict-view div.on { border-color: var(--accent); background: var(--accent-soft); }
+  .dict-view div.newk { border-color: var(--ok); background: var(--ok-soft); }
+  .venn-ctrl { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 10px; }
+  .venn-ctrl label { font-size: .85rem; color: var(--muted); display: grid; gap: 4px; }
+  .ops { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ops .btn { font-family: var(--mono); }
+  .ops .btn.sel { background: var(--accent-soft); border-color: var(--accent); }
+  .venn-out { font: 600 14px var(--mono); text-align: center; margin-top: 6px; }
+  @media (max-width: 640px) { .mem, .count-wrap { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ============================ ЗАЧЕМ ============================ -->
+<section data-tab="why" data-title="Зачем">
+  <h2>Что ты получишь после этого урока</h2>
+  <p>В PY 1 ты работал с числами и одной строкой ввода. В реальном коде почти всегда приходится работать с <b>наборами</b> данных: список записей, словарь «специальность → сколько записей», множество свободных слотов. В Java для этого есть <code>ArrayList</code>, <code>HashMap</code> и <code>HashSet</code>. В Python у тех же структур короче синтаксис и больше встроенных возможностей, но есть ловушки, на которых ошибаются почти все, кто пришёл из Java.</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="mt0">Сможешь</h3>
+      <ul>
+        <li>резать строки срезами и разбирать строку вида <code>"ФИО;специальность;дата"</code> в одну строку кода;</li>
+        <li>выбирать между <code>list</code>, <code>tuple</code>, <code>dict</code> и <code>set</code> и называть сложность их операций;</li>
+        <li>считать частоты через <code>dict</code> и <code>Counter</code>, сортировать по нескольким полям через <code>key</code>;</li>
+        <li>объяснить, почему <code>[[0] * 3] * 2</code> — баг, и чем <code>copy</code> отличается от <code>deepcopy</code>.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="mt0">Сдашь</h3>
+      <ul>
+        <li>14 задач ACMP на строки, списки и сортировку (минимум 11, чтобы перейти дальше);</li>
+        <li>мини-проект «Статистика записей к врачам»: разбор строк, подсчёт по специальностям, топ врачей, пересечение множеств.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout diploma">
+    <span class="ct">Где это в дипломе</span>
+    <p>JSON, который DRF отдаёт фронтенду Айгерим, в Python до сериализации — это <code>dict</code> и <code>list</code>. Фильтр врачей по языку приёма (F3, <code>GET /api/v1/doctors</code>) — это пересечение множеств языков. Дашборд «популярные специальности» (F19, <code>GET /api/v1/analytics/summary</code>) — это подсчёт через словарь. А в алгоритме 4.1 занятые слоты удобно держать в <code>set</code>, чтобы проверка «слот свободен?» работала за O(1), а не перебором списка.</p>
+  </div>
+
+  <h3>Как проходить урок</h3>
+  <ol>
+    <li><b>Визуально</b>: 15 минут. Особенно внимательно — схема «список в памяти»: она объясняет половину багов новичков.</li>
+    <li><b>Теория</b>: читай с открытым редактором, каждый пример перепиши руками и запусти. Не копируй.</li>
+    <li><b>Практика</b>: задачи сгруппированы по темам урока. Подсказку открывай не раньше чем через 15 минут попыток.</li>
+    <li><b>Проект</b>: напиши, закоммить, попроси ревью кнопкой внизу задания, исправь замечания.</li>
+  </ol>
+</section>
+
+<!-- ============================ ВИЗУАЛЬНО ============================ -->
+<section data-tab="viz" data-title="Визуально">
+  <h2>Срезы строки: потрогай руками</h2>
+  <p>Срез <code>s[start:stop:step]</code> берёт символы с индекса <code>start</code> до <code>stop</code> (не включая) с шагом <code>step</code>. Любую часть можно пропустить. Под каждой ячейкой два индекса: обычный и отрицательный (с конца).</p>
+  <div class="viz">
+    <div class="viz-title">s = "2026-12-01 09:20"</div>
+    <div class="viz-sub">Двигай ползунки или нажми готовый пример. Синим отмечены символы, которые попадут в результат.</div>
+    <div class="presets" id="sl-presets"></div>
+    <div class="range-ctrl">
+      <label>start = <b id="sl-a-v"></b><input type="range" id="sl-a" min="-16" max="16" value="0"><span class="empty"><input type="checkbox" id="sl-a-e"> не указывать</span></label>
+      <label>stop = <b id="sl-b-v"></b><input type="range" id="sl-b" min="-16" max="16" value="10"><span class="empty"><input type="checkbox" id="sl-b-e"> не указывать</span></label>
+      <label>step = <b id="sl-c-v"></b><input type="range" id="sl-c" min="-3" max="3" value="1"><span class="empty"><input type="checkbox" id="sl-c-e" checked> не указывать (= 1)</span></label>
+    </div>
+    <div class="viz-stage" id="sl-cells"></div>
+    <div class="slice-out" id="sl-out"></div>
+  </div>
+
+  <h2>Список в памяти: ярлыки, копии и ловушка с матрицей</h2>
+  <p>В PY 1 ты видел, что имя — это ярлык на объект. Для списков это важно вдвойне: список изменяемый, и если на него смотрят два ярлыка, изменение видно через оба. Цветной кружок <b>#N</b> — это «адрес» объекта: одинаковый номер означает один и тот же объект.</p>
+  <div id="viz-mem"></div>
+
+  <h2>Подсчёт через словарь по шагам</h2>
+  <p>Самый частый приём с <code>dict</code>: идём по данным и увеличиваем счётчик для каждого ключа. Так считают популярные специальности для дашборда F19.</p>
+  <div id="viz-count"></div>
+
+  <h2>Операции над множествами</h2>
+  <div class="viz">
+    <div class="viz-title">Диаграмма Венна: |  &amp;  -  ^</div>
+    <div class="viz-sub">Пример из диплома: A — языки, на которых принимает врач, B — языки, которые понимает пациент. Впиши свои элементы через пробел и выбери операцию.</div>
+    <div class="venn-ctrl">
+      <label>A (врач) <input type="text" id="vn-a" value="ru kz en"></label>
+      <label>B (пациент) <input type="text" id="vn-b" value="kz ru de tr"></label>
+    </div>
+    <div class="ops" id="vn-ops"></div>
+    <div class="viz-stage"><svg id="vn-svg" viewBox="0 0 460 260" width="460" role="img" aria-label="Диаграмма Венна"></svg></div>
+    <div class="venn-out" id="vn-out"></div>
+    <div class="viz-note" id="vn-note"></div>
+  </div>
+</section>
+
+<!-- ============================ ТЕОРИЯ ============================ -->
+<section data-tab="theory" data-title="Теория">
+  <h2 id="t1">1. Строки: индексы, срезы, неизменяемость</h2>
+  <p>Строка в Python — последовательность символов. Отдельного типа <code>char</code> нет: <code>s[0]</code> — тоже строка длины 1. Отрицательный индекс считает с конца: <code>s[-1]</code> — последний символ.</p>
+<pre data-run>
+s = "2026-12-01 09:20"
+print(len(s), s[0], s[-1])     # 16 2 0
+print(s[:10])                  # 2026-12-01 — дата
+print(s[11:])                  # 09:20 — время
+print(s[-5:-3])                # 09 — часы
+print(s[::-1])                 # разворот строки
+print(s[100:])                 # срез за границей — пустая строка, без ошибки
+</pre>
+  <p>Строки <b>неизменяемы</b>: <code>s[0] = "3"</code> — ошибка <code>TypeError</code>. Любой «изменяющий» метод возвращает <b>новую</b> строку, а старая остаётся как была.</p>
+<pre data-run>
+s = "терапевт"
+t = s.upper()
+print(s, t)                    # терапевт ТЕРАПЕВТ — s не изменилась
+s = "Т" + s[1:]                # «изменить» первую букву = собрать новую строку
+print(s)
+try:
+    s[0] = "X"
+except TypeError as e:
+    print("Ошибка:", e)
+</pre>
+  <div class="callout java"><span class="ct">Как это было в Java</span>
+    <p>В Java <code>String</code> тоже неизменяем, а символ — отдельный тип <code>char</code>. <code>s.charAt(0)</code> → <code>s[0]</code>, <code>s.substring(2, 5)</code> → <code>s[2:5]</code>, <code>s.length()</code> → <code>len(s)</code>. Строки в Python сравниваются через <code>==</code>, никакого <code>equals</code> не нужно.</p>
+  </div>
+
+  <h2 id="t2">2. Методы строк, которые нужны каждый день</h2>
+<pre data-run>
+line = "  Петрова Анна Сергеевна ; терапевт ;2026-12-01  "
+parts = line.split(";")                 # режем по разделителю
+print(parts)
+name, spec, date = [p.strip() for p in parts]   # strip убирает пробелы по краям
+print(name, "|", spec, "|", date)
+
+print("09:20".split(":"))               # ['09', '20']
+print("a  b   c".split())               # без аргумента: по любым пробелам -&gt; ['a', 'b', 'c']
+print("-".join(["2026", "12", "01"]))   # склейка списка строк: 2026-12-01
+print("2026-12-01".replace("-", "."))   # 2026.12.01
+print("кардиолог".find("лог"), "кардиолог".find("xyz"))   # 6 -1 (не нашлось)
+print("кардиолог".startswith("кард"), "a.txt".endswith(".py"))
+print("2026".isdigit(), "20a6".isdigit(), "abc".isalpha())
+print("A".isupper(), "a".islower(), "Ab".isupper())   # True True False — регистр буквы
+print("ИваНов".lower(), "иванов".capitalize(), "ab".count("a"))
+</pre>
+  <table>
+    <tr><th>Задача</th><th>Python</th><th>Java</th></tr>
+    <tr><td>Разбить по разделителю</td><td><code>s.split(";")</code></td><td><code>s.split(";")</code> (там регулярка!)</td></tr>
+    <tr><td>Склеить список</td><td><code>", ".join(items)</code></td><td><code>String.join(", ", items)</code></td></tr>
+    <tr><td>Обрезать пробелы</td><td><code>s.strip()</code>, <code>lstrip</code>, <code>rstrip</code></td><td><code>s.trim()</code> / <code>strip()</code></td></tr>
+    <tr><td>Найти подстроку</td><td><code>s.find(x)</code> → -1, <code>s.index(x)</code> → ошибка, <code>x in s</code></td><td><code>s.indexOf(x)</code>, <code>s.contains(x)</code></td></tr>
+    <tr><td>Проверить цифры</td><td><code>s.isdigit()</code></td><td>цикл с <code>Character.isDigit</code></td></tr>
+  </table>
+  <div class="callout bug"><span class="ct">Частая ошибка: склейка строк в цикле</span>
+    <p><code>res += ch</code> в цикле каждый раз создаёт новую строку, на длинных данных это O(n²). Правильно копить кусочки в список и в конце сделать <code>"".join(parts)</code>. Это прямой аналог <code>StringBuilder</code> из Java.</p>
+  </div>
+  <div class="callout tip"><span class="ct">Символ и его код</span>
+    <p><code>ord("a") == 97</code>, <code>chr(98) == "b"</code>. Сдвиг буквы по алфавиту: <code>chr(ord(c) + 1)</code>. Понадобится в задаче «Клавиатура», хотя там проще найти букву в строке-раскладке через <code>find</code>.</p>
+  </div>
+
+  <h2 id="t3">3. list: динамический массив</h2>
+  <p><code>list</code> — это <code>ArrayList</code>: элементы лежат подряд, доступ по индексу O(1), добавление в конец O(1) в среднем. В одном списке могут лежать объекты разных типов, но так делать не стоит.</p>
+<pre data-run>
+slots = ["09:00", "09:20"]
+slots.append("09:40")          # в конец, O(1)
+slots.insert(0, "08:40")       # в начало, O(n): все элементы сдвигаются
+last = slots.pop()             # снять последний, O(1)
+first = slots.pop(0)           # снять первый, O(n)
+print(slots, last, first)
+
+slots.extend(["10:00", "10:20"])   # добавить несколько
+print(len(slots), slots[-1], "09:20" in slots)   # in — линейный поиск, O(n)
+slots.remove("09:20")              # удалить по значению (первое вхождение)
+print(slots, slots.index("10:00"))
+</pre>
+  <table>
+    <tr><th>Операция</th><th>Сложность</th><th>Комментарий</th></tr>
+    <tr><td><code>a[i]</code>, <code>a[i] = x</code>, <code>len(a)</code></td><td>O(1)</td><td></td></tr>
+    <tr><td><code>a.append(x)</code>, <code>a.pop()</code></td><td>O(1)*</td><td>* в среднем (амортизированно)</td></tr>
+    <tr><td><code>a.insert(0, x)</code>, <code>a.pop(0)</code></td><td>O(n)</td><td>для очереди бери <code>collections.deque</code></td></tr>
+    <tr><td><code>x in a</code>, <code>a.index(x)</code>, <code>a.remove(x)</code></td><td>O(n)</td><td>если проверок много — нужен <code>set</code></td></tr>
+    <tr><td><code>a.sort()</code>, <code>sorted(a)</code></td><td>O(n log n)</td><td>Timsort, стабильная</td></tr>
+    <tr><td><code>a[i:j]</code></td><td>O(j − i)</td><td>срез создаёт <b>новый</b> список</td></tr>
+  </table>
+  <div class="callout lecture"><span class="ct">Связь с лекциями</span>
+    <p>Почему <code>append</code> «в среднем O(1)», ты разбирал в ADS на динамическом массиве: при переполнении ёмкость увеличивается в разы, и редкие дорогие копирования размазываются по всем вставкам.</p>
+  </div>
+
+  <h2 id="t4">4. List comprehension: список одной строкой</h2>
+  <p>Конструкция <code>[выражение for x in коллекция if условие]</code> строит новый список. Это самый «питоновский» приём, и читается он слева направо как фраза: «квадрат x для каждого x из nums, если x чётный».</p>
+<pre data-run>
+nums = [5, 12, 7, 20, 3]
+squares = [x * x for x in nums]
+even = [x for x in nums if x % 2 == 0]
+print(squares, even)
+
+times = ["09:00", "09:20", "13:40"]
+minutes = [int(t[:2]) * 60 + int(t[3:]) for t in times]
+print(minutes)                                   # [540, 560, 820]
+
+# вложенный: матрица 3 x 4 и «распрямление»
+grid = [[r * 4 + c for c in range(4)] for r in range(3)]
+flat = [v for row in grid for v in row]
+print(grid)
+print(flat)
+
+# тернарный оператор внутри
+print(["чёт" if x % 2 == 0 else "нечет" for x in nums])
+</pre>
+  <div class="compare">
+    <div><div class="lbl">Java (Stream API)</div>
+<pre data-lang="text">List&lt;Integer&gt; even = nums.stream()
+    .filter(x -&gt; x % 2 == 0)
+    .map(x -&gt; x * x)
+    .collect(Collectors.toList());</pre></div>
+    <div><div class="lbl">Python</div>
+<pre>even = [x * x for x in nums if x % 2 == 0]</pre></div>
+  </div>
+  <div class="callout warn"><span class="ct">Не перестарайся</span>
+    <p>Если comprehension не помещается в строку или в нём два <code>if</code> и два <code>for</code>, перепиши обычным циклом. Читаемость важнее краткости: на защите тебе придётся объяснять этот код вслух.</p>
+  </div>
+
+  <h2 id="t5">5. Сортировка: sort против sorted, key и reverse</h2>
+  <p><code>a.sort()</code> сортирует <b>сам список</b> и возвращает <code>None</code>. <code>sorted(x)</code> принимает любую коллекцию и возвращает <b>новый</b> список. Порядок задаёт параметр <code>key</code>: функция, которая для элемента возвращает «то, по чему сравнивать».</p>
+<pre data-run>
+a = [3, 1, 2]
+b = sorted(a)
+print(a, b)              # [3, 1, 2] [1, 2, 3] — a не тронут
+r = a.sort()
+print(a, r)              # [1, 2, 3] None — частая ловушка: a = a.sort()
+
+docs = ["Петрова", "Ли", "Ахметова", "Ким"]
+print(sorted(docs))                       # по алфавиту
+print(sorted(docs, key=len))              # по длине
+print(sorted(docs, key=len, reverse=True))
+
+records = [("терапевт", 5), ("лор", 1), ("кардиолог", 5), ("хирург", 2)]
+# по убыванию количества, при равенстве — по названию
+print(sorted(records, key=lambda r: (-r[1], r[0])))
+print(max(records, key=lambda r: r[1]))   # min/max тоже понимают key
+</pre>
+  <p><code>lambda r: (-r[1], r[0])</code> — это маленькая безымянная функция (подробно в PY 3). Она возвращает <b>кортеж</b>, а кортежи сравниваются поэлементно: сначала первое поле, при равенстве второе. Минус перед числом разворачивает порядок только для этого поля.</p>
+  <div class="callout java"><span class="ct">Как это было в Java</span>
+    <p>В Java ты писал <code>Comparator.comparing(R::count).reversed().thenComparing(R::name)</code> или метод <code>compareTo</code>. В Python вместо компаратора «кто больше» задаётся ключ «по чему сравнивать». Сортировка стабильна: элементы с равным ключом сохраняют исходный порядок.</p>
+  </div>
+
+  <h2 id="t6">6. tuple и распаковка</h2>
+  <p>Кортеж — неизменяемый список. Его используют для «записи из нескольких полей» (часы, минуты, секунды), для возврата нескольких значений из функции и как ключ словаря: список ключом быть не может, а кортеж может.</p>
+<pre data-run>
+t = (9, 20)
+h, m = t                      # распаковка
+print(h, m, t[0], len(t))
+
+first, *rest = [5, 3, 8, 1]   # «звёздочка» забирает остаток
+print(first, rest)
+*init, last = "a b c".split()
+print(init, last)
+
+one = (5,)                    # кортеж из одного элемента — нужна запятая
+print(type(one), type((5)))
+
+# кортежи сравниваются слева направо — удобно для времени
+times = [(13, 30, 30), (7, 30, 0), (10, 20, 30), (7, 5, 59)]
+print(sorted(times))
+
+busy = {(9, 0): "Иванов", (9, 20): "Петрова"}   # кортеж как ключ dict
+print(busy[(9, 20)])
+</pre>
+  <div class="callout bug"><span class="ct">Неизменяемость — только «на верхнем уровне»</span>
+    <p>В кортеж нельзя положить другой элемент, но если внутри лежит список, сам список менять можно: <code>t = ([1], 2); t[0].append(5)</code> сработает. Такой кортеж не получится положить в <code>set</code>.</p>
+  </div>
+
+  <h2 id="t7">7. dict: словарь (хеш-таблица)</h2>
+  <p><code>dict</code> — это <code>HashMap</code>: ключ → значение, поиск, вставка и удаление в среднем за O(1). С Python 3.7 словарь <b>помнит порядок вставки</b>.</p>
+<pre data-run>
+doctor = {"name": "Петрова А. С.", "specialty": "терапевт", "duration": 20}
+print(doctor["name"])
+doctor["duration"] = 30               # изменить
+doctor["languages"] = ["ru", "kz"]    # добавить новый ключ
+print(len(doctor), "specialty" in doctor)   # in проверяет КЛЮЧИ
+
+print(doctor.get("room"))             # None вместо ошибки
+print(doctor.get("room", "нет"))      # значение по умолчанию
+try:
+    doctor["room"]
+except KeyError as e:
+    print("KeyError:", e)
+
+for key, value in doctor.items():     # перебор пар
+    print(f"  {key} = {value}")
+print(list(doctor.keys()))
+del doctor["languages"]
+print(doctor.pop("duration"), doctor)
+</pre>
+  <h3>Подсчёт: три способа</h3>
+<pre data-run>
+specs = ["терапевт", "кардиолог", "терапевт", "лор", "кардиолог", "терапевт"]
+
+# 1. get с умолчанием — базовый приём, его надо уметь писать руками
+counts = {}
+for s in specs:
+    counts[s] = counts.get(s, 0) + 1
+print(counts)
+
+# 2. setdefault — когда значение — список (группировка)
+by_letter = {}
+for s in specs:
+    by_letter.setdefault(s[0], []).append(s)
+print(by_letter)
+
+# 3. Counter из стандартной библиотеки
+from collections import Counter
+c = Counter(specs)
+print(c.most_common(2))        # два самых частых
+print(c["лор"], c["хирург"])   # отсутствующий ключ даёт 0, а не ошибку
+</pre>
+  <p>Ещё есть <code>collections.defaultdict(list)</code>: словарь, который сам создаёт пустой список для нового ключа. Он делает то же, что <code>setdefault</code>, только короче. И есть dict comprehension: <code>{d: len(d) for d in docs}</code>.</p>
+  <div class="callout java"><span class="ct">Как это было в Java</span>
+    <p><code>map.getOrDefault(k, 0)</code> → <code>d.get(k, 0)</code>; <code>map.merge(k, 1, Integer::sum)</code> → <code>d[k] = d.get(k, 0) + 1</code>; <code>map.computeIfAbsent(k, x -&gt; new ArrayList&lt;&gt;()).add(v)</code> → <code>d.setdefault(k, []).append(v)</code>; <code>map.entrySet()</code> → <code>d.items()</code>. Только в Python <code>d[k]</code> для отсутствующего ключа бросает <code>KeyError</code>, а не возвращает <code>null</code>.</p>
+  </div>
+  <div class="callout bug"><span class="ct">Ключом может быть только хешируемое</span>
+    <p>Ключ dict и элемент set должны быть неизменяемыми: <code>int</code>, <code>str</code>, <code>tuple</code> из неизменяемых. <code>{[9, 0]: "x"}</code> упадёт с <code>TypeError: unhashable type: 'list'</code>. Нужен составной ключ — бери кортеж.</p>
+  </div>
+
+  <h2 id="t8">8. set: множество</h2>
+  <p><code>set</code> — это <code>HashSet</code>: только уникальные элементы, без порядка, проверка <code>in</code> за O(1). Пустое множество — <code>set()</code>, потому что <code>{}</code> — это пустой <b>словарь</b>.</p>
+<pre data-run>
+busy = {"09:00", "09:40", "10:20"}
+day = ["09:00", "09:20", "09:40", "10:00", "10:20", "10:40"]
+free = [t for t in day if t not in busy]   # каждая проверка O(1)
+print(free)
+
+doctor = {"ru", "kz", "en"}
+patient = {"kz", "ru", "de"}
+print(sorted(doctor &amp; patient))   # пересечение: общие языки
+print(sorted(doctor | patient))   # объединение
+print(sorted(doctor - patient))   # разность: есть у врача, нет у пациента
+print(sorted(doctor ^ patient))   # симметрическая разность: ровно у одного
+print({"ru"} &lt;= doctor)            # подмножество?
+
+print(len(set("abracadabra")))    # число различных символов: 5
+s = set()
+s.add(1); s.add(1); s.discard(42) # discard не падает, если элемента нет
+print(s)
+</pre>
+  <div class="callout tip"><span class="ct">Порядок в set не гарантирован</span>
+    <p>Печать множества может выдать элементы в любом порядке, и он может меняться между запусками. Поэтому в выводе к задачам всегда делай <code>sorted(s)</code>. По той же причине в примерах выше стоит <code>sorted</code>.</p>
+  </div>
+
+  <h2 id="t9">9. Копирование: =, поверхностная и глубокая копия</h2>
+  <p><code>b = a</code> не копирует, а вешает второй ярлык (см. схему во вкладке «Визуально»). Копий бывает две:</p>
+  <ul>
+    <li><b>поверхностная</b> (<code>a.copy()</code>, <code>a[:]</code>, <code>list(a)</code>, <code>dict(d)</code>, <code>copy.copy(x)</code>) — новый внешний контейнер, но внутри ссылки на <b>те же</b> вложенные объекты;</li>
+    <li><b>глубокая</b> (<code>copy.deepcopy(x)</code>) — копирует рекурсивно всё дерево объектов.</li>
+  </ul>
+<pre data-run>
+import copy
+
+week = [["09:00", "09:20"], ["10:00"]]
+shallow = week.copy()
+deep = copy.deepcopy(week)
+
+shallow.append(["11:00"])        # внешний список у shallow свой
+shallow[0].append("09:40")       # а внутренние списки общие!
+print(week)                      # [['09:00', '09:20', '09:40'], ['10:00']]
+print(deep)                      # [['09:00', '09:20'], ['10:00']] — не задело
+
+# ловушка: умножение списка списков
+bad = [[0] * 3] * 2
+bad[0][0] = 1
+print(bad)                       # [[1, 0, 0], [1, 0, 0]] — обе строки!
+good = [[0] * 3 for _ in range(2)]
+good[0][0] = 1
+print(good)                      # [[1, 0, 0], [0, 0, 0]]
+</pre>
+  <div class="callout bug"><span class="ct">Запомни навсегда</span>
+    <p><code>[[0] * m] * n</code> создаёт <b>один</b> внутренний список и n ссылок на него. Двумерный массив создаётся только так: <code>[[0] * m for _ in range(n)]</code>. В Java <code>new int[n][m]</code> такой проблемы не имеет, поэтому этот баг ловят почти все, кто пришёл с Java.</p>
+  </div>
+
+  <h2 id="t10">10. enumerate, zip, reversed, any, all</h2>
+<pre data-run>
+docs = ["Иванов", "Петрова", "Ким"]
+for i, d in enumerate(docs, start=1):     # индекс + значение, вместо range(len(...))
+    print(f"{i}) {d}")
+
+specs = ["кардиолог", "терапевт", "лор"]
+for d, s in zip(docs, specs):             # параллельный обход
+    print(d, "-", s)
+print(dict(zip(docs, specs)))             # быстрый способ собрать dict
+
+a, b = "1011", "1001"
+diff = sum(1 for x, y in zip(a, b) if x != y)   # сколько позиций различаются
+print("различий:", diff)
+
+for d in reversed(docs):
+    print(d, end=" ")
+print()
+nums = [4, 16, 2]
+print(all(x % 2 == 0 for x in nums), any(x &gt; 10 for x in nums))   # True True
+</pre>
+  <div class="callout tip"><span class="ct">range(len(a)) почти всегда лишний</span>
+    <p>Если ты пишешь <code>for i in range(len(a)): ... a[i] ...</code>, скорее всего нужен <code>for x in a</code> или <code>for i, x in enumerate(a)</code>. Если идёшь по двум спискам сразу — <code>zip</code>.</p>
+  </div>
+  <div class="callout bug"><span class="ct">zip молча обрезает</span>
+    <p><code>list(zip("abc", "ab"))</code> даст <code>[('a', 'a'), ('b', 'b')]</code>: третий символ просто пропал, ошибки нет. Если по условию строки могут быть разной длины, сравни <code>len</code> отдельно, до <code>zip</code>.</p>
+  </div>
+
+  <h2 id="t11">11. Что когда выбирать</h2>
+  <table>
+    <tr><th>Нужно</th><th>Бери</th><th><code>x in ...</code></th><th>Java-аналог</th></tr>
+    <tr><td>Упорядоченная последовательность, будет меняться</td><td><code>list</code></td><td>O(n)</td><td><code>ArrayList</code></td></tr>
+    <tr><td>Запись из фиксированных полей, ключ словаря</td><td><code>tuple</code></td><td>O(n)</td><td>record / маленький класс</td></tr>
+    <tr><td>Найти значение по ключу, посчитать частоты</td><td><code>dict</code></td><td>O(1)</td><td><code>HashMap</code></td></tr>
+    <tr><td>Уникальность, быстрые проверки «есть ли», пересечения</td><td><code>set</code></td><td>O(1)</td><td><code>HashSet</code></td></tr>
+    <tr><td>Очередь: добавлять в конец, снимать с начала</td><td><code>collections.deque</code></td><td>O(n)</td><td><code>ArrayDeque</code></td></tr>
+  </table>
+
+  <h2 id="t12">12. Вывод списка и чтение «пачкой»</h2>
+  <p>Зачем: ACMP ждёт числа через пробел, а <code>print(a)</code> печатает список со скобками и запятыми. Такой ответ не примут, даже если числа верные.</p>
+<pre data-run>
+a = [3, 1, 2]
+print(a)                          # [3, 1, 2] — со скобками, ACMP так не примет
+print(*a)                         # 3 1 2 — звёздочка раскладывает список на отдельные аргументы
+print(*a, sep=", ")               # 3, 1, 2
+print(" ".join(map(str, a)))      # 3 1 2 — join склеивает только строки, поэтому map(str, ...)
+t = (7, 30, 0)
+print(*t)                         # 7 30 0 — кортеж так же
+print(*[])                        # пустой список печатает пустую строку — тоже правильный вывод
+print("конец")
+</pre>
+  <p><code>print(*a)</code> — то же, что <code>print(a[0], a[1], a[2])</code>. Звёздочка при вызове «распаковывает» коллекцию в аргументы (подробно в PY 3). <code>join</code> нужен, когда результат сначала надо собрать в одну строку, например чтобы вывести её одним <code>print</code>.</p>
+
+  <h3 id="t12-cmp">Строки сравниваются по буквам, а не как числа</h3>
+<pre data-run>
+print("30" &lt; "5")                 # True — сравнивается первый символ: "3" &lt; "5"
+print(min(["30", "5", "100"]))    # 100 — тоже по символам: "1" меньше всех
+print(min([30, 5, 100]))          # 5 — числа сравниваются как числа
+print(sorted(["10", "9", "100"])) # ['10', '100', '9']
+print("Ахметова" &lt; "Иванов")      # True — для слов это и есть алфавитный порядок
+</pre>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p>Прочитал вторую строку через <code>input().split()</code> и сразу взял <code>min</code> или <code>sorted</code> — получил ответ «по алфавиту». Перед сравнением чисел переведи их: <code>list(map(int, input().split()))</code>. Если сравнение неправильное только на больших числах, проверь именно это.</p>
+  </div>
+
+  <h3 id="t12-fast">Быстрый ввод и вывод для больших данных</h3>
+  <p>Когда во вводе 10⁵–10⁶ чисел, миллион вызовов <code>input()</code> и <code>print()</code> в Python медленный. Читай всё одним куском и печатай одной строкой:</p>
+<pre>
+import sys
+data = sys.stdin.read().split()        # весь ввод сразу, разрезан по пробелам И переводам строк
+n = int(data[0])
+nums = list(map(int, data[1:n + 1]))   # следующие n токенов
+# ... обработка ...
+print(" ".join(map(str, nums)))        # один print вместо миллиона
+</pre>
+  <p>Разница с <code>input()</code>: тут нет «строк», есть общий список токенов. Неважно, как числа разбиты по строкам. Пример не запускается в браузере (там нет настоящего stdin-файла), проверь его у себя: <code>python solution.py &lt; input.txt</code>.</p>
+
+  <h2 id="t13">13. Один проход по строке: буфер и хвост после цикла</h2>
+  <p>Зачем: в строке <code>"a12b7c345"</code> числа записаны несколькими цифрами подряд. По одному символу число не прочитать: нужно <b>копить</b> цифры, пока число не закончится. Тот же приём нужен для упакованных строк и для любых «кусков», которые начинаются или заканчиваются по признаку.</p>
+  <p>Две переменные: <code>buf</code> — символы текущего куска, который ещё не закончился, и результат. Символ-продолжение дописывается в <code>buf</code>. Символ-граница «закрывает» кусок: используем <code>buf</code> и очищаем его. Задача: сумма всех чисел в тексте.</p>
+  <div id="viz-buf"></div>
+<pre data-run>
+text = "a12b7c345"
+buf = ""                  # цифры числа, которое ещё не закончилось
+total = 0
+for ch in text:
+    if ch.isdigit():
+        buf += ch         # число продолжается
+    else:                 # граница: число (если оно было) закончилось
+        if buf:
+            total += int(buf)
+        buf = ""
+if buf:                   # хвост: последнее число не встретило границы
+    total += int(buf)
+print(total)              # 364 = 12 + 7 + 345
+</pre>
+<pre class="out" data-label="трассировка">
+ch    что это     buf     total
+a     граница     ""      0
+1     цифра       "1"     0
+2     цифра       "12"    0
+b     граница     ""      12
+7     цифра       "7"     12
+c     граница     ""      19
+3,4,5 цифры       "345"   19
+конец цикла       хвост → 364
+</pre>
+  <div class="callout bug"><span class="ct">Забытый хвост</span>
+    <p>Самая частая ошибка: кусок обрабатывается только на границе, а у последнего куска границы нет — строка просто кончилась. Без блока <code>if buf:</code> после цикла ответ был бы 19. Проверяй пример, где нужный кусок стоит <b>в самом конце</b>.</p>
+  </div>
+  <div class="callout tip"><span class="ct">Где ещё</span>
+    <p>Разбор упакованных строк (число, затем буква), проверка слов, которые делятся на части по заглавным буквам, токенизатор калькулятора, разбор CSV-строки вручную. Меняется только «что считается продолжением» и «что делать с готовым куском». В PY 1 был родственный приём «серия подряд» — там вместо <code>buf</code> была длина <code>cur</code>.</p>
+  </div>
+
+  <h3 id="t13-rep">Повтор строки и нарезка на куски по k</h3>
+<pre data-run>
+print("ab" * 3)                  # ababab — строку можно умножить на число
+print("-" * 20)                  # линия из 20 минусов
+print("x" * 0 == "")             # True — ноль повторов даёт пустую строку
+
+day = "090009200940100010201040"   # шесть времён подряд по 4 цифры
+parts = []
+for i in range(0, len(day), 4):    # 0, 4, 8, ... — начало каждого куска
+    parts.append(day[i:i + 4])
+print(parts)
+print(", ".join(p[:2] + ":" + p[2:] for p in parts))
+print(day[20:99])                  # срез за краем не падает: 1040
+</pre>
+  <p><code>range(0, len(s), k)</code> даёт начало каждого куска, а срез <code>s[i:i + k]</code> — сам кусок. Последний кусок может оказаться короче k: срез за границей строки не падает, а просто берёт, что есть.</p>
+
+  <h2 id="t14">14. Позиции: индекс по кругу, все места минимума, нужные номера</h2>
+  <h3 id="t14-mod">Индекс по кругу через %</h3>
+  <p>Зачем: после воскресенья идёт понедельник, после последнего игрока ход у первого. Индекс «следующего» — <code>i + 1</code>, но на последнем элементе он выходит за край. Остаток от деления на длину заворачивает его обратно в начало.</p>
+  <div class="viz" id="mod-viz">
+    <div class="viz-title">(i + k) % len(days)</div>
+    <div class="viz-sub">Выбери день и сдвиг. Синий — откуда считаем, зелёный — куда попали.</div>
+    <div class="range-ctrl">
+      <label>день <select id="md-day"></select></label>
+      <label>сдвиг k = <b id="md-k-v"></b><input type="range" id="md-k" min="0" max="20" value="1"></label>
+    </div>
+    <div class="viz-stage" id="md-cells" style="min-height:80px"></div>
+    <div class="viz-note" id="md-note"></div>
+  </div>
+<pre data-run>
+days = ["пн", "вт", "ср", "чт", "пт", "сб", "вс"]
+i = days.index("вс")               # 6 — где стоит элемент
+print(days[(i + 1) % len(days)])   # пн — после последнего снова первый
+print(days[(i + 3) % 7])           # ср — через три дня после воскресенья
+print(days[(2 - 3) % 7])           # вс — шаг назад тоже работает: -1 % 7 == 6
+</pre>
+  <div class="callout java"><span class="ct">Как это было в Java</span>
+    <p>В Java <code>-1 % 7 == -1</code>, и для шага назад пишут <code>(i - 1 + n) % n</code>. В Python <code>%</code> всегда даёт неотрицательный остаток для положительного делителя, поэтому <code>(i - 1) % n</code> работает сразу (см. PY 1, «Деление»).</p>
+  </div>
+
+  <h3 id="t14-all">Все позиции минимума: два прохода</h3>
+  <p>Зачем: «выведи номера всех дней с самой низкой температурой». Один <code>min</code> даёт значение, но не места, а <code>index</code> — только первое место. Проще всего в два прохода: сначала найти минимум, потом собрать все позиции, где он стоит.</p>
+<pre data-run>
+temps = [3, -2, 5, -2, 4, -2]
+low = min(temps)                                                   # проход 1
+places = [i for i, t in enumerate(temps, start=1) if t == low]     # проход 2, номера с единицы
+print(low, len(places))     # -2 3
+print(*places)              # 2 4 6
+print(temps.index(low))     # 1 — index находит только первое место (и считает с нуля)
+</pre>
+  <p>В условиях ACMP номера обычно считаются с единицы: отсюда <code>enumerate(..., start=1)</code>. Ещё одна полезная мелочь: <code>True</code> в арифметике равно 1, поэтому <code>sum(условие for ...)</code> считает, сколько раз условие выполнилось.</p>
+<pre data-run>
+print(True + True, sum([True, False, True]))       # 2 2
+word = "HelloWorldAgain"
+print(sum(ch.isupper() for ch in word))            # 3 — заглавных букв
+</pre>
+
+  <h3 id="t14-set">Символы с «особыми» номерами: сначала множество номеров</h3>
+  <p>Зачем: «собери символы, стоящие на позициях-квадратах». Сначала строим <b>множество</b> подходящих номеров (проверка <code>in</code> за O(1)), потом один раз проходим по строке с <code>enumerate</code>.</p>
+<pre data-run>
+text = "abcdefghijklmnop"          # 16 символов
+squares = set()
+k = 1
+while k * k &lt;= len(text):          # генерируем, пока номер не вышел за длину строки
+    squares.add(k * k)
+    k += 1
+print(sorted(squares))             # [1, 4, 9, 16]
+picked = [ch for i, ch in enumerate(text, start=1) if i in squares]
+print("".join(picked))             # adip
+</pre>
+  <div class="callout tip"><span class="ct">Почему множество</span>
+    <p>Если ряд номеров содержит повторы (например, число 1 два раза), множество уберёт их само, и символ не попадёт в ответ дважды. А проверка <code>i in squares</code> для множества не перебирает все номера, как было бы со списком.</p>
+  </div>
+
+  <h2 id="t15">15. Словари и множества: ещё три приёма</h2>
+  <h3 id="t15-max">Ключ с наибольшим значением</h3>
+<pre data-run>
+visits = {"пн": 12, "вт": 18, "ср": 9}
+best = max(visits, key=visits.get)     # перебирает ключи, сравнивает по visits[ключ]
+print(best, visits[best])              # вт 18
+print(max(visits.items(), key=lambda kv: kv[1]))   # ('вт', 18) — то же парой
+</pre>
+  <p><code>max(d)</code> без <code>key</code> сравнивал бы сами ключи по алфавиту. <code>key=visits.get</code> говорит «сравнивай по значению». При равных значениях <code>max</code> вернёт первый из них в порядке вставки.</p>
+
+  <h3 id="t15-inter">Пересечение многих множеств</h3>
+  <p>Зачем: «языки, которые знают <b>все</b> группы», «специальности, которые были <b>каждый</b> день». Пересекаем по очереди: начинаем с первого множества и оставляем только то, что есть в следующем.</p>
+<pre data-run>
+groups = [{"ru", "kz", "en"}, {"kz", "ru"}, {"ru", "kz", "de"}]
+common = groups[0].copy()
+for g in groups[1:]:
+    common &amp;= g                          # оставить только то, что есть и в g
+print(sorted(common))                    # ['kz', 'ru']
+print(sorted(set.intersection(*groups))) # то же одной строкой
+</pre>
+  <div class="callout bug"><span class="ct">Пустой старт</span>
+    <p><code>common = set()</code> и потом <code>common &amp;= g</code> всегда даст пустое множество: пересечение с пустым пусто. Для пересечения начинай с первого множества, для объединения — с пустого.</p>
+  </div>
+
+  <h3 id="t15-cnt">Частоты в списке: индекс = значение</h3>
+  <p>Зачем: если значения — небольшие целые числа (оценки 1–5, возраст 0–120, температура −100…100), вместо словаря удобен список счётчиков: <code>cnt[x] += 1</code>. Это быстрее и сразу «отсортировано» по значению.</p>
+<pre data-run>
+marks = [5, 3, 4, 5, 2, 5, 4]
+cnt = [0] * 6                # индексы 0..5, индекс = оценка
+for m in marks:
+    cnt[m] += 1
+print(cnt)                   # [0, 0, 1, 1, 2, 3]
+for m in range(2, 6):
+    print(m, "#" * cnt[m])   # гистограмма оценок
+</pre>
+  <p>Если значения начинаются не с нуля, сдвигай индекс: для температур от −30 до 30 список длиной 61 и <code>cnt[t + 30] += 1</code>, а обратно значение получается как <code>индекс - 30</code>.</p>
+
+  <h2 id="sandbox">Песочница</h2>
+  <p>Здесь уже лежит ввод в формате мини-проекта. Попробуй посчитать записи по специальностям тремя способами из раздела 7.</p>
+  <div class="sandbox" data-stdin="3
+Иванов Иван Иванович;кардиолог;2026-12-01
+Петрова Анна Сергеевна;терапевт;2026-12-01
+Петрова Анна Сергеевна;терапевт;2026-12-02">
+    <textarea class="code-edit">
+n = int(input())
+rows = [input().split(";") for _ in range(n)]
+print(rows)
+counts = {}
+for name, spec, date in rows:
+    counts[spec] = counts.get(spec, 0) + 1
+print(counts)
+    </textarea>
+  </div>
+</section>
+
+<!-- ============================ ПРАКТИКА ============================ -->
+<section data-tab="practice" data-title="Практика">
+  <h2>Задачи ACMP</h2>
+  <p>Сдавай на <b>Python 3</b>, галочку ставь только после <b>Accepted</b>. Код храни в <code>practice/py-02/acmp_NNNN.py</code>. Задачи идут от лёгких к средним и сгруппированы по темам урока: в каждой группе старайся применить именно то, что разбирали в теории.</p>
+  <div class="callout warn"><span class="ct">Правило</span>
+    <p>Сначала 15 минут сам. Потом первая подсказка. Потом ещё 10 минут. Если не выходит, спроси ИИ <b>о подходе</b>, а не о коде. Задача, решённая с чужим кодом, не засчитывается.</p>
+  </div>
+
+  <h3 id="before-tasks">Перед задачами</h3>
+  <p>В каждой задаче есть ссылка на нужный раздел теории. Чтение ввода из нескольких строк и «шесть шагов решения» — в <a href="01-python-posle-java.html#theory:t3-lines">PY 1, раздел 3</a> и <a href="01-python-posle-java.html#theory:t9">раздел 9</a>.</p>
+  <table>
+    <tr><th>Задачи</th><th>Что перечитать</th><th>Главный приём</th></tr>
+    <tr><td>Списки: 149, 81, 5</td><td><a href="#theory:t3">3</a>, <a href="#theory:t4">4</a>, <a href="#theory:t12">12</a></td><td>прочитать список чисел, <code>print(*a)</code>, не сравнивать числа как строки</td></tr>
+    <tr><td>Строки: 66, 163, 95</td><td><a href="#theory:t1">1</a>, <a href="#theory:t2">2</a>, <a href="#theory:t14-mod">14</a></td><td>индексы и методы строк, индекс по кругу через <code>%</code></td></tr>
+    <tr><td>Строки: 322, 283, 231</td><td><a href="#theory:t13">13</a>, <a href="#theory:t14-set">14</a>, <a href="#theory:t10">10</a></td><td>один проход с буфером и хвостом, множество нужных номеров, повтор и куски по k</td></tr>
+    <tr><td>zip, dict, set: 13, 65, 93</td><td><a href="#theory:t8">8</a>, <a href="#theory:t10">10</a>, <a href="#theory:t14-all">14</a></td><td>параллельный обход, пересечение, все места минимума</td></tr>
+    <tr><td>Сортировка: 119, 41</td><td><a href="#theory:t5">5</a>, <a href="#theory:t6">6</a>, <a href="#theory:t15-cnt">15</a>, <a href="#theory:t12-fast">12</a></td><td>кортежи сравниваются сами, частоты в списке, быстрый ввод</td></tr>
+    <tr><td>Мини-проект</td><td><a href="#theory:t2">2</a>, <a href="#theory:t5">5</a>, <a href="#theory:t7">7</a>, <a href="#theory:t15">15</a></td><td><code>strip</code>/<code>split</code>, подсчёт через <code>get</code>, ключ-кортеж, пересечение многих множеств</td></tr>
+  </table>
+
+  <h3>Списки: чтение, разворот, min/max, фильтр</h3>
+  <div class="tasks">
+    <div class="task" data-id="acmp-149">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=149" target="_blank" rel="noopener">ACMP 149 · Разворот</a>
+      <span class="task-meta"><span class="lvl easy">9%</span></span>
+      <p>N чисел во второй строке — вывести их в обратном порядке. <a class="theory-link" href="#theory:t12">Теория: раздел 12, вывод списка</a> <a class="theory-link" href="#theory:t10">раздел 10</a> <a class="theory-link" href="01-python-posle-java.html#theory:t3-lines">PY 1: чтение строк</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Сколько строк во вводе и что в каждой? Первая строка (N) здесь почти не нужна, но прочитать её всё равно придётся.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Срез с отрицательным шагом или <code>reversed</code>. Для вывода списка через пробел вспомни, что делает <code>print(*a)</code>, и сравни с <code>" ".join(...)</code>: для чисел там нужен <code>map(str, ...)</code>.</div></details>
+    </div>
+    <div class="task" data-id="acmp-81">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=81" target="_blank" rel="noopener">ACMP 81 · Арбузы</a>
+      <span class="task-meta"><span class="lvl easy">14%</span></span>
+      <p>Массы N арбузов: вывести самый лёгкий (для тёщи) и самый тяжёлый (для себя). <a class="theory-link" href="#theory:t12-cmp">Теория: раздел 12, числа и строки</a> <a class="theory-link" href="01-python-posle-java.html#theory:t4-builtin">PY 1: min/max</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Прочитай вторую строку в список чисел и используй встроенные функции. Подумай, почему <code>min</code> от списка <b>строк</b> <code>["30", "5"]</code> даст неправильный ответ.</div></details>
+    </div>
+    <div class="task" data-id="acmp-5">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=5" target="_blank" rel="noopener">ACMP 5 · Статистика</a>
+      <span class="task-meta"><span class="lvl easy">15%</span></span>
+      <p>Разделить дни на нечётные (тройки) и чётные (четвёрки), вывести две строки и YES/NO — четвёрок не меньше, чем троек. <a class="theory-link" href="#theory:t4">Теория: раздел 4</a> <a class="theory-link" href="#theory:t12">раздел 12</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Как одной операцией узнать, что число нечётное? На выходе три строки: две последовательности и ответ. Что печатать, если какая-то последовательность пустая?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Два list comprehension с условием. Порядок внутри строки должен быть как во вводе, поэтому ничего не сортируй. Сравнивай длины списков.</div></details>
+    </div>
+  </div>
+
+  <h3>Строки: индексы, методы, разбор</h3>
+  <div class="tasks">
+    <div class="task" data-id="acmp-66">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=66" target="_blank" rel="noopener">ACMP 66 · Клавиатура</a>
+      <span class="task-meta"><span class="lvl easy">11%</span></span>
+      <p>Для буквы вывести соседнюю справа на клавиатуре, клавиатура замкнута: после <code>p</code> идёт <code>a</code>, после <code>m</code> — <code>q</code>. <a class="theory-link" href="#theory:t14-mod">Теория: раздел 14, индекс по кругу</a> <a class="theory-link" href="#theory:t2">раздел 2</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Запиши раскладку одной строкой по рядам: <code>"qwertyuiopasdfghjklzxcvbnm"</code>. Где в ней буква и какой индекс у соседа справа?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Сосед — <code>i + 1</code>, а «замкнутость» на последней букве даёт остаток от деления на длину строки.</div></details>
+    </div>
+    <div class="task" data-id="acmp-163">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=163" target="_blank" rel="noopener">ACMP 163 · Уравнение для 5 класса!</a>
+      <span class="task-meta"><span class="lvl easy">20%</span></span>
+      <p>Строка из 5 символов вида <code>x+5=7</code> или <code>3-x=9</code>: найти x. <a class="theory-link" href="#theory:t1">Теория: раздел 1</a> <a class="theory-link" href="#theory:t2">раздел 2</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Индексы фиксированы: <code>s[0]</code>, <code>s[1]</code> (знак), <code>s[2]</code>, <code>s[4]</code>. Где может стоять x? Разбери три случая. Осторожно с минусом: если x стоит справа от минуса, ответ — не то же самое, что при плюсе.</div></details>
+    </div>
+    <div class="task" data-id="acmp-322">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=322" target="_blank" rel="noopener">ACMP 322 · Слово</a>
+      <span class="task-meta"><span class="lvl easy">20%</span></span>
+      <p>Собрать слово из символов текста, номера которых (с единицы) — числа Фибоначчи. <a class="theory-link" href="#theory:t14-set">Теория: раздел 14, нужные номера</a> <a class="theory-link" href="#theory:t10">раздел 10</a> <a class="theory-link" href="01-python-posle-java.html#theory:t10">PY 1: a, b = b, a + b</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Число 1 встречается в ряду Фибоначчи дважды, а символ берётся один раз (пример <code>abc</code> → <code>abc</code>). Какая коллекция убирает повторы?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Сгенерируй множество чисел Фибоначчи до длины строки, затем пройди по <code>enumerate(s, start=1)</code> и собери нужные символы через <code>"".join(...)</code>.</div></details>
+    </div>
+    <div class="task" data-id="acmp-283">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=283" target="_blank" rel="noopener">ACMP 283 · Рунные слова</a>
+      <span class="task-meta"><span class="lvl easy">25%</span></span>
+      <p>Слово состоит из рун: заглавная буква и затем 1–3 строчные (руна из 2–4 букв). Проверить, рунное ли слово. <a class="theory-link" href="#theory:t13">Теория: раздел 13, буфер и хвост</a> <a class="theory-link" href="#theory:t14-all">раздел 14 (isupper)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Первая буква обязана быть заглавной. Дальше слово режется на куски, каждый начинается с заглавной. Длина строки до 100000 — нужен один проход.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Иди по символам, считай длину текущей руны и проверяй её на каждой заглавной букве и в самом конце. Методы <code>isupper()</code> и <code>islower()</code> помогут.</div></details>
+    </div>
+    <div class="task" data-id="acmp-95">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=95" target="_blank" rel="noopener">ACMP 95 · Нумеролог</a>
+      <span class="task-meta"><span class="lvl easy">24%</span></span>
+      <p>Складывать цифры числа (до 1000 цифр), пока не останется одна; вывести цифру и число операций. <a class="theory-link" href="#theory:t2">Теория: раздел 2</a> <a class="theory-link" href="01-python-posle-java.html#theory:t4-builtin">PY 1: sum</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Число до 10<sup>1000</sup>: в Python <code>int</code> его выдержит, но удобнее ли складывать цифры числа или символы строки? Сколько раз надо повторять «сложи цифры» и как это посчитать?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Работай со строкой: сумма цифр — <code>sum(map(int, s))</code>, затем снова <code>str(...)</code>. Цикл <code>while len(s) &gt; 1</code>. Не забудь случай, когда число уже однозначное: операций 0.</div></details>
+    </div>
+    <div class="task" data-id="acmp-231">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=231" target="_blank" rel="noopener">ACMP 231 · Распаковка строки</a>
+      <span class="task-meta"><span class="lvl med">25%</span></span>
+      <p>Распаковать <code>3A4B7D</code> → <code>AAABBBBDDDDDDD</code> и вывести строками ровно по 40 символов. <a class="theory-link" href="#theory:t13">Теория: раздел 13, буфер</a> <a class="theory-link" href="#theory:t13-rep">повтор и куски по k</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Число может быть двузначным (до 99). Копи цифры в строку-буфер, пока не встретишь букву. Буква без числа повторяется один раз.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Повторение — <code>"A" * 3</code>. Кусочки складывай в список и склей через <code>join</code>. Разбить на строки по 40 — срезы <code>res[i:i + 40]</code> в цикле с шагом 40.</div></details>
+    </div>
+  </div>
+
+  <h3>zip, dict и set</h3>
+  <div class="tasks">
+    <div class="task" data-id="acmp-13">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=13" target="_blank" rel="noopener">ACMP 13 · Быки и коровы</a>
+      <span class="task-meta"><span class="lvl easy">20%</span></span>
+      <p>Два четырёхзначных числа из разных цифр: быки — совпадения на своих местах, коровы — общие цифры не на своих местах. <a class="theory-link" href="#theory:t10">Теория: раздел 10, zip</a> <a class="theory-link" href="#theory:t8">раздел 8, set</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Числа удобнее читать как строки: нужны отдельные цифры и их позиции. Чем «бык» отличается от «коровы» с точки зрения позиции? Сколько цифр совпадают вообще, без учёта позиции?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Быки — <code>zip</code> двух строк и подсчёт равных пар. Общие цифры (быки + коровы) — размер пересечения двух множеств. Коровы — разность этих двух чисел.</div></details>
+    </div>
+    <div class="task" data-id="acmp-65">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=65" target="_blank" rel="noopener">ACMP 65 · Расстояние Хэмминга</a>
+      <span class="task-meta"><span class="lvl easy">27%</span></span>
+      <p>Найти все сообщения с минимальным расстоянием Хэмминга до принятой строки: их количество и номера. <a class="theory-link" href="#theory:t14-all">Теория: раздел 14, все места минимума</a> <a class="theory-link" href="#theory:t10">раздел 10</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Ввод: сначала строка s, потом число n, потом n строк. Задача распадается на две: посчитать расстояние для каждого сообщения и вывести все номера, где оно минимально (раздел 14).</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Расстояние — <code>sum(x != y for x, y in zip(a, b))</code> (True считается как 1). Посчитай расстояния списком, найди минимум, потом собери номера через <code>enumerate(..., start=1)</code>.</div></details>
+    </div>
+    <div class="task" data-id="acmp-93">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=93" target="_blank" rel="noopener">ACMP 93 · Боги</a>
+      <span class="task-meta"><span class="lvl med">26%</span></span>
+      <p>Для каждого имени бога посчитать «подозрительные» слова, отличающиеся от него ровно одной буквой. <a class="theory-link" href="#theory:t10">Теория: раздел 10, zip обрезает</a> <a class="theory-link" href="01-python-posle-java.html#theory:t3-lines">PY 1: чтение строк</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Тот же Хэмминг, что в предыдущей задаче, но расстояние должно быть ровно 1 и длины должны совпадать: <code>zip</code> молча обрежет длинную строку, поэтому длины проверь отдельно. Ограничения маленькие (30 × 30), двойной цикл подойдёт.</div></details>
+    </div>
+  </div>
+
+  <h3>Сортировка</h3>
+  <div class="tasks">
+    <div class="task" data-id="acmp-119">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=119" target="_blank" rel="noopener">ACMP 119 · Сортировка времени</a>
+      <span class="task-meta"><span class="lvl easy">23%</span></span>
+      <p>Отсортировать N моментов времени (часы, минуты, секунды) и вывести без ведущих нулей. <a class="theory-link" href="#theory:t6">Теория: раздел 6, кортежи</a> <a class="theory-link" href="#theory:t12">раздел 12</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Как сравнить два момента «вручную»: сначала часы, при равенстве минуты, потом секунды. Какая структура из урока сравнивается именно так?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Прочитай каждый момент в <b>кортеж</b> чисел. Кортежи сравниваются поэлементно, так что <code>sorted</code> сделает всё сам, без <code>key</code>. «Без ведущих нулей» получится само, если хранить числа, а не строки.</div></details>
+    </div>
+    <div class="task" data-id="acmp-41">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=41" target="_blank" rel="noopener">ACMP 41 · Сортировка подсчетом</a>
+      <span class="task-meta"><span class="lvl med">29%</span></span>
+      <p>До 10⁶ температур от −100 до 100 — отсортировать по неубыванию. <a class="theory-link" href="#theory:t15-cnt">Теория: раздел 15, частоты в списке</a> <a class="theory-link" href="#theory:t12-fast">быстрый ввод</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Значений всего 201 вариант. Посчитай, сколько раз встречается каждое (словарь, <code>Counter</code> или список длины 201 со сдвигом индекса на 100).</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Узкое место в Python здесь — ввод и вывод, а не сортировка. Читай всё сразу (<code>sys.stdin.read().split()</code>), а печатай одним <code>" ".join(...)</code>. Сравни по времени с обычным <code>sorted</code>.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Сортировка подсчётом работает за O(n + k), где k = 201 — диапазон значений. Обычная сортировка сравнениями — O(n log n). Для n = 10⁶ разница заметна в теории, но в Python обе укладываются, если ввод-вывод сделан пачкой.</div></details>
+    </div>
+  </div>
+
+  <div class="callout tip"><span class="ct">Если хочется ещё</span>
+    <p>Из того же блока: ACMP 131 «Перепись» (enumerate + max), 44 «Стрелки» (подсчёт подстрок с перекрытием через срезы), 168 «Натуральный ряд чисел» (<code>find</code> в длинной строке), 246 «Вагоны», 159 «Обратная перестановка».</p>
+  </div>
+</section>
+
+<!-- ============================ ПРОЕКТ ============================ -->
+<section data-tab="project" data-title="Проект">
+  <h2>Мини-проект: статистика записей к врачам</h2>
+  <div class="mission">
+    <div class="mission-head">Задание PY-02 <span class="pill">≈ 1,5–2 ч</span> <span class="pill">файл practice/py-02/stats.py</span></div>
+    <div class="mission-body">
+      <p>Регистратура выгрузила записи за несколько дней. Первая строка — число N, дальше N строк в формате <code>ФИО врача;специальность;дата</code>. Данные «грязные»: вокруг полей бывают пробелы, специальность может быть написана с большой буквы, а некоторые строки вообще битые (не три поля). Программа печатает статистику, как в примере.</p>
+<pre class="out" data-label="ввод">
+10
+Иванов Иван Иванович;кардиолог;2026-12-01
+Петрова Анна Сергеевна;терапевт;2026-12-01
+Петрова Анна Сергеевна;терапевт;2026-12-01
+ Сидоров Олег Петрович ; лор ;2026-12-02
+Иванов Иван Иванович;кардиолог;2026-12-02
+Петрова Анна Сергеевна;терапевт;2026-12-02
+Ахметова Динара Болатовна;терапевт;2026-12-02
+битая строка без разделителей
+Иванов Иван Иванович;Кардиолог;2026-12-03
+Петрова Анна Сергеевна;терапевт;2026-12-03
+</pre>
+<pre class="out" data-label="ожидаемый вывод">
+По специальностям:
+  терапевт: 5
+  кардиолог: 3
+  лор: 1
+Топ-3 врача:
+  1) Петрова А. С. — 4
+  2) Иванов И. И. — 3
+  3) Ахметова Д. Б. — 1
+Самый загруженный день: 2026-12-02 (4)
+Специальности, которые были каждый день: кардиолог, терапевт
+Пропущено строк: 1
+</pre>
+      <h3>Критерии приёмки</h3>
+      <ul class="accept">
+        <li>Поля очищаются через <code>strip()</code>, специальность приводится к нижнему регистру. Строка, в которой после <code>split(";")</code> не три поля, пропускается и учитывается в «Пропущено строк», а программа не падает.</li>
+        <li>Подсчёт по специальностям и по врачам — через <code>dict</code> (один раз руками через <code>get</code>, потом можешь заменить на <code>Counter</code> и сравнить).</li>
+        <li>Сортировка: по убыванию количества, при равенстве — по алфавиту. Одним <code>sorted(..., key=...)</code> с кортежем, а не двумя сортировками.</li>
+        <li>ФИО сокращается до «Фамилия И. О.» через <code>split()</code> и индексы.</li>
+        <li>«Специальности, которые были каждый день» — пересечение множеств специальностей по дням (<code>dict</code> «дата → <code>set</code>»), вывод в алфавитном порядке.</li>
+        <li>Нигде нет <code>range(len(...))</code>: только <code>for x in</code>, <code>enumerate</code>, <code>zip</code>.</li>
+      </ul>
+      <h3>Усложнение (по желанию)</h3>
+      <ul>
+        <li>Добавь четвёртое поле — время <code>ЧЧ:ММ</code> — и найди <b>двойные записи</b>: один врач, одна дата, одно время. Подумай, что взять ключом множества (подсказка: кортеж).</li>
+        <li>Выведи для каждого врача список дат, когда он принимал, через <code>setdefault</code> или <code>defaultdict(list)</code>.</li>
+      </ul>
+      <p>Теория к проекту: <a class="theory-link" href="#theory:t2">раздел 2, split и strip</a> <a class="theory-link" href="#theory:t7">раздел 7, подсчёт</a> <a class="theory-link" href="#theory:t5">раздел 5, сортировка с key</a> <a class="theory-link" href="#theory:t15">раздел 15, max по словарю и пересечение</a></p>
+      <details class="hint"><summary>С чего начать</summary><div>Сначала напиши только чтение и очистку: прочитай строки, распарси, напечатай список кортежей <code>(фио, специальность, дата)</code> и число пропущенных. Убедись, что строка с пробелами и строка «Кардиолог» превратились в то, что нужно. Только потом считай статистику: по одному блоку вывода за раз.</div></details>
+      <div class="task" data-id="project" style="margin-top:14px">
+        <span class="task-title">Проект сделан, ревью пройдено, замечания исправлены</span>
+        <p>Отмечай, только когда ИИ или одногруппник посмотрел код и ты исправил всё, что он нашёл.</p>
+      </div>
+      <p data-review="Статистика записей к врачам (practice/py-02/stats.py)"></p>
+    </div>
+  </div>
+
+  <div class="callout diploma"><span class="ct">Что дальше</span>
+    <p>В PY 3 разбор строки и сокращение ФИО станут отдельными функциями, а нарезка слотов из PY 1 — генератором. В PY 6 ты прочитаешь те же записи из CSV-файла модулем <code>csv</code>, а в BE-треке такой же подсчёт сделает за тебя PostgreSQL одной строкой <code>GROUP BY</code> через Django ORM (<code>annotate(Count(...))</code>) — для дашборда F19.</p>
+  </div>
+</section>
+
+</main>
+
+<script src="../assets/registry.js"></script>
+<script src="../assets/lab.js"></script>
+<script>
+Lab.init({ id: 'py-02' });
+
+/* ---- 1. Срезы строки ---- */
+(function () {
+  const $ = Lab.$;
+  const S = '2026-12-01 09:20';
+  const n = S.length;
+  function pySlice(start, stop, step) {
+    const idx = [];
+    if (step > 0) {
+      const a = start == null ? 0 : start < 0 ? Math.max(start + n, 0) : Math.min(start, n);
+      const b = stop == null ? n : stop < 0 ? Math.max(stop + n, 0) : Math.min(stop, n);
+      for (let i = a; i < b; i += step) idx.push(i);
+    } else {
+      const a = start == null ? n - 1 : start < 0 ? Math.max(start + n, -1) : Math.min(start, n - 1);
+      const b = stop == null ? -1 : stop < 0 ? Math.max(stop + n, -1) : Math.min(stop, n - 1);
+      for (let i = a; i > b; i += step) idx.push(i);
+    }
+    return idx;
+  }
+  const presets = [
+    ['s[:10]', 0, 10, null, 'дата'], ['s[11:]', 11, null, null, 'время'], ['s[:4]', null, 4, null, 'год'],
+    ['s[-5:-3]', -5, -3, null, 'часы'], ['s[::-1]', null, null, -1, 'разворот'], ['s[::2]', null, null, 2, 'через один'],
+    ['s[5:2]', 5, 2, null, 'пусто'],
+  ];
+  presets.forEach(p => {
+    const b = Lab.h('button', { class: 'btn', title: p[4], onclick: () => set(p[1], p[2], p[3]) }, p[0]);
+    $('#sl-presets').append(b);
+  });
+  function set(a, b, c) {
+    $('#sl-a-e').checked = a == null; if (a != null) $('#sl-a').value = a;
+    $('#sl-b-e').checked = b == null; if (b != null) $('#sl-b').value = b;
+    $('#sl-c-e').checked = c == null; if (c != null) $('#sl-c').value = c;
+    upd();
+  }
+  function upd() {
+    const ea = $('#sl-a-e').checked, eb = $('#sl-b-e').checked, ec = $('#sl-c-e').checked;
+    const a = ea ? null : +$('#sl-a').value, b = eb ? null : +$('#sl-b').value, c = ec ? 1 : +$('#sl-c').value;
+    $('#sl-a').disabled = ea; $('#sl-b').disabled = eb; $('#sl-c').disabled = ec;
+    $('#sl-a-v').textContent = ea ? '—' : a; $('#sl-b-v').textContent = eb ? '—' : b; $('#sl-c-v').textContent = ec ? '— (1)' : c;
+    const labels = {}; for (let i = 0; i < n; i++) labels[i] = i + '/' + (i - n);
+    const code = `s[${ea ? '' : a}:${eb ? '' : b}${ec ? '' : ':' + c}]`;
+    if (c === 0) {
+      $('#sl-cells').innerHTML = Lab.cells(S.split('').map(ch => ch === ' ' ? '␣' : ch), {}, { labels });
+      $('#sl-out').innerHTML = `<div>${code}</div><div class="muted">ValueError: slice step cannot be zero</div>`;
+      return;
+    }
+    const idx = pySlice(a, b, c);
+    const marks = {}; idx.forEach(i => marks[i] = 'hl');
+    $('#sl-cells').innerHTML = Lab.cells(S.split('').map(ch => ch === ' ' ? '␣' : ch), marks, { labels });
+    const res = idx.map(i => S[i]).join('');
+    $('#sl-out').innerHTML = `<div>${Lab.esc(code)} → индексы [${idx.join(', ')}]</div><div class="res">"${Lab.esc(res)}"</div>` +
+      (idx.length ? '' : '<div class="muted small">Пустой срез — не ошибка, просто пустая строка.</div>');
+  }
+  ['#sl-a', '#sl-b', '#sl-c', '#sl-a-e', '#sl-b-e', '#sl-c-e'].forEach(s => $(s).addEventListener('input', upd));
+  upd();
+})();
+
+/* ---- 2. Список в памяти ---- */
+(function () {
+  const COL = ['var(--accent)', 'var(--ok)', 'var(--warn)', 'var(--bad)', 'var(--algo)', 'var(--dip)', 'var(--back)', 'var(--faint)'];
+  const chip = id => `<span class="id" style="background:${COL[(id - 1) % COL.length]}">#${id}</span>`;
+  const steps = [
+    { code: 'a = [1, 2, 3]', names: [['a', 1]], objs: [[1, '[1, 2, 3]', 'new']],
+      note: 'Создан объект-список <b>#1</b>, на него указывает ярлык <code>a</code>.' },
+    { code: 'b = a', names: [['a', 1], ['b', 1]], objs: [[1, '[1, 2, 3]', '']],
+      note: '<code>b = a</code> ничего не копирует: у списка #1 теперь два ярлыка. <code>a is b</code> → <code>True</code>.' },
+    { code: 'b.append(4)', names: [['a', 1], ['b', 1]], objs: [[1, '[1, 2, 3, 4]', 'new']],
+      note: '<code>append</code> меняет сам объект #1. Через <code>a</code> изменение тоже видно: <code>print(a)</code> → <code>[1, 2, 3, 4]</code>. Это и есть <b>алиасинг</b>.' },
+    { code: 'c = a.copy()   # или a[:] или list(a)', names: [['a', 1], ['b', 1], ['c', 2]], objs: [[1, '[1, 2, 3, 4]', ''], [2, '[1, 2, 3, 4]', 'new']],
+      note: 'Копия — это <b>новый</b> объект #2 с теми же элементами. <code>a == c</code> → <code>True</code> (равны по значению), <code>a is c</code> → <code>False</code> (разные объекты).' },
+    { code: 'c.append(5)', names: [['a', 1], ['b', 1], ['c', 2]], objs: [[1, '[1, 2, 3, 4]', ''], [2, '[1, 2, 3, 4, 5]', 'new']],
+      note: 'Меняем копию — оригинал #1 не задет.' },
+    { code: 'grid = [[0] * 3] * 2', names: [['grid', 3]], objs: [[3, '[ →#4, →#4 ]', 'new'], [4, '[0, 0, 0]', 'new']],
+      note: 'Ловушка! <code>[0] * 3</code> создаёт один список #4, а <code>* 2</code> кладёт во внешний список <b>две ссылки на тот же #4</b>.' },
+    { code: 'grid[0][0] = 1', names: [['grid', 3]], objs: [[3, '[ →#4, →#4 ]', ''], [4, '[1, 0, 0]', 'new']],
+      note: 'Меняем «первую строку», а меняется #4, на который смотрят обе. <code>print(grid)</code> → <code>[[1, 0, 0], [1, 0, 0]]</code>.' },
+    { code: 'grid = [[0] * 3 for _ in range(2)]', names: [['grid', 5]], objs: [[3, '[ →#4, →#4 ]', 'gone'], [4, '[1, 0, 0]', 'gone'], [5, '[ →#6, →#7 ]', 'new'], [6, '[0, 0, 0]', 'new'], [7, '[0, 0, 0]', 'new']],
+      note: 'Генератор списка выполняет <code>[0] * 3</code> <b>на каждой итерации</b>, поэтому строки #6 и #7 разные. Старые #3 и #4 больше никому не нужны, их уберёт сборщик мусора.' },
+    { code: 'grid[0][0] = 1', names: [['grid', 5]], objs: [[5, '[ →#6, →#7 ]', ''], [6, '[1, 0, 0]', 'new'], [7, '[0, 0, 0]', '']],
+      note: 'Теперь изменилась только первая строка: <code>[[1, 0, 0], [0, 0, 0]]</code>.' },
+    { code: 'week = [[9], [10]]\nsh = week.copy()', names: [['week', 8], ['sh', 9]], objs: [[8, '[ →#10, →#11 ]', 'new'], [9, '[ →#10, →#11 ]', 'new'], [10, '[9]', ''], [11, '[10]', '']],
+      note: '<b>Поверхностная</b> копия: внешние списки #8 и #9 разные, но внутри у них ссылки на <b>одни и те же</b> вложенные списки #10 и #11.' },
+    { code: 'sh[0].append(99)', names: [['week', 8], ['sh', 9]], objs: [[8, '[ →#10, →#11 ]', ''], [9, '[ →#10, →#11 ]', ''], [10, '[9, 99]', 'new'], [11, '[10]', '']],
+      note: 'Изменение вложенного списка видно через <code>week</code>: <code>[[9, 99], [10]]</code>. Чтобы скопировать всё дерево, нужен <code>copy.deepcopy(week)</code>.' },
+  ];
+  Lab.stepper('#viz-mem', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      stage.innerHTML = `<div class="mem">
+        <div><h4>Код</h4><pre data-lang="text" style="margin:0">${Lab.esc(s.code)}</pre>
+          <h4 style="margin-top:12px">Имена</h4>${s.names.map(([nm, id]) => `<div class="tag">${nm}<span>→ ${chip(id)}</span></div>`).join('')}</div>
+        <div><h4>Объекты в памяти</h4>${s.objs.map(([id, v, c]) => `<div class="objbox ${c}">${chip(id)}<span>${Lab.esc(v)}</span></div>`).join('')}</div></div>`;
+    },
+  })), { title: 'Ярлыки, копии и [[0] * 3] * 2', sub: 'Нажимай «Вперёд». Следи за номерами объектов: одинаковый номер — один и тот же объект.' });
+})();
+
+/* ---- 3. Подсчёт через dict ---- */
+(function () {
+  const words = ['терапевт', 'кардиолог', 'терапевт', 'лор', 'кардиолог', 'терапевт', 'хирург'];
+  const steps = [];
+  const counts = {};
+  steps.push({ i: -1, counts: {}, key: null, isNew: false, note: '<code>counts = {}</code> — пустой словарь. Будем идти по списку слева направо.' });
+  words.forEach((w, i) => {
+    const isNew = !(w in counts);
+    counts[w] = (counts[w] || 0) + 1;
+    steps.push({ i, counts: { ...counts }, key: w, isNew,
+      note: isNew
+        ? `<code>"${w}"</code> ещё нет в словаре: <code>counts.get("${w}", 0)</code> вернёт 0, записываем <code>0 + 1 = 1</code>. Новый ключ — O(1).`
+        : `<code>"${w}"</code> уже есть: <code>counts.get</code> вернёт ${counts[w] - 1}, записываем ${counts[w]}. Поиск по ключу — O(1), список не перебирается.` });
+  });
+  const top = Object.entries(counts).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+  steps.push({ i: -1, counts: Object.fromEntries(top), key: top[0][0], isNew: false, sorted: true,
+    note: `<code>sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))</code> — по убыванию количества, при равенстве по алфавиту. Самая популярная специальность: <b>${top[0][0]}</b>. То же самое делает <code>Counter(words).most_common()</code>.` });
+  Lab.stepper('#viz-count', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      const marks = {}; words.forEach((_, j) => { if (s.sorted) marks[j] = 'dim'; else if (j === s.i) marks[j] = 'hl'; else if (j < s.i) marks[j] = 'dim'; });
+      const keys = Object.keys(s.counts);
+      stage.innerHTML = `<div style="width:100%">${Lab.cells(words, marks)}</div>
+        <div class="count-wrap" style="margin-top:18px">
+          <div class="dict-view"><div style="border:none;background:none;padding:0 0 4px;color:var(--muted);font-size:.8rem">counts${s.sorted ? ' (отсортировано)' : ''}</div>
+            ${keys.length ? keys.map(k => `<div class="${k === s.key ? (s.isNew ? 'newk' : 'on') : ''}">"${k}": ${s.counts[k]}</div>`).join('') : '<div>{}</div>'}</div>
+          <div>${keys.length ? Lab.bars(keys.map(k => s.counts[k]), Object.fromEntries(keys.map((k, j) => [j, k === s.key ? 'hl' : '']))) : ''}</div>
+        </div>`;
+    },
+  })), { title: 'counts[w] = counts.get(w, 0) + 1', sub: 'Список записей по специальностям, как в мини-проекте.', interval: 1300 });
+})();
+
+/* ---- 4. Диаграмма Венна ---- */
+(function () {
+  const $ = Lab.$;
+  const OPS = {
+    '|': ['A | B', 'объединение: всё, что есть хотя бы в одном', [1, 1, 1]],
+    '&': ['A & B', 'пересечение: языки, на которых врач и пациент поймут друг друга (фильтр F3)', [0, 1, 0]],
+    '-': ['A - B', 'разность: врач знает, пациент нет', [1, 0, 0]],
+    'r': ['B - A', 'разность наоборот: пациент знает, врач нет', [0, 0, 1]],
+    '^': ['A ^ B', 'симметрическая разность: ровно в одном из множеств', [1, 0, 1]],
+  };
+  let op = '&';
+  Object.keys(OPS).forEach(k => {
+    $('#vn-ops').append(Lab.h('button', { class: 'btn', 'data-op': k, onclick: () => { op = k; draw(); } }, OPS[k][0]));
+  });
+  const parse = s => [...new Set(s.split(/[\s,]+/).filter(Boolean))];
+  function draw() {
+    Lab.$$('#vn-ops .btn').forEach(b => b.classList.toggle('sel', b.dataset.op === op));
+    const A = parse($('#vn-a').value), B = parse($('#vn-b').value);
+    const onlyA = A.filter(x => !B.includes(x)).sort(), both = A.filter(x => B.includes(x)).sort(), onlyB = B.filter(x => !A.includes(x)).sort();
+    const [la, lb, lc] = OPS[op][2];
+    const on = 'var(--accent-soft)';
+    const txt = (arr, x, sel) => arr.map((v, i) => `<text x="${x}" y="${130 + (i - (arr.length - 1) / 2) * 20}" text-anchor="middle" font-family="var(--mono)" font-size="14" font-weight="${sel ? 700 : 400}" fill="${sel ? 'var(--text)' : 'var(--faint)'}">${Lab.esc(v)}</text>`).join('');
+    $('#vn-svg').innerHTML = `
+      <defs><clipPath id="vn-clipB"><circle cx="270" cy="130" r="100"/></clipPath></defs>
+      <circle cx="190" cy="130" r="100" fill="${la ? on : 'none'}"/>
+      <circle cx="270" cy="130" r="100" fill="${lc ? on : 'none'}"/>
+      <circle cx="190" cy="130" r="100" clip-path="url(#vn-clipB)" fill="${lb ? on : 'var(--surface)'}"/>
+      <circle cx="190" cy="130" r="100" fill="none" stroke="var(--accent)" stroke-width="2"/>
+      <circle cx="270" cy="130" r="100" fill="none" stroke="var(--ok)" stroke-width="2"/>
+      <text x="110" y="28" font-weight="700" fill="var(--accent)">A</text>
+      <text x="340" y="28" font-weight="700" fill="var(--ok)">B</text>
+      ${txt(onlyA, 140, la)}${txt(both, 230, lb)}${txt(onlyB, 320, lc)}`;
+    const res = [...(la ? onlyA : []), ...(lb ? both : []), ...(lc ? onlyB : [])].sort();
+    const shown = OPS[op][0];
+    $('#vn-out').textContent = `${shown} = ${res.length ? '{' + res.map(x => `'${x}'`).join(', ') + '}' : 'set()'}`;
+    $('#vn-note').innerHTML = `<b>${Lab.esc(shown)}</b> — ${OPS[op][1]}. В Python то же самое методами: <code>A.union(B)</code>, <code>A.intersection(B)</code>, <code>A.difference(B)</code>, <code>A.symmetric_difference(B)</code>. Каждая операция — O(len(A) + len(B)).`;
+  }
+  ['#vn-a', '#vn-b'].forEach(s => $(s).addEventListener('input', draw));
+  draw();
+})();
+
+/* ---- Теория 13: буфер и хвост ---- */
+(function () {
+  const host = document.getElementById('viz-buf');
+  const ctrl = Lab.h('div', { class: 'range-ctrl', style: 'margin-bottom:0' },
+    Lab.h('label', null, 'Текст (буквы и цифры, можно менять):', Lab.h('input', { type: 'text', id: 'bf-in', value: 'a12b7c345', maxlength: 16 })));
+  host.before(ctrl);
+  const box = (n, v, c) => `<div class="cell ${c || ''}" style="min-width:120px">${n} = ${Lab.esc(v)}</div>`;
+  function build() {
+    const text = (Lab.$('#bf-in').value || '').slice(0, 16) || 'a1';
+    const chars = text.split('');
+    const steps = [{ note: 'До цикла: <code>buf = ""</code>, <code>total = 0</code>.', i: -1, buf: '', total: 0, piece: [] }];
+    let buf = '', total = 0, piece = [];
+    chars.forEach((ch, i) => {
+      if (/\d/.test(ch)) {
+        buf += ch; piece = piece.concat(i);
+        steps.push({ note: `<code>"${Lab.esc(ch)}"</code> — цифра: число продолжается, <code>buf</code> → <code>"${buf}"</code>.`, i, buf, total, piece: piece.slice(), kind: 'ok' });
+      } else {
+        let note;
+        if (buf) { total += parseInt(buf, 10); note = `<code>"${Lab.esc(ch)}"</code> — граница. В <code>buf</code> было <code>"${buf}"</code>: <code>total += ${parseInt(buf, 10)}</code> → ${total}, <code>buf</code> очищаем.`; }
+        else note = `<code>"${Lab.esc(ch)}"</code> — граница, но <code>buf</code> пуст: прибавлять нечего.`;
+        buf = ''; piece = [];
+        steps.push({ note, i, buf, total, piece: [], kind: 'bad' });
+      }
+    });
+    if (buf) {
+      const add = parseInt(buf, 10); total += add;
+      steps.push({ note: `Цикл кончился, а в <code>buf</code> осталось <code>"${buf}"</code> — у последнего числа не было границы. Блок <code>if buf:</code> после цикла: <code>total += ${add}</code> → <b>${total}</b>. Без него ответ был бы ${total - add}.`, i: chars.length, buf: '', total, piece: piece.slice(), tail: true });
+    } else steps.push({ note: `Цикл кончился, <code>buf</code> пуст — хвоста нет. Ответ <b>${total}</b>.`, i: chars.length, buf: '', total, piece: [] });
+    Lab.stepper(host, steps.map(s => ({
+      note: s.note,
+      render(stage) {
+        const marks = {};
+        chars.forEach((_, k) => {
+          if (k === s.i) marks[k] = (s.kind || 'hl') + ' up';
+          else if (s.piece.includes(k)) marks[k] = s.tail ? 'warn' : 'ok';
+          else if (k > s.i) marks[k] = 'dim';
+        });
+        stage.innerHTML = '<div style="display:grid;gap:14px;justify-items:center;width:100%">' + Lab.cells(chars, marks) +
+          `<div class="cells" style="margin-top:10px">${box('buf', '"' + s.buf + '"', 'hl')}${box('total', String(s.total), 'warn')}</div></div>`;
+      },
+    })), { title: 'Сумма чисел в тексте: buf копит цифры', sub: 'Зелёные — цифры в буфере, красный — граница, которая закрывает число.', interval: 1200 });
+  }
+  Lab.$('#bf-in').addEventListener('change', build);
+  build();
+})();
+
+/* ---- Теория 14: индекс по кругу ---- */
+(function () {
+  const $ = Lab.$;
+  const days = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'];
+  days.forEach((d, i) => $('#md-day').append(Lab.h('option', { value: i, selected: i === 6 ? 'selected' : null }, d)));
+  function upd() {
+    const i = +$('#md-day').value, k = +$('#md-k').value;
+    $('#md-k-v').textContent = k;
+    const j = (i + k) % days.length;
+    const marks = {}; marks[i] = 'hl'; marks[j] = i === j ? 'hl ok' : 'ok up';
+    $('#md-cells').innerHTML = Lab.cells(days, marks);
+    $('#md-note').innerHTML = `<code>i = ${i}</code> («${days[i]}»), <code>i + k = ${i + k}</code>` +
+      (i + k >= days.length ? ` — это за краем списка (последний индекс 6), <code>days[${i + k}]</code> дал бы IndexError.` : ' — в пределах списка.') +
+      ` <code>(${i} + ${k}) % 7 = ${j}</code> → <b>${days[j]}</b>.` + (k >= 7 ? ` Сдвиг ${k} = 7 · ${Math.floor(k / 7)} + ${k % 7}: полные недели не меняют день, важен только остаток ${k % 7}.` : '');
+  }
+  ['#md-day', '#md-k'].forEach(s => $(s).addEventListener('input', upd));
+  upd();
+})();
+</script>
+</body>
+</html>

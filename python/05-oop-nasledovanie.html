@@ -1,0 +1,1465 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ООП II: наследование</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  /* только для этого урока */
+  .pick-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 6px 0; }
+  .pick-row > span { font-size: .85rem; color: var(--muted); min-width: 70px; }
+  .pick-row .btn { font: 600 13px var(--mono); padding: 4px 10px; }
+  .pick-row .btn.sel { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
+  .mro-svg { width: 100%; max-width: 680px; display: block; margin: 0 auto; }
+  .mro-svg .nd rect { fill: var(--surface); stroke: var(--border); stroke-width: 2; transition: fill .2s, stroke .2s; }
+  .mro-svg .nd text { fill: var(--text); font: 600 13px var(--mono); }
+  .mro-svg .nd text.m { fill: var(--muted); font: 11px var(--mono); }
+  .mro-svg .nd.in rect { stroke: var(--accent); fill: var(--accent-soft); }
+  .mro-svg .nd.checked rect { stroke: var(--warn); fill: var(--warn-soft); }
+  .mro-svg .nd.found rect { stroke: var(--ok); fill: var(--ok-soft); stroke-width: 3; }
+  .mro-svg .nd.out { opacity: .35; }
+  .mro-svg .nd.after { opacity: .55; }
+  .mro-svg .edge { stroke: var(--faint); stroke-width: 1.5; fill: none; }
+  .mro-svg .path { stroke: var(--accent); stroke-width: 2.5; fill: none; stroke-dasharray: 6 4; }
+  .mro-svg .badge circle { fill: var(--accent); }
+  .mro-svg .badge text { fill: var(--surface); font: 700 11px var(--mono); }
+  .mro-out { font-size: .95rem; margin-top: 8px; }
+  .poly { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; width: 100%; }
+  @media (max-width: 760px) { .poly { grid-template-columns: 1fr; } }
+  .codebox { background: var(--code-bg); color: var(--code-text); border-radius: 10px; padding: 10px 0; font: 12.5px/1.5 var(--mono); overflow-x: auto; }
+  .codebox .cl { padding: 0 12px; white-space: pre; }
+  .codebox .cl.on { background: rgba(130, 170, 255, .22); box-shadow: inset 3px 0 0 var(--code-fn); }
+  .codebox .cl.dim { opacity: .45; }
+  .facts { display: grid; gap: 8px; align-content: start; }
+  .fact { border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; background: var(--surface); font-size: .9rem; }
+  .fact b { display: block; font-size: .75rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .fact code { font-size: .85rem; }
+  .log { font: 12.5px/1.5 var(--mono); background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; min-height: 52px; white-space: pre-wrap; }
+  .cmp-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; width: 100%; }
+  @media (max-width: 760px) { .cmp-wrap { grid-template-columns: 1fr; } }
+  .cmp-col h4 { margin: 0 0 8px; font-size: .85rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .boxes { display: flex; flex-wrap: wrap; gap: 6px; }
+  .bx { font: 600 12px var(--mono); padding: 5px 8px; border-radius: 7px; border: 2px solid var(--border); background: var(--surface); }
+  .bx.base { border-color: var(--faint); background: var(--surface-2); }
+  .bx.bad { border-color: var(--bad); background: var(--bad-soft); }
+  .bx.ok { border-color: var(--ok); background: var(--ok-soft); }
+  .bx.hl { border-color: var(--accent); background: var(--accent-soft); }
+  .big-num { font: 700 28px var(--mono); }
+  .big-num.bad { color: var(--bad); }
+  .big-num.ok { color: var(--ok); }
+  .range-ctrl { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 8px; }
+  .range-ctrl label { font-size: .85rem; color: var(--muted); display: grid; gap: 4px; }
+  .dc { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: 100%; }
+  @media (max-width: 760px) { .dc { grid-template-columns: 1fr; } }
+  .dc h4 { margin: 0 0 6px; font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ============================ ЗАЧЕМ ============================ -->
+<section data-tab="why" data-title="Зачем">
+  <h2>Что ты получишь после этого урока</h2>
+  <p>В PY 4 ты научился писать один класс. Бэкенд почти никогда не состоит из одиночных классов: модели в Django наследуются от <code>models.Model</code>, представления собираются из миксинов, сериализаторы DRF расширяют базовые. Этот урок про то, <b>как классы связываются между собой</b>: наследование, абстракции, композиция. И про два инструмента, которые сокращают половину кода: <code>@dataclass</code> и <code>Enum</code>.</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="mt0">Сможешь</h3>
+      <ul>
+        <li>наследовать классы и правильно звать <code>super()</code>, в том числе в цепочке миксинов;</li>
+        <li>объяснить, как Python ищет метод (MRO), и предсказать, чей метод вызовется;</li>
+        <li>описать «контракт» через <code>abc.ABC</code> и <code>@abstractmethod</code>;</li>
+        <li>выбирать между наследованием и композицией и аргументировать выбор;</li>
+        <li>описывать данные через <code>@dataclass</code> (<code>field</code>, <code>frozen</code>, <code>order</code>) и статусы через <code>Enum</code>;</li>
+        <li>на защите назвать пять принципов SOLID и показать каждый на своём коде.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="mt0">Сдашь</h3>
+      <ul>
+        <li>12 задач ACMP на двумерные массивы и структуры данных, оформленных через класс <code>Grid</code> / <code>Board</code> (минимум 9);</li>
+        <li>мини-проект «Модель клиники на чистом Python»: сущности из ТЗ, статусы записи, уведомления через абстрактный <code>Notifier</code> и запрет записи на занятое время.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout diploma">
+    <span class="ct">Где это в дипломе</span>
+    <p>Раздел 7 ТЗ — 13 сущностей, центральная из них <code>Appointment</code> со статусом «записан, отменён, состоялся, неявка». Сегодня ты опишешь их на чистом Python через <code>@dataclass</code> и <code>Enum</code>, а в BE 5 перенесёшь почти один в один в Django-модели (там статус станет <code>models.TextChoices</code>). Абстрактный <code>Notifier</code> с реализациями <code>EmailNotifier</code> и <code>TelegramNotifier</code> — это F15 (напоминания по email) и F16 (Telegram-бот): в BE 13 Celery будет вызывать ровно такой интерфейс. Правило «нельзя записать на занятое время» — первый, программный уровень защиты из раздела 4.2; в BE 10 к нему добавятся транзакция и exclusion constraint в PostgreSQL.</p>
+  </div>
+
+  <h3>Как проходить урок</h3>
+  <ol>
+    <li><b>Визуально</b>: 15 минут. Пощёлкай дерево классов и найди, где вызов <code>notify()</code> «перепрыгивает» в соседнюю ветку.</li>
+    <li><b>Теория</b>: 17 разделов. Разделы 12–17 — инструменты для задач на сетки (чтение поля, соседи, окна, ввод пачкой, биты, куча). Каждый пример перепиши руками и запусти, особенно про <code>super()</code> и MRO.</li>
+    <li><b>Практика</b>: задачи ACMP решай через класс с методами, а не одной простынёй кода. Это тренировка декомпозиции.</li>
+    <li><b>Проект</b>: модель клиники. Её ты дорастишь до консольного приложения в PY 7.</li>
+  </ol>
+</section>
+
+<!-- ============================ ВИЗУАЛЬНО ============================ -->
+<section data-tab="viz" data-title="Визуально">
+  <h2>Дерево классов и поиск метода по MRO</h2>
+  <p>Когда ты пишешь <code>obj.notify()</code>, Python не «знает» заранее, чей это метод. Он берёт <b>MRO</b> (method resolution order) класса объекта — упорядоченный список классов — и идёт по нему, пока не найдёт класс, где метод определён. Выбери класс объекта и метод.</p>
+  <div class="viz" id="viz-mro">
+    <div class="viz-title">Где Python найдёт метод?</div>
+    <div class="viz-sub">Синие номера — порядок MRO. Жёлтые классы проверены, метода там нет. Зелёный — здесь метод найден. Пунктир — путь поиска: обрати внимание, он не обязан идти по стрелкам наследования.</div>
+    <div class="pick-row" id="mro-cls"><span>Объект:</span></div>
+    <div class="pick-row" id="mro-meth"><span>Метод:</span></div>
+    <svg class="mro-svg" id="mro-svg" viewBox="0 0 680 360" role="img" aria-label="Дерево классов уведомлений"></svg>
+    <div class="mro-out" id="mro-out"></div>
+  </div>
+
+  <h2>Полиморфный вызов notify() по шагам</h2>
+  <p>Один и тот же цикл <code>for n in notifiers: n.notify(appt)</code> ведёт себя по-разному, потому что <code>self</code> внутри метода — это конкретный объект. Следи за столбцом «поиск метода».</p>
+  <div id="viz-poly"></div>
+
+  <h2>Композиция против наследования</h2>
+  <div class="viz">
+    <div class="viz-title">Сколько классов понадобится?</div>
+    <div class="viz-sub">Каналы уведомлений умножаются на типы сообщений. Если на каждую комбинацию заводить подкласс, классов становится N × M. Если сообщение <b>содержит</b> канал (композиция), их N + M, а комбинации собираются во время работы программы.</div>
+    <div class="range-ctrl">
+      <label>каналов: <b id="cv-n-v"></b><input type="range" id="cv-n" min="1" max="4" value="2"></label>
+      <label>типов сообщений: <b id="cv-m-v"></b><input type="range" id="cv-m" min="1" max="4" value="3"></label>
+    </div>
+    <div class="cmp-wrap">
+      <div class="cmp-col"><h4>Наследование: класс на каждую пару</h4><div id="cv-inh"></div></div>
+      <div class="cmp-col"><h4>Композиция: Reminder(notifier=...)</h4><div id="cv-comp"></div></div>
+    </div>
+    <div class="viz-note" id="cv-note"></div>
+  </div>
+
+  <h2>Что пишет за тебя @dataclass</h2>
+  <p>Декоратор читает аннотации полей и <b>генерирует методы</b>, которые в Java ты писал руками (или генерировала IDE). Посмотри, что именно появляется.</p>
+  <div id="viz-dc"></div>
+</section>
+
+<!-- ============================ ТЕОРИЯ ============================ -->
+<section data-tab="theory" data-title="Теория">
+  <h2 id="t1">1. Наследование: class Child(Parent)</h2>
+  <p>Родитель указывается в скобках после имени класса. Потомок получает все методы и атрибуты родителя, может добавить свои и переопределить существующие. Отдельного слова <code>@Override</code> нет: метод с тем же именем просто перекрывает родительский.</p>
+<pre data-run>
+class Person:
+    def __init__(self, full_name, iin):
+        self.full_name = full_name
+        self.iin = iin
+
+    def greet(self):
+        return f"Здравствуйте, {self.full_name}"
+
+    def masked_iin(self):                      # ТЗ, раздел 5: ИИН маскируется
+        return self.iin[:4] + "******" + self.iin[-2:]
+
+
+class Doctor(Person):                          # Java: class Doctor extends Person
+    def __init__(self, full_name, iin, specialty, slot_minutes=20):
+        super().__init__(full_name, iin)       # конструктор родителя
+        self.specialty = specialty
+        self.slot_minutes = slot_minutes
+
+    def greet(self):                           # переопределение
+        base = super().greet()                 # версия родителя
+        return f"{base}. Я {self.specialty}"
+
+
+d = Doctor("Асель Нурланова", "990101450123", "терапевт")
+print(d.greet())
+print(d.masked_iin())                          # унаследован от Person
+print(isinstance(d, Person), issubclass(Doctor, Person))
+print([cls.__name__ for cls in Doctor.__mro__])
+</pre>
+  <div class="callout java"><span class="ct">Отличие от Java</span>
+    <p>В Java конструктор родителя вызывается <b>всегда</b>: если ты не написал <code>super(...)</code>, компилятор вставит <code>super()</code> сам, и он обязан быть первой строкой. В Python ничего не вставляется автоматически. Переопределил <code>__init__</code> и не позвал <code>super().__init__()</code> — атрибутов родителя у объекта просто не будет. Зато вызвать его можно в любом месте метода.</p>
+  </div>
+
+  <h2 id="t2">2. super() и типичные ошибки переопределения</h2>
+<pre data-run>
+class Base:
+    def __init__(self):
+        self.created_at = "2026-12-01"
+
+class Broken(Base):
+    def __init__(self):
+        self.extra = 1              # забыли super().__init__()
+
+class Fixed(Base):
+    def __init__(self):
+        super().__init__()
+        self.extra = 1
+
+print(hasattr(Broken(), "created_at"), hasattr(Fixed(), "created_at"))
+
+class Calc:
+    def area(self, a):
+        return a * a
+    def area(self, a, b):           # перегрузки нет: второе определение затирает первое
+        return a * b
+
+try:
+    Calc().area(3)
+except TypeError as e:
+    print("TypeError:", e)
+</pre>
+  <div class="callout java"><span class="ct">Перегрузки нет</span>
+    <p>В Java можно иметь <code>area(int)</code> и <code>area(int, int)</code>. В Python имя метода — это просто атрибут класса, и второе <code>def</code> с тем же именем перезаписывает первое. Вместо перегрузки используют аргументы по умолчанию (<code>def area(self, a, b=None)</code>) или <code>*args</code> (PY 3). <code>try/except</code> здесь только чтобы показать ошибку, подробно — в PY 6.</p>
+  </div>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p><code>super</code> без скобок: <code>super.__init__()</code> — это обращение к встроенному типу <code>super</code>, а не к родителю. Нужно <code>super().__init__()</code>. Старая форма <code>super(Doctor, self)</code> работает, но в Python 3 не нужна.</p>
+  </div>
+
+  <h2 id="t3">3. Полиморфизм и duck typing</h2>
+  <p>Полиморфизм — когда один и тот же вызов <code>obj.send(...)</code> делает разное в зависимости от того, какой объект пришёл. В Java для этого нужен общий тип: интерфейс или базовый класс. В Python достаточно, чтобы у объекта <b>был метод с нужным именем</b>. Это называется duck typing: «если оно крякает как утка — это утка».</p>
+<pre data-run>
+class EmailNotifier:
+    def send(self, to, text):
+        return f"email -> {to}: {text}"
+
+class TelegramNotifier:
+    def send(self, to, text):
+        return f"telegram -> {to}: {text}"
+
+class FakeNotifier:                     # ни от кого не наследуется
+    def __init__(self):
+        self.sent = []
+    def send(self, to, text):
+        self.sent.append((to, text))
+        return "сохранено в список (для тестов)"
+
+for n in [EmailNotifier(), TelegramNotifier(), FakeNotifier()]:
+    print(n.send("aliya@mail.kz", "Приём завтра в 09:20"))
+</pre>
+  <p>Плюс: никаких лишних интерфейсов, подменить реальный объект фальшивым в тестах — одна строка. Минус: никто не проверит, что у нового класса метод вообще есть и называется правильно. Ошибка всплывёт только во время вызова. Это лечат абстрактные классы (раздел 4) и <code>Protocol</code> с проверкой типов (PY 7).</p>
+  <div class="callout js"><span class="ct">Как в JS</span>
+    <p>В JavaScript ты делал то же самое, не задумываясь: любой объект с методом <code>send</code> подходит. Python здесь ближе к JS, чем к Java.</p>
+  </div>
+
+  <h2 id="t4">4. Абстрактные классы: abc.ABC и @abstractmethod</h2>
+  <p>Абстрактный класс описывает <b>контракт</b>: «у каждого уведомителя есть <code>send</code>». Создать объект такого класса нельзя, и нельзя создать объект наследника, который забыл реализовать абстрактный метод. Ошибка возникает при создании объекта, а не через неделю на проде, когда кто-то вызовет <code>send</code>.</p>
+<pre data-run>
+from abc import ABC, abstractmethod
+
+class Notifier(ABC):
+    @abstractmethod
+    def send(self, to, text):
+        """Отправить одно сообщение. Реализуют наследники."""
+
+    def notify(self, to, text):              # обычный метод: общий для всех
+        print(f"[{type(self).__name__}] готовлю сообщение")
+        self.send(to, text)
+
+class EmailNotifier(Notifier):
+    def send(self, to, text):
+        print(f"  email -> {to}: {text}")
+
+class BrokenNotifier(Notifier):
+    pass                                     # забыли реализовать send
+
+EmailNotifier().notify("aliya@mail.kz", "Напоминание о приёме")
+
+for cls in (Notifier, BrokenNotifier):
+    try:
+        cls()
+    except TypeError as e:
+        print("TypeError:", e)
+</pre>
+  <p>Метод <code>notify</code> в базовом классе вызывает <code>self.send</code>, который реализует потомок. Это паттерн <b>«шаблонный метод»</b>: общий алгоритм в родителе, конкретный шаг — в наследниках. Именно его ты видел на вкладке «Визуально».</p>
+  <div class="callout java"><span class="ct">Java → Python</span>
+    <p><code>abstract class Notifier</code> → <code>class Notifier(ABC)</code>; <code>abstract void send(...)</code> → метод с <code>@abstractmethod</code>; <code>interface</code> → ABC, в котором все методы абстрактные. Ключевого слова <code>implements</code> нет: «реализовать интерфейс» значит унаследоваться от ABC. Класс может наследоваться от нескольких ABC сразу.</p>
+  </div>
+
+  <h2 id="t5">5. Множественное наследование, MRO и миксины</h2>
+  <p>В Python у класса может быть несколько родителей. Чтобы было понятно, чей метод вызвать, Python строит <b>MRO</b> алгоритмом C3: потомок всегда раньше родителей, родители — в том порядке, в каком перечислены в скобках, каждый класс ровно один раз. Посмотреть его можно через <code>Class.__mro__</code>.</p>
+<pre data-run>
+class Notifier:
+    def notify(self, text):
+        print("Notifier.notify:", text)
+
+class LoggingMixin:
+    def notify(self, text):
+        print("LoggingMixin: пишу в журнал")
+        super().notify(text)        # НЕ «родитель», а СЛЕДУЮЩИЙ класс в MRO
+
+class EmailNotifier(Notifier):
+    def notify(self, text):
+        print("EmailNotifier: формирую письмо")
+        super().notify(text)
+
+class LoggedEmailNotifier(LoggingMixin, EmailNotifier):
+    pass
+
+print([c.__name__ for c in LoggedEmailNotifier.__mro__])
+LoggedEmailNotifier().notify("Приём в 09:20")
+</pre>
+  <p>Главное, что надо понять: у <code>LoggingMixin</code> нет родителя, кроме <code>object</code>, но <code>super().notify()</code> внутри него попал в <code>EmailNotifier</code>. <code>super()</code> означает «следующий класс в MRO <b>того объекта</b>, у которого вызван метод». Поэтому миксины можно «вставлять» в цепочку.</p>
+<pre data-run>
+class A: pass
+class B(A): pass
+class C(A): pass
+class D(B, C): pass                # «ромб»: A общий предок B и C
+
+print([k.__name__ for k in D.__mro__])   # A один раз и после обоих потомков
+
+try:
+    class E(A, B): pass            # родитель указан раньше своего потомка
+except TypeError as e:
+    print("TypeError:", e)
+</pre>
+  <h3>Миксины в Django</h3>
+  <p>Миксин — маленький класс, который добавляет одно поведение и сам по себе не используется. В Django ты будешь писать так (код только для чтения, запускать пока нечего):</p>
+<pre data-label="views.py">
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.views.generic import ListView
+
+class MyAppointmentsView(LoginRequiredMixin, ListView):   # миксины — СЛЕВА
+    model = Appointment
+    template_name = "appointments/my.html"
+</pre>
+  <p><code>LoginRequiredMixin.dispatch()</code> проверяет вход и через <code>super().dispatch()</code> передаёт управление дальше по MRO, в <code>ListView</code>. Если поставить миксин справа, <code>ListView.dispatch</code> найдётся раньше, и проверка входа не выполнится вообще.</p>
+  <div class="callout java"><span class="ct">Отличие от Java</span>
+    <p>В Java нельзя наследовать два класса, только реализовать много интерфейсов (с Java 8 у интерфейсов есть <code>default</code>-методы — это ближайший аналог миксинов). В Python множественное наследование разрешено, но в прикладном коде используй его только для миксинов: один «настоящий» родитель справа и маленькие миксины слева.</p>
+  </div>
+
+  <h2 id="t6">6. Композиция против наследования</h2>
+  <p>Наследование выражает отношение <b>«является»</b> (is-a): <code>EmailNotifier</code> является <code>Notifier</code>. Композиция — <b>«имеет»</b> (has-a): напоминание <b>имеет</b> канал доставки. Правило из книги «Паттерны проектирования» (GoF): предпочитай композицию наследованию. Она гибче: детали можно менять во время работы программы и подменять в тестах.</p>
+<pre data-run>
+class EmailNotifier:
+    def send(self, to, text):
+        print("email    ->", to, "|", text)
+
+class TelegramNotifier:
+    def send(self, to, text):
+        print("telegram ->", to, "|", text)
+
+class Reminder:
+    """Напоминание о приёме. КАК отправлять, решает переданный notifier."""
+    def __init__(self, notifier, hours_before):
+        self.notifier = notifier            # has-a, а не is-a
+        self.hours_before = hours_before
+
+    def run(self, to, when):
+        self.notifier.send(to, f"Через {self.hours_before} ч приём: {when}")
+
+# F15: напоминания за 24 и за 2 часа; канал выбирается при создании
+reminders = [Reminder(EmailNotifier(), 24), Reminder(TelegramNotifier(), 2)]
+for r in reminders:
+    r.run("Алия", "01.12 09:20")
+</pre>
+  <table>
+    <tr><th>Признак</th><th>Наследование</th><th>Композиция</th></tr>
+    <tr><td>Связь</td><td>«является»</td><td>«имеет», «использует»</td></tr>
+    <tr><td>Когда выбирается поведение</td><td>при написании класса</td><td>при создании объекта</td></tr>
+    <tr><td>Число классов для N каналов и M сообщений</td><td>N × M</td><td>N + M</td></tr>
+    <tr><td>Подмена в тестах</td><td>нужен подкласс</td><td>передал фейк в конструктор</td></tr>
+    <tr><td>Где уместно</td><td>модели Django от <code>models.Model</code>, реализации ABC, миксины</td><td>сервисы, уведомления, хранилища, всё, что зависит от внешнего мира</td></tr>
+  </table>
+
+  <h2 id="t7">7. @dataclass: класс-данные без шаблонного кода</h2>
+  <p>Большинство классов предметной области — это «мешок полей» с парой методов. Для них есть <code>@dataclass</code>: ты перечисляешь поля с аннотациями типов, а <code>__init__</code>, <code>__repr__</code> и <code>__eq__</code> Python генерирует сам. Аннотации здесь обязательны, но в рантайме тип не проверяется (подробно об аннотациях в PY 7).</p>
+<pre data-run>
+from dataclasses import dataclass, field
+
+@dataclass
+class Specialty:
+    name_ru: str
+    name_kk: str
+    referral_required: bool = False        # ТЗ: «нужно ли направление»
+
+@dataclass
+class Clinic:
+    name: str
+    address: str
+    doctors: list = field(default_factory=list)   # НЕ doctors: list = []
+
+cardio = Specialty("Кардиолог", "Кардиолог", referral_required=True)
+print(cardio)                                       # __repr__ сгенерирован
+print(Specialty("Терапевт", "Терапевт") == Specialty("Терапевт", "Терапевт"))
+
+c1 = Clinic("Поликлиника №5", "Алматы, Абая 10")
+c2 = Clinic("Медцентр Шипагер", "Алматы, Сатпаева 3")
+c1.doctors.append("Асель")
+print(c1.doctors, c2.doctors)                       # у каждой клиники свой список
+</pre>
+  <div class="callout bug"><span class="ct">Изменяемое значение по умолчанию</span>
+    <p>В обычной функции <code>def f(items=[])</code> один и тот же список разделяется между всеми вызовами (PY 3). <code>@dataclass</code> защищает от этой ошибки и не даёт написать <code>list = []</code>:</p>
+  </div>
+<pre data-run>
+from dataclasses import dataclass
+
+try:
+    @dataclass
+    class Bad:
+        items: list = []
+except ValueError as e:
+    print("ValueError:", e)
+</pre>
+
+  <h3>field, frozen, order и __post_init__</h3>
+  <ul>
+    <li><code>field(default_factory=list)</code> — новое значение для каждого объекта; <code>field(compare=False)</code> — поле не участвует в <code>==</code> и сортировке; <code>field(repr=False)</code> — не печатается.</li>
+    <li><code>frozen=True</code> — объект нельзя изменить после создания, зато его можно класть в <code>set</code> и использовать как ключ <code>dict</code>.</li>
+    <li><code>order=True</code> — генерируются <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, <code>&gt;=</code>: сравнение по полям по порядку, как кортежей.</li>
+    <li><code>__post_init__</code> — вызывается после сгенерированного <code>__init__</code>: здесь проверяют инварианты.</li>
+  </ul>
+<pre data-run>
+from dataclasses import dataclass, FrozenInstanceError
+from datetime import datetime
+
+@dataclass(frozen=True, order=True)
+class TimeRange:
+    start: datetime
+    end: datetime
+
+    def __post_init__(self):
+        if self.end &lt;= self.start:
+            raise ValueError("конец интервала должен быть позже начала")
+
+    def overlaps(self, other):
+        # [a, b) и [c, d) пересекаются, когда a &lt; d и c &lt; b
+        return self.start &lt; other.end and other.start &lt; self.end
+
+day = datetime(2026, 12, 1)
+a = TimeRange(day.replace(hour=9), day.replace(hour=9, minute=20))
+b = TimeRange(day.replace(hour=9, minute=20), day.replace(hour=9, minute=40))
+c = TimeRange(day.replace(hour=9, minute=10), day.replace(hour=9, minute=30))
+
+print(a.overlaps(b), a.overlaps(c))      # касание не пересечение: False True
+print(sorted([c, b, a]) == [a, c, b])    # order=True: по start, потом по end
+print(len({a, b, a}))                    # frozen -> hashable -> можно в set
+try:
+    a.start = day.replace(hour=8)
+except FrozenInstanceError:
+    print("frozen: менять нельзя")
+try:
+    TimeRange(day.replace(hour=10), day.replace(hour=9))
+except ValueError as e:
+    print("ValueError:", e)
+</pre>
+  <div class="callout java"><span class="ct">Java → Python</span>
+    <p><code>@dataclass(frozen=True)</code> — почти <code>record</code> из Java 16: неизменяемые поля, <code>equals</code>/<code>hashCode</code>/<code>toString</code> сгенерированы. <code>order=True</code> — как если бы record ещё и реализовал <code>Comparable</code> по всем полям. <code>datetime</code> здесь пока как готовый тип, подробно — в PY 6.</p>
+  </div>
+  <div class="callout warn"><span class="ct">Обычный dataclass нельзя положить в set</span>
+    <p>Если <code>eq=True</code> (по умолчанию) и не <code>frozen</code>, Python выставляет <code>__hash__ = None</code>: изменяемый объект с равенством по полям не может быть ключом словаря. <code>{doctor: [...]}</code> упадёт с <code>TypeError: unhashable type</code>. Выход: ключом делай <code>doctor.id</code>, или <code>frozen=True</code>, или <code>@dataclass(eq=False)</code> (тогда равенство и хеш «по объекту», как в Java без переопределения).</p>
+  </div>
+
+  <h2 id="t8">8. Enum: статусы записи</h2>
+  <p>Статус записи из ТЗ — «записан, отменён, состоялся, неявка». Хранить его строкой опасно: <code>"canceled"</code> и <code>"cancelled"</code> — разные строки, и опечатку никто не поймает. <code>Enum</code> даёт фиксированный набор именованных значений.</p>
+<pre data-run>
+from enum import Enum
+
+class AppointmentStatus(Enum):
+    BOOKED = "booked"          # записан
+    CANCELLED = "cancelled"    # отменён
+    DONE = "done"              # состоялся
+    NO_SHOW = "no_show"        # неявка
+
+s = AppointmentStatus.BOOKED
+print(s, s.name, s.value)
+print(AppointmentStatus("cancelled"))             # по значению: из JSON или БД
+print([st.value for st in AppointmentStatus])      # перебор всех статусов
+print(s is AppointmentStatus.BOOKED, s == "booked")
+
+# допустимые переходы: из BOOKED можно уйти, остальные статусы конечные
+ALLOWED = {
+    AppointmentStatus.BOOKED: {AppointmentStatus.CANCELLED, AppointmentStatus.DONE,
+                               AppointmentStatus.NO_SHOW},
+    AppointmentStatus.CANCELLED: set(),
+    AppointmentStatus.DONE: set(),
+    AppointmentStatus.NO_SHOW: set(),
+}
+
+def can_change(old, new):
+    return new in ALLOWED[old]
+
+print(can_change(AppointmentStatus.BOOKED, AppointmentStatus.DONE),
+      can_change(AppointmentStatus.CANCELLED, AppointmentStatus.BOOKED))
+</pre>
+  <div class="callout bug"><span class="ct">Enum не равен своей строке</span>
+    <p><code>AppointmentStatus.BOOKED == "booked"</code> — это <code>False</code>. Сравнивай с членом перечисления или со <code>.value</code>. Если хочется, чтобы статус вёл себя как строка (удобно для JSON), наследуйся от <code>StrEnum</code> (Python 3.11+): <code>class AppointmentStatus(StrEnum)</code>. В Django то же самое делает <code>models.TextChoices</code>.</p>
+  </div>
+  <div class="callout diploma"><span class="ct">Статусы в репозитории</span>
+    <p>В ТЗ четыре статуса, в <code>diagrams/src/er.mmd</code> репозитория их пять: <code>booked, cancelled, in_progress, completed, no_show</code> (<code>in_progress</code> нужен для F13 «начал приём»). В учебной модели сегодня — четыре из ТЗ. Когда будешь писать Django-модель в BE 5, бери значения ровно из <code>er.mmd</code> и согласуй с Айгерим, какие строки увидит фронт.</p>
+  </div>
+  <p>Словарь переходов <code>ALLOWED</code> — это маленькая <b>машина состояний</b>. В BE 11 так же будут описаны статусы направления: «Выписано → Использовано → Закрыто» (раздел 4.3 ТЗ).</p>
+
+  <h2 id="t9">9. Таблица перевода с Java</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Java</th><th>Python</th><th>Комментарий</th></tr>
+    <tr><td><code>class B extends A</code></td><td><code>class B(A):</code></td><td>родителей может быть несколько</td></tr>
+    <tr><td><code>implements Runnable</code></td><td>наследование от ABC или просто метод с нужным именем</td><td>duck typing; строгий вариант — <code>Protocol</code> (PY 7)</td></tr>
+    <tr><td><code>interface</code>, <code>abstract class</code></td><td><code>class X(ABC)</code> + <code>@abstractmethod</code></td><td>объект создать нельзя</td></tr>
+    <tr><td><code>@Override</code></td><td>ничего; или <code>@typing.override</code> (3.12)</td><td>проверяет только mypy/pyright</td></tr>
+    <tr><td><code>super.method()</code></td><td><code>super().method()</code></td><td>следующий в MRO, а не обязательно родитель</td></tr>
+    <tr><td><code>final class</code></td><td><code>@typing.final</code></td><td>только для проверки типов, в рантайме не мешает</td></tr>
+    <tr><td><code>protected</code> / <code>private</code></td><td><code>_name</code> / <code>__name</code></td><td>соглашение и искажение имени (PY 4)</td></tr>
+    <tr><td><code>instanceof</code></td><td><code>isinstance(obj, Cls)</code></td><td>можно кортеж: <code>isinstance(x, (A, B))</code></td></tr>
+    <tr><td>перегрузка методов</td><td>нет</td><td>аргументы по умолчанию, <code>*args</code></td></tr>
+    <tr><td><code>record</code></td><td><code>@dataclass(frozen=True)</code></td><td><code>order=True</code> — ещё и сравнение</td></tr>
+    <tr><td><code>enum</code></td><td><code>class S(Enum)</code></td><td>значения задаёшь сам</td></tr>
+  </table></div>
+
+  <h2 id="t10">10. SOLID на маленьких примерах</h2>
+  <p>Пять принципов, о которых спросят на защите. Не заучивай определения: пойми, какую боль снимает каждый.</p>
+  <table>
+    <tr><th>Принцип</th><th>Суть</th><th>Пример из диплома</th></tr>
+    <tr><td><b>S</b> — единственная ответственность</td><td>у класса одна причина меняться</td><td><code>Appointment</code> хранит данные записи, но не шлёт письма. Письма — забота <code>Notifier</code>.</td></tr>
+    <tr><td><b>O</b> — открыт для расширения, закрыт для изменения</td><td>новое поведение — новым классом, без правки старого</td><td>SMS-канал — это новый <code>SmsNotifier(Notifier)</code>, а не ещё один <code>elif channel == "sms"</code> в сервисе.</td></tr>
+    <tr><td><b>L</b> — подстановка Лисков</td><td>потомок можно подставить вместо родителя, и ничего не сломается</td><td>если <code>ReadOnlySchedule(Schedule)</code> бросает ошибку в <code>add_slot()</code>, код, ожидающий <code>Schedule</code>, упадёт. Значит, это не наследник.</td></tr>
+    <tr><td><b>I</b> — разделение интерфейсов</td><td>много маленьких контрактов лучше одного толстого</td><td>не заставляй <code>TelegramNotifier</code> реализовывать <code>send_attachment_pdf()</code>, если канал этого не умеет.</td></tr>
+    <tr><td><b>D</b> — инверсия зависимостей</td><td>высокоуровневый код зависит от абстракции, а не от конкретики</td><td><code>BookingService</code> получает notifier снаружи, поэтому в тестах туда подставляется фейк.</td></tr>
+  </table>
+<pre data-run>
+class BookingService:
+    def __init__(self, notifier):              # D: зависимость приходит снаружи
+        self.notifier = notifier
+
+    def book(self, patient, when):
+        # ... проверки и сохранение записи ...
+        self.notifier.send(patient, f"Вы записаны на {when}")
+
+
+class FakeNotifier:                            # для тестов: ничего не отправляет
+    def __init__(self):
+        self.sent = []
+
+    def send(self, to, text):
+        self.sent.append((to, text))
+
+
+fake = FakeNotifier()
+BookingService(fake).book("Алия", "01.12 09:20")
+print(fake.sent)
+</pre>
+  <div class="callout tip"><span class="ct">Как это поможет в PY 7 и BE 8</span>
+    <p>Тест на запись проверяет, что уведомление «отправлено», не трогая настоящий SMTP. Если бы <code>BookingService</code> сам создавал <code>EmailNotifier()</code> внутри метода, без патчей и моков этого не сделать. Принцип D делает код тестируемым.</p>
+  </div>
+
+  <h2 id="t11">11. isinstance, type() и когда их не использовать</h2>
+<pre data-run>
+class Notifier: pass
+class EmailNotifier(Notifier): pass
+
+n = EmailNotifier()
+print(isinstance(n, Notifier))        # True: учитывает наследование
+print(type(n) is Notifier)            # False: точное совпадение класса
+print(type(n).__name__)               # имя класса объекта
+</pre>
+  <div class="callout bug"><span class="ct">Признак плохого дизайна</span>
+    <p>Цепочка <code>if isinstance(n, EmailNotifier): ... elif isinstance(n, TelegramNotifier): ...</code> — это ручной полиморфизм, который нарушает принцип O. Перенеси разную логику в методы классов и вызывай просто <code>n.send()</code>. <code>isinstance</code> уместен на границах программы: проверить входные данные, разобрать JSON.</p>
+  </div>
+
+  <h2 id="t12">12. Сетка: чтение из ввода и обход двойным циклом</h2>
+  <p><b>Зачем:</b> половина задач этой недели — про поле из клеток: морской бой, сапёр, судоку, карта пустыни. В Python поле — это список строк (или список списков), а клетка — <code>g[r][c]</code>: сначала номер <b>строки</b> <code>r</code>, потом номер <b>столбца</b> <code>c</code>. Как <code>int[][]</code> в Java.</p>
+<pre class="out" data-label="как нумеруются клетки (поле 3 × 5)">
+        c=0  c=1  c=2  c=3  c=4
+r=0      #    #    #    #    #
+r=1      #    .    .    D    #       plan[1][3] == "D"
+r=2      #    .    .    .    #       plan[2][0] == "#"
+</pre>
+  <h3>Чтение поля</h3>
+  <ul>
+    <li><b>Поле из символов</b> (<code>.*#</code>): каждая строка ввода — одна строка поля. <code>[input() for _ in range(n)]</code>. Строку можно индексировать, но не менять; если клетки нужно перекрашивать, бери <code>list(input())</code>.</li>
+    <li><b>Таблица чисел</b>: каждую строку разбей на числа. <code>[list(map(int, input().split())) for _ in range(n)]</code>.</li>
+    <li><b>Пустая таблица нужного размера</b> — только так: <code>[[0] * m for _ in range(n)]</code>. Вариант <code>[[0] * m] * n</code> создаёт n ссылок на <b>одну</b> строку (визуализация в <a href="../python/02-stroki-i-kollekcii.html#viz">PY 2</a>).</li>
+  </ul>
+<pre data-run data-stdin="3 5&#10;#####&#10;#..D#&#10;#...#&#10;2&#10;5 0 3&#10;1 4 2">
+# План этажа поликлиники: # — стена, . — коридор, D — кабинет врача
+n, m = map(int, input().split())
+plan = [input() for _ in range(n)]      # список строк; plan[r][c] — символ
+
+free = 0
+for r in range(n):                      # r — номер строки (сверху вниз)
+    for c in range(m):                  # c — номер столбца (слева направо)
+        if plan[r][c] == ".":
+            free += 1
+        elif plan[r][c] == "D":
+            print("кабинет в строке", r, "столбце", c)
+print("клеток коридора:", free)
+
+# Таблица чисел читается так же, только каждую строку разбиваем на числа
+k = int(input())
+visits = [list(map(int, input().split())) for _ in range(k)]
+print(visits, visits[1][2])             # строка 1, столбец 2
+</pre>
+  <p>Двойной цикл обходит поле «как читаешь книгу»: строка 0 слева направо, потом строка 1 и так далее. Всего <code>n · m</code> шагов. Для поля 100 × 100 это 10 000 — мгновенно; для 750 × 750 уже 560 000, тоже нормально, если внутри цикла нет ещё одного прохода по всей строке.</p>
+  <div class="callout bug"><span class="ct">Частые ошибки</span>
+    <ul>
+      <li><b>Перепутать x и y.</b> В условии «точка (x, y)» x — столбец, y — строка. А в <code>g[r][c]</code> строка идёт первой. Выпиши для себя: <code>r = y</code>, <code>c = x</code>.</li>
+      <li><b>Нумерация с единицы.</b> «Левая верхняя клетка (1, 1)» в условии — это <code>g[0][0]</code>. Вычитай 1 сразу при чтении.</li>
+      <li><b>Потерять индексы.</b> <code>for row in g: for ch in row:</code> удобно, когда нужен только символ. Если нужны соседи или координаты — обходи через <code>range</code> или <code>enumerate</code>.</li>
+    </ul>
+  </div>
+
+  <h2 id="t13">13. Соседи клетки: сдвиги dr/dc и проверка границ</h2>
+  <p><b>Зачем:</b> «клетка свободна, и все соседи свободны», «сколько мин вокруг», «периметр фигуры» — во всех этих задачах нужно перебрать соседей клетки. Писать восемь <code>if</code> руками долго и легко ошибиться. Вместо этого заводят список <b>сдвигов</b> <code>(dr, dc)</code> и проходят по нему одним циклом.</p>
+<pre class="out" data-label="сдвиги относительно клетки (r, c)">
+(-1,-1)  (-1, 0)  (-1,+1)        4 соседа по стороне:  вверх, вниз, влево, вправо
+( 0,-1)  (r, c)   ( 0,+1)        8 соседей по углу:    ещё 4 диагонали
+(+1,-1)  (+1, 0)  (+1,+1)
+</pre>
+  <p>У клетки на краю поля часть соседей «за краем». Прежде чем смотреть <code>g[nr][nc]</code>, проверь, что сосед внутри: <code>0 &lt;= nr &lt; n and 0 &lt;= nc &lt; m</code>. Посмотри по шагам для угловой клетки:</p>
+  <div id="viz-nb"></div>
+<pre data-run>
+g = ["abc",
+     "def"]
+print(g[-1][0])        # 'd' — индекс -1 молча дал последнюю строку, ошибки нет!
+try:
+    print(g[2][0])     # а за нижний край — IndexError
+except IndexError as e:
+    print("IndexError:", e)
+
+n, m = len(g), len(g[0])
+def inside(r, c):
+    return 0 &lt;= r &lt; n and 0 &lt;= c &lt; m
+print(inside(-1, 0), inside(1, 2), inside(1, 3))
+</pre>
+  <div class="callout bug"><span class="ct">Самая коварная ошибка с сетками</span>
+    <p>В Java <code>g[-1][0]</code> сразу падает с <code>ArrayIndexOutOfBoundsException</code>. В Python отрицательный индекс — законный: <code>g[-1]</code> — это <b>последняя</b> строка. Сосед «сверху» у верхней строки молча окажется клеткой из нижней строки, программа не упадёт, а ответ будет неверный. Поэтому проверку <code>inside</code> пишут всегда, даже если «вроде бы» за нижний край не выходишь.</p>
+  </div>
+
+  <h3>Приём «раздай соседям»</h3>
+  <p>Бывает удобнее идти не от клетки к соседям («сколько ламп вокруг меня?»), а наоборот: от каждого «особого» объекта <b>раздать</b> что-то его соседям. Так ты трогаешь только нужные клетки.</p>
+<pre data-run>
+# Лампы в зале ожидания: L освещает свою клетку и 4 соседние по стороне.
+hall = ["L....",
+        ".....",
+        "...L.",
+        "....."]
+n, m = len(hall), len(hall[0])
+DIRS4 = [(-1, 0), (1, 0), (0, -1), (0, 1)]     # вверх, вниз, влево, вправо
+
+lit = set()                                   # множество освещённых клеток (r, c)
+for r in range(n):
+    for c in range(m):
+        if hall[r][c] == "L":
+            lit.add((r, c))
+            for dr, dc in DIRS4:               # «раздаём» свет соседям
+                nr, nc = r + dr, c + dc
+                if 0 &lt;= nr &lt; n and 0 &lt;= nc &lt; m:   # сосед внутри зала?
+                    lit.add((nr, nc))
+print(len(lit), "из", n * m)
+for r in range(n):                            # нарисуем: * — светло
+    print("".join("*" if (r, c) in lit else "." for c in range(m)))
+
+# 8 направлений: все сдвиги, кроме (0, 0)
+DIRS8 = [(dr, dc) for dr in (-1, 0, 1) for dc in (-1, 0, 1) if (dr, dc) != (0, 0)]
+print(DIRS8)
+</pre>
+  <p>Клетки хранятся в <code>set</code> кортежей <code>(r, c)</code>: кортеж хешируемый, а повтор (две лампы светят на одну клетку) не посчитается дважды. Такое множество — ещё и удобный способ задать фигуру, когда во вводе даны только координаты её клеток: «клетка (r, c) в фигуре?» — это <code>(r, c) in cells</code>, и за краем доски проверка просто вернёт <code>False</code>.</p>
+  <div class="callout tip"><span class="ct">Где ещё</span>
+    <p>Те же <code>dr/dc</code> — в поиске пути по карте (BFS в ALG-треке), в «заливке» области в графических редакторах, в ходах шахматных фигур (у коня 8 своих сдвигов). А в дипломе — сетка «врачи × слоты» в расписании на экране.</p>
+  </div>
+
+  <h3>Сетка как класс</h3>
+  <p>Задачи на двумерные массивы на этой неделе решай через маленький класс. Так ты отделяешь «как устроено поле» (границы, соседи, печать) от «что надо посчитать». Шаблон ниже — запусти и поменяй ввод.</p>
+  <div class="sandbox" data-stdin="3 4&#10;*...&#10;.*..&#10;....">
+    <textarea class="code-edit">
+class Grid:
+    DIRS4 = ((1, 0), (-1, 0), (0, 1), (0, -1))
+
+    def __init__(self, rows):
+        self.rows = rows
+        self.n = len(rows)
+        self.m = len(rows[0])
+
+    def inside(self, r, c):
+        return 0 &lt;= r &lt; self.n and 0 &lt;= c &lt; self.m
+
+    def neighbors4(self, r, c):
+        for dr, dc in self.DIRS4:
+            if self.inside(r + dr, c + dc):
+                yield r + dr, c + dc
+
+    def __str__(self):
+        return "\n".join("".join(row) for row in self.rows)
+
+
+n, m = map(int, input().split())
+g = Grid([list(input()) for _ in range(n)])
+print(g)
+print("соседи (0, 0):", list(g.neighbors4(0, 0)))
+print("звёздочек:", sum(row.count("*") for row in g.rows))
+    </textarea>
+  </div>
+
+  <h2 id="t14">14. Строки, столбцы, окна и блоки</h2>
+  <p><b>Зачем:</b> в сетке часто спрашивают не про одну клетку, а про группу: всю строку, весь столбец, квадрат 2 × 2, блок судоку. Для каждой группы есть свой короткий приём.</p>
+
+  <h3>Столбцы через zip(*g) и подсчёт заранее</h3>
+  <p>Строка — это просто <code>g[r]</code>. Столбец так не достать, но <code>zip(*g)</code> «поворачивает» таблицу: <code>*g</code> передаёт строки как отдельные аргументы, а <code>zip</code> собирает из них первые элементы, вторые и так далее.</p>
+<pre data-run>
+# Визиты: строка — врач, столбец — день недели (пн..пт)
+visits = [[5, 0, 3, 7, 2],
+          [1, 4, 2, 2, 6],
+          [3, 3, 8, 1, 0]]
+
+cols = list(zip(*visits))        # транспонирование: столбцы стали кортежами
+print(cols[2])                   # (3, 2, 8) — все визиты в среду
+
+row_total = [sum(row) for row in visits]    # считаем ОДИН раз заранее
+col_total = [sum(col) for col in cols]
+print(row_total, col_total)
+
+# Доля визитов врача за день от его недели — не пересчитывая sum в цикле
+for r, row in enumerate(visits):
+    print([round(v / row_total[r], 2) for v in row])
+</pre>
+  <div class="callout bug"><span class="ct">Медленно: пересчитывать одно и то же</span>
+    <p>Если внутри двойного цикла по клеткам писать <code>sum(visits[r])</code> или <code>max(col)</code>, на каждую клетку уходит ещё проход по строке или столбцу. Для таблицы 750 × 750 это около 10⁹ операций — минуты вместо секунды. Всё, что зависит только от строки или только от столбца, посчитай <b>до</b> цикла в списки <code>row_...[r]</code> и <code>col_...[c]</code>.</p>
+  </div>
+
+  <h3>Окно K × K: перебор левого верхнего угла</h3>
+  <p>Квадрат K × K задаётся левым верхним углом <code>(r, c)</code>. Чтобы квадрат не вылез за поле, угол бегает только до <code>n - K</code> и <code>m - K</code> включительно: <code>range(n - K + 1)</code>. Тот же перебор подходит, когда нужно «приложить» маленький шаблон к большой карте во всех положениях.</p>
+<pre data-run>
+g = [[1, 2, 0, 4],
+     [3, 9, 1, 0],
+     [0, 5, 7, 2]]
+n, m = len(g), len(g[0])
+K = 2                                      # окно K x K
+
+best, where = None, None
+for r in range(n - K + 1):                 # левый верхний угол окна: r от 0 до n-K
+    for c in range(m - K + 1):
+        s = sum(g[r + i][c + j] for i in range(K) for j in range(K))
+        if best is None or s &gt; best:
+            best, where = s, (r, c)
+print("окон:", (n - K + 1) * (m - K + 1), "лучшее:", best, "угол:", where)
+
+# Блоки: клетка (r, c) принадлежит блоку (r // B, c // B)
+B = 2
+blocks = {}
+for r in range(n):
+    for c in range(m):
+        key = (r // B, c // B)
+        blocks[key] = blocks.get(key, 0) + g[r][c]
+print(blocks)
+</pre>
+  <p>Окна могут перекрываться: у поля 3 × 4 шесть окон 2 × 2. Блоки — нет: поле режется на непересекающиеся куски, и номер блока клетки — это целочисленное деление координат на размер блока. Блок с номером <code>(br, bc)</code> занимает строки от <code>br·B</code> до <code>br·B + B − 1</code>.</p>
+  <div class="callout bug"><span class="ct">Края</span>
+    <p>Поле 1 × m или n × 1: окон 2 × 2 нет вообще, <code>range(0)</code> пустой, цикл не выполнится ни разу. Это правильно, но проверь, что ответ по умолчанию тоже правильный. И не пиши <code>range(n - 1)</code> «на глаз» для окна 3 × 3: формула <code>n - K + 1</code>.</p>
+  </div>
+
+  <h3>Закрасить отрезок одной операцией: присваивание срезу</h3>
+  <p>Если нужно пометить сразу много подряд идущих клеток строки, цикл по одной клетке медленный. Срезу можно присвоить список той же длины, и Python сделает это внутри, на C:</p>
+<pre data-run>
+# Занятость кабинета по минутам дня: True — занято
+busy = [False] * (24 * 60)
+for start, end in [(540, 600), (570, 630), (720, 750)]:   # приёмы могут накладываться
+    busy[start:end] = [True] * (end - start)               # закрасили отрезок ОДНОЙ операцией
+work = busy[480:1020]                                       # рабочий день 08:00–17:00
+print("занято минут:", sum(work), "свободно:", len(work) - sum(work))
+</pre>
+  <p><code>sum</code> от списка <code>True/False</code> считает <code>True</code> за 1. Срез <code>[a:b]</code> не включает <code>b</code>, поэтому приём 540–600 занимает ровно 60 минут — как полуинтервалы слотов из PY 4.</p>
+
+  <h2 id="t15">15. Ввод пачкой: все токены сразу и итератор</h2>
+  <p><b>Зачем:</b> в некоторых задачах числа «разбросаны»: несколько пробелов подряд, часть на одной строке, часть на другой, или в одном файле несколько таблиц подряд. <code>input().split()</code> по строкам тут ломается. Надёжнее прочитать <b>весь</b> ввод одной строкой и разрезать по любым пробельным символам — <code>sys.stdin.read().split()</code> из <a href="../python/02-stroki-i-kollekcii.html#theory:t12">PY 2, раздел 12</a>. Новое здесь — как удобно <b>раздавать</b> эти токены, когда во вводе несколько таблиц подряд.</p>
+<pre data-run data-stdin="2&#10;2 3&#10;1 2 3&#10;4   5 6&#10;1 1&#10;7">
+import sys
+
+data = sys.stdin.read().split()   # ВСЁ, что было во вводе, — список строк-«токенов»
+print(data[:6], "...")            # переводы строк и лишние пробелы исчезли
+
+it = iter(data)                   # итератор: next(it) выдаёт следующий токен
+t = int(next(it))                 # сколько таблиц
+for _ in range(t):
+    n, m = int(next(it)), int(next(it))
+    table = [[int(next(it)) for _ in range(m)] for _ in range(n)]
+    print(n, "x", m, "сумма:", sum(map(sum, table)))
+</pre>
+<pre class="out" data-label="трассировка: что выдаёт next(it)">
+вызов              токен   куда пошёл
+int(next(it))      "2"     t = 2
+next × 2           "2" "3" первая таблица 2 x 3
+next × 6           1..6    её клетки (пробелы "4   5" не мешают)
+next × 2           "1" "1" вторая таблица 1 x 1
+next × 1           "7"     её единственная клетка
+</pre>
+  <ul>
+    <li>Строки поля без пробелов внутри (<code>"#.#.#"</code>) тоже приходят одним токеном, поэтому символьную сетку можно читать тем же <code>next(it)</code>.</li>
+    <li>Итератор помнит, где остановился, поэтому не нужен ручной индекс <code>pos += 1</code>. Это тот же протокол <code>__iter__/__next__</code>, что у генераторов из PY 3.</li>
+    <li>Вывод большого поля собирай строками: <code>print("\n".join("".join(row) for row in g))</code> — один вызов <code>print</code> вместо тысяч.</li>
+  </ul>
+  <div class="callout java"><span class="ct">Как это было в Java</span>
+    <p>Это аналог <code>Scanner.nextInt()</code>: ему тоже всё равно, где кончается строка. <code>sys.stdin.read().split()</code> + <code>next(it)</code> — питоновский способ сделать то же самое, только быстрее.</p>
+  </div>
+
+  <h2 id="t16">16. Битовые маски: набор «да/нет» в одном числе</h2>
+  <p><b>Зачем:</b> иногда в условии число кодирует сразу несколько признаков. Например, права файла в Linux: 4 — чтение, 2 — запись, 1 — запуск, а 6 = 4 + 2 значит «чтение и запись». Это двоичная запись числа: каждый бит — отдельный флажок.</p>
+  <table>
+    <tr><th>Операция</th><th>Пример</th><th>Смысл</th></tr>
+    <tr><td><code>a | b</code></td><td><code>4 | 1 = 5</code></td><td>объединить флажки</td></tr>
+    <tr><td><code>a &amp; b</code></td><td><code>6 &amp; 4 = 4</code>, <code>6 &amp; 1 = 0</code></td><td>включён ли флажок (не 0 — да)</td></tr>
+    <tr><td><code>1 &lt;&lt; k</code></td><td><code>1 &lt;&lt; 2 = 4</code></td><td>число, у которого включён только бит k</td></tr>
+    <tr><td><code>bin(x)</code>, <code>f"{x:03b}"</code></td><td><code>'0b101'</code>, <code>'101'</code></td><td>посмотреть биты глазами</td></tr>
+  </table>
+<pre data-run>
+R, W, X = 4, 2, 1                  # биты прав: чтение, запись, запуск (как chmod)
+print(bin(R), bin(W), bin(X), bin(R | X))   # 0b100 0b10 0b1 0b101
+
+perm = R | W                       # 6 = чтение и запись
+print(perm, bool(perm &amp; R), bool(perm &amp; X))   # 6 True False
+
+FLAG = {"r": R, "w": W, "x": X}
+def allowed(perm, wanted):         # wanted — строка вроде "rx"
+    return all(perm &amp; FLAG[ch] for ch in wanted)
+
+for code in range(8):              # все 8 комбинаций трёх битов
+    print(code, f"{code:03b}", allowed(code, "rx"))
+</pre>
+  <div class="callout java"><span class="ct">Приоритет: в Java наоборот</span>
+    <p>В Java <code>x &amp; 4 == 4</code> не компилируется: <code>==</code> там сильнее <code>&amp;</code>. В Python битовые операции сильнее сравнений, так что <code>x &amp; 4 == 4</code> работает как <code>(x &amp; 4) == 4</code>. Но сдвиг слабее сложения: <code>1 &lt;&lt; n - 1</code> — это <code>1 &lt;&lt; (n - 1)</code>, а не <code>(1 &lt;&lt; n) - 1</code>. Где сомневаешься — ставь скобки.</p>
+  </div>
+  <div class="callout bug"><span class="ct">&amp; не равно and</span>
+    <p><code>perm &amp; R</code> даёт число (4 или 0), а не <code>True/False</code>. В <code>if</code> это не мешает: 0 — ложь. Но <code>perm &amp; R == True</code> сравнит <code>4 == True</code> и вернёт <code>False</code>. Проверяй просто <code>if perm &amp; R:</code> или <code>bool(perm &amp; R)</code>.</p>
+  </div>
+  <div class="callout tip"><span class="ct">Где ещё</span>
+    <p>Права доступа в Linux и в Django (<code>has_perm</code> устроен на множествах, но идея та же), флаги в сетевых протоколах, перебор всех подмножеств маской от 0 до 2ⁿ − 1 (в <a href="07-tipy-pytest-proekt.html#theory:t15">PY 7</a>).</p>
+  </div>
+
+  <h2 id="t17">17. heapq: быстро доставать минимум</h2>
+  <p><b>Зачем:</b> бывают задачи, где на каждом шаге нужно взять <b>самый маленький</b> элемент, что-то с ним сделать и, возможно, положить новый. Сортировать список заново на каждом шаге — O(n log n) за шаг. Куча (<code>heapq</code>, в Java — <code>PriorityQueue</code>) делает «достать минимум» и «положить» за O(log n). Подробно, как она устроена внутри, — в ALG 8; сейчас это готовый инструмент.</p>
+<pre data-run>
+import heapq
+
+# Приёмный покой: меньше число — срочнее (1 — реанимация, 5 — плановый)
+heap = [(3, "Алия"), (1, "Берик"), (4, "Вера"), (2, "Гани")]
+heapq.heapify(heap)              # O(n): список переставлен так, что минимум — в heap[0]
+print(heap[0])                   # (1, 'Берик') — заглянуть в минимум, не доставая
+
+heapq.heappush(heap, (1, "Дана"))   # O(log n)
+while heap:
+    prio, name = heapq.heappop(heap)  # O(log n): всегда самый срочный
+    print(prio, name)
+</pre>
+  <div id="viz-heap"></div>
+  <p>Куча — это обычный список, но <b>не отсортированный</b>: гарантировано только, что <code>heap[0]</code> — минимум. Элементы можно класть кортежами: сравнение идёт по первому полю, при равенстве — по второму (поэтому «Берик» раньше «Даны» при одинаковом приоритете 1).</p>
+  <div class="callout bug"><span class="ct">Деньги и проценты во float</span>
+    <p>Если копить сумму из дробных чисел, ошибка float накапливается. Копи в целых (копейках, «единицах до процента») и дели один раз в конце. Печать с двумя знаками — <code>f"{x:.2f}"</code>.</p>
+  </div>
+<pre data-run>
+# Почему деньги не копят во float
+total = 0.0
+for _ in range(10):
+    total += 0.1
+print(total, total == 1.0)            # 0.9999999999999999 False
+
+cents = 0
+for _ in range(10):
+    cents += 10                       # копим в целых «копейках»
+print(cents / 100, f"{cents / 100:.2f}")   # 1.0 1.00 — делим один раз, в конце
+print(f"{2 / 3:.2f}", f"{5:.2f}")     # 0.67 5.00 — формат с двумя знаками
+</pre>
+  <div class="callout tip"><span class="ct">Где ещё</span>
+    <p>Топ-5 ближайших свободных слотов в дипломе (<code>heapq.nsmallest</code>), планировщик задач «что выполнить следующим», алгоритм Дейкстры в ALG-треке. В Java ты встречал это как <code>PriorityQueue</code>.</p>
+  </div>
+</section>
+
+<!-- ============================ ПРАКТИКА ============================ -->
+<section data-tab="practice" data-title="Практика">
+  <h2>Задачи ACMP: сетки и структуры данных</h2>
+  <p>Сдавай на <a href="https://acmp.ru" target="_blank" rel="noopener">acmp.ru</a> на Python 3, галочку ставь только после <b>Accepted</b>. Код храни в <code>practice/py-05/acmp_0027.py</code> и т.д.</p>
+  <div class="callout tip"><span class="ct">Условие этой недели</span>
+    <p>Каждую задачу на сетку оформи классом: <code>Grid</code> / <code>Board</code> / <code>Matrix</code> с конструктором из строк ввода и методами вроде <code>inside(r, c)</code>, <code>neighbors4/8(r, c)</code>, <code>rows()</code>, <code>cols()</code>. Основная часть программы — 3–5 строк: прочитать, создать объект, спросить ответ, напечатать. Это тренирует то же разделение ответственности, что и SOLID. Для ввода больших матриц читай всё сразу: <code>data = sys.stdin.read().split()</code>.</p>
+  </div>
+  <div class="callout warn"><span class="ct">Правило</span>
+    <p>15 минут сам, потом первая подсказка, потом ещё 10 минут. Решение с чужим кодом не засчитывается.</p>
+  </div>
+
+  <h3>Перед задачами</h3>
+  <p>Каждая задача опирается на раздел теории. Застрял — перечитай раздел и запусти его пример на своих данных, потом открывай подсказку.</p>
+  <table>
+    <tr><th>Группа задач</th><th>Что перечитать</th><th>Главный приём</th></tr>
+    <tr><td>Разминка: 446, 493, 265, 58</td><td><a href="#theory:t12">12</a> (чтение поля), <a href="#theory:t13">13</a> (соседи), <a href="#theory:t14">14</a> (окна), <a href="#theory:t15">15</a> (несколько таблиц), <a href="#theory:t16">16</a> (биты)</td><td>двойной цикл по клеткам, сдвиги <code>dr/dc</code> + проверка границ</td></tr>
+    <tr><td>Строки и столбцы: 54, 388, 234, 88, 27</td><td><a href="#theory:t14">14</a> (<code>zip(*g)</code>, подсчёт заранее, блоки, срезы), <a href="#theory:t13">13</a> («раздай соседям»), <a href="#theory:t15">15</a></td><td>посчитать по строке/столбцу один раз, а не для каждой клетки</td></tr>
+    <tr><td>Структуры данных: 254, 262, 290</td><td><a href="../python/02-stroki-i-kollekcii.html#theory:t7">PY 2, раздел 7</a> (<code>dict.get</code>), <a href="#theory:t17">17</a> (куча), <a href="#theory:t14">14</a> (перебор положений шаблона), <a href="#theory:t15">15</a></td><td>правильная структура: словарь замен, куча, список координат шаблона</td></tr>
+  </table>
+
+  <h3>Разминка: проход по сетке</h3>
+  <div class="tasks">
+    <div class="task" data-id="acmp-446">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=446" target="_blank" rel="noopener">ACMP 446 · Табло</a>
+      <span class="task-meta"><span class="lvl easy">20%</span></span>
+      <p>Заставка из R, G, B и точек и табло, где каждая ячейка кодирует числом 0–7, какие цвета умеет показывать. Можно ли показать заставку?</p>
+      <p><a class="theory-link" href="#theory:t16">Теория: раздел 16 (биты)</a> · <a class="theory-link" href="#theory:t12">раздел 12 (чтение поля)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Посмотри на коды в двоичном виде: 1 = синий, 2 = зелёный, 4 = красный, а 3, 5, 6, 7 — их суммы. Какая операция проверяет, что в числе «включён» нужный бит?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Словарь <code>{"B": 1, "G": 2, "R": 4}</code> и проверка <code>code &amp; bit</code>. Точка (чёрный) подходит всегда. Метод класса: <code>Board.can_show(screen) -&gt; bool</code>.</div></details>
+    </div>
+    <div class="task" data-id="acmp-493">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=493" target="_blank" rel="noopener">ACMP 493 · Морской бой - 2</a>
+      <span class="task-meta"><span class="lvl easy">21%</span></span>
+      <p>Поле N×M из точек и звёздочек. В скольких клетках можно поставить однопалубный корабль: клетка свободна, и все соседи по стороне тоже свободны.</p>
+      <p><a class="theory-link" href="#theory:t13">Теория: раздел 13 (соседи и границы)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Нарисуй пример 1 и обведи клетки, куда можно поставить корабль. Почему клетка у края поля проверяет меньше соседей? Что случится с соседом «сверху» у клетки из строки 0, если не проверять границу (раздел 13)?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Ровно метод <code>neighbors4</code> из песочницы. Клетка подходит, если она <code>"."</code> и <code>all(...)</code> её соседей — тоже <code>"."</code>. За границу поля соседей нет, их проверять не нужно.</div></details>
+    </div>
+    <div class="task" data-id="acmp-265">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=265" target="_blank" rel="noopener">ACMP 265 · Шахматная доска</a>
+      <span class="task-meta"><span class="lvl med">26%</span></span>
+      <p>Из доски 8×8 выпилили связную фигуру из N клеток. Найти её периметр.</p>
+      <p><a class="theory-link" href="#theory:t13">Теория: раздел 13 (set клеток)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Каждая клетка даёт 4 стороны. Какие стороны не входят в периметр?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Храни клетки в <code>set</code> кортежей. Для каждой клетки прибавь число её соседей по стороне, которых <b>нет</b> в множестве. Это и есть периметр.</div></details>
+    </div>
+    <div class="task" data-id="acmp-58">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=58" target="_blank" rel="noopener">ACMP 58 · Проверка на симпатичность</a>
+      <span class="task-meta"><span class="lvl med">28%</span></span>
+      <p>Несколько таблиц из 0 и 1. Таблица симпатичная, если в ней нет квадрата 2×2 из одинаковых чисел. Для каждой вывести YES или NO.</p>
+      <p><a class="theory-link" href="#theory:t14">Теория: раздел 14 (окно K × K)</a> · <a class="theory-link" href="#theory:t15">раздел 15 (несколько таблиц)</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Метод <code>squares2x2()</code>, который генерирует (<code>yield</code>) четвёрки значений для каждого левого верхнего угла <code>(i, j)</code>, где <code>i &lt; n-1</code>, <code>j &lt; m-1</code>. Квадрат плохой, если <code>len(set(четвёрка)) == 1</code>. Не забудь: таблица 1×1 или 1×m симпатична всегда.</div></details>
+    </div>
+  </div>
+
+  <h3>Строки и столбцы</h3>
+  <div class="tasks">
+    <div class="task" data-id="acmp-54">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=54" target="_blank" rel="noopener">ACMP 54 · Теория игр</a>
+      <span class="task-meta"><span class="lvl med">28%</span></span>
+      <p>Матрица выигрышей. Нижнее значение — максимум из минимумов строк, верхнее — минимум из максимумов столбцов.</p>
+      <p><a class="theory-link" href="#theory:t14">Теория: раздел 14 (zip(*g))</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Нижнее значение: для каждой строки найди её минимум, из этих минимумов возьми максимум. Верхнее — то же для столбцов, только наоборот. Как получить все столбцы матрицы, не собирая их вручную?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Класс <code>Matrix</code> с методами <code>rows()</code> и <code>cols()</code>. Столбцы проще всего получить транспонированием: <code>list(zip(*self.rows))</code>. Дальше по одной строке на каждое значение через <code>max(min(r) for r in ...)</code>.</div></details>
+    </div>
+    <div class="task" data-id="acmp-388">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=388" target="_blank" rel="noopener">ACMP 388 · Седловые точки</a>
+      <span class="task-meta"><span class="lvl med">28%</span></span>
+      <p>Посчитать элементы, которые одновременно минимальны в своей строке и максимальны в своём столбце. Матрица до 750×750.</p>
+      <p><a class="theory-link" href="#theory:t14">Теория: раздел 14 (подсчёт заранее)</a> · <a class="theory-link" href="#theory:t15">раздел 15</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Если для каждого элемента заново искать минимум строки и максимум столбца, получится O(N·M·(N+M)) — слишком долго. Что можно посчитать заранее, один раз?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Списки <code>row_min[i]</code> и <code>col_max[j]</code>, потом один проход: элемент седловой, если равен обоим. Числа могут разделяться несколькими пробелами, поэтому читай через <code>sys.stdin.read().split()</code>.</div></details>
+    </div>
+    <div class="task" data-id="acmp-234">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=234" target="_blank" rel="noopener">ACMP 234 · Сапер</a>
+      <span class="task-meta"><span class="lvl med">28%</span></span>
+      <p>По размерам поля и координатам мин восстановить карту «Сапёра»: звёздочки, цифры и точки.</p>
+      <p><a class="theory-link" href="#theory:t13">Теория: раздел 13 («раздай соседям»)</a> · <a class="theory-link" href="#theory:t12">раздел 12 (нумерация с единицы)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Посмотри на ответ примера: какое число стоит в клетке, у которой рядом три мины? Сколько клеток «знает» о каждой мине? Попробуй идти от мин, а не от клеток.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Не считай для каждой клетки мины вокруг: сделай наоборот. Для каждой мины увеличь счётчик у всех 8 соседей (метод <code>neighbors8</code>). Координаты во вводе с единицы, в списке — с нуля. 0 печатается как <code>.</code>.</div></details>
+    </div>
+    <div class="task" data-id="acmp-88">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=88" target="_blank" rel="noopener">ACMP 88 · Судоку</a>
+      <span class="task-meta"><span class="lvl med">27%</span></span>
+      <p>Судоку размера n (сторона n², до 100). Проверить, что в каждой строке, столбце и малом квадрате встречаются все числа от 1 до n².</p>
+      <p><a class="theory-link" href="#theory:t14">Теория: раздел 14 (блоки r // B)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Три метода класса <code>Sudoku</code>: <code>rows()</code>, <code>cols()</code>, <code>boxes()</code>, каждый генерирует списки по n² чисел. Проверка одна на всех: <code>set(group) == need</code>, где <code>need = set(range(1, n*n + 1))</code>.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Малый квадрат с номером <code>(bi, bj)</code> — это строки <code>bi*n … bi*n+n-1</code> и столбцы <code>bj*n … bj*n+n-1</code>. Второй пример: при n = 1 число 10 не равно 1 — Incorrect.</div></details>
+    </div>
+    <div class="task" data-id="acmp-27">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=27" target="_blank" rel="noopener">ACMP 27 · Художник</a>
+      <span class="task-meta"><span class="lvl med">26%</span></span>
+      <p>Холст w×h, на нём до 5000 закрашенных прямоугольников (могут перекрываться). Найти незакрашенную площадь.</p>
+      <p><a class="theory-link" href="#theory:t14">Теория: раздел 14 (присваивание срезу)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Холст маленький (до 100×100), поэтому можно завести двумерный массив клеток. Углы прямоугольников — в целочисленных точках, значит прямоугольник от (x1, y1) до (x2, y2) закрашивает клетки с <code>x1 ≤ x &lt; x2</code> и <code>y1 ≤ y &lt; y2</code>.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>5000 × 100 × 100 поклеточных присваиваний на Python не уложатся в секунду. Метод <code>Canvas.paint(...)</code> закрашивает строку целиком срезом: <code>row[x1:x2] = [1] * (x2 - x1)</code>. Тогда операций 5000 × 100.</div></details>
+    </div>
+  </div>
+
+  <h3>Структуры данных и шаблоны</h3>
+  <div class="tasks">
+    <div class="task" data-id="acmp-254">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=254" target="_blank" rel="noopener">ACMP 254 · Выборы жрецов</a>
+      <span class="task-meta"><span class="lvl med">28%</span></span>
+      <p>У каждого графства есть жрец-покровитель. Конфедерации одновременно подают заявки «сменить жреца A на B». Вывести нового покровителя каждого графства.</p>
+      <p><a class="theory-link" href="../python/02-stroki-i-kollekcii.html#theory:t7">Теория PY 2: раздел 7 (dict)</a> · <a class="theory-link" href="#theory:t15">раздел 15 (токены)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Ключевое слово — <b>одновременно</b>. В примере заявки «5 → 1» и «1 → 3»: графство с жрецом 5 получит 1, а не 3. Что будет, если применять заявки по очереди?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Собери словарь <code>change = {старый: новый}</code> и для каждого графства выведи <code>change.get(p, p)</code>. Числа идут через пробелы и переводы строк вперемешку, поэтому читай все токены сразу и иди по ним индексом (или итератором <code>next(it)</code>).</div></details>
+    </div>
+    <div class="task" data-id="acmp-262">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=262" target="_blank" rel="noopener">ACMP 262 · Коммерческий калькулятор</a>
+      <span class="task-meta"><span class="lvl hard">32%</span></span>
+      <p>Каждое сложение стоит 5 % от результата. В каком порядке складывать N чисел, чтобы заплатить меньше всего? Вывести минимальную стоимость с двумя знаками.</p>
+      <p><a class="theory-link" href="#theory:t17">Теория: раздел 17 (heapq, деньги)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Число, сложенное рано, «платится» во всех следующих суммах. Значит, первыми выгодно складывать самые маленькие. Какие два числа складывать на каждом шаге?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Нужна структура «достать минимум, положить сумму обратно» за O(log n): модуль <code>heapq</code> (<code>heapify</code>, <code>heappop</code>, <code>heappush</code>). Подробно куча будет в ALG 8, сейчас можно использовать как готовый инструмент. Копи сумму всех промежуточных сумм в <code>int</code>, а на 5 % умножай в конце: так не накопится ошибка float.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>N − 1 сложение, каждое — два извлечения и одна вставка в кучу: O(N log N). Сортировка один раз и сложение по порядку не работают: сумма может оказаться больше следующих чисел.</div></details>
+    </div>
+    <div class="task" data-id="acmp-290">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=290" target="_blank" rel="noopener">ACMP 290 · База террористов</a>
+      <span class="task-meta"><span class="lvl hard">32%</span></span>
+      <p>План базы из # и точек и карта пустыни. Сколько существует положений плана на карте, при которых все клетки базы попадают на камни? Лишние камни под точками плана допустимы.</p>
+      <p><a class="theory-link" href="#theory:t14">Теория: раздел 14 (перебор положений)</a> · <a class="theory-link" href="#theory:t12">раздел 12</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Перебери все сдвиги <code>(di, dj)</code>, при которых план целиком лежит на карте. Условие: каждой <code>#</code> плана соответствует <code>#</code> карты. Точки плана не проверяются: «террористы могли привезти камни».</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Заранее, в конструкторе класса <code>Pattern</code>, сохрани список координат <code>#</code> плана. Проверка сдвига — <code>all(desert[di + r][dj + c] == "#" for r, c in self.cells)</code>. Так ты не тратишь время на точки, а <code>all</code> останавливается на первом несовпадении.</div></details>
+    </div>
+  </div>
+
+  <div class="callout tip"><span class="ct">Если хочется ещё</span>
+    <p>ACMP 385 «Развлечения с измерителем»: множество попарных расстояний. Подумай, почему сравнивать стоит квадраты расстояний (целые числа), а не сами расстояния (float).</p>
+  </div>
+</section>
+
+<!-- ============================ ПРОЕКТ ============================ -->
+<section data-tab="project" data-title="Проект">
+  <h2>Мини-проект: модель клиники на чистом Python</h2>
+  <div class="mission">
+    <div class="mission-head">Задание PY-05 <span class="pill">≈ 3 ч</span> <span class="pill">practice/py-05/clinic_model.py</span> <span class="pill">practice/py-05/check_model.py</span></div>
+    <div class="mission-body">
+      <p>Опиши предметную область диплома классами: клиники, специальности, врачи, профили пациентов, записи со статусами и уведомления. Сущности и поля — по разделу 7 ТЗ (имена полей — как в <code>er.mmd</code> репозитория), без базы данных, всё в памяти. Главное правило: <b>у одного врача не может быть двух активных записей с пересекающимся временем</b>.</p>
+
+      <h3>Каркас (сигнатуры, реализацию пишешь ты)</h3>
+<pre data-label="clinic_model.py">
+from abc import ABC, abstractmethod
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta
+from enum import Enum
+
+
+class AppointmentStatus(Enum):
+    BOOKED = "booked"
+    CANCELLED = "cancelled"
+    DONE = "done"
+    NO_SHOW = "no_show"
+
+
+@dataclass(frozen=True)
+class Specialty:
+    id: int
+    name_ru: str
+    name_kk: str
+    referral_required: bool = False
+
+
+@dataclass
+class Clinic:
+    id: int
+    name: str
+    address: str
+    lat: float
+    lon: float
+    opening_hours: str = "08:00-20:00"
+    # repr=False и compare=False: иначе Clinic печатает врачей, врач печатает клинику... бесконечно
+    doctors: list = field(default_factory=list, repr=False, compare=False)
+
+    def add_doctor(self, doctor): ...
+
+
+@dataclass(eq=False)                 # врача сравниваем «по объекту» и можем класть в dict
+class Doctor:
+    id: int
+    full_name: str                   # в Django ФИО будет у User, здесь упрощение
+    clinic: Clinic
+    specialty: Specialty
+    slot_minutes: int = 20
+    languages: tuple = ("ru", "kk")
+    room: str = ""
+
+
+@dataclass
+class PatientProfile:
+    id: int
+    full_name: str
+    birth_date: date
+    iin: str
+    lat: float
+    lon: float
+    is_family_member: bool = False
+
+    @property
+    def masked_iin(self): ...        # "9901******23"
+
+    def age_on(self, day): ...       # полных лет на дату day
+
+
+@dataclass
+class Appointment:
+    id: int
+    patient: PatientProfile
+    doctor: Doctor
+    start: datetime
+    end: datetime
+    status: AppointmentStatus = AppointmentStatus.BOOKED
+    no_show_risk: float = 0.0
+
+    def __post_init__(self): ...     # end &lt;= start -&gt; ValueError
+    def is_active(self): ...         # True только для BOOKED
+    def overlaps(self, other): ...   # пересечение полуинтервалов [start, end)
+    def cancel(self): ...            # только из BOOKED, иначе ValueError
+    def mark_done(self): ...
+    def mark_no_show(self): ...
+
+
+class Notifier(ABC):
+    @abstractmethod
+    def send(self, to, text): ...
+
+    def notify_booked(self, appointment): ...      # собирает текст и зовёт send
+    def notify_cancelled(self, appointment): ...
+
+
+class EmailNotifier(Notifier): ...      # печатает "[email] кому: текст"
+class TelegramNotifier(Notifier): ...   # печатает "[telegram] кому: текст"
+
+
+class AppointmentBook:
+    """Журнал записей. Здесь живёт правило «нельзя записать на занятое время»."""
+
+    def __init__(self, notifiers): ...
+    def book(self, patient, doctor, start): ...    # end = start + slot_minutes врача
+    def cancel(self, appointment_id): ...
+    def for_patient(self, patient): ...            # записи пациента, по времени
+    def for_doctor_on(self, doctor, day): ...      # активные записи врача на дату, по времени
+</pre>
+
+      <h3>Тесты-критерии</h3>
+      <p>Pytest будет в PY 7, а пока критерии — это скрипт с <code>assert</code>. Он должен отработать без ошибок и напечатать последнюю строку.</p>
+<pre data-label="check_model.py">
+from datetime import date, datetime
+from clinic_model import (AppointmentBook, AppointmentStatus, Clinic, Doctor,
+                          EmailNotifier, Notifier, PatientProfile, Specialty,
+                          TelegramNotifier)
+
+therapist = Specialty(1, "Терапевт", "Терапевт")
+clinic = Clinic(1, "Поликлиника №5", "Алматы, Абая 10", 43.238, 76.889)
+doc = Doctor(1, "Асель Нурланова", clinic, therapist, slot_minutes=20)
+clinic.add_doctor(doc)
+aliya = PatientProfile(1, "Алия Сеитова", date(2001, 5, 14), "010514600123", 43.24, 76.9)
+timur = PatientProfile(2, "Тимур Ахметов", date(1990, 3, 2), "900302300456", 43.25, 76.95)
+
+assert aliya.masked_iin == "0105******23"
+assert aliya.age_on(date(2026, 12, 1)) == 25
+assert clinic.doctors == [doc]
+
+book = AppointmentBook([EmailNotifier(), TelegramNotifier()])
+a1 = book.book(aliya, doc, datetime(2026, 12, 1, 9, 0))
+assert a1.end == datetime(2026, 12, 1, 9, 20)
+assert a1.status is AppointmentStatus.BOOKED
+
+try:
+    book.book(timur, doc, datetime(2026, 12, 1, 9, 10))     # пересекается с 09:00-09:20
+    raise AssertionError("время занято, запись должна быть отклонена")
+except ValueError:
+    pass
+
+a2 = book.book(timur, doc, datetime(2026, 12, 1, 9, 20))    # касание — можно
+book.cancel(a1.id)
+assert a1.status is AppointmentStatus.CANCELLED
+a3 = book.book(timur, doc, datetime(2026, 12, 1, 9, 0))     # после отмены слот свободен
+assert [a.start.hour * 60 + a.start.minute for a in book.for_doctor_on(doc, date(2026, 12, 1))] == [540, 560]
+
+try:
+    a1.cancel()                                             # отменённую не отменить
+    raise AssertionError("повторная отмена должна падать")
+except ValueError:
+    pass
+
+try:
+    Notifier()
+    raise AssertionError("абстрактный Notifier создавать нельзя")
+except TypeError:
+    pass
+
+print("Все проверки пройдены")
+</pre>
+      <p>Пример того, что напечатают уведомители при первой записи (формат текста — на твой вкус):</p>
+<pre class="out" data-label="вывод">
+[email] Алия Сеитова: вы записаны к врачу Асель Нурланова (Терапевт) на 01.12.2026 09:00
+[telegram] Алия Сеитова: вы записаны к врачу Асель Нурланова (Терапевт) на 01.12.2026 09:00
+</pre>
+
+      <h3>Критерии приёмки</h3>
+      <ul class="accept">
+        <li><code>check_model.py</code> проходит целиком и печатает «Все проверки пройдены».</li>
+        <li>Все сущности — <code>@dataclass</code>, статус — <code>AppointmentStatus</code> (Enum), строковых статусов в коде нет.</li>
+        <li>Пересечение интервалов проверяется одной формулой <code>a.start &lt; b.end and b.start &lt; a.end</code>; отменённые записи в проверке не участвуют.</li>
+        <li><code>Notifier</code> абстрактный; <code>AppointmentBook</code> не знает, какие именно уведомители ему передали (нет <code>isinstance</code> и <code>if channel == ...</code>).</li>
+        <li><code>Appointment</code> не печатает и не отправляет ничего сам (принцип S): уведомления зовёт <code>AppointmentBook</code>.</li>
+        <li>Переходы статусов проверяются: из <code>CANCELLED</code>, <code>DONE</code>, <code>NO_SHOW</code> никуда перейти нельзя.</li>
+      </ul>
+      <h3>Усложнение (по желанию)</h3>
+      <ul>
+        <li>Пациент тоже не может быть в двух местах сразу: запрети пересекающиеся записи одного пациента к разным врачам.</li>
+        <li>Добавь <code>LoggingMixin</code>, который перед <code>send</code> печатает время отправки, и класс <code>LoggedEmailNotifier(LoggingMixin, EmailNotifier)</code>. Объясни по MRO, почему миксин стоит слева.</li>
+        <li>Специальность с <code>referral_required=True</code> (кардиолог): <code>book()</code> принимает необязательный <code>referral</code> и без него отказывает (F9).</li>
+      </ul>
+      <details class="hint"><summary>С чего начать</summary><div>Сначала <code>AppointmentStatus</code> и <code>Appointment</code> с методом <code>overlaps</code>: проверь его вручную на трёх парах (пересекаются, касаются, далеко). Потом <code>AppointmentBook.book</code>: найти активные записи того же врача, проверить пересечение, создать запись, позвать уведомители. Уведомители делай последними. <code>timedelta(minutes=doctor.slot_minutes)</code> прибавляется к <code>datetime</code> обычным <code>+</code>.</div></details>
+      <div class="task" data-id="project" style="margin-top:14px">
+        <span class="task-title">Проект сделан, ревью пройдено, замечания исправлены</span>
+        <p>Отмечай, только когда ИИ или одногруппник посмотрел код и ты исправил всё, что он нашёл.</p>
+        <p><a class="theory-link" href="#theory:t4">Теория: раздел 4 (ABC)</a> · <a class="theory-link" href="#theory:t6">раздел 6 (композиция)</a> · <a class="theory-link" href="#theory:t7">раздел 7 (dataclass)</a> · <a class="theory-link" href="#theory:t8">раздел 8 (Enum)</a></p>
+      </div>
+      <p data-review="Модель клиники на чистом Python (practice/py-05/clinic_model.py)"></p>
+    </div>
+  </div>
+
+  <div class="callout diploma"><span class="ct">Что дальше</span>
+    <p>В PY 6 ошибки станут своими исключениями (<code>SlotAlreadyTaken</code> вместо <code>ValueError</code>), а записи научатся сохраняться в JSON. В PY 7 эта модель станет файлом <code>clinic/models.py</code> консольного приложения с тестами pytest. В BE 5 каждый dataclass превратится в Django-модель, <code>AppointmentStatus</code> — в <code>TextChoices</code>, а правило пересечения уйдёт ещё и в базу как exclusion constraint (BE 10).</p>
+  </div>
+</section>
+
+</main>
+
+<script src="../assets/registry.js"></script>
+<script src="../assets/lab.js"></script>
+<script>
+Lab.init({ id: 'py-05' });
+
+/* ---- 1. MRO: дерево классов и поиск метода ---- */
+(function () {
+  const $ = Lab.$, esc = Lab.esc;
+  const C = {
+    object:              { bases: [], x: 340, y: 30, m: ['__init__', '__str__'] },
+    ABC:                 { bases: ['object'], x: 170, y: 105, m: [] },
+    Notifier:            { bases: ['ABC'], x: 170, y: 185, m: ['notify', 'format_message', 'send*'] },
+    LoggingMixin:        { bases: ['object'], x: 520, y: 185, m: ['notify'] },
+    TelegramNotifier:    { bases: ['Notifier'], x: 100, y: 270, m: ['send'] },
+    EmailNotifier:       { bases: ['Notifier'], x: 300, y: 270, m: ['send', 'format_message'] },
+    LoggedEmailNotifier: { bases: ['LoggingMixin', 'EmailNotifier'], x: 460, y: 330, m: [] },
+  };
+  const W = 150, H = 44;
+  function mro(name) {               // C3-линеаризация, как в CPython
+    const c = C[name];
+    if (!c.bases.length) return [name];
+    const seqs = c.bases.map(b => mro(b).slice()).concat([c.bases.slice()]);
+    const res = [name];
+    for (;;) {
+      const ne = seqs.filter(s => s.length);
+      if (!ne.length) return res;
+      let cand = null;
+      for (const s of ne) { const hd = s[0]; if (!ne.some(t => t.slice(1).includes(hd))) { cand = hd; break; } }
+      if (!cand) throw new Error('нет согласованного MRO');
+      res.push(cand);
+      ne.forEach(s => { if (s[0] === cand) s.shift(); });
+    }
+  }
+  const has = (cls, meth) => C[cls].m.some(x => x.replace('*', '') === meth);
+  const classes = ['LoggedEmailNotifier', 'EmailNotifier', 'TelegramNotifier', 'Notifier', 'LoggingMixin'];
+  const methods = ['notify', 'send', 'format_message', '__str__'];
+  let cur = 'LoggedEmailNotifier', meth = 'notify';
+
+  function buttons(boxSel, list, get, set) {
+    const box = $(boxSel);
+    list.forEach(v => box.append(Lab.h('button', { class: 'btn', 'data-v': v, onclick: () => { set(v); draw(); } }, v)));
+    return () => Lab.$$('button', box).forEach(b => b.classList.toggle('sel', b.dataset.v === get()));
+  }
+  const markCls = buttons('#mro-cls', classes, () => cur, v => { cur = v; });
+  const markMeth = buttons('#mro-meth', methods, () => meth, v => { meth = v; });
+
+  function draw() {
+    markCls(); markMeth();
+    const order = mro(cur);
+    const foundIdx = order.findIndex(c => has(c, meth));
+    let svg = '<defs><marker id="tri" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--faint)"/></marker></defs>';
+    // стрелки наследования: от потомка к родителю
+    for (const [name, c] of Object.entries(C)) {
+      for (const b of c.bases) {
+        const p = C[b];
+        svg += `<line class="edge" x1="${c.x}" y1="${c.y - H / 2}" x2="${p.x}" y2="${p.y + H / 2}" marker-end="url(#tri)"/>`;
+      }
+    }
+    // пунктир пути поиска по MRO
+    const last = foundIdx >= 0 ? foundIdx : order.length - 1;
+    const pts = order.slice(0, last + 1).map(n => `${C[n].x + 58},${C[n].y}`).join(' ');
+    if (last > 0) svg += `<polyline class="path" points="${pts}"/>`;
+    for (const [name, c] of Object.entries(C)) {
+      const idx = order.indexOf(name);
+      let cls = 'nd';
+      if (idx < 0) cls += ' out';
+      else if (idx === foundIdx) cls += ' found';
+      else if (foundIdx < 0 || idx < foundIdx) cls += ' checked';
+      else cls += ' after';
+      const ms = c.m.length ? c.m.join(', ') : '—';
+      svg += `<g class="${cls}"><rect x="${c.x - W / 2}" y="${c.y - H / 2}" width="${W}" height="${H}" rx="8"/>` +
+        `<text x="${c.x}" y="${c.y - 4}" text-anchor="middle">${name}</text>` +
+        `<text class="m" x="${c.x}" y="${c.y + 13}" text-anchor="middle">${esc(ms)}</text></g>`;
+      if (idx >= 0) svg += `<g class="badge"><circle cx="${c.x - W / 2}" cy="${c.y - H / 2}" r="10"/><text x="${c.x - W / 2}" y="${c.y - H / 2 + 4}" text-anchor="middle">${idx + 1}</text></g>`;
+    }
+    $('#mro-svg').innerHTML = svg;
+
+    const marks = {};
+    order.forEach((n, i) => { marks[i] = i === foundIdx ? 'ok' : (foundIdx < 0 || i < foundIdx) ? 'warn' : 'dim'; });
+    const chain = order.filter(c => has(c, meth));
+    let text = `<p class="mt0"><code>${cur}.__mro__</code>:</p>` + Lab.cells(order, marks, { index: true, labels: Object.fromEntries(order.map((_, i) => [i, i + 1])) });
+    if (foundIdx < 0) text += `<p><b>AttributeError</b>: метода <code>${meth}</code> нет ни в одном классе MRO.</p>`;
+    else {
+      const abstract = C[order[foundIdx]].m.includes(meth + '*');
+      text += `<p style="margin-top:22px"><code>${cur}().${meth}()</code> → найден в <b>${order[foundIdx]}</b> на шаге ${foundIdx + 1} из ${order.length}.`;
+      if (abstract) text += ` Но это <b>абстрактный</b> метод: объект <code>${cur}</code> вообще нельзя создать, будет <code>TypeError</code>.`;
+      if (chain.length > 1) text += ` Если каждая версия <code>${meth}</code> зовёт <code>super().${meth}()</code>, цепочка вызовов пойдёт так: ${chain.map(x => '<code>' + x + '</code>').join(' → ')}.`;
+      if (cur === 'LoggedEmailNotifier' && meth === 'notify') text += ' Обрати внимание: после <code>LoggingMixin</code> поиск идёт в <code>EmailNotifier</code>, хотя стрелки между ними нет. Так работает <code>super()</code> в миксинах.';
+      text += '</p>';
+    }
+    $('#mro-out').innerHTML = text;
+  }
+  draw();
+})();
+
+/* ---- 2. Полиморфный notify() ---- */
+(function () {
+  const esc = Lab.esc;
+  const code = [
+    'class Notifier(ABC):',                                   // 0
+    '    def notify(self, appt):',                            // 1
+    '        text = self.format_message(appt)',               // 2
+    '        self.send(appt.contact, text)',                  // 3
+    '    def format_message(self, appt):',                    // 4
+    '        return f"Приём {appt.when}"',                    // 5
+    '    @abstractmethod',                                    // 6
+    '    def send(self, to, text): ...',                      // 7
+    '',                                                       // 8
+    'class EmailNotifier(Notifier):',                         // 9
+    '    def format_message(self, appt):',                    // 10
+    '        return f"<b>Приём {appt.when}</b>"',             // 11
+    '    def send(self, to, text):',                          // 12
+    '        smtp_send(to, text)',                            // 13
+    '',                                                       // 14
+    'class TelegramNotifier(Notifier):',                      // 15
+    '    def send(self, to, text):',                          // 16
+    '        bot_send(to, text)',                             // 17
+    '',                                                       // 18
+    'for n in [EmailNotifier(), TelegramNotifier()]:',        // 19
+    '    n.notify(appt)',                                     // 20
+  ];
+  const E = 'EmailNotifier', T = 'TelegramNotifier';
+  const L1 = 'email    -> aliya@mail.kz: <b>Приём 01.12 09:20</b>';
+  const L2 = 'telegram -> @aliya: Приём 01.12 09:20';
+  const steps = [
+    { on: [19], self: E, look: '—', log: [], note: 'Первая итерация: <code>n</code> указывает на объект <code>EmailNotifier</code>.' },
+    { on: [20, 1], self: E, look: 'notify: EmailNotifier ✗ → Notifier ✓', log: [], note: 'У <code>EmailNotifier</code> своего <code>notify</code> нет, поиск по MRO находит его в <code>Notifier</code>. Но <code>self</code> внутри — по-прежнему объект <code>EmailNotifier</code>.' },
+    { on: [2, 10, 11], self: E, look: 'format_message: EmailNotifier ✓', log: [], note: '<code>self.format_message</code> ищется заново, начиная с класса <b>объекта</b>. Поэтому срабатывает переопределённая версия: письмо с HTML-разметкой.' },
+    { on: [3, 12, 13], self: E, look: 'send: EmailNotifier ✓', log: [L1], note: '<code>self.send</code> — реализация из <code>EmailNotifier</code>. Письмо ушло.' },
+    { on: [19], self: T, look: '—', log: [L1], note: 'Вторая итерация: теперь <code>n</code> — объект <code>TelegramNotifier</code>. Строка вызова та же самая.' },
+    { on: [20, 1], self: T, look: 'notify: TelegramNotifier ✗ → Notifier ✓', log: [L1], note: 'Снова <code>Notifier.notify</code>: общий алгоритм для всех каналов написан один раз.' },
+    { on: [2, 4, 5], self: T, look: 'format_message: TelegramNotifier ✗ → Notifier ✓', log: [L1], note: '<code>TelegramNotifier</code> не переопределял <code>format_message</code>, поэтому берётся базовая версия без HTML.' },
+    { on: [3, 16, 17], self: T, look: 'send: TelegramNotifier ✓', log: [L1, L2], note: 'А <code>send</code> — свой, через бота.' },
+    { on: [1, 2, 3], self: '—', look: '—', log: [L1, L2], note: 'Итог: код <code>Notifier.notify</code> один, поведение разное. Это полиморфизм плюс паттерн «шаблонный метод». Новый канал = новый класс с одним методом <code>send</code>, цикл не меняется (принцип O из SOLID).' },
+  ];
+  Lab.stepper('#viz-poly', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      const lines = code.map((l, i) => `<div class="cl ${s.on.includes(i) ? 'on' : ''}">${esc(l) || ' '}</div>`).join('');
+      stage.innerHTML = `<div class="poly"><div class="codebox">${lines}</div>
+        <div class="facts">
+          <div class="fact"><b>type(self)</b><code>${s.self}</code></div>
+          <div class="fact"><b>поиск метода</b>${esc(s.look)}</div>
+          <div><b class="muted small">отправлено</b><div class="log">${s.log.map(esc).join('\n') || '…'}</div></div>
+        </div></div>`;
+    },
+  })), { title: 'for n in notifiers: n.notify(appt)', sub: 'Подсвечены строки, которые выполняются на этом шаге.' });
+})();
+
+/* ---- 3. Композиция против наследования ---- */
+(function () {
+  const $ = Lab.$;
+  const CH = ['Email', 'Telegram', 'Sms', 'Push'];
+  const MSG = ['Reminder24h', 'Reminder2h', 'CancelNotice', 'MovedNotice'];
+  function upd() {
+    const n = +$('#cv-n').value, m = +$('#cv-m').value;
+    $('#cv-n-v').textContent = n + ' (' + CH.slice(0, n).join(', ') + ')';
+    $('#cv-m-v').textContent = m;
+    let inh = '<div class="boxes"><span class="bx base">Notifier</span></div><div class="boxes" style="margin-top:6px">';
+    for (const c of CH.slice(0, n)) for (const g of MSG.slice(0, m)) inh += `<span class="bx bad">${c}${g}</span>`;
+    inh += `</div><p class="big-num bad">${n * m + 1}</p>`;
+    let comp = '<div class="boxes">' + CH.slice(0, n).map(c => `<span class="bx ok">${c}Notifier</span>`).join('') + '</div>' +
+      '<div class="boxes" style="margin-top:6px">' + MSG.slice(0, m).map(g => `<span class="bx hl">${g}</span>`).join('') + '</div>' +
+      `<p class="big-num ok">${n + m}</p>`;
+    $('#cv-inh').innerHTML = inh;
+    $('#cv-comp').innerHTML = comp;
+    $('#cv-note').innerHTML = `Добавить канал «Viber»: слева нужно <b>${m}</b> новых класса(ов) и правка везде, где они создаются; справа — <b>один</b> класс <code>ViberNotifier</code>, и все ${m} типа сообщений сразу умеют через него отправляться: <code>Reminder(ViberNotifier(), 24)</code>.`;
+  }
+  ['#cv-n', '#cv-m'].forEach(s => $(s).addEventListener('input', upd));
+  upd();
+})();
+
+/* ---- 4. Что генерирует @dataclass ---- */
+(function () {
+  const esc = Lab.esc;
+  const src = [
+    '@dataclass(order=True, frozen=True)',
+    'class Slot:',
+    '    start: str',
+    '    end: str',
+    '    doctor_id: int = field(default=0, compare=False)',
+  ];
+  const steps = [
+    { on: [2, 3, 4], gen: '# пока ничего: ты написал только поля\n# с аннотациями типов', note: 'Ты описываешь только поля. Порядок полей важен: в нём будут аргументы <code>__init__</code> и сравнение. Поле со значением по умолчанию не может стоять перед полем без него.' },
+    { on: [2, 3, 4], gen: 'def __init__(self, start, end, doctor_id=0):\n    self.start = start\n    self.end = end\n    self.doctor_id = doctor_id', note: '<code>__init__</code> с аргументами в порядке полей. Для <code>frozen=True</code> на самом деле присваивание идёт через <code>object.__setattr__</code>, потому что обычное запрещено.' },
+    { on: [1, 2, 3, 4], gen: 'def __repr__(self):\n    return (f"Slot(start={self.start!r}, "\n            f"end={self.end!r}, "\n            f"doctor_id={self.doctor_id!r})")', note: '<code>__repr__</code>: <code>print(slot)</code> показывает все поля, а не <code>&lt;Slot object at 0x...&gt;</code>. В Java это <code>toString()</code>.' },
+    { on: [2, 3, 4], gen: 'def __eq__(self, other):\n    if other.__class__ is self.__class__:\n        return (self.start, self.end) == \\\n               (other.start, other.end)\n    return NotImplemented', note: '<code>__eq__</code> сравнивает кортежи полей. <code>doctor_id</code> исключён через <code>compare=False</code>: два слота в одно время равны, у какого бы врача ни были.' },
+    { on: [0], gen: 'def __lt__(self, other):\n    return (self.start, self.end) < \\\n           (other.start, other.end)\n# + __le__, __gt__, __ge__', note: '<code>order=True</code> добавляет сравнения. Теперь <code>sorted(slots)</code> сортирует по началу, а при равенстве по концу. В Java для этого пришлось бы реализовать <code>Comparable</code>.' },
+    { on: [0], gen: 'def __setattr__(self, name, value):\n    raise FrozenInstanceError(name)\n\ndef __hash__(self):\n    return hash((self.start, self.end))', note: '<code>frozen=True</code>: любое присваивание после создания падает, зато объект хешируемый. Слот можно положить в <code>set</code> занятых или сделать ключом <code>dict</code>.' },
+    { on: [0, 1, 2, 3, 4], gen: 'Slot("09:00", "09:20", 7)\n# Slot(start=\'09:00\', end=\'09:20\', doctor_id=7)\n\nSlot("09:00", "09:20", 7) == Slot("09:00", "09:20", 3)\n# True\n\nsorted([Slot("10:00", "10:20"), Slot("09:00", "09:20")])[0].start\n# \'09:00\'', note: 'Пять строк объявления дали около 30 строк методов. Меньше кода — меньше мест для ошибки.' },
+  ];
+  Lab.stepper('#viz-dc', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      const lines = src.map((l, i) => `<div class="cl ${s.on.includes(i) ? 'on' : ''}">${esc(l)}</div>`).join('');
+      const gen = s.gen.split('\n').map(l => `<div class="cl">${esc(l) || ' '}</div>`).join('');
+      stage.innerHTML = `<div class="dc"><div><h4>Ты пишешь</h4><div class="codebox">${lines}</div></div>
+        <div><h4>Python генерирует</h4><div class="codebox">${gen}</div></div></div>`;
+    },
+  })), { title: '@dataclass: от полей к методам', sub: 'Слева — объявление, справа — методы, которые появляются у класса.' });
+})();
+
+/* ---- Теория 13: соседи угловой клетки ---- */
+(function () {
+  const g = ['..*..', '.*...', '....*', '*....'];
+  const n = g.length, m = g[0].length;
+  const R = 0, C = 4;                                  // правый верхний угол
+  const DIRS8 = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
+  const steps = [{ k: -1, found: [], note: `Клетка <code>(${R}, ${C})</code> — правый верхний угол поля ${n} × ${m}. У неё 8 «кандидатов» в соседи, но часть из них за краем. Проверяем сдвиги из <code>DIRS8</code> по очереди.` }];
+  const found = [];
+  DIRS8.forEach(([dr, dc], k) => {
+    const nr = R + dr, nc = C + dc;
+    const ok = nr >= 0 && nr < n && nc >= 0 && nc < m;
+    if (ok) found.push([nr, nc]);
+    let note = `Сдвиг <code>(${dr}, ${dc})</code> → <code>(${nr}, ${nc})</code>: <code>0 &lt;= ${nr} &lt; ${n} and 0 &lt;= ${nc} &lt; ${m}</code> → <b>${ok ? 'True' : 'False'}</b>. `;
+    if (ok) note += `Сосед внутри, смотрим <code>g[${nr}][${nc}] = "${g[nr][nc]}"</code>.`;
+    else if (nr < 0) note += `За верхним краем. Без проверки Python взял бы <code>g[-1][${nc}]</code> — клетку из <b>последней</b> строки, и не упал бы. Пропускаем.`;
+    else note += `За правым краем: <code>g[${nr}][${nc}]</code> дал бы <code>IndexError</code>. Пропускаем.`;
+    steps.push({ k, found: found.slice(), note });
+  });
+  steps.push({ k: -1, found: found.slice(), done: true, note: `Готово: внутри поля только ${found.length} соседа из 8. Звёздочек среди них: ${found.filter(([r, c]) => g[r][c] === '*').length}. Для клетки в середине поля проверка пропустила бы всех восьмерых.` });
+  Lab.stepper('#viz-nb', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      const cand = s.k >= 0 ? [R + DIRS8[s.k][0], C + DIRS8[s.k][1]] : null;
+      let html = `<div style="display:grid;grid-template-columns:repeat(${m + 2},44px);gap:22px 4px;justify-content:center;padding-bottom:12px">`;
+      for (let r = -1; r <= n; r++) for (let c = -1; c <= m; c++) {
+        const out = r < 0 || r >= n || c < 0 || c >= m;
+        const isCand = cand && cand[0] === r && cand[1] === c;
+        const isFound = s.found.some(([a, b]) => a === r && b === c);
+        let cls = '';
+        if (r === R && c === C) cls = 'hl';
+        else if (isCand) cls = out ? 'bad up' : 'warn up';
+        else if (isFound) cls = 'ok';
+        const txt = out ? '' : g[r][c];
+        html += `<div class="cell ${cls}" style="min-width:0;width:44px;${out ? 'border-style:dashed;background:transparent' : ''}">${txt}${out ? '' : `<small>${r},${c}</small>`}</div>`;
+      }
+      stage.innerHTML = html + '</div>';
+    },
+  })), { title: 'Соседи клетки (0, 4) по 8 направлениям', sub: 'Пунктир — за краем поля. Синий — сама клетка, жёлтый — проверяемый сосед, красный — сосед за краем, зелёный — найденные соседи.', interval: 1300 });
+})();
+
+/* ---- Теория 17: куча по шагам ---- */
+(function () {
+  const S = [
+    ['start', [[3, 'Алия'], [1, 'Берик'], [4, 'Вера'], [2, 'Гани']], null, 'Обычный список, минимум (1, Берик) где-то в середине.'],
+    ['heapify', [[1, 'Берик'], [2, 'Гани'], [4, 'Вера'], [3, 'Алия']], null, '<code>heapify(heap)</code> переставил элементы: минимум переехал в <code>heap[0]</code>. Остальные НЕ отсортированы — (4, Вера) стоит раньше (3, Алия).'],
+    ['push', [[1, 'Берик'], [1, 'Дана'], [4, 'Вера'], [3, 'Алия'], [2, 'Гани']], null, '<code>heappush(heap, (1, "Дана"))</code>: новый элемент встал в конец и «всплыл» на место. <code>heap[0]</code> по-прежнему минимум: (1, Берик) &lt; (1, Дана), потому что при равных приоритетах сравниваются имена.'],
+    ['pop', [[1, 'Дана'], [2, 'Гани'], [4, 'Вера'], [3, 'Алия']], [1, 'Берик'], '<code>heappop</code> вернул (1, Берик), а куча перестроилась за O(log n): новый минимум (1, Дана) уже в начале.'],
+    ['pop', [[2, 'Гани'], [3, 'Алия'], [4, 'Вера']], [1, 'Дана'], 'Ещё <code>heappop</code>: (1, Дана). Дальше — (2, Гани).'],
+    ['pop', [[3, 'Алия'], [4, 'Вера']], [2, 'Гани'], 'Каждый <code>heappop</code> отдаёт самый срочный из оставшихся.'],
+    ['pop', [[4, 'Вера']], [3, 'Алия'], 'Остался один элемент.'],
+    ['pop', [], [4, 'Вера'], 'Куча пуста, цикл <code>while heap</code> закончился. Пациенты вышли строго по срочности: 1, 1, 2, 3, 4.'],
+  ];
+  const outAll = [];
+  const steps = S.map(([op, arr, got, note]) => {
+    if (got) outAll.push(got);
+    return { arr, out: outAll.slice(), note };
+  });
+  Lab.stepper('#viz-heap', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      const lab = x => `${x[0]}·${x[1]}`;
+      stage.innerHTML = '<div style="display:grid;gap:22px;justify-items:center;width:100%">' +
+        '<div><div class="muted" style="font-size:.8rem;text-align:center;margin-bottom:4px">heap (список)</div>' +
+        (s.arr.length ? Lab.cells(s.arr.map(lab), { 0: 'hl' }) : '<div class="muted">[]</div>') + '</div>' +
+        '<div><div class="muted" style="font-size:.8rem;text-align:center;margin-bottom:4px">вынуто heappop</div>' +
+        (s.out.length ? Lab.cells(s.out.map(lab), Object.fromEntries(s.out.map((_, i) => [i, 'ok'])), { index: false }) : '<div class="muted">пока ничего</div>') + '</div></div>';
+    },
+  })), { title: 'heapq: heap[0] — всегда минимум', sub: 'Синий — <code>heap[0]</code>. Внизу — что уже достали.', interval: 1500 });
+})();
+</script>
+</body>
+</html>

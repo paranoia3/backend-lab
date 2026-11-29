@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Маршрут до мая</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/course.css">
+</head>
+<body>
+<main class="wrap narrow">
+  <div class="hero">
+    <span class="pill dip">22 недели · 6 дней в неделю · 3–4 часа в день</span>
+    <h1>Маршрут до мая</h1>
+    <p>Каждая неделя идёт по трём трекам сразу. Python и алгоритмы — утром (1–1,5 ч), бэкенд и диплом — основное время (2–3 ч). Воскресенье — отдых и повторение: перерешай одну старую задачу без подсказок.</p>
+  </div>
+
+  <div class="callout warn">
+    <span class="ct">Честно про сроки ТЗ</span>
+    <p>В ТЗ и в <code>docs/10-management.md</code> MVP стоит на конец декабря 2026. Если писать код самому, параллельно изучая Django, этот срок нереален: Django начинается на неделе 4. План ниже даёт <b>демо-срез в начале января</b> (модели, админка, тестовые данные) и <b>полное MVP к середине февраля</b>. Обсуди перенос с руководителем заранее: перенос контрольной точки — нормальная запись в разделе рисков (R11 уже про сроки). Айгерим при этом не простаивает: ТЗ прямо предусматривает моки API (MSW) до готовности бэка.</p>
+  </div>
+
+  <div class="callout tip">
+    <span class="ct">Если январь занят сессией</span>
+    <p>Сдвигай всё на неделю и забирай буфер с недели 22. Не сжимай BE 9–BE 10: это ядро диплома, и про него больше всего спросят на защите.</p>
+  </div>
+
+  <div id="weeks"></div>
+</main>
+<script src="assets/registry.js"></script>
+<script src="assets/roadmap-data.js"></script>
+<script src="assets/lab.js"></script>
+<script>
+  Lab.topbar('roadmap');
+  const W = window.ROADMAP, C = window.COURSE;
+  const now = new Date();
+  const box = document.getElementById('weeks');
+  // ссылки на уроки по коду «PY 3», «BE 10», «ALG 4»
+  const codes = { PY: 'py', ALG: 'algo', BE: 'back' };
+  function linkify(text) {
+    return text.replace(/\b(PY|ALG|BE) (\d+)\b/g, (m, t, n) => {
+      const lab = C.labs.find(l => l.track === codes[t] && l.n === +n);
+      return lab && lab.status !== 'soon' ? `<a href="${lab.file}">${m}</a>` : `<b>${m}</b>`;
+    });
+  }
+  W.weeks.forEach(w => {
+    if (w.milestone) box.insertAdjacentHTML('beforeend', '');
+    const isNow = now >= new Date(w.from) && now < new Date(new Date(w.to).getTime() + 864e5);
+    box.insertAdjacentHTML('beforeend', `
+      <div class="week ${isNow ? 'now' : ''}" id="w${w.n}">
+        <div class="when"><b>Неделя ${w.n}</b>${w.label}${isNow ? '<br><span class="pill" style="margin-top:6px">сейчас</span>' : ''}</div>
+        <div><div style="font-weight:700;margin-bottom:6px">${w.focus}</div>
+          <div class="rows">${w.items.map(i => `<div class="row"><span class="pill ${i[0]}">${W.tags[i[0]]}</span><span>${linkify(i[1])}</span></div>`).join('')}</div>
+        </div>
+      </div>
+      ${w.milestone ? `<div class="milestone">◆ ${w.milestone[0]}<span>${w.milestone[1]}</span></div>` : ''}`);
+  });
+  if (location.hash) { const t = document.querySelector(location.hash); if (t) t.scrollIntoView(); }
+</script>
+</body>
+</html>

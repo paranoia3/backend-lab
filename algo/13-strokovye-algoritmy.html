@@ -1,0 +1,1224 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Строковые алгоритмы</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  .ctrl-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  .ctrl-row label { color: var(--muted); font-size: .9rem; display: inline-flex; gap: 6px; align-items: center; }
+  .stat { display: flex; gap: 18px; flex-wrap: wrap; font: 600 13px var(--mono); margin: 8px 0 0; color: var(--muted); }
+  .stat b { color: var(--text); }
+
+  /* выравнивание строк по клеткам */
+  .strip-wrap { width: 100%; overflow-x: auto; padding-bottom: 4px; }
+  .strip { display: grid; gap: 3px; width: max-content; margin: 0 auto; }
+  .strip .lbl { font: 600 11px var(--mono); color: var(--muted); align-self: center; padding-right: 6px; text-align: right; }
+  .strip .ix { font: 10px var(--mono); color: var(--faint); text-align: center; }
+  .strip .ch { width: 28px; height: 30px; border-radius: 6px; border: 2px solid var(--border); background: var(--surface); display: grid; place-items: center; font: 600 14px var(--mono); }
+  .strip .ch.void { border-color: transparent; background: transparent; }
+  .strip .ch.ok { border-color: var(--ok); background: var(--ok-soft); }
+  .strip .ch.bad { border-color: var(--bad); background: var(--bad-soft); }
+  .strip .ch.cur { border-color: var(--warn); background: var(--warn-soft); }
+  .strip .ch.hl { border-color: var(--accent); background: var(--accent-soft); }
+  .strip .ch.dim { opacity: .4; }
+  .strip .ch.found { border-color: var(--ok); background: var(--ok); color: var(--bg); }
+  .strip .ch.num { font-size: 12px; }
+
+  /* trie */
+  .trie { width: 100%; height: auto; display: block; }
+  .trie line { stroke: var(--border); stroke-width: 2; }
+  .trie line.on { stroke: var(--accent); stroke-width: 3.5; }
+  .trie line.sub { stroke: var(--ok); }
+  .trie circle { fill: var(--surface); stroke: var(--faint); stroke-width: 2; }
+  .trie .end circle { stroke: var(--text); stroke-width: 3; }
+  .trie .on circle { fill: var(--accent-soft); stroke: var(--accent); }
+  .trie .sub circle { fill: var(--ok-soft); stroke: var(--ok); }
+  .trie text { fill: var(--text); font: 600 12px var(--mono); text-anchor: middle; dominant-baseline: central; }
+  .trie .root circle { fill: var(--surface-2); }
+  .sugg { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; min-height: 30px; align-items: center; }
+  .sugg span { padding: 3px 10px; border-radius: 999px; background: var(--ok-soft); color: var(--ok); font-weight: 600; font-size: .9rem; }
+  textarea.words { width: 100%; min-height: 70px; font: 13px/1.5 var(--mono); padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); resize: vertical; }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ============================ ЗАЧЕМ ============================ -->
+<section data-tab="why" data-title="Зачем">
+  <h2>Что ты получишь после этого урока</h2>
+  <p>Почти всё, что пользователь вводит в систему, — строки: ФИО, ИИН, телефон, строка поиска. В этом уроке — алгоритмы, которые ищут образец в тексте за <b>O(n + m)</b> вместо O(n·m), сравнивают подстроки за O(1) через хеши, находят палиндромы и, главное для диплома, дают <b>автодополнение</b> через префиксное дерево (trie).</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="mt0">Сможешь</h3>
+      <ul>
+        <li>объяснить, почему наивный поиск подстроки бывает O(n·m), и показать худший случай;</li>
+        <li>считать префикс-функцию и Z-функцию за O(n) и искать ими образец (KMP);</li>
+        <li>считать полиномиальный хеш подстроки за O(1), понимать коллизии и двойной хеш, писать Рабина-Карпа;</li>
+        <li>находить палиндромы расширением от центра и знать идею Манакера;</li>
+        <li>строить trie и автодополнение, нормализовать ввод на казахском и русском.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="mt0">Сдашь</h3>
+      <ul>
+        <li>12 задач LeetCode (минимум 9);</li>
+        <li>проект <code>SpecialtyTrie</code>: автодополнение специальностей на казахском и русском с учётом популярности.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout diploma">
+    <span class="ct">Где это в дипломе</span>
+    <p><b>F3, поиск врачей и специальностей.</b> У <code>Specialty</code> по ТЗ название на двух языках (каз/рус), а интерфейс двуязычный (F21). Пользователь начинает печатать «кард» или «тіс» — и сразу видит «Кардиолог», «Детский кардиолог», «Тіс дәрігері». Список специальностей маленький (десятки-сотни), его можно держать в памяти в trie и отдавать подсказки без запроса к базе, а <code>GET /api/v1/specialties</code> отдаёт исходный список. Вместе с Левенштейном из ALG 12 это полноценная строка поиска.</p>
+    <p><b>F1, вход по ИИН или телефону.</b> Перед поиском пользователя ввод надо нормализовать: убрать пробелы, скобки и дефисы, привести телефон к одному виду. Это мы уже делали в ALG 11, здесь добавим Unicode-нормализацию для текста.</p>
+  </div>
+
+  <h3>Как проходить урок</h3>
+  <ol>
+    <li><b>Визуально</b>: прогони KMP и посмотри, как образец «прыгает», не возвращаясь назад по тексту. Построй Z-массив. Поиграй с модулем в Рабине-Карпе, пока не увидишь коллизию. Напечатай префикс в trie.</li>
+    <li><b>Теория</b>: префикс-функцию и Z-функцию прогони руками по трассировкам (разделы 3, 5), хеш подстроки — сначала на цифрах (раздел 6), trie — сначала на словаре словарей (раздел 9), потом на классах.</li>
+    <li><b>Практика</b>: 28 сдай тремя способами (наивно, KMP, Z) — это лучшая тренировка.</li>
+    <li><b>Проект</b>: trie с нормализацией, тесты даны.</li>
+  </ol>
+</section>
+
+<!-- ============================ ВИЗУАЛЬНО ============================ -->
+<section data-tab="viz" data-title="Визуально">
+  <h2>KMP по шагам</h2>
+  <p>Сначала строится префикс-функция π образца: <code>π[i]</code> — длина самого длинного собственного префикса строки <code>p[0..i]</code>, который одновременно её суффикс. Потом поиск: при несовпадении образец сдвигается так, что уже совпавшая часть не проверяется заново, а указатель по тексту <b>никогда не идёт назад</b>.</p>
+  <div class="ctrl-row">
+    <label>текст <input type="text" id="kmp-t" value="ABABDABACDABABCABAB" maxlength="30" style="width:240px"></label>
+    <label>образец <input type="text" id="kmp-p" value="ABABCABAB" maxlength="12" style="width:130px"></label>
+    <button class="btn" id="kmp-go">Построить</button>
+  </div>
+  <div id="viz-kmp"></div>
+
+  <h2>Z-функция по шагам</h2>
+  <p><code>z[i]</code> — длина самого длинного общего префикса строки и её суффикса, начинающегося в i. Алгоритм держит «Z-блок» <code>[l, r)</code> — самый правый найденный отрезок, совпадающий с префиксом. Внутри блока ответ копируется из уже посчитанного, а сравнивать символы приходится только правее <code>r</code>.</p>
+  <div class="ctrl-row">
+    <label>строка <input type="text" id="z-s" value="aabxaabxcaabxaab" maxlength="24" style="width:220px"></label>
+    <button class="btn" id="z-go">Построить</button>
+  </div>
+  <div id="viz-z"></div>
+
+  <h2>Рабин-Карп и коллизии</h2>
+  <div class="viz">
+    <div class="viz-title">Хеш окна по модулю M</div>
+    <div class="viz-sub">Под каждым окном длины m — его полиномиальный хеш <code>(c₀·B^(m−1) + … + c_(m−1)) mod M</code>, B = 31. Зелёное окно — хеш совпал и строка совпала. Красное — хеш совпал, а строки разные: <b>коллизия</b>. Уменьши M, и коллизий станет много; увеличь — они исчезнут. Поэтому при совпадении хеша строку всё равно сравнивают посимвольно (или берут второй хеш).</div>
+    <div class="ctrl-row">
+      <label>текст <input type="text" id="rk-t" value="абракадабракадабра" maxlength="30" style="width:220px"></label>
+      <label>образец <input type="text" id="rk-p" value="када" maxlength="10" style="width:90px"></label>
+      <label>M = <b id="rk-m-v"></b> <input type="range" id="rk-m" min="2" max="200" value="11"></label>
+    </div>
+    <div class="strip-wrap" id="rk-strip"></div>
+    <div class="stat" id="rk-stat"></div>
+  </div>
+
+  <h2>Trie: префиксное дерево и автодополнение</h2>
+  <div class="viz">
+    <div class="viz-title">Специальности (каз/рус)</div>
+    <div class="viz-sub">По одному названию в строке. Жирная обводка — здесь заканчивается слово. Печатай префикс: синий путь — спуск по буквам за O(длины префикса), зелёное поддерево — все слова с этим префиксом.</div>
+    <textarea class="words" id="tr-words">кардиолог
+кардиохирург
+невролог
+нейрохирург
+нефролог
+терапевт
+тіс дәрігері
+көз дәрігері</textarea>
+    <div class="ctrl-row" style="margin-top:8px">
+      <label>префикс <input type="text" id="tr-p" value="не" style="width:150px"></label>
+    </div>
+    <svg class="trie" id="tr-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div class="sugg" id="tr-sugg"></div>
+  </div>
+</section>
+
+<!-- ============================ ТЕОРИЯ ============================ -->
+<section data-tab="theory" data-title="Теория">
+  <h2 id="t1">1. Строки в Python: что сколько стоит</h2>
+  <p>Строка <code>str</code> неизменяема и хранит символы Unicode (в том числе казахские ә, ғ, қ, ң, ө, ұ, ү, һ, і). <code>len</code> и <code>s[i]</code> — O(1), срез <code>s[a:b]</code> копирует и стоит O(b − a), сравнение строк — O(длины). Склеивание в цикле <code>s += x</code> может стоить O(n²) — собирай части в список и делай <code>"".join(parts)</code>. Базовые методы — в <a href="../python/02-stroki-i-kollekcii.html#theory">PY 2, разделы 1–2</a>.</p>
+<pre data-run>
+s = "Тіс дәрігері"
+print(len(s), s[0], s[-1], s[4:])
+print("дәр" in s, s.find("дәр"), s.find("xyz"))   # find: -1, если нет
+print(s.count("і"), s.startswith("Тіс"), s.casefold())
+parts = [str(i) for i in range(5)]
+print("-".join(parts))
+</pre>
+  <h3>Сравнение строк: лексикографический порядок</h3>
+  <p>Строки сравниваются как слова в словаре: посимвольно слева направо, до первого различия; решает код символа (<code>ord</code>). Если одна строка — начало другой, короткая меньше. Поэтому <code>min</code>, <code>max</code> и <code>sorted</code> работают со строками «по алфавиту» — но по кодам, а не по правилам языка.</p>
+<pre data-run>
+print("кот" &lt; "кошка")             # True: 'т' &lt; 'ш'
+print("кот" &lt; "котёнок")           # True: префикс меньше более длинной строки
+print("Яблоко" &lt; "арбуз")          # True: заглавные кириллицы имеют меньшие коды
+print(ord("Я"), ord("а"))
+words = ["терапевт", "тест", "те", "театр"]
+print(min(words), max(words), sorted(words))
+for col in zip("театр", "тест"):   # zip по символам: пары до конца короткой строки
+    print(col, end=" ")
+print()
+</pre>
+  <div class="callout bug"><span class="ct">Регистр и «ё»</span>
+    <p>Из-за сравнения по кодам «Ёлка» окажется в <code>sorted</code> не там, где ждёшь, а «Б» меньше «а». Для поиска и сортировки сначала нормализуй (раздел 11), а потом сравнивай.</p>
+  </div>
+  <h3>Повторение строки и деление с округлением вверх</h3>
+<pre data-run>
+print("ab" * 3)                    # ababab
+need, piece = 10, 3                # сколько кусков длины 3 нужно на длину 10?
+print(need // piece)               # 3 — округление вниз, не хватит
+print(-(-need // piece))           # 4 — округление вверх без math
+import math
+print(math.ceil(need / piece))     # 4 — то же через math
+</pre>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p>В Java <code>String</code> тоже неизменяем, а для склейки в цикле брали <code>StringBuilder</code>. В Python его роль играет список + <code>join</code>. Сравнение — <code>a.compareTo(b) &lt; 0</code>, в Python просто <code>a &lt; b</code>. <code>"ab".repeat(3)</code> → <code>"ab" * 3</code>. <code>String.indexOf</code> в Java реализован простым перебором, то есть O(n·m) в худшем случае. В CPython <code>in</code> и <code>find</code> используют оптимизированный алгоритм (с версии 3.10 для длинных образцов — двусторонний алгоритм Крошмора-Перрена с линейной гарантией), поэтому в рабочем коде диплома пиши <code>in</code>. Алгоритмы ниже нужны, когда встроенного поиска мало: много образцов, поиск периодов, сравнение подстрок, задачи на собеседовании.</p>
+  </div>
+  <div class="callout lecture"><span class="ct">Лекции</span>
+    <p>Это DAA 9 «String Algorithms I» и DAA 10 «String Algorithms II»: наивный поиск, префикс-функция и KMP, Z-функция, хеширование и Рабин-Карп, палиндромы, префиксное дерево.</p>
+  </div>
+
+  <h2 id="t2">2. Наивный поиск и его худший случай</h2>
+  <p>Прикладываем образец к каждой позиции текста и сравниваем посимвольно. На обычном тексте несовпадение находится быстро, и поиск почти линейный. Но на тексте <code>aaaa…a</code> и образце <code>aa…ab</code> каждое прикладывание проходит почти весь образец: (n − m + 1) · m сравнений.</p>
+<pre data-run>
+def naive(text, pat):
+    n, m, cmp, found = len(text), len(pat), 0, []
+    for i in range(n - m + 1):
+        j = 0
+        while j &lt; m:
+            cmp += 1
+            if text[i + j] != pat[j]:
+                break
+            j += 1
+        if j == m:
+            found.append(i)
+    return found, cmp
+
+print(naive("абракадабра", "абра"))
+text, pat = "a" * 10_000, "a" * 99 + "b"
+print("худший случай, сравнений:", naive(text, pat)[1])
+</pre>
+  <p>Граница цикла <code>range(n - m + 1)</code>: последнее место, куда помещается образец, — позиция n − m. Если m &gt; n, диапазон пустой, и функция честно вернёт «не нашли» — отдельная проверка не нужна.</p>
+
+  <h2 id="t3">3. Префикс-функция: шаблон и трассировка</h2>
+  <p><b>Зачем:</b> понять, на сколько можно сдвинуть образец после несовпадения, не проверяя уже совпавшее заново.</p>
+  <p>Сначала слово. <b>Бордер</b> строки — её начало, которое одновременно её конец, но не вся строка. У <code>abab</code> бордер <code>ab</code>, у <code>aaa</code> бордеры <code>aa</code> и <code>a</code>, у <code>abc</code> бордеров нет. Префикс-функция: <code>π[i]</code> — длина самого длинного бордера строки <code>s[0..i]</code> (префикса длины i + 1).</p>
+  <p>Ключевая идея: если продлить текущий бордер длины k не удалось, следующий кандидат — не k − 1, а <code>π[k − 1]</code>: самый длинный бордер внутри уже совпавшего куска. Так мы перебираем только подходящие длины.</p>
+<pre data-run>
+def prefix_function(s):
+    pi = [0] * len(s)
+    k = 0                                # длина текущего бордера
+    for i in range(1, len(s)):
+        while k &gt; 0 and s[i] != s[k]:
+            k = pi[k - 1]                # откат по бордерам
+        if s[i] == s[k]:
+            k += 1
+        pi[i] = k
+    return pi
+
+print(prefix_function("aabaaab"))
+print(prefix_function("abacaba"))
+print(prefix_function("abcabcabc"))
+</pre>
+  <p>Трассировка на <code>aabaaab</code>. Сравниваем новый символ <code>s[i]</code> с символом <code>s[k]</code> — тем, что идёт сразу после текущего бордера:</p>
+<pre class="out" data-label="трассировка prefix_function(&quot;aabaaab&quot;)">
+i  s[i]  k до   что происходит                                     π[i]
+1  a     0      s[1]=a == s[0]=a → k = 1                           1
+2  b     1      s[2]=b ≠ s[1]=a → откат k = π[0] = 0;
+                s[2]=b ≠ s[0]=a → бордера нет                      0
+3  a     0      s[3]=a == s[0]=a → k = 1                           1
+4  a     1      s[4]=a == s[1]=a → k = 2                           2
+5  a     2      s[5]=a ≠ s[2]=b → откат k = π[1] = 1;
+                s[5]=a == s[1]=a → k = 2                           2
+6  b     2      s[6]=b == s[2]=b → k = 3   (бордер "aab")          3
+</pre>
+  <p>Шаг i = 5 — главный: бордер «aa» не продлился, но мы не начали с нуля, а откатились к бордеру внутри «aa» — это «a» — и продлили его.</p>
+  <p><b>Почему O(n):</b> <code>k</code> растёт не больше чем на 1 за итерацию внешнего цикла, а каждый откат в <code>while</code> его уменьшает. Всего уменьшений не больше, чем увеличений, то есть не больше n. Это амортизированный анализ, как у динамического массива из ALG 1.</p>
+  <h3>Все бордеры строки — цепочка по π</h3>
+  <p>Самый длинный бордер — <code>π[n−1]</code>. Следующий по длине — самый длинный бордер этого бордера, то есть <code>π[π[n−1] − 1]</code>, и так далее до нуля.</p>
+<pre data-run>
+def prefix_function(s):
+    pi, k = [0] * len(s), 0
+    for i in range(1, len(s)):
+        while k and s[i] != s[k]:
+            k = pi[k - 1]
+        if s[i] == s[k]:
+            k += 1
+        pi[i] = k
+    return pi
+
+def all_borders(s):
+    pi, out = prefix_function(s), []
+    k = pi[-1] if s else 0
+    while k:
+        out.append(s[:k])
+        k = pi[k - 1]
+    return out
+
+print(all_borders("abacaba"))      # ['aba', 'a']
+print(all_borders("ааааа"))
+print(all_borders("доктор"))       # []
+</pre>
+  <div class="callout bug"><span class="ct">Частые ошибки в шаблоне</span>
+    <ul>
+      <li>Цикл с <code>i = 0</code>: <code>π[0]</code> всегда 0, начинать надо с 1, иначе <code>s[0] == s[0]</code> сделает <code>π[0] = 1</code>.</li>
+      <li><code>if</code> вместо <code>while</code> для отката: откатиться иногда нужно несколько раз подряд.</li>
+      <li>Откат <code>k = pi[k]</code> вместо <code>pi[k - 1]</code>: бордер длины k заканчивается на индексе k − 1.</li>
+    </ul>
+  </div>
+
+  <h2 id="t4">4. Алгоритм Кнута-Морриса-Пратта (KMP)</h2>
+  <p>Самый короткий способ: посчитать π для строки <code>pat + "#" + text</code>, где <code>#</code> — символ, которого нет ни в образце, ни в тексте. Везде, где <code>π[i] == len(pat)</code>, заканчивается вхождение. Разделитель нужен, чтобы бордер не «перелез» через границу и не стал длиннее образца. Второй способ (как на визуализации) — идти по тексту, держа число совпавших символов образца <code>j</code> и откатываясь по π при несовпадении.</p>
+<pre data-run>
+def prefix_function(s):
+    pi, k = [0] * len(s), 0
+    for i in range(1, len(s)):
+        while k and s[i] != s[k]:
+            k = pi[k - 1]
+        if s[i] == s[k]:
+            k += 1
+        pi[i] = k
+    return pi
+
+def kmp_concat(text, pat):
+    pi = prefix_function(pat + "\0" + text)       # \0 не встречается в тексте
+    m = len(pat)
+    return [i - 2 * m for i, v in enumerate(pi) if v == m]
+
+def kmp(text, pat):
+    pi, j, res = prefix_function(pat), 0, []
+    for i, c in enumerate(text):
+        while j and c != pat[j]:
+            j = pi[j - 1]                         # сдвиг образца, i не трогаем
+        if c == pat[j]:
+            j += 1
+        if j == len(pat):
+            res.append(i - j + 1)
+            j = pi[j - 1]                         # ищем дальше, с перекрытием
+    return res
+
+print(kmp_concat("ABABDABACDABABCABAB", "ABABCABAB"))
+print(kmp("абракадабра", "абра"), kmp("aaaaa", "aa"))
+</pre>
+  <p>Откуда <code>i - 2 * m</code>: вхождение кончается в позиции i склеенной строки; в тексте это позиция i − (m + 1), а начало — ещё на m − 1 левее: i − m − 1 − (m − 1) = i − 2m.</p>
+  <p>Время O(n + m), память O(m). Указатель по тексту только растёт — поэтому KMP годится и для потока данных, который нельзя «перемотать».</p>
+  <div class="callout tip"><span class="ct">Период строки</span>
+    <p>Если <code>p = n − π[n − 1]</code> и n делится на p, строка состоит из повторов своего префикса длины p. Для <code>abcabcabc</code>: 9 − 6 = 3, строка — это <code>abc</code> три раза. Для <code>abcab</code>: 5 − 2 = 3, но 5 на 3 не делится — целыми повторами её не собрать. Докажи себе на бумаге, почему сдвиг строки на p совпадает с ней самой.</p>
+  </div>
+
+  <h2 id="t5">5. Z-функция: шаблон и трассировка</h2>
+  <p><b>Зачем:</b> за O(n) узнать для каждой позиции, сколько символов начиная с неё совпадает с началом строки.</p>
+  <p><code>z[i]</code> — длина наибольшего общего префикса строки <code>s</code> и её суффикса <code>s[i:]</code>. По соглашению <code>z[0] = 0</code> (или n). Для <code>abacaba</code>: z = [0, 0, 1, 0, 3, 0, 1] — с позиции 4 начинается <code>aba</code>, это первые 3 символа строки.</p>
+<pre data-run>
+def z_function(s):
+    n = len(s)
+    z = [0] * n
+    l = r = 0                               # Z-блок [l, r): s[l:r] == s[0:r-l]
+    for i in range(1, n):
+        if i &lt; r:
+            z[i] = min(r - i, z[i - l])     # копия из начала строки
+        while i + z[i] &lt; n and s[z[i]] == s[i + z[i]]:
+            z[i] += 1                       # досравниваем правее r
+        if i + z[i] &gt; r:
+            l, r = i, i + z[i]
+    return z
+
+print(z_function("abacaba"))
+print(z_function("aaaaa"))
+</pre>
+<pre class="out" data-label="трассировка z_function(&quot;abacaba&quot;)">
+i  блок [l, r) до  старт z[i]                       досравнили          z[i]  блок после
+1  [0, 0)          i ≥ r → 0                        a≠b                 0     [0, 0)
+2  [0, 0)          i ≥ r → 0                        a=a, b≠c            1     [2, 3)
+3  [2, 3)          i ≥ r → 0                        a≠c                 0     [2, 3)
+4  [2, 3)          i ≥ r → 0                        a=a, b=b, a=a, конец 3     [4, 7)
+5  [4, 7)          min(r−i=2, z[1]=0) = 0           a≠b                 0     [4, 7)
+6  [4, 7)          min(r−i=1, z[2]=1) = 1           конец строки        1     [4, 7)
+</pre>
+  <p>Шаги 5 и 6 — смысл блока: s[4:7] = «aba» совпадает с началом s[0:3], поэтому то, что творится внутри блока, уже известно по началу строки. Копируем <code>z[i − l]</code>, но не дальше границы блока r — правее r мы ещё ничего не знаем.</p>
+  <p><b>Почему O(n):</b> каждое успешное сравнение в <code>while</code> сдвигает <code>r</code> вправо, а <code>r</code> не превосходит n.</p>
+  <h3>Применение: где начинается хотя бы k первых букв запроса</h3>
+  <p>Склеиваем <code>запрос + "\0" + текст</code> и считаем Z. Для позиции текста p значение z на месте <code>p + len(запрос) + 1</code> — сколько первых букв запроса совпало начиная с p. Разделитель <code>\0</code> не даёт совпадению быть длиннее запроса.</p>
+<pre data-run>
+def z_function(s):
+    n, z, l, r = len(s), [0] * len(s), 0, 0
+    for i in range(1, n):
+        if i &lt; r:
+            z[i] = min(r - i, z[i - l])
+        while i + z[i] &lt; n and s[z[i]] == s[i + z[i]]:
+            z[i] += 1
+        if i + z[i] &gt; r:
+            l, r = i, i + z[i]
+    return z
+
+def match_lengths(text, query):
+    z, m = z_function(query + "\0" + text), len(query)
+    return [z[p + m + 1] for p in range(len(text))]   # совпало букв запроса с позиции p
+
+text = "кардиохирург, кардиолог, карта"
+lens = match_lengths(text, "кардиолог")
+print([(p, k) for p, k in enumerate(lens) if k &gt;= 4])  # где совпало хотя бы «кард»
+</pre>
+  <p>Префикс-функция и Z-функция взаимозаменяемы, выбирай ту, которую лучше помнишь. Поиск образца целиком через Z — частный случай: ищешь позиции, где совпали <b>все</b> буквы образца. Напиши его сам в песочнице.</p>
+
+  <h2 id="t6">6. Полиномиальный хеш: подстрока за O(1)</h2>
+  <p><b>Зачем:</b> сравнить две подстроки за O(1) вместо O(длины): сравниваем числа-«отпечатки», а не символы.</p>
+  <h3>Интуиция на цифрах</h3>
+  <p>Возьми строку из цифр <code>"31415"</code> и основание B = 10. Хеш строки — это просто число, которое она записывает: <code>h("314") = 314</code>. Посчитаем хеши всех префиксов: каждый следующий — прошлый × 10 + новая цифра.</p>
+<pre class="out" data-label="префиксы строки 31415 при B = 10">
+pref[0] = 0
+pref[1] = 0    * 10 + 3 = 3
+pref[2] = 3    * 10 + 1 = 31
+pref[3] = 31   * 10 + 4 = 314
+pref[4] = 314  * 10 + 1 = 3141
+pref[5] = 3141 * 10 + 5 = 31415
+</pre>
+  <p>Как получить число подстроки <code>s[1:4] = "141"</code>? В <code>pref[4] = 3141</code> лишнее — ведущая «3», и она «сдвинута» на 3 разряда (длина подстроки): 3 × 10³ = 3000. Значит <code>141 = pref[4] − pref[1] · 10³</code>. Это как префиксные суммы из <a href="02-dva-ukazatelya-okno.html#theory">ALG 2, раздел 8</a>, только перед вычитанием левую часть надо «сдвинуть».</p>
+<pre data-lang="text">
+pref[0] = 0,   pref[i+1] = (pref[i] * B + код(s[i])) mod M
+hash(s[l:r]) = (pref[r] - pref[l] * B^(r-l)) mod M
+</pre>
+  <p>Для настоящих строк вместо цифры берут код символа <code>ord(c)</code>, B — большое основание, а чтобы числа не росли до тысяч цифр, всё берут по модулю M. Степени <code>B^k</code> тоже считают заранее массивом <code>pw</code>.</p>
+<pre data-run>
+s = "31415"
+B = 10
+pref = [0]
+for c in s:
+    pref.append(pref[-1] * B + int(c))
+print(pref)
+l, r = 1, 4
+print(s[l:r], pref[r] - pref[l] * B ** (r - l))     # 141 141
+</pre>
+  <div class="viz" id="hv">
+    <div class="viz-title">Хеш подстроки по префиксам (B = 10)</div>
+    <div class="viz-sub">Введи цифры и выбери отрезок [l, r). Жёлтые — подстрока, синие — два префикса, из которых она считается.</div>
+    <div class="ctrl-row">
+      <label>s = <input type="text" id="hv-s" value="31415926" maxlength="12" style="width:140px"></label>
+      <label>l = <b id="hv-l-v"></b> <input type="range" id="hv-l" min="0" max="8" value="1"></label>
+      <label>r = <b id="hv-r-v"></b> <input type="range" id="hv-r" min="0" max="8" value="4"></label>
+    </div>
+    <div class="viz-stage" id="hv-stage" style="flex-direction:column;gap:26px"></div>
+    <div class="viz-note" id="hv-note"></div>
+  </div>
+<pre data-run>
+import random
+
+M = (1 &lt;&lt; 61) - 1                         # простое Мерсенна
+B = random.randrange(10**5, M - 1)        # случайное основание — защита от анти-хеш тестов
+
+def build(s):
+    pref, pw = [0] * (len(s) + 1), [1] * (len(s) + 1)
+    for i, c in enumerate(s):
+        pref[i + 1] = (pref[i] * B + ord(c)) % M
+        pw[i + 1] = pw[i] * B % M
+    return pref, pw
+
+def sub_hash(pref, pw, l, r):             # хеш s[l:r]
+    return (pref[r] - pref[l] * pw[r - l]) % M
+
+s = "абракадабра"
+pref, pw = build(s)
+print(sub_hash(pref, pw, 0, 4) == sub_hash(pref, pw, 7, 11))   # "абра" == "абра"
+print(sub_hash(pref, pw, 0, 4) == sub_hash(pref, pw, 1, 5))    # "абра" != "брак"
+</pre>
+  <p>Сравнить начало и конец строки одной длины k (кандидат в бордер) — это <code>sub_hash(0, k) == sub_hash(n - k, n)</code>: O(1) на каждую длину.</p>
+  <p><b>Коллизии.</b> Разные строки могут дать один хеш. Для двух случайных строк вероятность ≈ 1/M, но если сравниваешь k подстрок между собой, по «парадоксу дней рождения» коллизия вероятна уже при k ≈ √M. С M = 10⁹ + 7 это всего ~30 тысяч подстрок. Поэтому:</p>
+  <ul>
+    <li>берут большой модуль (2⁶¹ − 1 удобен: в Python нет переполнения, а умножение больших int достаточно быстрое);</li>
+    <li>или <b>двойной хеш</b>: две пары (B, M), сравнивают кортеж из двух хешей — вероятность коллизии ≈ 1/(M₁·M₂);</li>
+    <li>основание выбирают <b>случайно</b> при запуске: на LeetCode и Codeforces есть тесты против фиксированных B и M;</li>
+    <li>в критичном месте при совпадении хеша сравнивают сами строки.</li>
+  </ul>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p>На Java хеш считали в <code>long</code> и боялись переполнения при <code>pref * B</code>: модуль приходилось держать меньше ~3·10⁹, а 2⁶¹ − 1 требовал хитрого умножения. И ещё одна ловушка: в Java <code>(-7) % 5 == -2</code>, поэтому после вычитания писали <code>(x % M + M) % M</code>. В Python <code>(-7) % 5 == 3</code> — остаток по положительному модулю всегда неотрицателен, и формула хеша подстроки работает как есть. <code>int</code> не переполняется, но <code>% M</code> всё равно нужен — иначе числа растут до тысяч цифр, и каждая операция становится медленной. Встроенный <code>hash(str)</code> не подходит: он рандомизирован между запусками и не даёт «катящегося» пересчёта.</p>
+  </div>
+
+  <h2 id="t7">7. Рабин-Карп и катящийся хеш</h2>
+  <p>Хеш образца сравниваем с хешем каждого окна длины m в тексте. Окно сдвигается за O(1): вычесть вклад первого символа (<code>ord · B^(m−1)</code>), умножить на B, прибавить новый — «катящийся» (rolling) хеш. Это то же скользящее окно фиксированной длины из <a href="02-dva-ukazatelya-okno.html#theory">ALG 2, раздел 5</a>, только вместо суммы — хеш. В среднем O(n + m), в худшем (много коллизий + проверка строк) O(n·m). Сильная сторона: легко искать <b>сразу много образцов</b> одной длины — кладём их хеши в <code>set</code>.</p>
+<pre data-run>
+def rabin_karp(text, pat, B=911_382_323, M=(1 &lt;&lt; 61) - 1):
+    n, m = len(text), len(pat)
+    if m &gt; n:
+        return []
+    top = pow(B, m - 1, M)                    # B^(m-1) для удаления первого символа
+    hp = hw = 0
+    for i in range(m):
+        hp = (hp * B + ord(pat[i])) % M
+        hw = (hw * B + ord(text[i])) % M
+    res = []
+    for i in range(n - m + 1):
+        if hp == hw and text[i:i + m] == pat:  # проверка от коллизий
+            res.append(i)
+        if i + m &lt; n:
+            hw = ((hw - ord(text[i]) * top) * B + ord(text[i + m])) % M
+    return res
+
+print(rabin_karp("абракадабракадабра", "када"))
+print(rabin_karp("ACGTACGTTACG", "ACG"))
+</pre>
+  <p><code>pow(B, m - 1, M)</code> — встроенная степень по модулю: третий аргумент — модуль, считается быстро и без огромных промежуточных чисел.</p>
+  <h3>Маленький алфавит: хеш в битах без коллизий</h3>
+  <p>Если букв всего 4, каждую можно закодировать двумя битами (00, 01, 10, 11), и окно из k букв — это число из 2k бит. Разные окна дают разные числа, коллизий нет совсем. Сдвиг окна: <code>код &lt;&lt; 2</code> освобождает место справа, <code>| новая</code> записывает букву, <code>&amp; маска</code> отрезает вылетевшую слева. Операции с битами — в <a href="12-dinamicheskoe-programmirovanie.html#theory">ALG 12, раздел 9</a>.</p>
+<pre data-run>
+from collections import Counter
+
+weather = "ССОДДССОДТССОДД"              # С — солнце, О — облачно, Д — дождь, Т — туман
+code = {"С": 0, "О": 1, "Д": 2, "Т": 3}
+k = 3
+mask = (1 &lt;&lt; (2 * k)) - 1                # 2k единиц: 0b111111
+h, seen = 0, Counter()
+for i, ch in enumerate(weather):
+    h = ((h &lt;&lt; 2) | code[ch]) &amp; mask    # сдвинули, дописали, отрезали лишнее
+    if i &gt;= k - 1:                       # окно набралось
+        seen[h] += 1
+print(seen.most_common(2))              # коды: 1 = 00 00 01 «ССО», 6 = 00 01 10 «СОД»
+print([weather[i:i + k] for i in range(len(weather) - k + 1)].count("СОД"))   # проверка срезами
+</pre>
+
+  <h2 id="t8">8. Палиндромы: расширение от центра</h2>
+  <p><b>Зачем:</b> найти все палиндромы-подстроки за O(n²) без лишней памяти, не проверяя каждую подстроку отдельно (это было бы O(n³)).</p>
+  <p>У каждого палиндрома есть центр. У нечётного (<code>топот</code>) центр — символ, у чётного (<code>абба</code>) — промежуток между двумя символами. Всего центров 2n − 1: n символов и n − 1 промежутков. От центра расширяемся, пока символы по краям равны.</p>
+<pre data-run>
+def expand(s, l, r):
+    """Расширяет [l, r], пока края равны. Возвращает границы [l, r) максимального палиндрома."""
+    while l &gt;= 0 and r &lt; len(s) and s[l] == s[r]:
+        l, r = l - 1, r + 1
+    return l + 1, r                       # последний шаг был лишним — отступаем
+
+def palindromes_by_center(s):
+    out = []
+    for i in range(len(s)):
+        a, b = expand(s, i, i)            # нечётный: центр — символ i
+        out.append(("символ " + str(i), s[a:b]))
+        a, b = expand(s, i, i + 1)        # чётный: центр — между i и i + 1
+        if b - a &gt; 0:
+            out.append((f"между {i} и {i + 1}", s[a:b]))
+    return out
+
+for center, p in palindromes_by_center("шаллаш"):
+    print(center, p)
+</pre>
+<pre class="out" data-label="трассировка expand(&quot;шаллаш&quot;, 2, 3) — чётный центр между «л» и «л»">
+шаг  l  r  s[l] s[r]  равны?   палиндром
+1    2  3  л    л     да       лл
+2    1  4  а    а     да       алла
+3    0  5  ш    ш     да       шаллаш
+4   -1  6  —    —     вышли за край → ответ [0, 6)
+</pre>
+  <div class="callout bug"><span class="ct">Чётные палиндромы</span>
+    <p>Самая частая ошибка — расширяться только от символов (<code>expand(s, i, i)</code>). Тогда <code>абба</code> и <code>шаллаш</code> не найдутся вовсе: у них нет центрального символа. Нужны оба вызова. Ещё одна: <code>expand</code> выходит из цикла, когда края уже <b>не</b> равны, поэтому границы надо сдвинуть на шаг назад.</p>
+  </div>
+  <p>Если палиндром длины L найден от некоторого центра, то от того же центра есть и все меньшие (L − 2, L − 4, …): каждый успешный шаг расширения — это ещё один палиндром. Отсюда и подсчёт, и поиск самого длинного — обе вещи получаются из одной функции <code>expand</code>.</p>
+  <p>Проверка, что вся строка — палиндром, проще: два указателя навстречу (<a href="02-dva-ukazatelya-okno.html#theory">ALG 2, раздел 2</a>) или <code>s == s[::-1]</code>.</p>
+  <p><b>Манакер (идея).</b> Тот же приём, что в Z-функции: держим самый правый найденный палиндром <code>[l, r]</code>. Для центра i внутри него радиус палиндрома не меньше, чем у зеркального центра <code>l + r − i</code> (обрезанный по r), — его копируем и дорасширяем только за пределами r. Каждое успешное сравнение сдвигает r вправо, поэтому всё за O(n). Чётные палиндромы обрабатывают отдельным массивом или вставляют разделитель между символами: <code>"#a#b#b#a#"</code>.</p>
+
+  <h2 id="t9">9. Trie на словаре словарей</h2>
+  <p><b>Зачем:</b> найти все слова с данным началом, не перебирая весь словарь: спуск по буквам стоит O(длины префикса), а не O(числа слов).</p>
+  <p>Trie (префиксное дерево): каждое ребро — символ, путь от корня — префикс, у вершины есть отметка «здесь кончается слово». Самая короткая реализация на Python — вложенные словари: вершина — это <code>dict</code> «символ → дочерняя вершина», а конец слова отмечается специальным ключом, которого не бывает в словах.</p>
+<pre data-run>
+END = "$"                                  # метка конца слова: символа "$" в словах нет
+
+def insert(trie, word):
+    node = trie
+    for ch in word:
+        node = node.setdefault(ch, {})     # есть ребро — идём, нет — создаём
+    node[END] = True
+
+def walk(trie, prefix):
+    node = trie
+    for ch in prefix:
+        if ch not in node:
+            return None                    # спуск оборвался
+        node = node[ch]
+    return node
+
+def collect(node, acc, out):               # DFS: все слова поддерева
+    if END in node:
+        out.append(acc)
+    for ch in sorted(node):
+        if ch != END:
+            collect(node[ch], acc + ch, out)
+    return out
+
+trie = {}
+for w in ["ад", "ах", "аха", "бок"]:
+    insert(trie, w)
+print(trie)
+print(walk(trie, "ах") is not None, END in walk(trie, "ах"), walk(trie, "бу"))
+print(collect(walk(trie, "а"), "а", []))
+</pre>
+  <p>Посмотри на напечатанный словарь — это и есть дерево: у корня два ребра <code>а</code> и <code>б</code>, у <code>а</code> — <code>д</code> и <code>х</code>, а у <code>х</code> есть и отметка конца (слово «ах»), и ребро дальше (слово «аха»).</p>
+  <div class="callout bug"><span class="ct">«Есть путь» ≠ «есть слово»</span>
+    <p><code>walk(trie, "бо")</code> найдёт вершину, хотя слова «бо» нет: это лишь начало слова «бок». Слово есть, только если в конечной вершине стоит отметка <code>END</code>. Именно этим отличаются «поиск слова» и «есть ли слово с таким началом». И не забудь пропускать ключ <code>END</code>, когда перебираешь детей.</p>
+  </div>
+  <p>Где ещё: подсказки в строке поиска, словарь для проверки орфографии, маршрутизация по префиксу URL (так устроены роутеры веб-фреймворков), поиск по префиксу номера телефона.</p>
+
+  <h2 id="t10">10. Trie на классах, автодополнение и поиск по шаблону</h2>
+  <p>Для большого словаря и для проекта удобнее класс узла: понятные поля, <code>__slots__</code> экономит память на тысячах узлов (<a href="07-derevya-bst.html#theory">ALG 7</a>), и в узел легко добавить свои данные — например, счётчик слов, проходящих через вершину.</p>
+<pre data-run>
+class Node:
+    __slots__ = ("kids", "end", "count")
+    def __init__(self):
+        self.kids = {}
+        self.end = False
+        self.count = 0                     # сколько слов проходит через вершину
+
+class PrefixCounter:
+    def __init__(self):
+        self.root = Node()
+
+    def add(self, word):
+        node = self.root
+        for ch in word:
+            node = node.kids.setdefault(ch, Node())
+            node.count += 1
+        node.end = True
+
+    def count_prefix(self, prefix):        # сколько слов начинается с prefix — O(len(prefix))
+        node = self.root
+        for ch in prefix:
+            node = node.kids.get(ch)
+            if node is None:
+                return 0
+        return node.count
+
+    def complete(self, prefix, limit=5):   # автодополнение: спуск + DFS по поддереву
+        node = self.root
+        for ch in prefix:
+            node = node.kids.get(ch)
+            if node is None:
+                return []
+        out, stack = [], [(node, prefix)]
+        while stack and len(out) &lt; limit:
+            nd, acc = stack.pop()
+            if nd.end:
+                out.append(acc)
+            for ch in sorted(nd.kids, reverse=True):   # в стек задом наперёд — выйдут по алфавиту
+                stack.append((nd.kids[ch], acc + ch))
+        return out
+
+pc = PrefixCounter()
+for w in ["аспирин", "аскорбинка", "анальгин", "амоксициллин", "бисопролол", "бифидумбактерин"]:
+    pc.add(w)
+print(pc.count_prefix("а"), pc.count_prefix("ас"), pc.count_prefix("би"), pc.count_prefix("в"))
+print(pc.complete("а", limit=3), pc.complete("бис"))
+</pre>
+  <div class="callout warn"><span class="ct">Повторная вставка</span>
+    <p>Если одно слово добавить дважды, <code>count</code> посчитает его дважды. Где важно «разных слов», сначала проверь, есть ли слово (вершина с <code>end</code>), или храни слова отдельно в <code>set</code>/<code>dict</code>.</p>
+  </div>
+  <h3>Поиск по шаблону: ветвление DFS</h3>
+  <p>Когда в запросе есть «любой символ», спуск перестаёт быть одной дорогой. На обычной букве идём в одного ребёнка, на «любой» — пробуем <b>всех</b> детей по очереди, и если хотя бы одна ветка дошла до конца слова, ответ «да». Удобнее всего рекурсией: функция «можно ли сопоставить шаблон начиная с позиции i из вершины node». Это обход в глубину из <a href="09-grafy-bfs-dfs.html#theory">ALG 9, раздел 5</a>, только граф — дерево букв.</p>
+  <h3>Топ-k в каждой вершине</h3>
+  <p>Если подсказки нужны после каждой нажатой буквы, обход поддерева на каждый символ — лишняя работа. Можно при вставке хранить в каждой вершине на пути короткий список «k лучших слов этого поддерева» и поддерживать его отсортированным. Тогда ответ на префикс — спуск и готовый список. Цена — память и пересчёт при изменении веса.</p>
+  <h3>Альтернатива без дерева: sorted + bisect</h3>
+  <p>Если список слов меняется редко, его можно просто отсортировать: все слова с префиксом p лежат в нём <b>подряд</b>, начиная с <code>bisect_left(words, p)</code> (<a href="05-rekursiya-binpoisk.html#theory">ALG 5, раздел 10</a>). Поиск — O(log n + k). Для сотни названий это проще trie и не хуже. Trie выигрывает, когда слова постоянно добавляются, когда нужен поиск по шаблону или подсчёт слов с префиксом.</p>
+<pre data-run>
+from bisect import bisect_left
+
+drugs = sorted(["аспирин", "аскорбинка", "анальгин", "амоксициллин", "бисопролол", "бифидумбактерин"])
+
+def complete_sorted(p, limit=5):
+    i, out = bisect_left(drugs, p), []
+    while i &lt; len(drugs) and drugs[i].startswith(p) and len(out) &lt; limit:
+        out.append(drugs[i])
+        i += 1
+    return out
+
+print(drugs)
+print(complete_sorted("ас"), complete_sorted("би", limit=1), complete_sorted("в"))
+</pre>
+
+  <h2 id="t11">11. Нормализация ввода и ранжирование подсказок</h2>
+  <p>Прежде чем искать, приведи строки к одному виду. Иначе «Кардиолог», «кардиолог » и «КАРДИОЛОГ» — три разных строки, а «й», набранная двумя кодовыми точками, не совпадёт с обычной «й».</p>
+  <ul>
+    <li><code>casefold()</code> вместо <code>lower()</code>: это «агрессивный» нижний регистр для сравнения без учёта регистра (на немецкой «ß» они различаются). Казахские буквы <code>Ә, І, Ң, Ө</code> оба метода переводят правильно.</li>
+    <li><code>unicodedata.normalize("NFC", s)</code>: одна и та же буква может быть записана одной кодовой точкой или буквой + комбинирующим знаком (так бывает при копировании из PDF и с телефонов). NFC склеивает их.</li>
+    <li>«ё» → «е»: в базе может быть «Семёнов», а пользователь напишет «Семенов».</li>
+    <li>Пробелы: <code>" ".join(s.split())</code> убирает края и схлопывает внутренние.</li>
+    <li>ИИН и телефон — только цифры: <code>re.sub(r"\D", "", s)</code>, затем проверка длины (ALG 11).</li>
+  </ul>
+<pre data-run>
+import re
+import unicodedata
+
+def normalize(s):
+    s = unicodedata.normalize("NFC", s)
+    s = s.casefold().replace("ё", "е")
+    return " ".join(s.split())
+
+decomposed = "Детский"                # последняя "й" = "и" + комбинирующая кратка
+print(len("Детский"), len(decomposed), "Детский" == decomposed)
+print(normalize(decomposed) == normalize("ДЕТСКИЙ"))
+print(normalize("  Тіс   ДӘРІГЕРІ "), normalize("Семёнов"))
+print("ß".lower(), "ß".casefold())
+
+def normalize_phone(s):
+    d = re.sub(r"\D", "", s)
+    return d[1:] if len(d) == 11 and d[0] in "78" else (d if len(d) == 10 else None)
+
+print(normalize_phone("+7 (701) 111-22-33"), normalize_phone("8 701 111 22 33"))
+</pre>
+  <div class="callout bug"><span class="ct">Похожие буквы</span>
+    <p>Казахская <code>і</code> (U+0456) и латинская <code>i</code> (U+0069) выглядят одинаково, но это разные символы, и <code>"тіс" == "тis"</code> ложно. То же с кириллической «а» и латинской «a». Если пользователь печатает на неправильной раскладке, нормализация этого не исправит. В дипломе достаточно знать об этом и упомянуть в ограничениях поиска.</p>
+  </div>
+  <h3>Сравнивать по нормализованному, показывать исходное</h3>
+  <p>Пользователю нужно видеть «Семёнов Пётр», а искать — по «семенов петр». Удобная схема: словарь «нормализованная строка → (исходная строка, вес)». Повторное добавление того же названия в другом регистре попадёт в тот же ключ — дублей не будет.</p>
+<pre data-run>
+def normalize(s):
+    return " ".join(s.casefold().replace("ё", "е").split())
+
+catalog = {}
+for name, popularity in [("Аспирин", 40), ("Анальгин", 25), ("АСПИРИН", 55), ("Аскорбинка", 25)]:
+    catalog[normalize(name)] = (name, popularity)      # повтор заменяет вес
+print(len(catalog), catalog["аспирин"])
+
+found = ["аспирин", "анальгин", "аскорбинка"]          # что нашлось по префиксу «а»
+ranked = sorted(found, key=lambda k: (-catalog[k][1], k))   # вес ↓, при равенстве — по алфавиту
+print([catalog[k][0] for k in ranked])
+</pre>
+  <p>Минус перед весом разворачивает порядок только по этому ключу (кортежи в <code>key</code> — <a href="../python/02-stroki-i-kollekcii.html#theory">PY 2, раздел 5</a>).</p>
+  <h3>Поиск по началу любого слова</h3>
+  <p>Чтобы запрос «кард» нашёл и «кардиолог», и «детский кардиолог», в trie кладут не только всё название, но и каждый его «хвост», начинающийся с границы слова. Для названия «скорая медицинская помощь» это три строки:</p>
+<pre data-run>
+name = "скорая медицинская помощь"
+words = name.split()
+tails = [" ".join(words[i:]) for i in range(len(words))]
+print(tails)
+</pre>
+  <p>В конечных вершинах тогда отмечают не «здесь конец слова», а <b>какое название</b> сюда привело, а при сборе подсказок складывают найденное в <code>set</code>, чтобы одно название не попало в ответ дважды.</p>
+
+  <h2 id="t12">12. Что выбрать</h2>
+  <table>
+    <tr><th>Задача</th><th>Инструмент</th><th>Сложность</th></tr>
+    <tr><td>Найти подстроку в рабочем коде</td><td><code>in</code>, <code>str.find</code></td><td>оптимизировано в CPython</td></tr>
+    <tr><td>Все вхождения, период, бордеры</td><td>префикс-функция / KMP</td><td>O(n + m)</td></tr>
+    <tr><td>Совпадения с префиксом в каждой позиции</td><td>Z-функция</td><td>O(n)</td></tr>
+    <tr><td>Сравнивать много подстрок, много образцов</td><td>полиномиальный хеш, Рабин-Карп</td><td>O(1) на сравнение после O(n)</td></tr>
+    <tr><td>Окна над маленьким алфавитом</td><td>коды в битах + <code>set</code>/<code>Counter</code></td><td>O(n), без коллизий</td></tr>
+    <tr><td>Палиндромы</td><td>расширение от центра / Манакер</td><td>O(n²) / O(n)</td></tr>
+    <tr><td>Автодополнение, словарь префиксов</td><td>trie / sorted + bisect</td><td>O(L) / O(log n)</td></tr>
+    <tr><td>Поиск по шаблону с «любым символом»</td><td>trie + DFS с ветвлением</td><td>зависит от числа «любых»</td></tr>
+    <tr><td>Опечатки</td><td>Левенштейн (ALG 12)</td><td>O(n · m)</td></tr>
+  </table>
+
+  <h2 id="t13">13. Песочница</h2>
+  <p>Ввод: текст и образец. Программа печатает вхождения через KMP. Допиши Z-поиск (раздел 5) и сравни ответы на нескольких своих вводах, включая перекрывающиеся вхождения.</p>
+  <div class="sandbox" data-stdin="abababab&#10;abab">
+    <textarea class="code-edit">
+text = input()
+pat = input()
+
+pi, k = [0] * len(pat), 0
+for i in range(1, len(pat)):
+    while k and pat[i] != pat[k]:
+        k = pi[k - 1]
+    if pat[i] == pat[k]:
+        k += 1
+    pi[i] = k
+
+j, res = 0, []
+for i, c in enumerate(text):
+    while j and c != pat[j]:
+        j = pi[j - 1]
+    if c == pat[j]:
+        j += 1
+    if j == len(pat):
+        res.append(i - j + 1)
+        j = pi[j - 1]
+print("KMP:", res)
+# TODO: z_function и поиск через pat + "\0" + text
+    </textarea>
+  </div>
+</section>
+
+<!-- ============================ ПРАКТИКА ============================ -->
+<section data-tab="practice" data-title="Практика">
+  <h2>Задачи LeetCode</h2>
+  <p>Код в <code>practice/algo-13/</code>. Где можно, сдавай задачу двумя способами: «как проще» (встроенные методы) и «как в уроке» (KMP, Z, хеш, trie) — и сравни время на LeetCode.</p>
+  <div class="callout warn"><span class="ct">Правило</span>
+    <p>15 минут сам, потом подсказка. Для задач с индексами обязательно проверь на бумаге крайние случаи: пустая строка, один символ, образец длиннее текста.</p>
+  </div>
+
+  <h3>Перед задачами</h3>
+  <table>
+    <tr><th>Задачи</th><th>Что перечитать</th><th>Главный приём</th></tr>
+    <tr><td>14</td><td><a href="#theory:t1">1</a>, <a href="#theory:t9">9</a></td><td>лексикографическое сравнение, <code>min</code>/<code>max</code>/<code>zip</code> строк; или спуск по trie</td></tr>
+    <tr><td>28</td><td><a href="#theory:t2">2</a>, <a href="#theory:t3">3</a>, <a href="#theory:t4">4</a>, <a href="#theory:t5">5</a></td><td>наивный поиск, префикс-функция + KMP, Z-функция на склейке с разделителем</td></tr>
+    <tr><td>459, 1392★</td><td><a href="#theory:t3">3</a>, <a href="#theory:t4">4</a>, <a href="#theory:t6">6</a></td><td>бордеры и период через π; сравнение префикса и суффикса хешем</td></tr>
+    <tr><td>686</td><td><a href="#theory:t1">1</a>, <a href="#theory:t4">4</a></td><td>повторение <code>a * k</code>, деление с округлением вверх, поиск подстроки</td></tr>
+    <tr><td>187</td><td><a href="#theory:t7">7</a></td><td>скользящее окно фиксированной длины, катящийся хеш, коды в битах, <code>set</code></td></tr>
+    <tr><td>5, 647</td><td><a href="#theory:t8">8</a></td><td>расширение от центра: оба типа центров</td></tr>
+    <tr><td>208, 211, 1268</td><td><a href="#theory:t9">9</a>, <a href="#theory:t10">10</a></td><td>trie: вставка, спуск, отметка конца; DFS с ветвлением; sorted + bisect</td></tr>
+    <tr><td>214★</td><td><a href="#theory:t3">3</a>, <a href="#theory:t4">4</a>, <a href="#theory:t8">8</a></td><td>префикс-функция на склейке строки и её разворота</td></tr>
+    <tr><td>Проект</td><td><a href="#theory:t10">10</a>, <a href="#theory:t11">11</a></td><td>trie на классах, нормализация, «хвосты» с начала слов, сортировка по (−вес, имя)</td></tr>
+  </table>
+
+  <h3>Поиск и периоды</h3>
+  <div class="tasks">
+    <div class="task" data-id="lc-14">
+      <a class="task-title" href="https://leetcode.com/problems/longest-common-prefix/" target="_blank" rel="noopener">LeetCode 14 · Longest Common Prefix</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span> <a class="theory-link" href="#theory:t1">Теория: раздел 1</a></span>
+      <p>Наибольший общий префикс массива строк.</p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Простой путь: <code>zip(*strs)</code> даёт столбцы символов; иди, пока все символы столбца одинаковы (<code>len(set(col)) == 1</code>).</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Достаточно сравнить лексикографически минимальную и максимальную строки (раздел 1). Почему? Третий способ — вставить всё в trie и спускаться, пока у вершины один ребёнок и это не конец слова.</div></details>
+    </div>
+    <div class="task" data-id="lc-28">
+      <a class="task-title" href="https://leetcode.com/problems/find-the-index-of-the-first-occurrence-in-a-string/" target="_blank" rel="noopener">LeetCode 28 · Find the Index of the First Occurrence in a String</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span> <a class="theory-link" href="#theory:t4">Теория: раздел 4</a> <a class="theory-link" href="#theory:t5">раздел 5</a></span>
+      <p>Индекс первого вхождения образца в строку или -1.</p>
+      <details class="hint"><summary>Подсказка 1</summary><div><code>haystack.find(needle)</code> — одна строка. Сдай её, а потом ещё три версии: наивную (раздел 2), KMP (разделы 3–4) и Z (раздел 5). Это и есть задание.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Для Z: склей образец, разделитель и текст; первое вхождение — первая позиция текста, где совпали <b>все</b> буквы образца (раздел 5, «где начинается хотя бы k букв»). Аккуратно пересчитай индекс склейки в индекс текста.</div></details>
+    </div>
+    <div class="task" data-id="lc-459">
+      <a class="task-title" href="https://leetcode.com/problems/repeated-substring-pattern/" target="_blank" rel="noopener">LeetCode 459 · Repeated Substring Pattern</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span> <a class="theory-link" href="#theory:t4">Теория: раздел 4</a></span>
+      <p>Можно ли получить строку повторением её подстроки несколько раз?</p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Совет «Период строки» в разделе 4. Что, если <code>π[n − 1] = 0</code>?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Есть и трюк в одну строку: ищи <code>s</code> внутри <code>(s + s)[1:-1]</code>. Докажи себе, почему это работает.</div></details>
+    </div>
+    <div class="task" data-id="lc-686">
+      <a class="task-title" href="https://leetcode.com/problems/repeated-string-match/" target="_blank" rel="noopener">LeetCode 686 · Repeated String Match</a>
+      <span class="task-meta"><span class="lvl med">Medium</span> <a class="theory-link" href="#theory:t1">Теория: раздел 1</a></span>
+      <p>Сколько раз минимум повторить строку a, чтобы b стала её подстрокой?</p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Сколько копий нужно, чтобы длина просто стала не меньше <code>len(b)</code>? Это деление с округлением вверх (раздел 1).</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Вхождение может начаться в середине первой копии, поэтому иногда нужна ещё одна копия «на сдвиг». Проверь два кандидата поиском (KMP или <code>in</code>); больше копий не поможет — почему?</div></details>
+    </div>
+    <div class="task" data-id="lc-187">
+      <a class="task-title" href="https://leetcode.com/problems/repeated-dna-sequences/" target="_blank" rel="noopener">LeetCode 187 · Repeated DNA Sequences</a>
+      <span class="task-meta"><span class="lvl med">Medium</span> <a class="theory-link" href="#theory:t7">Теория: раздел 7</a></span>
+      <p>Все подстроки длины 10, встречающиеся больше одного раза.</p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Простое решение — два множества: «видел» и «видел повторно», в них кладутся срезы длины 10 (O(10·n)).</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Решение «как в уроке» — катящийся код окна (раздел 7, «Маленький алфавит»): 4 буквы по 2 бита, окно длины 10 — 20 бит без коллизий. Какая нужна маска?</div></details>
+    </div>
+  </div>
+
+  <h3>Палиндромы</h3>
+  <div class="tasks">
+    <div class="task" data-id="lc-5">
+      <a class="task-title" href="https://leetcode.com/problems/longest-palindromic-substring/" target="_blank" rel="noopener">LeetCode 5 · Longest Palindromic Substring</a>
+      <span class="task-meta"><span class="lvl med">Medium</span> <a class="theory-link" href="#theory:t8">Теория: раздел 8</a></span>
+      <p>Самая длинная подстрока-палиндром.</p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Раздел 8: функция <code>expand</code> от каждого центра. Что нужно запоминать, чтобы в конце вернуть саму подстроку, а не длину?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Не забудь чётные палиндромы (<code>abba</code>): центр между символами — второй вызов <code>expand</code> для каждого i.</div></details>
+    </div>
+    <div class="task" data-id="lc-647">
+      <a class="task-title" href="https://leetcode.com/problems/palindromic-substrings/" target="_blank" rel="noopener">LeetCode 647 · Palindromic Substrings</a>
+      <span class="task-meta"><span class="lvl med">Medium</span> <a class="theory-link" href="#theory:t8">Теория: раздел 8</a></span>
+      <p>Сколько подстрок — палиндромы (с учётом позиций)?</p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Сколько всего центров у строки длины n? От каждого — расширение.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Каждый успешный шаг расширения — это ещё один палиндром (раздел 8). Значит, считать нужно шаги, а не максимальные палиндромы.</div></details>
+    </div>
+  </div>
+
+  <h3>Trie</h3>
+  <div class="tasks">
+    <div class="task" data-id="lc-208">
+      <a class="task-title" href="https://leetcode.com/problems/implement-trie-prefix-tree/" target="_blank" rel="noopener">LeetCode 208 · Implement Trie (Prefix Tree)</a>
+      <span class="task-meta"><span class="lvl med">Medium</span> <a class="theory-link" href="#theory:t9">Теория: раздел 9</a> <a class="theory-link" href="#theory:t10">раздел 10</a></span>
+      <p>Реализовать <code>insert</code>, <code>search</code>, <code>startsWith</code>.</p>
+      <details class="hint"><summary>Подсказка</summary><div>Разделы 9–10. Чем <code>search</code> отличается от <code>startsWith</code>? Ровно одной проверкой в последней вершине (callout «Есть путь ≠ есть слово»). Сдай двумя способами: словарь словарей и класс узла.</div></details>
+    </div>
+    <div class="task" data-id="lc-1268">
+      <a class="task-title" href="https://leetcode.com/problems/search-suggestions-system/" target="_blank" rel="noopener">LeetCode 1268 · Search Suggestions System</a>
+      <span class="task-meta"><span class="lvl med">Medium</span> <a class="theory-link" href="#theory:t10">Теория: раздел 10</a></span>
+      <p>После каждого набранного символа — до трёх лексикографически первых подсказок. Это автодополнение из проекта.</p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Проще всего — <code>sorted</code> + <code>bisect_left</code> по текущему префиксу (раздел 10, «sorted + bisect»): после каждой буквы префикс длиннее на один символ.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Второе решение — trie, где в каждой вершине хранятся 3 лучших слова (раздел 10, «Топ-k в каждой вершине»). Если вставлять слова в отсортированном порядке, что достаточно делать при вставке? Реализуй оба.</div></details>
+    </div>
+    <div class="task" data-id="lc-211">
+      <a class="task-title" href="https://leetcode.com/problems/design-add-and-search-words-data-structure/" target="_blank" rel="noopener">LeetCode 211 · Design Add and Search Words Data Structure</a>
+      <span class="task-meta"><span class="lvl med">Medium</span> <a class="theory-link" href="#theory:t10">Теория: раздел 10</a></span>
+      <p>Словарь с поиском по шаблону, где <code>.</code> — любой символ.</p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Раздел 10, «Поиск по шаблону». Какие два аргумента у рекурсивной функции?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>На обычном символе идём в одного ребёнка, на <code>.</code> — пробуем всех, возвращаем <code>True</code>, как только одна ветка удалась. Конец шаблона — проверка отметки конца слова. Здесь bisect уже не поможет, и trie раскрывается полностью.</div></details>
+    </div>
+  </div>
+
+  <h3>Со звёздочкой</h3>
+  <div class="tasks">
+    <div class="task" data-id="lc-1392">
+      <a class="task-title" href="https://leetcode.com/problems/longest-happy-prefix/" target="_blank" rel="noopener">LeetCode 1392 · Longest Happy Prefix</a>
+      <span class="task-meta"><span class="lvl hard">Hard</span> <span class="lvl hard">★</span> <a class="theory-link" href="#theory:t3">Теория: раздел 3</a> <a class="theory-link" href="#theory:t6">раздел 6</a></span>
+      <p>Самый длинный собственный префикс, который также суффикс.</p>
+      <details class="hint"><summary>Подсказка</summary><div>Перечитай определение бордера в разделе 3. Ответ — одно значение префикс-функции. Альтернатива — для каждой длины сравнить хеш префикса и хеш суффикса за O(1) (раздел 6).</div></details>
+    </div>
+    <div class="task" data-id="lc-214">
+      <a class="task-title" href="https://leetcode.com/problems/shortest-palindrome/" target="_blank" rel="noopener">LeetCode 214 · Shortest Palindrome</a>
+      <span class="task-meta"><span class="lvl hard">Hard</span> <span class="lvl hard">★</span> <a class="theory-link" href="#theory:t4">Теория: раздел 4</a></span>
+      <p>Дописать минимум символов в начало строки, чтобы получился палиндром.</p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Задача сводится к поиску самого длинного префикса-палиндрома. Что дописать, когда он известен?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Префикс-палиндром — это префикс s, который равен суффиксу развёрнутой s. Префикс-функция строки <code>s + "#" + s[::-1]</code> в последней позиции даёт его длину. Зачем нужен разделитель — раздел 4.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Одна префикс-функция на строке длины 2n + 1: O(n) времени и памяти. Проверка каждого префикса на палиндромность «в лоб» — O(n²), на n = 5·10⁴ это уже на грани.</div></details>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ ПРОЕКТ ============================ -->
+<section data-tab="project" data-title="Проект">
+  <h2>Алгоритм в дипломе: автодополнение специальностей</h2>
+  <div class="mission">
+    <div class="mission-head">Задание ALG-13 <span class="pill">≈ 2,5 ч</span> <span class="pill">practice/algo-13/specialty_trie.py</span></div>
+    <div class="mission-body">
+      <p>Сделай класс <code>SpecialtyTrie</code> для строки поиска специальностей. Названия на казахском и русском добавляются с весом (популярность: сколько записей было за месяц). Подсказка находит название по началу <b>любого слова</b>: «кард» находит и «Кардиолог», и «Детский кардиолог». Сравнение — после нормализации (регистр, «ё», Unicode NFC, пробелы), а возвращаются названия в исходном виде.</p>
+<pre data-label="practice/algo-13/specialty_trie.py">
+"""Автодополнение специальностей (F3, F21): trie по началам слов."""
+import unicodedata
+
+
+def normalize(s: str) -&gt; str:
+    """NFC, casefold, «ё» → «е», пробелы схлопнуты и убраны по краям."""
+    raise NotImplementedError
+
+
+class SpecialtyTrie:
+    def __init__(self) -&gt; None:
+        raise NotImplementedError
+
+    def add(self, name: str, weight: int = 0) -&gt; None:
+        """Добавить название. Повторное добавление того же названия
+        (после normalize) не создаёт дубля, а заменяет вес."""
+        raise NotImplementedError
+
+    def complete(self, prefix: str, limit: int = 5) -&gt; list[str]:
+        """Названия, где с normalize(prefix) начинается какое-то слово
+        (или подряд идущие слова: «тіс дә»).
+
+        Пустой префикс — []. Сортировка: вес по убыванию, затем normalize(name).
+        Каждое название не больше одного раза. Спуск по префиксу — O(len(prefix)).
+        """
+        raise NotImplementedError
+
+    def __len__(self) -&gt; int:
+        """Сколько разных названий добавлено."""
+        raise NotImplementedError
+</pre>
+<pre data-label="practice/algo-13/test_specialty_trie.py">
+from specialty_trie import SpecialtyTrie, normalize
+
+DATA = [
+    ("Кардиолог", 50), ("Детский кардиолог", 10), ("Кардиохирург", 5),
+    ("Терапевт", 100), ("Тіс дәрігері", 30), ("Көз дәрігері", 20),
+    ("Балалар дәрігері", 40), ("Невролог", 25), ("Нейрохирург", 3),
+]
+
+
+def make():
+    t = SpecialtyTrie()
+    for name, w in DATA:
+        t.add(name, w)
+    return t
+
+
+def test_normalize():
+    assert normalize("  Тіс   ДӘРІГЕРІ ") == "тіс дәрігері"
+    assert normalize("Семёнов") == "семенов"
+    assert normalize("Детский") == "детский"      # NFD -&gt; NFC
+
+
+def test_prefix_any_word_and_weight_order():
+    assert make().complete("кард") == ["Кардиолог", "Детский кардиолог", "Кардиохирург"]
+
+
+def test_case_insensitive():
+    assert make().complete("КАРД") == make().complete("кард")
+
+
+def test_kazakh():
+    t = make()
+    assert t.complete("дәр") == ["Балалар дәрігері", "Тіс дәрігері", "Көз дәрігері"]
+    assert t.complete("тіс д") == ["Тіс дәрігері"]
+    assert t.complete("көз") == ["Көз дәрігері"]
+
+
+def test_limit_and_misses():
+    t = make()
+    assert t.complete("не", limit=1) == ["Невролог"]
+    assert t.complete("хир") == []          # «хир» — середина слова, а не начало
+    assert t.complete("стоматолог") == []
+    assert t.complete("") == []
+    assert t.complete("   ") == []
+
+
+def test_no_duplicates_and_weight_update():
+    t = make()
+    t.add("терапевт", 1)                 # то же название другим регистром
+    assert len(t) == len(DATA)
+    assert t.complete("т") == ["Тіс дәрігері", "Терапевт"]
+
+
+def test_nfd_input_found():
+    name = "Детский эндокринолог"     # «й» записана двумя кодовыми точками
+    t = SpecialtyTrie()
+    t.add(name, 7)
+    assert t.complete("детский") == [name]   # найдено и возвращено как было
+    assert t.complete("эндо") == [name]
+</pre>
+<pre data-lang="sh">
+cd practice/algo-13
+python -m pytest -q
+</pre>
+      <h3>Критерии приёмки</h3>
+      <ul class="accept">
+        <li>Все 7 тестов проходят.</li>
+        <li>Узлы trie — словари детей (<code>dict</code>), есть <code>__slots__</code>; спуск по префиксу не перебирает все названия.</li>
+        <li>Возвращается исходное написание названия (как его передали в <code>add</code>), хотя сравнение идёт по нормализованному.</li>
+        <li>В docstring класса записана сложность <code>add</code> и <code>complete</code> через L (длина названия), P (длина префикса), K (число найденных).</li>
+        <li>Свой тест: название с буквой «ё» находится и по запросу с «е», и по запросу с «ё».</li>
+      </ul>
+      <h3>Усложнение (по желанию)</h3>
+      <ul>
+        <li>Храни в каждой вершине top-<code>limit</code> названий поддерева (как в LeetCode 1268), чтобы <code>complete</code> работал за O(P) без обхода поддерева. Что тогда происходит при изменении веса?</li>
+        <li>Если <code>complete</code> вернул пусто, вызови <code>fuzzy_doctor_search</code> из ALG 12 по списку названий — «кордиолог» подскажет «Кардиолог».</li>
+      </ul>
+      <p>Перед стартом перечитай: <a class="theory-link" href="#theory:t10">Теория: раздел 10</a> (trie на классах, <code>__slots__</code>, обход поддерева), <a class="theory-link" href="#theory:t11">раздел 11</a> (нормализация, «хвосты» с начала слов, сортировка по весу).</p>
+      <details class="hint"><summary>С чего начать</summary><div>Сначала <code>normalize</code> и её тест. Затем подумай, что вставлять в trie: не только всё название, но и его «хвост» с начала каждого слова (<code>"детский кардиолог"</code> и <code>"кардиолог"</code>), а в конце каждой вставки помечать id названия. Названия и веса храни отдельно в словаре <code>normalize(name) → (name, weight)</code>, тогда повтор и обновление веса решаются сами. Для <code>complete</code>: спуск по префиксу, обход поддерева со сбором id в <code>set</code>, сортировка.</div></details>
+      <div class="task" data-id="project" style="margin-top:14px">
+        <span class="task-title">Проект сделан, ревью пройдено, замечания исправлены</span>
+        <p>Отмечай, только когда тесты зелёные и ревью разобрано.</p>
+      </div>
+      <p data-review="Trie для автодополнения специальностей (practice/algo-13/specialty_trie.py)"></p>
+    </div>
+  </div>
+
+  <div class="callout diploma"><span class="ct">Что дальше</span>
+    <p>Трек алгоритмов дальше идёт в режиме поддержки: по 2–3 задачи в неделю на повторение. Всё, что ты написал в проектах ALG 9–13, переезжает в репозиторий диплома: <code>referral_chain</code> — в проверку F9 (BE 11), <code>build_route</code> — в маршрут пациента (BE 16), нормализация и DSU — в импорт пациентов и вход по ИИН (BE 7), Левенштейн и trie — в поиск каталога (BE 6). Для каждой функции у тебя уже есть тесты: перенеси их вместе с кодом.</p>
+  </div>
+</section>
+
+</main>
+
+<script src="../assets/registry.js"></script>
+<script src="../assets/lab.js"></script>
+<script>
+Lab.init({ id: 'algo-13' });
+
+/* общий рендер строк по клеткам: rows = [{label, cells:[{t, c}]}], cols — число колонок */
+function strip(rows, cols, index) {
+  let h = `<div class="strip-wrap"><div class="strip" style="grid-template-columns:auto repeat(${cols}, 28px)">`;
+  if (index) h += '<span></span>' + Array.from({ length: cols }, (_, i) => `<span class="ix">${i}</span>`).join('');
+  for (const r of rows) {
+    h += `<span class="lbl">${r.label}</span>`;
+    for (let i = 0; i < cols; i++) {
+      const c = r.cells[i];
+      h += c ? `<div class="ch ${c.c || ''}">${Lab.esc(String(c.t))}</div>` : '<div class="ch void"></div>';
+    }
+  }
+  return h + '</div></div>';
+}
+
+/* ---- 1. KMP ---- */
+(function () {
+  const $ = Lab.$;
+  function build() {
+    const T = [...($('#kmp-t').value || 'ABABDABACDABABCABAB')], P = [...($('#kmp-p').value || 'ABAB')];
+    const n = T.length, m = P.length, steps = [];
+    const pi = Array(m).fill(null); pi[0] = 0;
+    const piRow = (hlI, hlK) => ({ label: 'π', cells: P.map((_, i) => ({ t: pi[i] == null ? '' : pi[i], c: 'num ' + (i === hlI ? 'cur' : '') })) });
+    const pRow = (hlI, k) => ({ label: 'образец', cells: P.map((ch, i) => ({ t: ch, c: i === hlI ? 'cur' : (k != null && i < k ? 'hl' : '') })) });
+    // фаза 1: префикс-функция
+    let k = 0;
+    steps.push({ html: strip([pRow(0, null), piRow(0)], m, true), note: '<b>Фаза 1: префикс-функция образца.</b> π[0] = 0 всегда: у строки из одного символа нет собственного бордера.' });
+    for (let i = 1; i < m; i++) {
+      while (k > 0 && P[i] !== P[k]) {
+        steps.push({ html: strip([pRow(i, k), piRow(i)], m, true), note: `i = ${i}: «${P[i]}» ≠ P[${k}] = «${P[k]}». Бордер длины ${k} не продлить — откат: <code>k = π[${k - 1}] = ${pi[k - 1]}</code>.` });
+        k = pi[k - 1];
+      }
+      if (P[i] === P[k]) k++;
+      pi[i] = k;
+      steps.push({ html: strip([pRow(i, k), piRow(i)], m, true), note: `i = ${i}: ${k ? `«${P[i]}» продлил бордер` : 'совпадений нет'}, <b>π[${i}] = ${k}</b>${k ? ` — префикс «${P.slice(0, k).join('')}» равен суффиксу «${P.slice(i - k + 1, i + 1).join('')}»` : ''}.` });
+    }
+    // фаза 2: поиск
+    let j = 0, cmp = 0; const found = [];
+    const view = (i, j, cls, note) => {
+      const off = i - j;
+      const tCells = T.map((ch, x) => {
+        let c = '';
+        if (found.some(f => x >= f && x < f + m)) c = 'found';
+        if (x >= off && x < i) c = 'ok';
+        if (x === i && cls) c = cls;
+        return { t: ch, c };
+      });
+      const pCells = Array(n).fill(null);
+      P.forEach((ch, y) => { const x = off + y; if (x >= 0 && x < n) pCells[x] = { t: ch, c: y < j ? 'ok' : (y === j && cls ? cls : 'dim') }; });
+      const piCells = Array(n).fill(null);
+      P.forEach((_, y) => { const x = off + y; if (x >= 0 && x < n) piCells[x] = { t: pi[y], c: 'num dim' }; });
+      steps.push({ html: strip([{ label: 'текст', cells: tCells }, { label: 'образец', cells: pCells }, { label: 'π', cells: piCells }], n, true) +
+        `<div class="stat"><span>сравнений KMP: <b>${cmp}</b></span><span>наивно было бы: <b>${naiveCmp}</b></span><span>найдено: <b>${found.join(', ') || '—'}</b></span></div>`, note });
+    };
+    let naiveCmp = 0;
+    for (let s = 0; s + m <= n; s++) for (let y = 0; y < m; y++) { naiveCmp++; if (T[s + y] !== P[y]) break; }
+    view(0, 0, null, `<b>Фаза 2: поиск.</b> π = [${pi.join(', ')}]. Указатель i идёт по тексту, j — сколько символов образца уже совпало.`);
+    for (let i = 0; i < n; i++) {
+      while (j > 0 && T[i] !== P[j]) {
+        cmp++;
+        view(i, j, 'bad', `T[${i}] = «${T[i]}» ≠ P[${j}] = «${P[j]}». Совпавшие ${j} символа не проверяем заново: <code>j = π[${j - 1}] = ${pi[j - 1]}</code>, образец сдвигается на ${j - pi[j - 1]}. i стоит на месте.`);
+        j = pi[j - 1];
+      }
+      cmp++;
+      if (T[i] === P[j]) {
+        j++;
+        view(i + 1, j, null, `T[${i}] = P[${j - 1}] = «${T[i]}» — совпало, j = ${j}.`);
+      } else {
+        view(i, 0, 'bad', `T[${i}] = «${T[i]}» ≠ P[0] = «${P[0]}». Совпадений нет — идём дальше по тексту.`);
+      }
+      if (j === m) {
+        found.push(i - m + 1);
+        view(i + 1, j, null, `<b>Вхождение с позиции ${i - m + 1}!</b> Продолжаем с <code>j = π[${m - 1}] = ${pi[m - 1]}</code>, чтобы не пропустить перекрывающиеся вхождения.`);
+        j = pi[m - 1];
+      }
+    }
+    view(n, j, null, `Текст закончился. Вхождения: <b>${found.join(', ') || 'нет'}</b>. Сравнений символов: KMP — ${cmp}, наивный перебор — ${naiveCmp}. На тексте вида aaaa…ab разница будет в разы.`);
+    Lab.stepper('#viz-kmp', steps, { title: `KMP: «${P.join('')}» в «${T.join('')}»`, sub: 'Жёлтая — сравнение сейчас, зелёные — уже совпали, красная — несовпадение. Под образцом — его π.', interval: 900 });
+  }
+  $('#kmp-go').onclick = build;
+  build();
+})();
+
+/* ---- 2. Z-функция ---- */
+(function () {
+  const $ = Lab.$;
+  function build() {
+    const S = [...($('#z-s').value || 'aabxaab')], n = S.length;
+    const z = Array(n).fill(null); z[0] = 0;
+    const steps = [];
+    let l = 0, r = 0;
+    const view = (i, zi, note, from) => {
+      const sCells = S.map((ch, x) => {
+        let c = x >= l && x < r ? 'hl' : '';
+        if (i != null && ((x >= i && x < i + zi) || x < zi)) c = 'ok';
+        if (i != null && x === i + zi && x < n) c = 'cur';
+        return { t: ch, c };
+      });
+      const zCells = z.map((v, x) => ({ t: v == null ? '' : v, c: 'num ' + (x === i ? 'cur' : x === from ? 'hl' : '') }));
+      steps.push({ html: strip([{ label: 's', cells: sCells }, { label: 'z', cells: zCells }], n, true) + `<div class="stat"><span>Z-блок [l, r) = <b>[${l}, ${r})</b></span></div>`, note });
+    };
+    view(null, 0, 'z[0] = 0 по соглашению. Z-блок пуст: l = r = 0.');
+    let total = 0;
+    for (let i = 1; i < n; i++) {
+      let zi = 0, how;
+      if (i < r) { zi = Math.min(r - i, z[i - l]); how = `i = ${i} внутри блока [${l}, ${r}): зеркальная позиция i − l = ${i - l}, копируем <code>min(r − i, z[${i - l}]) = min(${r - i}, ${z[i - l]}) = ${zi}</code>`; }
+      else how = `i = ${i} правее блока: начинаем с нуля`;
+      let c = 0;
+      while (i + zi < n && S[zi] === S[i + zi]) { zi++; c++; total++; }
+      if (i + zi < n) total++;
+      z[i] = zi;
+      const old = [l, r];
+      if (i + zi > r) { l = i; r = i + zi; }
+      view(i, zi, `${how}; досравнили ещё ${c} символ(ов) → <b>z[${i}] = ${zi}</b>.${l !== old[0] || r !== old[1] ? ` Блок расширился: [${l}, ${r}).` : ''}`, i < old[1] ? i - old[0] : null);
+    }
+    view(null, 0, `Готово: z = [${z.join(', ')}]. Всего сравнений символов: ${total} при n = ${n} — меньше 2n, потому что правее r каждый символ сравнивается успешно не больше одного раза.`);
+    Lab.stepper('#viz-z', steps, { title: 'Z-функция', sub: 'Синий — Z-блок [l, r). Зелёные — совпавший префикс и подстрока с позиции i. Жёлтая — первое несовпадение.', interval: 1000 });
+  }
+  $('#z-go').onclick = build;
+  build();
+})();
+
+/* ---- 3. Рабин-Карп ---- */
+(function () {
+  const $ = Lab.$;
+  function upd() {
+    const T = [...$('#rk-t').value], P = [...$('#rk-p').value], M = +$('#rk-m').value, B = 31;
+    $('#rk-m-v').textContent = M;
+    const n = T.length, m = P.length;
+    if (!m || m > n) { $('#rk-strip').innerHTML = '<span class="muted">Образец пуст или длиннее текста.</span>'; $('#rk-stat').innerHTML = ''; return; }
+    const h = arr => arr.reduce((a, ch) => (a * B + ch.codePointAt(0)) % M, 0);
+    const hp = h(P);
+    let top = 1; for (let i = 0; i < m - 1; i++) top = top * B % M;
+    const win = []; let hw = h(T.slice(0, m));
+    for (let i = 0; i + m <= n; i++) {
+      win.push(hw);
+      if (i + m < n) hw = (((hw - T[i].codePointAt(0) * top) % M + M) % M * B + T[i + m].codePointAt(0)) % M;
+    }
+    const tc = T.map(ch => ({ t: ch, c: '' })), hc = Array(n).fill(null);
+    let hits = 0, coll = 0;
+    win.forEach((v, i) => {
+      const real = T.slice(i, i + m).join('') === P.join('');
+      let c = 'num';
+      if (v === hp) { if (real) { hits++; c += ' found'; for (let x = i; x < i + m; x++) tc[x].c = 'ok'; } else { coll++; c += ' bad'; } }
+      hc[i] = { t: v, c };
+    });
+    $('#rk-strip').innerHTML = strip([{ label: 'текст', cells: tc }, { label: 'хеш окна', cells: hc }], n, true);
+    $('#rk-stat').innerHTML = `<span>хеш образца: <b>${hp}</b></span><span>окон: <b>${win.length}</b></span><span>настоящих вхождений: <b>${hits}</b></span><span>коллизий: <b style="color:var(--bad)">${coll}</b></span><span>значений хеша всего: <b>${M}</b></span>`;
+  }
+  ['#rk-t', '#rk-p', '#rk-m'].forEach(s => $(s).addEventListener('input', upd));
+  upd();
+})();
+
+/* ---- 4. Trie ---- */
+(function () {
+  const $ = Lab.$;
+  function upd() {
+    const words = [...new Set($('#tr-words').value.split('\n').map(w => w.trim().toLowerCase()).filter(Boolean))].slice(0, 14);
+    const root = { ch: '', kids: new Map(), end: false };
+    for (const w of words) { let nd = root; for (const ch of w) { if (!nd.kids.has(ch)) nd.kids.set(ch, { ch, kids: new Map(), end: false }); nd = nd.kids.get(ch); } nd.end = true; }
+    const pref = $('#tr-p').value.toLowerCase();
+    // путь по префиксу
+    const onPath = new Set([root]); let nd = root, ok = true;
+    for (const ch of pref) { nd = nd && nd.kids.get(ch); if (!nd) { ok = false; break; } onPath.add(nd); }
+    const subRoot = ok && pref ? nd : null;
+    const inSub = new Set();
+    if (subRoot) (function mark(x) { inSub.add(x); x.kids.forEach(mark); })(subRoot);
+    // раскладка слева направо: глубина по x, листья по y
+    let slot = 0, maxD = 0;
+    (function place(x, d) {
+      x.d = d; maxD = Math.max(maxD, d);
+      const ks = [...x.kids.values()].sort((a, b) => a.ch < b.ch ? -1 : 1);
+      x.list = ks;
+      if (!ks.length) { x.y = slot++; return; }
+      ks.forEach(k => place(k, d + 1));
+      x.y = (ks[0].y + ks[ks.length - 1].y) / 2;
+    })(root, 0);
+    const dx = Math.min(44, 620 / Math.max(maxD, 1)), dy = 30, R = Math.min(12, dx / 2 - 2);
+    const X = x => 18 + x.d * dx, Y = x => 18 + x.y * dy;
+    let s = '';
+    (function edges(x) { x.list.forEach(k => { const c = onPath.has(k) && onPath.has(x) ? 'on' : inSub.has(k) ? 'sub' : ''; s += `<line class="${c}" x1="${X(x)}" y1="${Y(x)}" x2="${X(k)}" y2="${Y(k)}"/>`; edges(k); }); })(root);
+    (function nodes(x) {
+      const c = [x === root ? 'root' : '', x.end ? 'end' : '', onPath.has(x) && x !== root ? 'on' : '', inSub.has(x) && !onPath.has(x) ? 'sub' : ''].join(' ');
+      s += `<g class="${c}"><circle cx="${X(x)}" cy="${Y(x)}" r="${R}"/><text x="${X(x)}" y="${Y(x)}">${x === root ? '·' : x.ch === ' ' ? '␣' : Lab.esc(x.ch)}</text></g>`;
+      x.list.forEach(nodes);
+    })(root);
+    const svg = $('#tr-svg');
+    svg.setAttribute('viewBox', `0 0 ${Math.max(300, 36 + maxD * dx)} ${Math.max(60, 18 + slot * dy)}`);
+    svg.innerHTML = s;
+    const sugg = [];
+    if (subRoot) (function collect(x, acc) { if (x.end) sugg.push(acc); x.list.forEach(k => collect(k, acc + k.ch)); })(subRoot, pref);
+    const cnt = [0]; (function c(x) { cnt[0]++; x.kids.forEach(c); })(root);
+    $('#tr-sugg').innerHTML = !pref ? '<span class="muted" style="background:none">Начни печатать префикс.</span>'
+      : sugg.length ? sugg.map(w => `<span>${Lab.esc(w)}</span>`).join('') + `<small class="muted">шагов спуска: ${[...pref].length}; узлов в дереве: ${cnt[0] - 1}; слов: ${words.length}</small>`
+      : `<span class="muted" style="background:none">Нет слов с префиксом «${Lab.esc(pref)}»: спуск оборвался на букве «${Lab.esc([...pref][onPath.size - 1] || '')}».</span>`;
+  }
+  ['#tr-words', '#tr-p'].forEach(s => $(s).addEventListener('input', upd));
+  upd();
+})();
+/* ---- 5. Теория: хеш подстроки по префиксам ---- */
+(function () {
+  const $ = Lab.$;
+  if (!$('#hv')) return;
+  function upd() {
+    const s = ($('#hv-s').value.replace(/\D/g, '') || '0').slice(0, 12), n = s.length;
+    const L = $('#hv-l'), R = $('#hv-r');
+    L.max = n; R.max = n;
+    let l = Math.min(+L.value, n), r = Math.min(+R.value, n);
+    if (l > r) [l, r] = [r, l];
+    $('#hv-l-v').textContent = l; $('#hv-r-v').textContent = r;
+    const pref = [0];
+    for (const c of s) pref.push(pref[pref.length - 1] * 10 + Number(c));
+    const sm = {}; for (let i = l; i < r; i++) sm[i] = 'warn';
+    const labels = {}; pref.forEach((_, i) => { labels[i] = 'pref[' + i + ']'; });
+    $('#hv-stage').innerHTML = '<div>' + Lab.cells([...s], sm) + '</div><div>' + Lab.cells(pref.map(String), { [l]: 'hl', [r]: 'hl' }, { labels }) + '</div>';
+    const k = r - l, val = pref[r] - pref[l] * 10 ** k;
+    $('#hv-note').innerHTML = r === l
+      ? 'Пустой отрезок: хеш 0.'
+      : `<code>hash(s[${l}:${r}]) = pref[${r}] − pref[${l}] · 10^${k} = ${pref[r]} − ${pref[l]} · ${10 ** k} = <b>${val}</b></code> — это и есть число «${s.slice(l, r)}». Ведущие цифры префикса «сдвинуты» на длину подстроки ${k} и вычитаются.`;
+  }
+  ['#hv-s', '#hv-l', '#hv-r'].forEach(x => $(x).addEventListener('input', upd));
+  upd();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1353 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Функции в Python</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  /* только для этого урока */
+  .two { display: grid; grid-template-columns: minmax(260px, 1.2fr) minmax(220px, 1fr); gap: 20px; width: 100%; max-width: 780px; align-items: start; }
+  .two h4, .legb h4 { margin: 0 0 8px; font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .code { background: var(--code-bg); color: var(--code-text); border-radius: 10px; padding: 10px 0; font: 13px/1.6 var(--mono); overflow-x: auto; }
+  .code div { padding: 0 12px; white-space: pre; border-left: 3px solid transparent; }
+  .code div b { color: var(--code-com); font-weight: 400; display: inline-block; width: 22px; }
+  .code div.cur { background: rgba(130, 170, 255, .22); border-left-color: var(--code-fn); }
+  .code div.done { opacity: .55; }
+  .frame { border: 2px solid var(--border); border-radius: 10px; padding: 6px 10px; margin-bottom: 6px; background: var(--surface); font: 13px var(--mono); }
+  .frame .fn { font-weight: 700; display: block; margin-bottom: 2px; }
+  .frame.top { border-color: var(--accent); background: var(--accent-soft); }
+  .frame.new { border-color: var(--ok); background: var(--ok-soft); }
+  .frame.ret { border-color: var(--warn); background: var(--warn-soft); }
+  .outbox { font: 600 14px var(--mono); padding: 6px 10px; border-radius: 8px; border: 1px dashed var(--border); min-height: 34px; margin-top: 8px; white-space: pre; }
+  .badge { display: inline-block; font: 600 12px var(--mono); padding: 2px 8px; border-radius: 99px; border: 1px solid var(--border); margin-left: 6px; }
+  .badge.run { background: var(--ok-soft); border-color: var(--ok); }
+  .badge.pause { background: var(--warn-soft); border-color: var(--warn); }
+  .badge.end { background: var(--bad-soft); border-color: var(--bad); }
+  .legb-ctrl { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 10px; font-size: .9rem; }
+  .legb-ctrl label { display: flex; gap: 6px; align-items: center; }
+  .legb { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(260px, 1.2fr); gap: 20px; width: 100%; max-width: 820px; align-items: start; }
+  .scope { border: 2px solid var(--border); border-radius: 12px; padding: 8px 10px 10px; background: var(--surface); font: 13px var(--mono); transition: background .2s, border-color .2s; }
+  .scope > .sn { font-weight: 700; font-family: var(--font); font-size: .85rem; display: flex; justify-content: space-between; gap: 8px; }
+  .scope > .sv { color: var(--muted); margin: 2px 0 6px; }
+  .scope.seen { border-color: var(--warn); background: var(--warn-soft); }
+  .scope.hit { border-color: var(--ok); background: var(--ok-soft); }
+  .scope.miss { border-color: var(--bad); background: var(--bad-soft); }
+  .wrapbox { border: 2px dashed var(--border); border-radius: 12px; padding: 10px; font: 13px var(--mono); min-width: 240px; }
+  .wrapbox.on { border-color: var(--accent); background: var(--accent-soft); }
+  .wrapbox .inner { border: 2px solid var(--border); border-radius: 10px; padding: 8px; margin-top: 8px; background: var(--surface); }
+  .wrapbox .inner.on { border-color: var(--ok); background: var(--ok-soft); }
+  .tagrow { font: 600 13px var(--mono); padding: 5px 10px; border: 2px solid var(--border); border-radius: 8px; margin-bottom: 6px; background: var(--surface); }
+  .tagrow.on { border-color: var(--accent); background: var(--accent-soft); }
+  @media (max-width: 640px) { .two, .legb { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ============================ ЗАЧЕМ ============================ -->
+<section data-tab="why" data-title="Зачем">
+  <h2>Что ты получишь после этого урока</h2>
+  <p>Функции в Python — это не только «метод без класса». Это <b>объекты</b>: их можно передать в <code>sorted</code>, вернуть из другой функции, обернуть декоратором. На этом построен весь Django: <code>@login_required</code>, <code>@api_view</code>, <code>@transaction.atomic</code> — всё это декораторы, и без понимания механизма они выглядят как магия. А генераторы с <code>yield</code> позволяют выдавать данные по одному, не собирая гигантский список в памяти.</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="mt0">Сможешь</h3>
+      <ul>
+        <li>писать функции с умолчаниями, <code>*args</code>, <code>**kwargs</code> и аргументами «только по имени» и не попадаться на изменяемый default;</li>
+        <li>объяснить, где Python ищет имя (LEGB) и зачем нужны <code>global</code> и <code>nonlocal</code>;</li>
+        <li>сортировать по любому критерию через <code>key=lambda</code> и писать замыкания;</li>
+        <li>написать свой декоратор (<code>@timer</code>, <code>@retry</code>) с <code>functools.wraps</code> и генератор с <code>yield</code>.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="mt0">Сдашь</h3>
+      <ul>
+        <li>14 задач ACMP на арифметику, системы счисления и перебор, решённых через функции (минимум 11);</li>
+        <li>мини-проект: генератор <code>generate_slots(start, end, duration, breaks=())</code> и декоратор логирования.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout diploma">
+    <span class="ct">Где это в дипломе</span>
+    <p>Алгоритм 4.1 из ТЗ, шаг 2: «сгенерировать слоты на 14 дней вперёд из шаблона графика врача». Это и есть генератор: слотов на 14 дней для 100 врачей десятки тысяч, и выдавать их лениво по одному дешевле, чем строить список. Шаг 4 (оценка <code>score</code> и 5 лучших слотов) — это <code>sorted(..., key=lambda s: s.score)[:5]</code> или <code>heapq.nsmallest(5, ..., key=...)</code>. Декораторы ты будешь писать над каждой view в DRF и над каждой фоновой задачей Celery (<code>@shared_task</code> для напоминаний F15).</p>
+  </div>
+
+  <h3>Как проходить урок</h3>
+  <ol>
+    <li><b>Визуально</b>: четыре схемы. Схему декоратора и генератора пройди дважды: они станут основой мини-проекта.</li>
+    <li><b>Теория</b>: каждый пример перепиши руками и запусти. Особенно разделы 2 (ловушка default) и 7 (замыкания).</li>
+    <li><b>Практика</b>: в каждой задаче оформи решение как функцию (<code>def solve(...)</code>) плюс отдельно чтение ввода. Это привычка, которая пригодится в тестах PY 7.</li>
+    <li><b>Проект</b>: напиши, проверь <code>assert</code>-ами из критериев, попроси ревью.</li>
+  </ol>
+</section>
+
+<!-- ============================ ВИЗУАЛЬНО ============================ -->
+<section data-tab="viz" data-title="Визуально">
+  <h2>Стек вызовов по шагам</h2>
+  <p>Каждый вызов функции создаёт <b>кадр</b> (frame) со своими локальными переменными. Кадры складываются в стек: последний вызванный завершается первым. Это тот же стек, что в Java, и тот же, что ты видел в отладчике IntelliJ.</p>
+  <div id="viz-stack"></div>
+
+  <h2>LEGB: где Python ищет имя</h2>
+  <div class="viz">
+    <div class="viz-title">Local → Enclosing → Global → Built-in</div>
+    <div class="viz-sub">Включай и выключай присваивания и смотри, где найдётся имя при вызове <code>inner()</code>. Жёлтым — где искали и не нашли, зелёным — где нашли.</div>
+    <div class="legb-ctrl">
+      <label><input type="checkbox" id="lg-l" checked> L: <code>x = "local"</code> в inner</label>
+      <label><input type="checkbox" id="lg-e" checked> E: <code>x = "enclosing"</code> в outer</label>
+      <label><input type="checkbox" id="lg-g" checked> G: <code>x = "global"</code> в модуле</label>
+      <label>ищем имя <select id="lg-name"><option>x</option><option>len</option><option>y</option></select></label>
+    </div>
+    <div class="viz-stage" id="lg-stage"></div>
+    <div class="viz-note" id="lg-note"></div>
+  </div>
+
+  <h2>Как декоратор оборачивает функцию</h2>
+  <p>Запись <code>@timer</code> над функцией — это сокращение для <code>find_slots = timer(find_slots)</code>. Посмотри, куда в итоге указывает имя.</p>
+  <div id="viz-deco"></div>
+
+  <h2>Генератор: пауза на yield и продолжение</h2>
+  <p>Обычная функция выполняется до <code>return</code> и забывает свои переменные. Генератор на каждом <code>yield</code> <b>замирает</b>, отдаёт значение и ждёт следующего <code>next()</code>. Переменные при этом сохраняются.</p>
+  <div id="viz-gen"></div>
+</section>
+
+<!-- ============================ ТЕОРИЯ ============================ -->
+<section data-tab="theory" data-title="Теория">
+  <h2 id="t1">1. def и return</h2>
+  <p>Функция объявляется через <code>def</code>, типы параметров и результата не обязательны. Если <code>return</code> не встретился, функция возвращает <code>None</code>. Несколько значений возвращаются кортежем и сразу распаковываются.</p>
+<pre data-run>
+def to_minutes(t):
+    """'09:20' -&gt; 560: минуты от полуночи."""
+    h, m = t.split(":")
+    return int(h) * 60 + int(m)
+
+def to_hhmm(m):
+    h, mm = divmod(m, 60)
+    return f"{h:02d}:{mm:02d}"
+
+def parse_slot(s):              # вернёт кортеж из двух чисел
+    a, b = s.split("-")
+    return to_minutes(a), to_minutes(b)
+
+def hello():
+    print("привет")             # return нет — вернётся None
+
+print(to_minutes("09:20"), to_hhmm(560))
+start, end = parse_slot("09:00-09:20")
+print(start, end, parse_slot("10:00-10:30"))
+print(hello())
+print(to_minutes.__doc__)
+</pre>
+  <div class="callout java"><span class="ct">Как это было в Java</span>
+    <p>В Java нет функций вне класса: всё это были бы <code>static</code>-методы. Вернуть два значения в Java можно только объектом или массивом, в Python — просто через запятую. Подсказки типов (<code>def to_minutes(t: str) -&gt; int:</code>) Python <b>не проверяет</b> при запуске, они для читателя и линтеров. Подробно о них в PY 7.</p>
+  </div>
+  <div class="callout tip"><span class="ct">Хорошая функция</span>
+    <p>Делает одну вещь, помещается на экран и не печатает, а <b>возвращает</b> результат. Печать и ввод держи снаружи: тогда функцию можно проверить <code>assert to_minutes("09:20") == 560</code>, и в PY 7 из этого вырастут тесты pytest.</p>
+  </div>
+
+  <h2 id="t2">2. Аргументы: позиционные, именованные, по умолчанию</h2>
+<pre data-run>
+def make_slot(start, duration=20, room="101"):
+    return f"{start} +{duration} мин, каб. {room}"
+
+print(make_slot("09:00"))
+print(make_slot("09:00", 30))
+print(make_slot("09:00", room="205"))          # именованный аргумент
+print(make_slot(duration=15, start="10:00"))   # по именам порядок не важен
+</pre>
+  <h3>Ловушка: изменяемое значение по умолчанию</h3>
+  <p>Значение по умолчанию вычисляется <b>один раз</b> — когда выполняется строка <code>def</code>, а не при каждом вызове. Если это список или словарь, все вызовы делят один и тот же объект.</p>
+<pre data-run>
+def add_bad(slot, day=[]):      # ловушка!
+    day.append(slot)
+    return day
+
+print(add_bad("09:00"))
+print(add_bad("09:20"))         # ['09:00', '09:20'] — список «запомнил» прошлый вызов
+print(add_bad.__defaults__)     # вот он, общий список
+
+def add_ok(slot, day=None):     # правильно: None и создание внутри
+    if day is None:
+        day = []
+    day.append(slot)
+    return day
+
+print(add_ok("09:00"), add_ok("09:20"))
+</pre>
+  <div class="callout bug"><span class="ct">Правило</span>
+    <p>По умолчанию — только неизменяемое: числа, строки, <code>None</code>, кортеж. Для списка, словаря и множества пиши <code>=None</code> и создавай внутри. Ruff и PyCharm подсвечивают эту ошибку (правило B006), не игнорируй их.</p>
+  </div>
+
+  <h2 id="t3">3. *args, **kwargs и аргументы только по имени</h2>
+<pre data-run>
+def total(*nums):                  # все позиционные аргументы собираются в кортеж
+    return sum(nums)
+
+print(total(1, 2, 3), total())
+
+def create_doctor(name, **extra):  # все лишние именованные — в словарь
+    return {"name": name, **extra}
+
+print(create_doctor("Ким", specialty="лор", duration=15))
+
+def log(*args, **kwargs):
+    print("args =", args, "kwargs =", kwargs)
+
+log(1, "a", room=5)
+
+# звёздочки при ВЫЗОВЕ — распаковка
+def make_slot(start, duration=20, room="101"):
+    return f"{start} +{duration}, каб. {room}"
+parts = ["09:00", 30]
+opts = {"room": "7"}
+print(make_slot(*parts, **opts))   # то же, что make_slot("09:00", 30, room="7")
+
+# всё после одиночной * передаётся ТОЛЬКО по имени
+def find_slots(specialty, *, days=14, limit=5):
+    return f"{specialty}: {days} дн., топ-{limit}"
+
+print(find_slots("терапевт", limit=3))
+try:
+    find_slots("терапевт", 7)
+except TypeError as e:
+    print("TypeError:", e)
+</pre>
+  <div class="callout java"><span class="ct">Как это было в Java</span>
+    <p><code>*args</code> похож на varargs <code>int... nums</code>. Перегрузки методов в Python нет: вместо трёх версий <code>makeSlot</code> пишут одну функцию с умолчаниями. Именованных аргументов в Java нет, поэтому там появляются билдеры. Аргументы «только по имени» защищают от вызова <code>find_slots("терапевт", 7, 3)</code>, где через месяц никто не вспомнит, что значат 7 и 3.</p>
+  </div>
+
+  <h2 id="t4">4. Области видимости: LEGB, global, nonlocal</h2>
+  <p>Имя ищется по цепочке: <b>L</b>ocal (внутри текущей функции) → <b>E</b>nclosing (во внешних функциях) → <b>G</b>lobal (в модуле) → <b>B</b>uilt-in (<code>len</code>, <code>print</code>…). Важно: Python решает, что имя локальное, если внутри функции есть <b>присваивание</b> этому имени, причём где угодно в теле функции.</p>
+<pre data-run>
+x = "global"
+
+def outer():
+    x = "enclosing"
+    def inner():
+        x = "local"
+        print("inner:", x)
+    inner()
+    print("outer:", x)
+
+outer()
+print("модуль:", x)
+
+counter = 0
+def inc():
+    global counter          # меняем глобальную, а не создаём локальную
+    counter += 1
+inc(); inc()
+print("counter =", counter)
+
+total = 10
+def broken():
+    try:
+        total += 1          # присваивание делает total локальной -&gt; ошибка
+    except UnboundLocalError as e:
+        print("Ошибка:", e)
+broken()
+</pre>
+  <div class="callout warn"><span class="ct">global — почти всегда плохая идея</span>
+    <p>Функция, которая меняет глобальную переменную, непредсказуема и плохо тестируется. Передай значение аргументом и верни результат. <code>nonlocal</code> (следующий раздел) нужен редко, в основном в замыканиях и декораторах.</p>
+  </div>
+
+  <h2 id="t5">5. Функции — это объекты</h2>
+  <p>Имя функции без скобок — это сам объект функции. Его можно положить в переменную, словарь, список, передать аргументом. Функции, которые принимают или возвращают функции, называются функциями высшего порядка.</p>
+<pre data-run>
+def greet(name):
+    return f"Здравствуйте, {name}!"
+
+say = greet                       # без скобок: не вызов, а ссылка
+print(say("Ерке"), say is greet, greet.__name__)
+
+def apply_twice(f, x):
+    return f(f(x))
+print(apply_twice(lambda v: v * 2, 5))     # 20
+
+# словарь функций вместо длинной цепочки if/elif
+def cancel(a_id):
+    return f"запись {a_id} отменена"
+def confirm(a_id):
+    return f"запись {a_id} подтверждена"
+actions = {"cancel": cancel, "confirm": confirm}
+print(actions["confirm"](42))
+</pre>
+
+  <h2 id="t6">6. lambda, map, filter и key</h2>
+  <p><code>lambda аргументы: выражение</code> — короткая безымянная функция из <b>одного выражения</b>. Её главное место — параметр <code>key</code> у <code>sorted</code>, <code>min</code>, <code>max</code>.</p>
+<pre data-run>
+slots = [("09:40", 0.7), ("09:00", 0.2), ("10:20", 0.5)]   # (время, score: меньше — лучше)
+print(sorted(slots, key=lambda s: s[1]))
+print(min(slots, key=lambda s: s[1])[0])                   # лучший слот
+
+nums = ["5", "12", "7"]
+print(list(map(int, nums)))                                 # применить ко всем
+print(list(filter(lambda x: x &gt; 6, map(int, nums))))       # отобрать
+print([int(x) for x in nums if int(x) &gt; 6])                # то же через comprehension
+
+from operator import itemgetter
+print(sorted(slots, key=itemgetter(0)))                     # готовая функция «взять поле 0»
+
+def digit_sum(n):
+    return sum(map(int, str(n)))
+print(sorted([91, 19, 38, 83, 7], key=digit_sum))   # [7, 91, 19, 38, 83] — key может быть своей функцией
+
+# два критерия: самое длинное имя, при равной длине — первое по алфавиту
+names = ["Ким", "Петрова", "Ли", "Иванова", "Сидоров"]
+print(min(names, key=lambda s: (-len(s), s)))       # Иванова
+</pre>
+  <p>Разбери последнюю строку. Ключ — кортеж, кортежи сравниваются слева направо (PY 2, раздел 5). «Длиннее — лучше», а <code>min</code> ищет меньшее, поэтому длину берём с минусом. «Раньше по алфавиту — лучше» уже совпадает с направлением <code>min</code>, строку оставляем как есть. Строку нельзя «развернуть» минусом, поэтому выбрали <code>min</code>, а не <code>max</code>: знак ставят у <b>числового</b> критерия.</p>
+  <div class="callout tip"><span class="ct">Как составить key из двух критериев</span>
+    <p>1) Выпиши критерии по важности. 2) Для каждого реши, «лучше больше» или «лучше меньше». 3) Выбери <code>max</code> или <code>min</code> и поставь минус у тех числовых критериев, чьё направление не совпадает с выбранной функцией. Проверь на паре, где первый критерий равен.</p>
+  </div>
+  <div class="compare">
+    <div><div class="lbl">Java</div>
+<pre data-lang="text">slots.sort(Comparator.comparingDouble(Slot::score));
+Function&lt;Integer, Integer&gt; dbl = x -&gt; x * 2;</pre></div>
+    <div><div class="lbl">Python</div>
+<pre>slots.sort(key=lambda s: s.score)
+dbl = lambda x: x * 2   # так не пишут: для имени есть def</pre></div>
+  </div>
+  <div class="callout tip"><span class="ct">map/filter или comprehension?</span>
+    <p><code>map(int, ...)</code> с готовой функцией читается отлично. Если же внутри нужна <code>lambda</code>, comprehension почти всегда понятнее. Помни, что <code>map</code> и <code>filter</code> возвращают <b>ленивые</b> объекты, а не списки (это тоже генераторы, см. раздел 10).</p>
+  </div>
+
+  <h2 id="t7">7. Замыкания</h2>
+  <p>Вложенная функция «помнит» переменные внешней функции даже после того, как внешняя завершилась. Такая пара «функция + захваченные переменные» называется замыканием (closure). На этом держатся декораторы.</p>
+<pre data-run>
+def make_multiplier(k):
+    def mul(x):
+        return x * k              # k взята из внешней функции
+    return mul
+
+double, triple = make_multiplier(2), make_multiplier(3)
+print(double(10), triple(10))
+print(double.__closure__[0].cell_contents)   # вот где «живёт» k = 2
+
+def make_counter():
+    count = 0
+    def step():
+        nonlocal count            # без nonlocal count += 1 сломается
+        count += 1
+        return count
+    return step
+
+c = make_counter()
+print(c(), c(), c())
+
+# ловушка позднего связывания: lambda запоминает ПЕРЕМЕННУЮ, а не значение
+fs = [lambda: i for i in range(3)]
+print([f() for f in fs])          # [2, 2, 2]
+fs = [lambda i=i: i for i in range(3)]
+print([f() for f in fs])          # [0, 1, 2] — значение зафиксировано умолчанием
+</pre>
+  <div class="callout java"><span class="ct">Как это было в Java</span>
+    <p>Лямбда в Java может захватить только effectively final переменную, поэтому ловушки «[2, 2, 2]» там нет, но и счётчик через замыкание не напишешь. В Python захватывается сама переменная, и её значение берётся в момент <b>вызова</b>.</p>
+  </div>
+
+  <h2 id="t8">8. Декораторы</h2>
+  <p>Декоратор — функция, которая принимает функцию и возвращает новую (обычно обёртку вокруг старой). Запись <code>@timer</code> над <code>def f</code> означает ровно <code>f = timer(f)</code>.</p>
+<pre data-run>
+import time
+from functools import wraps
+
+def timer(func):
+    @wraps(func)                          # сохранить имя и docstring оригинала
+    def wrapper(*args, **kwargs):         # принимает любые аргументы
+        t0 = time.perf_counter()
+        result = func(*args, **kwargs)    # вызов оригинала
+        ms = (time.perf_counter() - t0) * 1000
+        print(f"{func.__name__}: {ms:.1f} мс")
+        return result                     # не забыть вернуть результат!
+    return wrapper
+
+@timer
+def count_slots(start, end, step):
+    time.sleep(0.05)                      # имитация медленной работы
+    return len(range(start, end - step + 1, step))
+
+print(count_slots(540, 1080, 20))
+print(count_slots.__name__)               # count_slots, а не wrapper — спасибо wraps
+</pre>
+  <p>Цифра миллисекунд у тебя будет немного другой: это реальное время работы. А вот что будет без <code>@wraps</code>:</p>
+<pre data-run>
+def plain(func):
+    def wrapper(*args, **kwargs):
+        return func(*args, **kwargs)
+    return wrapper
+
+@plain
+def find_slots():
+    """Ищет свободные слоты."""
+
+print(find_slots.__name__, find_slots.__doc__)   # wrapper None — имя и документация потеряны
+</pre>
+  <h3>Декоратор с параметрами: @retry(times=3)</h3>
+  <p>Если декоратору нужны настройки, появляется ещё один уровень: <code>retry(times=3)</code> возвращает сам декоратор, а уже он оборачивает функцию. Исключения подробно будут в PY 6, здесь достаточно понимать, что <code>try/except</code> ловит ошибку.</p>
+<pre data-run>
+from functools import wraps
+
+def retry(times=3):
+    def decorator(func):
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            for attempt in range(1, times + 1):
+                try:
+                    return func(*args, **kwargs)
+                except ConnectionError as e:
+                    print(f"попытка {attempt}: {e}")
+            raise ConnectionError(f"{func.__name__}: не вышло за {times} попытки")
+        return wrapper
+    return decorator
+
+calls = 0
+
+@retry(times=3)
+def send_reminder(email):
+    global calls                  # только для демонстрации
+    calls += 1
+    if calls &lt; 3:
+        raise ConnectionError("SMTP недоступен")
+    return f"напоминание отправлено на {email}"
+
+print(send_reminder("patient@example.com"))
+</pre>
+  <p>Несколько декораторов применяются снизу вверх: <code>@a</code> над <code>@b</code> над <code>def f</code> — это <code>f = a(b(f))</code>.</p>
+  <div class="callout diploma"><span class="ct">Декораторы, которые ты встретишь в дипломе</span>
+    <p>Код ниже не запускается здесь (нужен Django), но теперь ты понимаешь, что каждая строка с <code>@</code> — это обёртка над твоей функцией.</p>
+  </div>
+<pre data-label="так это будет выглядеть в Django-проекте">
+from celery import shared_task
+from django.db import transaction
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import IsAuthenticated
+
+@api_view(["POST"])                       # DRF: функция становится API-эндпоинтом
+@permission_classes([IsAuthenticated])    # только для вошедших пользователей
+@transaction.atomic                       # всё внутри — одна транзакция БД (алгоритм 4.2)
+def create_appointment(request):
+    ...
+
+@shared_task                              # Celery: функция выполняется в фоне (F15)
+def send_reminder(appointment_id):
+    ...
+</pre>
+
+  <h2 id="t9">9. Рекурсия и мемоизация</h2>
+  <p>Рекурсия в Python работает так же, как в Java, но стек маленький: по умолчанию около 1000 кадров, дальше <code>RecursionError</code>. Поэтому глубокую рекурсию (обход списка из 10⁵ элементов) лучше переписать циклом.</p>
+<pre data-run>
+def fact(n):
+    if n &lt;= 1:                 # базовый случай
+        return 1
+    return n * fact(n - 1)
+
+print(fact(5))
+
+import sys
+print(sys.getrecursionlimit())
+
+from functools import lru_cache
+
+@lru_cache(maxsize=None)        # декоратор запоминает результаты вызовов
+def fib(n):
+    return n if n &lt; 2 else fib(n - 1) + fib(n - 2)
+
+print(fib(80))                  # без кэша считалось бы годами
+print(fib.cache_info())
+</pre>
+  <div class="callout lecture"><span class="ct">Связь с лекциями</span>
+    <p>Наивный рекурсивный Фибоначчи — экспоненциальный, с мемоизацией — линейный. Это первый шаг к динамическому программированию из курса DAA. <code>@lru_cache</code> — пример того, как декоратор добавляет поведение, не трогая код функции.</p>
+  </div>
+
+  <h2 id="t10">10. Генераторы и yield</h2>
+  <p>Если в теле функции есть <code>yield</code>, вызов функции <b>не выполняет</b> тело, а возвращает объект-генератор. Тело выполняется кусками: от <code>next()</code> до ближайшего <code>yield</code>. Когда тело закончилось, генератор бросает <code>StopIteration</code>, а цикл <code>for</code> ловит его сам.</p>
+<pre data-run>
+def countdown(n):
+    print("старт")
+    while n &gt; 0:
+        yield n
+        n -= 1
+    print("конец")
+
+g = countdown(3)
+print(type(g))          # тело ещё не выполнялось: "старт" не напечатан
+print(next(g))          # старт, затем 3
+print(next(g))          # 2
+print(list(g))          # забирает остаток: 1, потом печатает "конец"
+try:
+    next(g)
+except StopIteration:
+    print("StopIteration: генератор исчерпан")
+</pre>
+  <h3>Генератор слотов</h3>
+<pre data-run>
+def slots(start, end, step):
+    cur = start
+    while cur + step &lt;= end:
+        yield cur
+        cur += step
+
+for m in slots(540, 640, 20):
+    print(f"{m // 60:02d}:{m % 60:02d}", end=" ")
+print()
+print(list(slots(540, 600, 20)))
+print(sum(1 for _ in slots(0, 24 * 60, 15)))   # 96 слотов по 15 минут в сутках
+</pre>
+  <h3>Ленивость, генераторные выражения и одноразовость</h3>
+<pre data-run>
+import itertools, sys
+
+def naturals():
+    n = 1
+    while True:              # бесконечный генератор — это нормально
+        yield n
+        n += 1
+
+print(list(itertools.islice(naturals(), 5)))   # взять первые 5
+
+as_list = [x * x for x in range(1_000_000)]    # квадратные скобки — список в памяти
+as_gen = (x * x for x in range(1_000_000))     # круглые — генераторное выражение
+print(sys.getsizeof(as_list) &gt; 8_000_000, sys.getsizeof(as_gen) &lt; 500)
+print(sum(as_gen))
+print(sum(as_gen))           # 0: генератор одноразовый, второй проход пуст!
+</pre>
+  <p>Генераторы удобно соединять в конвейер: каждый этап берёт по одному элементу у предыдущего. Так в PY 6 ты будешь читать большой файл записей, не загружая его целиком.</p>
+<pre data-run>
+lines = ["09:00 Иванов", "", "09:20 Петрова", "# перерыв", "09:40 Ким"]
+clean = (l.strip() for l in lines)
+useful = (l for l in clean if l and not l.startswith("#"))
+pairs = (l.split(maxsplit=1) for l in useful)
+for time_, name in pairs:
+    print(time_, "-&gt;", name)
+
+def day():
+    yield from ["09:00", "09:20"]     # yield from отдаёт всё из другой коллекции/генератора
+    yield "14:00"
+print(list(day()))
+</pre>
+  <div class="callout java"><span class="ct">Как это было в Java</span>
+    <p>Аналог — <code>Iterator</code> с методами <code>hasNext()</code>/<code>next()</code>, который пришлось бы писать отдельным классом с полями состояния. Генератор делает то же самое, но состояние хранится в локальных переменных функции. Генераторное выражение похоже на ленивый <code>Stream</code>: ничего не считается, пока не попросили.</p>
+  </div>
+
+  <h2 id="t11">11. Делители, простые множители, решето</h2>
+  <p>Зачем: «сумма делителей», «разложи на простые множители», «выведи все простые до миллиона» — три классических перебора. Отличаются они тем, <b>до какого числа</b> перебирать и что делать с найденным.</p>
+
+  <h3 id="t11-div">Делители идут парами</h3>
+  <p>Простой способ — проверить каждое d от 1 до n: <code>n % d == 0</code> (как в PY 1, раздел 6). Для n ≤ 10⁵ этого хватает. Если n больше, помогает наблюдение: делители идут парами <code>d</code> и <code>n // d</code>, и меньший в паре не больше √n.</p>
+<pre class="out" data-label="делители 36 парами">
+d    n // d
+1    36
+2    18
+3    12
+4     9
+6     6    ← пара из одного числа: не посчитай 6 дважды
+</pre>
+  <p>Где ещё: прямоугольники заданной площади с целыми сторонами — это те же пары делителей.</p>
+<pre data-run>
+area = 36
+for a in range(1, int(area ** 0.5) + 1):   # до корня включительно
+    if area % a == 0:
+        print(f"{a} x {area // a}")         # 1 x 36, 2 x 18, 3 x 12, 4 x 9, 6 x 6
+</pre>
+
+  <h3 id="t11-fact">Разложение на простые множители</h3>
+  <p>Идея: делим n на d, <b>пока делится</b>, и каждый раз записываем d. Потом пробуем следующее d. Составное d (4, 6, 9…) никогда не поделит n: все его простые множители уже вынуты раньше. Останавливаемся, когда <code>d * d &gt; n</code>: у оставшегося n нет делителей до его корня, значит, оно простое (или равно 1).</p>
+  <div id="viz-factor"></div>
+  <p>Тот же цикл до корня проверяет, простое ли число. Здесь он возвращает ответ сразу, как только нашёлся делитель:</p>
+<pre data-run>
+def is_prime(n):
+    if n &lt; 2:
+        return False
+    d = 2
+    while d * d &lt;= n:          # дальше корня делителей искать бессмысленно
+        if n % d == 0:
+            return False
+        d += 1
+    return True
+
+print([x for x in range(2, 40) if is_prime(x)])
+print(is_prime(1_000_000_007))  # True — примерно 31 600 проверок, а не миллиард
+</pre>
+  <div class="callout bug"><span class="ct">Ловушка разложения</span>
+    <p>Цикл кончился, а <code>n</code> ещё больше 1. Это последний простой множитель, и он тоже идёт в ответ. Проверь на числах вида «простое больше корня»: 14 = 2 · 7, 2 · 3 · 101.</p>
+  </div>
+
+  <h3 id="t11-sieve">Решето Эратосфена: все простые сразу</h3>
+  <p>Зачем: проверять каждое число до 10⁶ функцией <code>is_prime</code> — это до 10⁹ операций, в Python десятки секунд. Решето делает иначе: выписываем все числа и <b>вычёркиваем кратные</b> каждого простого. Что не вычеркнуто — простое.</p>
+  <ul>
+    <li>Берём наименьшее невычеркнутое p — оно простое.</li>
+    <li>Вычёркиваем p², p² + p, p² + 2p, … Начинаем с p², потому что меньшие кратные (2p, 3p…) уже вычеркнули меньшие простые.</li>
+    <li>Повторяем, пока <code>p * p &lt;= N</code>.</li>
+  </ul>
+  <div id="viz-sieve"></div>
+  <p>В Python вычёркивать по одному элементу в цикле медленно. Быстрее присвоить <b>срезу с шагом</b> сразу много значений. Посмотри, как это работает, на рядах в зале:</p>
+<pre data-run>
+seats = [0] * 12                           # 12 мест, 0 — свободно
+seats[2::3] = [1] * len(range(2, 12, 3))   # занять места 2, 5, 8, 11 одной операцией
+print(seats)                               # [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]
+
+flags = bytearray([1]) * 10                # 10 байтов-флагов, все равны 1
+flags[0::3] = bytes(len(range(0, 10, 3)))  # bytes(k) — k нулевых байтов; обнулили 0, 3, 6, 9
+print(list(flags))                         # [0, 1, 1, 0, 1, 1, 0, 1, 1, 0]
+print([i for i in range(10) if flags[i]])  # [1, 2, 4, 5, 7, 8]
+
+try:
+    seats[0::2] = [1, 1]                   # справа 2 элемента, а позиций в срезе 6
+except ValueError as e:
+    print("ValueError:", e)
+</pre>
+  <p><code>bytearray</code> — изменяемый список байтов (чисел 0–255). Для флагов «да/нет» он занимает в 8 раз меньше памяти, чем список <code>True/False</code>, и быстрее заполняется срезами. Длина правой части должна <b>в точности</b> совпадать с числом позиций в срезе, а его удобно посчитать как <code>len(range(start, stop, step))</code>.</p>
+  <div class="callout lecture"><span class="ct">Связь с лекциями</span>
+    <p>Решето работает за O(N log log N) — почти линейно. Проверка каждого числа делением — O(N√N). Это хороший пример из DAA: тот же ответ, другой алгоритм, разница в тысячи раз.</p>
+  </div>
+
+  <h2 id="t12">12. Системы счисления: деление с остатком</h2>
+  <p>Зачем: двоичная запись, «переведи в k-ичную», «палиндром в какой системе». Приём тот же, что с десятичными цифрами в <a href="01-python-posle-java.html#theory:t4-digits">PY 1, раздел 4</a>, только вместо 10 — основание k: <code>n % k</code> — последняя цифра в k-ичной записи, <code>n //= k</code> — отрезать её. Цифры получаются <b>с конца</b>, поэтому в конце их разворачивают.</p>
+  <div id="viz-base"></div>
+<pre class="out" data-label="100 в троичной системе">
+n     n % 3   n // 3
+100     1      33
+ 33     0      11
+ 11     2       3
+  3     0       1
+  1     1       0     стоп
+цифры с конца: 1 0 2 0 1  → разворот → 10201   (81 + 0 + 18 + 0 + 1 = 100)
+</pre>
+  <p>Напиши функцию перевода сам: это цикл из раздела «цифры числа» с заменой 10 на k. Для проверки в Python есть готовые функции:</p>
+<pre data-run>
+print(bin(19), oct(19), hex(255))          # 0b10011 0o23 0xff — строки с префиксом
+print(bin(19)[2:])                         # 10011 — срез убирает префикс 0b
+print(format(19, "b"), f"{19:08b}")        # 10011 00010011 — без префикса, с нулями до 8 знаков
+print(int("10011", 2), int("ff", 16))      # 19 255 — строка в k-ичной системе -&gt; число
+print(int("10201", 3), int("z", 36))       # 100 35
+print(bin(0))                              # 0b0 — у нуля одна цифра
+</pre>
+  <h3 id="t12-letters">Цифры больше 9 и запись как список</h3>
+  <p>В системах с основанием больше 10 цифры 10, 11, … 35 записываются буквами A, B, … Z. Удобнее хранить запись как <b>список чисел-цифр</b>, а в буквы переводить только для вывода:</p>
+<pre data-run>
+DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+print(DIGITS[11], DIGITS[35])       # B Z — символ цифры по её значению
+print(DIGITS.index("Z"))            # 35 — значение по символу
+digits = [1, 0, 2, 0, 1]            # 100 в троичной, старшая цифра первая
+print("".join(DIGITS[d] for d in digits))   # 10201
+print(digits == digits[::-1])       # True — запись читается одинаково с обеих сторон
+</pre>
+  <h3 id="t12-rot">Циклический сдвиг строки срезами</h3>
+<pre data-run>
+s = "abcde"
+for i in range(len(s)):
+    print(s[i:] + s[:i], end=" ")   # abcde bcdea cdeab deabc eabcd
+print()
+print(s[-1] + s[:-1])               # eabcd — сдвиг вправо: последний символ встал первым
+</pre>
+  <div class="callout bug"><span class="ct">Ноль и очень длинные числа</span>
+    <p><b>Ноль.</b> Цикл <code>while n &gt; 0</code> для <code>n = 0</code> не выполнится, и список цифр будет пустым, хотя запись нуля — «0». Обработай ноль отдельно. <b>Длинные числа.</b> С Python 3.11 <code>int()</code> из строки длиннее 4300 цифр падает с <code>ValueError</code> (защита от медленного перевода). Если во вводе число до 10<sup>5000</sup>, работай с ним как со строкой: часто ответ виден по её цифрам.</p>
+  </div>
+<pre data-run>
+import sys
+print(sys.get_int_max_str_digits())     # 4300 — лимит цифр при переводе str -&gt; int
+big = "7" * 5000
+try:
+    int(big)
+except ValueError as e:
+    print("ValueError:", str(e)[:31])     # ValueError: Exceeds the limit (4300 digits)
+print(len(big), big[-3:])               # 5000 777 — строкой работать можно
+</pre>
+
+  <h2 id="t13">13. Арифметика без лишних вычислений</h2>
+  <h3 id="t13-mod">Остаток на каждом шаге</h3>
+  <p>Зачем: если нужна только последняя цифра или остаток, не нужно считать огромное число целиком. Для сложения, вычитания и умножения можно брать остаток <b>после каждого шага</b>, ответ от этого не изменится: <code>(a * b) % m == (a % m) * (b % m) % m</code>.</p>
+<pre data-run>
+print((7 * 8) % 5, (7 % 5) * (8 % 5) % 5)  # 1 1 — остаток произведения из остатков
+
+h = 0
+for ch in "doctor":
+    h = (h * 31 + ord(ch)) % 1_000_003    # число никогда не вырастет больше миллиона
+print(h)                                  # 481367 — «хеш» строки
+
+print(pow(2, 100, 1000), 2 ** 100 % 1000) # 376 376 — три последние цифры 2^100, двумя способами
+</pre>
+  <p>Третий аргумент <code>pow(a, b, m)</code> считает <code>a ** b % m</code> быстро и без огромного промежуточного числа. Для деления правило не работает: остаток частного так не получить.</p>
+  <div class="callout tip"><span class="ct">Где ещё</span>
+    <p>Хеши строк и хеш-таблицы (ALG), «какой день недели будет через N дней» (<code>(day + N) % 7</code>), контрольные суммы, криптография.</p>
+  </div>
+
+  <h3 id="t13-prod">Произведение начинается с 1</h3>
+<pre data-run>
+import math
+p = 1                                   # не 0: 0 * что угодно = 0
+for x in [3, 5, 7]:
+    p *= x
+print(p, math.prod([3, 5, 7]))          # 105 105
+print(math.prod([]))                    # 1 — произведение пустого набора
+print(math.prod(range(12, 0, -5)))      # 168 = 12 * 7 * 2 — шаг range может быть любым
+</pre>
+  <div class="callout bug"><span class="ct">Начальное значение</span>
+    <p>Сумма начинается с 0, произведение — с 1, минимум и максимум — с первого элемента (PY 1, раздел 8). Начать произведение с 0 — значит всегда получить 0.</p>
+  </div>
+
+  <h3 id="t13-count">Посчитать формулой вместо перебора</h3>
+  <p>Зачем: три вложенных цикла до 1500 — это 3·10⁹ итераций, в Python часы. Часто внутренний цикл можно заменить формулой. Два правила:</p>
+  <ul>
+    <li>если переменная <b>однозначно</b> определяется остальными (b = x − a), её не перебирают, а вычисляют;</li>
+    <li>если у переменной целый <b>отрезок</b> допустимых значений [lo, hi], её не перебирают, а считают их количество: <code>hi - lo + 1</code> (или 0, если отрезок пуст).</li>
+  </ul>
+<pre data-run>
+lo, hi = 7, 19
+print(hi - lo + 1, len(range(lo, hi + 1)))   # 13 13 — сколько целых в [7, 19]
+lo, hi = 10, 3
+print(max(0, hi - lo + 1))                   # 0 — пустой отрезок, а не -6
+
+# пары a &lt;= b, a + b = x, a и b натуральные
+x = 10
+slow = 0
+for a in range(1, x):
+    b = x - a              # зная a, b получаем сразу — второй цикл не нужен
+    if a &lt;= b:
+        slow += 1
+print(slow, x // 2)        # 5 5 — цикл и формула совпали
+</pre>
+  <div class="callout tip"><span class="ct">Как проверять формулу</span>
+    <p>Напиши медленный перебор и быструю формулу рядом и сравни их на всех маленьких x: <code>assert slow(x) == fast(x)</code> в цикле от 1 до 50. Так ловят ошибки «на единицу» в границах отрезка.</p>
+  </div>
+
+  <h2 id="t14">14. Бесконечный генератор и где остановиться</h2>
+  <p>Зачем: «является ли число членом последовательности и каким по счёту?». Заранее неизвестно, сколько членов понадобится, поэтому удобен бесконечный генератор, а цикл сам решает, когда хватит.</p>
+<pre data-run>
+from itertools import takewhile
+
+def powers_of_two():
+    p = 1
+    while True:
+        yield p
+        p *= 2
+
+for i, p in enumerate(powers_of_two(), start=1):
+    if p &gt;= 1000:                    # условие остановки — внутри цикла
+        print(i, p)                  # 11 1024 — номер и значение первого члена не меньше 1000
+        break
+
+print(list(takewhile(lambda p: p &lt; 100, powers_of_two())))   # [1, 2, 4, 8, 16, 32, 64]
+print(next((p for p in powers_of_two() if p % 3 == 1 and p &gt; 10), None))   # 16
+</pre>
+  <ul>
+    <li><code>enumerate(gen, start=1)</code> даёт номер члена, считая с единицы;</li>
+    <li><code>takewhile(условие, gen)</code> берёт элементы, пока условие истинно, и останавливается на первом ложном;</li>
+    <li><code>next(генераторное выражение, None)</code> — первый подходящий элемент или <code>None</code>.</li>
+  </ul>
+  <div class="callout bug"><span class="ct">Бесконечный цикл</span>
+    <p>Без <code>break</code> цикл по бесконечному генератору не закончится никогда. А <code>next(..., None)</code> на бесконечном генераторе вернёт <code>None</code> только если генератор <b>кончится</b> — а он не кончается. Если подходящего элемента может не быть, ограничь генератор через <code>takewhile</code>. Условие остановки «уже больше искомого» — твоя страховка.</p>
+  </div>
+  <div class="callout diploma"><span class="ct">Где ещё</span>
+    <p>«Первый свободный слот» (F4): <code>next((s for s in generate_slots(...) if s not in busy), None)</code> — генератор слотов конечен, поэтому <code>None</code> честно означает «свободных нет».</p>
+  </div>
+
+  <h2 id="t15">15. Интервалы: пересекаются ли два отрезка</h2>
+  <p>Зачем: «слот попадает на перерыв?», «новая запись накладывается на существующую?». Это одна и та же проверка двух интервалов.</p>
+  <p>Время приёма удобно считать <b>полуинтервалом</b> [a, b): начало входит, конец нет, как в <code>range</code> и срезах. Тогда приёмы 09:00–09:20 и 09:20–09:40 стыкуются, но не пересекаются.</p>
+  <p>Проще всего думать от обратного: интервалы <b>не</b> пересекаются, если первый закончился до начала второго (<code>b &lt;= c</code>) или второй закончился до начала первого (<code>d &lt;= a</code>). Отрицаем: <code>not (b &lt;= c or d &lt;= a)</code> — это <code>a &lt; d and c &lt; b</code>.</p>
+  <div class="viz" id="iv-viz">
+    <div class="viz-title">[a, b) и [c, d): пересекаются?</div>
+    <div class="viz-sub">Двигай концы интервалов (минуты от 9:00). Особенно проверь случай, когда интервалы касаются: b = c.</div>
+    <div class="legb-ctrl" id="iv-ctrl"></div>
+    <div class="viz-stage" id="iv-stage" style="min-height:110px"></div>
+    <div class="viz-note" id="iv-note"></div>
+  </div>
+<pre data-run>
+bookings = [(540, 600), (630, 690)]      # кабинет занят 9:00–10:00 и 10:30–11:30
+for new in [(590, 640), (600, 630), (690, 720)]:
+    clash = [bk for bk in bookings if new[0] &lt; bk[1] and bk[0] &lt; new[1]]
+    print(new, "конфликты:", clash)
+# (590, 640) конфликты: [(540, 600), (630, 690)]
+# (600, 630) конфликты: []   — встаёт ровно в щель
+# (690, 720) конфликты: []   — начинается в момент конца, это не пересечение
+</pre>
+  <div class="callout bug"><span class="ct">&lt; или &lt;=</span>
+    <p>С <code>&lt;=</code> вместо <code>&lt;</code> стыкующиеся приёмы 09:00–09:20 и 09:20–09:40 будут считаться конфликтом, и расписание «потеряет» каждый второй слот. Проверяй функцию на трёх случаях: пересекаются, касаются, далеко друг от друга.</p>
+  </div>
+
+  <h2 id="t16">16. Функция под проверкой: assert, repr и __main__</h2>
+  <h3 id="t16-assert">assert — проверка, которая молчит, если всё хорошо</h3>
+<pre data-run>
+def is_weekend(day):
+    return day in ("сб", "вс")
+
+assert is_weekend("сб")                  # истинно — ничего не происходит
+assert not is_weekend("пн")
+try:
+    assert is_weekend("пт"), "пятница — не выходной"   # ложно — AssertionError с сообщением
+except AssertionError as e:
+    print("AssertionError:", e)
+print("проверки пройдены")
+</pre>
+  <p>Пиши 2–3 <code>assert</code> сразу под функцией на примерах из условия. Упал — значит, ошибка в функции или в твоём понимании примера. В PY 7 те же строки станут тестами pytest.</p>
+
+  <h3 id="t16-repr">repr: показать значение так, как оно пишется в коде</h3>
+<pre data-run>
+x = "09:00"
+print(x, repr(x), f"{x!r}")             # 09:00 '09:00' '09:00' — у строки видны кавычки
+print(repr(20), repr([1, "a"]))         # 20 [1, 'a']
+args = ("09:00", 20)
+print(", ".join(repr(a) for a in args)) # '09:00', 20
+k, v = "room", "7"
+print(f"{k}={v!r}")                     # room='7' — !r внутри f-строки вызывает repr
+</pre>
+  <p>Для логов и отладки <code>repr</code> лучше <code>str</code>: по выводу <code>'20'</code> видно, что это строка, а не число 20. Именно так печатает аргументы отладчик PyCharm.</p>
+
+  <h3 id="t16-main">if __name__ == "__main__"</h3>
+<pre data-run>
+print(__name__)        # __main__ — так называется файл, запущенный напрямую
+</pre>
+  <p>Когда файл запускают командой <code>python slots.py</code>, переменная <code>__name__</code> равна <code>"__main__"</code>. Когда другой файл делает <code>import slots</code>, она равна <code>"slots"</code>. Поэтому код под <code>if __name__ == "__main__":</code> выполняется только при прямом запуске: демонстрация и печать не мешают импортировать функции в тесты.</p>
+  <div class="callout java"><span class="ct">Как это было в Java</span>
+    <p>Аналог — <code>public static void main</code>: точка входа, которая не запускается, когда класс просто используют из другого кода.</p>
+  </div>
+
+  <h2 id="sandbox">Песочница</h2>
+  <p>Допиши декоратор <code>@log_calls</code>, чтобы он печатал имя функции, аргументы и результат. Это заготовка к мини-проекту.</p>
+  <div class="sandbox">
+    <textarea class="code-edit">
+from functools import wraps
+
+def log_calls(func):
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        result = func(*args, **kwargs)
+        # напечатай: to_minutes('09:20') -&gt; 560
+        return result
+    return wrapper
+
+@log_calls
+def to_minutes(t):
+    h, m = t.split(":")
+    return int(h) * 60 + int(m)
+
+print(to_minutes("09:20"))
+    </textarea>
+  </div>
+</section>
+
+<!-- ============================ ПРАКТИКА ============================ -->
+<section data-tab="practice" data-title="Практика">
+  <h2>Задачи ACMP</h2>
+  <p>В этом уроке главное правило: <b>решение — это функция</b>. Чтение ввода и печать снаружи, логика внутри <code>def solve(...)</code> или нескольких маленьких функций. Сразу под функцией пиши 2–3 <code>assert</code> на примерах из условия. Код — в <code>practice/py-03/acmp_NNNN.py</code>.</p>
+  <div class="callout warn"><span class="ct">Правило</span>
+    <p>15 минут сам → первая подсказка → ещё 10 минут → вопрос ИИ <b>о подходе</b>. Задача, решённая с чужим кодом, не засчитывается.</p>
+  </div>
+
+  <h3 id="before-tasks">Перед задачами</h3>
+  <p>В каждой задаче есть ссылка на раздел теории. Как оформлять решение функцией с проверками — <a href="#theory:t16">раздел 16</a>.</p>
+  <table>
+    <tr><th>Задачи</th><th>Что перечитать</th><th>Главный приём</th></tr>
+    <tr><td>Разминка: 147, 23, 22</td><td><a href="#theory:t1">1</a>, <a href="#theory:t9">9</a>, <a href="#theory:t10">10</a>, <a href="#theory:t11-div">11</a>, <a href="#theory:t12">12</a></td><td>функция с return, цикл или рекурсия с кэшем, генератор делителей, <code>bin</code></td></tr>
+    <tr><td>Разминка: 79, 51</td><td><a href="#theory:t13">13</a></td><td>остаток на каждом шаге, произведение начинается с 1</td></tr>
+    <tr><td>key и lambda: 47, 48</td><td><a href="#theory:t6">6</a>, <a href="#theory:t12">12</a></td><td><code>max/min</code> с ключом-кортежем, огромное число — это строка</td></tr>
+    <tr><td>Системы счисления: 59, 173, 208</td><td><a href="#theory:t12">12</a>, <a href="#theory:t13-prod">13</a></td><td><code>n % k</code> и <code>n //= k</code>, запись как список цифр, сдвиг срезами</td></tr>
+    <tr><td>Генераторы и перебор: 271, 354</td><td><a href="#theory:t14">14</a>, <a href="#theory:t11-fact">11</a></td><td>бесконечный генератор с остановкой, деление «пока делится» до √n</td></tr>
+    <tr><td>Генераторы и перебор: 349, 398</td><td><a href="#theory:t11-sieve">11</a>, <a href="#theory:t13-count">13</a></td><td>решето со срезами, формула вместо внутреннего цикла</td></tr>
+    <tr><td>Мини-проект</td><td><a href="#theory:t2">2</a>, <a href="#theory:t3">3</a>, <a href="#theory:t8">8</a>, <a href="#theory:t10">10</a>, <a href="#theory:t15">15</a>, <a href="#theory:t16">16</a></td><td>генератор с <code>yield</code>, декоратор с <code>wraps</code>, пересечение интервалов, <code>repr</code> в логе</td></tr>
+  </table>
+
+  <h3>Разминка: маленькие функции</h3>
+  <div class="tasks">
+    <div class="task" data-id="acmp-147">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=147" target="_blank" rel="noopener">ACMP 147 · Числа Фибоначчи</a>
+      <span class="task-meta"><span class="lvl easy">16%</span></span>
+      <p>Найти N-е число Фибоначчи (a₀ = 0, a₁ = 1), N ≤ 30. <a class="theory-link" href="#theory:t9">Теория: раздел 9</a> <a class="theory-link" href="01-python-posle-java.html#theory:t10">PY 1: a, b = b, a + b</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Напиши два варианта: рекурсивный с <code>@lru_cache</code> и итеративный с <code>a, b = b, a + b</code>. Проверь, что оба дают 13 для N = 7, а без кэша рекурсия заметно тормозит уже на N = 35.</div></details>
+    </div>
+    <div class="task" data-id="acmp-23">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=23" target="_blank" rel="noopener">ACMP 23 · Гадание</a>
+      <span class="task-meta"><span class="lvl easy">13%</span></span>
+      <p>Сумма всех натуральных делителей числа n ≤ 1000. <a class="theory-link" href="#theory:t11-div">Теория: раздел 11, делители</a> <a class="theory-link" href="#theory:t10">раздел 10, генераторы</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Какие числа вообще могут быть делителями n? Самое маленькое и самое большое? Для n = 6 выпиши их руками и сложи: должно получиться 12.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Функция-генератор <code>divisors(n)</code>, которая выдаёт делители через <code>yield</code>, и <code>sum(divisors(n))</code>. Или генераторное выражение прямо в <code>sum(...)</code>. Эта функция пригодится ещё в двух задачах ниже.</div></details>
+    </div>
+    <div class="task" data-id="acmp-22">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=22" target="_blank" rel="noopener">ACMP 22 · Единицы</a>
+      <span class="task-meta"><span class="lvl easy">16%</span></span>
+      <p>Количество единиц в двоичной записи числа n ≤ 2·10⁹. <a class="theory-link" href="#theory:t12">Теория: раздел 12, системы счисления</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Однострочник через <code>bin(n)</code> и метод строки. Потом напиши свою функцию через <code>% 2</code> и <code>// 2</code> — она станет основой для задач про системы счисления ниже.</div></details>
+    </div>
+    <div class="task" data-id="acmp-79">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=79" target="_blank" rel="noopener">ACMP 79 · Последняя цифра A^B</a>
+      <span class="task-meta"><span class="lvl easy">21%</span></span>
+      <p>Последняя цифра числа A в степени B, где A, B ≤ 10000. <a class="theory-link" href="#theory:t13-mod">Теория: раздел 13, остаток на каждом шаге</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div><code>a ** b % 10</code> сработает, но посчитает число из 40000 цифр. Зачем, если важна только последняя цифра?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Напиши функцию <code>last_digit(a, b)</code>, которая умножает в цикле и после каждого шага берёт <code>% 10</code>. Затем сравни со встроенным <code>pow(a, b, 10)</code> — у <code>pow</code> есть третий аргумент-модуль.</div></details>
+    </div>
+    <div class="task" data-id="acmp-51">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=51" target="_blank" rel="noopener">ACMP 51 · Факториалы!!!</a>
+      <span class="task-meta"><span class="lvl easy">21%</span></span>
+      <p>Ввод <code>10 !!!</code>: посчитать «k-факториал» n·(n−k)·(n−2k)·… (число k — количество восклицательных знаков). <a class="theory-link" href="#theory:t13-prod">Теория: раздел 13, произведение</a> <a class="theory-link" href="02-stroki-i-kollekcii.html#theory:t2">PY 2: split</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Разбор строки: <code>split()</code> даст число и строку из «!», k — её длина. Функция <code>multi_fact(n, k)</code> — произведение по <code>range(n, 0, -k)</code>. Проверь на примере 9 !! = 945.</div></details>
+    </div>
+  </div>
+
+  <h3>Функции как аргументы: key и lambda</h3>
+  <div class="tasks">
+    <div class="task" data-id="acmp-47">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=47" target="_blank" rel="noopener">ACMP 47 · Наилучший делитель</a>
+      <span class="task-meta"><span class="lvl easy">26%</span></span>
+      <p>Найти делитель n, который «лучше» всех: больше сумма цифр, при равенстве — меньше само число. <a class="theory-link" href="#theory:t6">Теория: раздел 6, key из двух критериев</a> <a class="theory-link" href="#theory:t11-div">раздел 11</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Здесь две маленькие задачи: перечислить делители и выбрать «лучший». Какие два критерия у «лучше» и в каком порядке они важны? Пройди по рецепту из раздела 6.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Возьми генератор делителей из «Гадания» и функцию <code>digit_sum</code>. Весь выбор — один <code>max(..., key=lambda d: (...))</code> с кортежем из двух критериев. Как в кортеже сказать «чем меньше число, тем лучше»?</div></details>
+    </div>
+    <div class="task" data-id="acmp-48">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=48" target="_blank" rel="noopener">ACMP 48 · Наихудший делитель</a>
+      <span class="task-meta"><span class="lvl med">23%</span></span>
+      <p>Найти делитель, который хуже всех остальных. Но n здесь — до 10<sup>5000</sup>. <a class="theory-link" href="#theory:t12">Теория: раздел 12, длинные числа</a> <a class="theory-link" href="#theory:t6">раздел 6</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Перебрать делители числа из 5000 цифр невозможно. Какая сумма цифр минимально возможна и у каких чисел она такая? Какое из них «хуже»?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Сумма цифр 1 бывает только у 1, 10, 100, … Хуже всех — самая большая из таких степеней десяти, которая делит n. Это задача на строки, а не на арифметику: посмотри на конец записи n.</div></details>
+    </div>
+  </div>
+
+  <h3>Системы счисления: одна функция, много задач</h3>
+  <div class="tasks">
+    <div class="task" data-id="acmp-59">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=59" target="_blank" rel="noopener">ACMP 59 · Несложное вычисление</a>
+      <span class="task-meta"><span class="lvl easy">25%</span></span>
+      <p>Перевести n в k-ичную систему и вывести «произведение цифр минус сумма цифр». <a class="theory-link" href="#theory:t12">Теория: раздел 12</a> <a class="theory-link" href="#theory:t13-prod">раздел 13, произведение</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Переведи 239 в восьмеричную руками по таблице из раздела 12. Какие операции ты повторял и когда остановился?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Функция <code>digits(n, k)</code> возвращает список цифр (остатки от деления на k). Произведение — <code>math.prod</code>, сумма — <code>sum</code>. Порядок цифр здесь не важен, но в следующей задаче будет важен.</div></details>
+    </div>
+    <div class="task" data-id="acmp-173">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=173" target="_blank" rel="noopener">ACMP 173 · Число - палиндром</a>
+      <span class="task-meta"><span class="lvl med">29%</span></span>
+      <p>Во всех основаниях от 2 до 36 проверить, палиндром ли запись N; вывести unique / multiple / none и список оснований. <a class="theory-link" href="#theory:t12-letters">Теория: раздел 12, запись списком</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Нужно ли переводить цифры 10…35 в буквы, чтобы проверить, симметрична ли запись? Чем список цифр хуже или лучше строки?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Переиспользуй <code>digits(n, k)</code> из предыдущей задачи: палиндромность списка цифр проверяется сравнением со срезом <code>[::-1]</code>, переводить цифры в буквы даже не нужно. Список подходящих оснований — comprehension, а три варианта ответа — по его длине.</div></details>
+    </div>
+    <div class="task" data-id="acmp-208">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=208" target="_blank" rel="noopener">ACMP 208 · Забавная игра</a>
+      <span class="task-meta"><span class="lvl med">25%</span></span>
+      <p>Циклически сдвигать двоичную запись числа и найти максимальное из получившихся чисел. <a class="theory-link" href="#theory:t12-rot">Теория: раздел 12, циклический сдвиг</a> <a class="theory-link" href="#theory:t10">раздел 10</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Сколько всего различных сдвигов у строки длины L? Как получить сдвиг срезами (раздел 12) и как сравнить двоичные строки как числа?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Напиши генератор <code>rotations(s)</code>, который выдаёт все циклические сдвиги строки (срезы <code>s[i:] + s[:i]</code>). Ответ — <code>max</code> по ним с <code>key=lambda r: int(r, 2)</code> или сразу <code>max(int(r, 2) for r in ...)</code>. Проверь N = 0.</div></details>
+    </div>
+  </div>
+
+  <h3>Генераторы и перебор</h3>
+  <div class="tasks">
+    <div class="task" data-id="acmp-271">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=271" target="_blank" rel="noopener">ACMP 271 · Числа Фибоначчи - 2</a>
+      <span class="task-meta"><span class="lvl easy">20%</span></span>
+      <p>Является ли число (до 1,2·10⁹) числом Фибоначчи, и если да, то каким по счёту (ряд 1, 1, 2, 3, 5…). <a class="theory-link" href="#theory:t14">Теория: раздел 14, бесконечный генератор</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Бесконечный генератор <code>fib()</code> и <code>enumerate(fib(), start=1)</code>. Остановись, когда число стало больше заданного. Чисел Фибоначчи до 1,2·10⁹ меньше 50, так что перебор мгновенный.</div></details>
+    </div>
+    <div class="task" data-id="acmp-354">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=354" target="_blank" rel="noopener">ACMP 354 · Разложение на простые множители</a>
+      <span class="task-meta"><span class="lvl med">27%</span></span>
+      <p>Вывести разложение N &lt; 2³¹ на простые множители через <code>*</code>. <a class="theory-link" href="#theory:t11-fact">Теория: раздел 11, разложение</a> <a class="theory-link" href="#theory:t10">раздел 10</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Генератор <code>prime_factors(n)</code>: делит на d, пока делится, и выдаёт d через <code>yield</code>. Вывод — <code>"*".join(map(str, prime_factors(n)))</code>.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Проверять делители достаточно до <code>d * d &lt;= n</code>. Что делать, если после цикла n осталось больше 1?</div></details>
+    </div>
+    <div class="task" data-id="acmp-349">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=349" target="_blank" rel="noopener">ACMP 349 · Простые числа</a>
+      <span class="task-meta"><span class="lvl med">28%</span></span>
+      <p>Все простые числа от M до N ≤ 10⁶, по одному в строке, или Absent. Лимит 0,5 секунды. <a class="theory-link" href="#theory:t11-sieve">Теория: раздел 11, решето</a> <a class="theory-link" href="02-stroki-i-kollekcii.html#theory:t12-fast">PY 2: быстрый вывод</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Проверка каждого числа делением до корня на 10⁶ чисел в Python не уложится в 0,5 с. Нужно решето Эратосфена.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Функция <code>sieve(n)</code> возвращает список флагов (быстрее всего — <code>bytearray</code> и вычёркивание срезом с шагом). Печатай одним <code>print("\n".join(...))</code>, а не миллионом <code>print</code>.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Решето работает за O(N log log N) по времени и O(N) по памяти. Проверка делением для каждого числа — O(N√N), это около 10⁹ операций: в Python это десятки секунд.</div></details>
+    </div>
+    <div class="task" data-id="acmp-398">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=398" target="_blank" rel="noopener">ACMP 398 · Сумма - 2</a>
+      <span class="task-meta"><span class="lvl med">30%</span></span>
+      <p>Число способов записать x ≤ 1500 как a + b + c + d с a ≤ b ≤ c ≤ d. <a class="theory-link" href="#theory:t13-count">Теория: раздел 13, формула вместо перебора</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Четыре вложенных цикла до 1500 — это 5·10¹² итераций. Если знаешь a, b и c, то d вычисляется. Но и три цикла в Python будут медленными. Можно ли не перебирать c?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>При фиксированных a и b нужно c ≥ b и d = x − a − b − c ≥ c. Отсюда c лежит в отрезке от b до (x − a − b) // 2, и число вариантов считается формулой. Оформи это функцией <code>count_cd(rest, low)</code>, а снаружи — два цикла.</div></details>
+    </div>
+  </div>
+
+  <div class="callout tip"><span class="ct">Если хочется ещё</span>
+    <p>ACMP 85 «Единичный НОД» (подсказка: НОД чисел из единиц связан с НОД количеств единиц), 274 «Дружные числа» (одна функция и <code>set</code>), 273 «Вычеркивание» (перебор троек позиций, ответ — размер множества), 6 «Шахматы» (функция-валидатор хода).</p>
+  </div>
+</section>
+
+<!-- ============================ ПРОЕКТ ============================ -->
+<section data-tab="project" data-title="Проект">
+  <h2>Мини-проект: генератор слотов и декоратор логирования</h2>
+  <div class="mission">
+    <div class="mission-head">Задание PY-03 <span class="pill">≈ 2 ч</span> <span class="pill">файл practice/py-03/slots.py</span></div>
+    <div class="mission-body">
+      <p>Перепиши нарезку слотов из PY 1 в набор функций. Главная из них — <b>генератор</b>, который выдаёт слоты по одному и умеет пропускать перерывы. Если слот пересекается с перерывом, он не выдаётся, а следующий слот начинается с конца перерыва. Плюс декоратор, который логирует вызовы вспомогательных функций.</p>
+<pre data-label="скелет: practice/py-03/slots.py">
+from functools import wraps
+
+
+def log_calls(func):
+    """Печатает: имя(аргументы) -&gt; результат. Сохраняет имя функции через wraps."""
+    ...
+
+
+@log_calls
+def to_minutes(t: str) -&gt; int:
+    """'09:20' -&gt; 560"""
+    ...
+
+
+def to_hhmm(m: int) -&gt; str:
+    """560 -&gt; '09:20'"""
+    ...
+
+
+def overlaps(a_start: int, a_end: int, b_start: int, b_end: int) -&gt; bool:
+    """Пересекаются ли полуинтервалы [a_start, a_end) и [b_start, b_end)."""
+    ...
+
+
+def generate_slots(start: str, end: str, duration: int, breaks=()):
+    """Лениво выдаёт кортежи ('ЧЧ:ММ', 'ЧЧ:ММ').
+    breaks — последовательность пар вида ('13:00', '14:00')."""
+    ...
+
+
+if __name__ == "__main__":
+    for i, (a, b) in enumerate(generate_slots("09:00", "12:10", 20, breaks=[("10:00", "10:30")]), start=1):
+        print(f"{i}) {a}-{b}")
+</pre>
+<pre class="out" data-label="ожидаемый вывод (строки лога to_minutes опущены)">
+1) 09:00-09:20
+2) 09:20-09:40
+3) 09:40-10:00
+4) 10:30-10:50
+5) 10:50-11:10
+6) 11:10-11:30
+7) 11:30-11:50
+8) 11:50-12:10
+</pre>
+<pre class="out" data-label="строка лога">
+to_minutes('09:00') -&gt; 540
+</pre>
+      <h3>Критерии приёмки</h3>
+      <ul class="accept">
+        <li><code>generate_slots</code> — генератор: внутри нет списка слотов, только <code>yield</code>. Проверка: <code>next(generate_slots("00:00", "23:59", 1))</code> возвращает первый слот сразу, не перебирая 1439 остальных.</li>
+        <li>Проходят проверки:<br>
+          <code>assert list(generate_slots("09:00", "10:00", 20)) == [("09:00", "09:20"), ("09:20", "09:40"), ("09:40", "10:00")]</code><br>
+          <code>assert list(generate_slots("09:00", "09:10", 20)) == []</code><br>
+          <code>assert len(list(generate_slots("09:00", "12:10", 20, breaks=[("10:00", "10:30")]))) == 8</code><br>
+          <code>assert overlaps(540, 560, 550, 570) and not overlaps(540, 560, 560, 580)</code></li>
+        <li><code>breaks=()</code> — неизменяемое умолчание (не список). Перерывы можно передать в любом порядке.</li>
+        <li><code>log_calls</code> работает с любыми аргументами (<code>*args, **kwargs</code>), возвращает результат функции и сохраняет имя: <code>assert to_minutes.__name__ == "to_minutes"</code>.</li>
+        <li>В README или комментарии своими словами: что напечатает <code>@log_calls</code>, если повесить его на <code>generate_slots</code>, и почему результат выглядит как <code>&lt;generator object ...&gt;</code>.</li>
+      </ul>
+      <h3>Усложнение (по желанию)</h3>
+      <ul>
+        <li>Декоратор с параметром: <code>@log_calls(prefix="[slots]")</code>. Подумай, как сделать, чтобы работали обе записи — с параметром и без.</li>
+        <li>Функция <code>first_free(slots, busy)</code>: первый слот, которого нет в множестве занятых, через <code>next(..., None)</code> и генераторное выражение. Это ядро будущего «ближайшего свободного слота» (F4).</li>
+      </ul>
+      <p>Теория к проекту: <a class="theory-link" href="#theory:t10">раздел 10, генераторы</a> <a class="theory-link" href="#theory:t8">раздел 8, декораторы</a> <a class="theory-link" href="#theory:t15">раздел 15, интервалы</a> <a class="theory-link" href="#theory:t16">раздел 16, assert, repr, __main__</a> <a class="theory-link" href="#theory:t2">раздел 2, умолчания</a></p>
+      <details class="hint"><summary>С чего начать</summary><div>Сначала <code>to_minutes</code>, <code>to_hhmm</code> и <code>overlaps</code> с <code>assert</code>-ами, без декоратора. Потом генератор без перерывов: это цикл <code>while cur + duration &lt;= end</code> с <code>yield</code>. Потом перерывы: переведи их в минуты один раз до цикла. Декоратор — последним, он не должен ничего ломать.</div></details>
+      <div class="task" data-id="project" style="margin-top:14px">
+        <span class="task-title">Проект сделан, ревью пройдено, замечания исправлены</span>
+        <p>Все <code>assert</code> из критериев проходят, ИИ или одногруппник посмотрел код, замечания исправлены.</p>
+      </div>
+      <p data-review="Генератор слотов и декоратор логирования (practice/py-03/slots.py)"></p>
+    </div>
+  </div>
+
+  <div class="callout diploma"><span class="ct">Что дальше</span>
+    <p>В PY 4 слот станет классом <code>TimeSlot</code> с методом <code>overlaps()</code> и оператором <code>in</code>, а у врача появится длительность приёма с проверкой через <code>@property</code>. В PY 6 генератор перейдёт с «минут от полуночи» на <code>datetime</code> и научится шагать по дням. В бэкенде диплома это будет функция модуля записи, которая строит слоты на 14 дней из <code>ScheduleTemplate</code> и вычитает <code>ScheduleException</code>.</p>
+  </div>
+</section>
+
+</main>
+
+<script src="../assets/registry.js"></script>
+<script src="../assets/lab.js"></script>
+<script>
+Lab.init({ id: 'py-03' });
+
+/* общий помощник: код с номерами строк и подсветкой текущей */
+function codeBlock(lines, cur, done) {
+  done = done || [];
+  return '<div class="code">' + lines.map((l, i) =>
+    `<div class="${i + 1 === cur ? 'cur' : done.includes(i + 1) ? 'done' : ''}"><b>${i + 1}</b>${Lab.esc(l)}</div>`).join('') + '</div>';
+}
+
+/* ---- 1. Стек вызовов ---- */
+(function () {
+  const code = [
+    'def to_min(t):',
+    '    h, m = t.split(":")',
+    '    return int(h) * 60 + int(m)',
+    '',
+    'def length(a, b):',
+    '    return to_min(b) - to_min(a)',
+    '',
+    'print(length("09:00", "10:30"))',
+  ];
+  const M = ['&lt;module&gt;', 'to_min, length — функции'];
+  const steps = [
+    { line: 5, stack: [M], out: '', note: 'Строки 1–6 только <b>создают</b> функции: <code>def</code> — это присваивание имени объекта-функции. Тела ещё не выполнялись. В стеке один кадр — сам модуль.' },
+    { line: 8, stack: [M, ['length', 'a = "09:00", b = "10:30"', 'new']], out: '', note: 'Вызов <code>length(...)</code> кладёт на стек новый кадр со своими локальными <code>a</code> и <code>b</code>.' },
+    { line: 6, stack: [M, ['length', 'a = "09:00", b = "10:30"\nждёт: to_min(b) - …'], ['to_min', 't = "10:30"', 'new']], out: '', note: 'Python вычисляет выражение слева направо: сначала <code>to_min(b)</code>. Ещё один кадр. У него своя переменная <code>t</code>, она никак не связана с <code>a</code> и <code>b</code>.' },
+    { line: 2, stack: [M, ['length', 'a = "09:00", b = "10:30"\nждёт: to_min(b) - …'], ['to_min', 't = "10:30", h = "10", m = "30"']], out: '', note: 'Внутри <code>to_min</code> появляются локальные <code>h</code> и <code>m</code>.' },
+    { line: 3, stack: [M, ['length', 'a = "09:00", b = "10:30"\nждёт: 630 - to_min(a)'], ['to_min', 'return 630', 'ret']], out: '', note: '<code>return 630</code>: кадр <code>to_min</code> снимается со стека, его локальные переменные исчезают. Значение 630 подставляется на место вызова.' },
+    { line: 6, stack: [M, ['length', 'a = "09:00", b = "10:30"\nждёт: 630 - to_min(a)'], ['to_min', 't = "09:00"', 'new']], out: '', note: 'Теперь <code>to_min(a)</code> — <b>новый</b> кадр с новым <code>t</code>. Прошлый кадр уже не существует.' },
+    { line: 3, stack: [M, ['length', 'a = "09:00", b = "10:30"\nждёт: 630 - 540'], ['to_min', 'return 540', 'ret']], out: '', note: 'Возвращается 540, кадр снят.' },
+    { line: 6, stack: [M, ['length', 'return 630 - 540 = 90', 'ret']], out: '', note: '<code>length</code> возвращает 90, и её кадр тоже снимается.' },
+    { line: 8, stack: [M], out: '90', note: '<code>print(90)</code>. Стек снова содержит только модуль. Если бы функции вызывали друг друга бесконечно, стек переполнился бы: в Python это <code>RecursionError</code> примерно на глубине 1000.' },
+  ];
+  Lab.stepper('#viz-stack', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      const frames = s.stack.slice().reverse().map((f, i) =>
+        `<div class="frame ${f[2] || (i === 0 ? 'top' : '')}"><span class="fn">${f[0]}</span>${Lab.esc(f[1]).replace(/\n/g, '<br>')}</div>`).join('');
+      stage.innerHTML = `<div class="two"><div><h4>Код</h4>${codeBlock(code, s.line)}</div>
+        <div><h4>Стек вызовов (верхний — текущий)</h4>${frames}<h4 style="margin-top:12px">Вывод</h4><div class="outbox">${s.out}</div></div></div>`;
+    },
+  })), { title: 'length("09:00", "10:30")', sub: 'Нажимай «Вперёд» и следи, как растёт и сжимается стек.' });
+})();
+
+/* ---- 2. LEGB ---- */
+(function () {
+  const $ = Lab.$;
+  function draw() {
+    const L = $('#lg-l').checked, E = $('#lg-e').checked, G = $('#lg-g').checked, name = $('#lg-name').value;
+    const has = { L: name === 'x' && L, E: name === 'x' && E, G: name === 'x' && G, B: name === 'len' };
+    const order = ['L', 'E', 'G', 'B'];
+    let found = null; const state = {};
+    for (const k of order) { if (found) { state[k] = ''; continue; } if (has[k]) { found = k; state[k] = 'hit'; } else state[k] = 'seen'; }
+    if (!found) order.forEach(k => state[k] = 'miss');
+    const val = { L: '"local"', E: '"enclosing"', G: '"global"', B: '&lt;built-in function len&gt;' };
+    const box = (k, title, vars, inner) => `<div class="scope ${state[k]}"><div class="sn"><span>${k} · ${title}</span><span>${state[k] === 'hit' ? 'нашли' : state[k] === 'seen' ? 'нет' : state[k] === 'miss' ? 'нет' : ''}</span></div><div class="sv">${vars}</div>${inner || ''}</div>`;
+    const vL = L ? 'x = "local"' : '—', vE = (E ? 'x = "enclosing", ' : '') + 'inner', vG = (G ? 'x = "global", ' : '') + 'outer';
+    const nested = box('B', 'built-in', 'len, print, range, int …', box('G', 'модуль', vG, box('E', 'outer()', vE, box('L', 'inner()', vL))));
+    const src = [
+      G ? 'x = "global"' : '# (нет x в модуле)', '', 'def outer():', E ? '    x = "enclosing"' : '    # (нет x в outer)',
+      '    def inner():', L ? '        x = "local"' : '        # (нет x в inner)', `        print(${name})`, '    inner()', '', 'outer()'];
+    $('#lg-stage').innerHTML = `<div class="legb"><div><h4>Код</h4>${codeBlock(src, 7)}</div><div><h4>Области видимости</h4>${nested}</div></div>`;
+    $('#lg-note').innerHTML = found
+      ? `Поиск <code>${name}</code>: ${order.slice(0, order.indexOf(found) + 1).join(' → ')}. Найдено в <b>${found}</b>, напечатается <code>${val[found]}</code>. Дальше Python не ищет: ближайшее имя «затеняет» остальные.`
+      : `Имя <code>${name}</code> не нашлось ни в одной области: <code>NameError: name '${name}' is not defined</code>.`;
+  }
+  ['#lg-l', '#lg-e', '#lg-g', '#lg-name'].forEach(s => $(s).addEventListener('input', draw));
+  draw();
+})();
+
+/* ---- 3. Декоратор ---- */
+(function () {
+  const code = [
+    'def timer(func):',
+    '    @wraps(func)',
+    '    def wrapper(*args, **kwargs):',
+    '        t0 = time.perf_counter()',
+    '        result = func(*args, **kwargs)',
+    '        print(f"{func.__name__}: … мс")',
+    '        return result',
+    '    return wrapper',
+    '',
+    '@timer',
+    'def find_slots(day):',
+    '    return ["09:00", "09:20"]',
+    '',
+    'res = find_slots("пн")',
+  ];
+  const steps = [
+    { line: 1, names: [['timer', 'функция timer']], box: 0, out: '', note: '<code>def timer</code> создаёт обычную функцию. Её параметр <code>func</code> — это будущая оборачиваемая функция.' },
+    { line: 11, names: [['timer', 'функция timer'], ['(временно)', 'функция find_slots #F']], box: 1, out: '', note: 'Python видит <code>@timer</code>, но сначала, как обычно, создаёт функцию <code>find_slots</code>. Назовём этот объект <b>#F</b> — оригинал.' },
+    { line: 10, names: [['timer', 'функция timer'], ['func (в timer)', '#F']], box: 2, out: '', note: 'Теперь вызывается <code>timer(#F)</code>. Внутри создаётся новая функция <code>wrapper</code> — <b>#W</b>. Она замыкает <code>func = #F</code>: это замыкание из раздела 7 теории.' },
+    { line: 8, names: [['timer', 'функция timer'], ['find_slots', '#W (wrapper)']], box: 2, on: 'names', out: '', note: '<code>timer</code> возвращает #W, и имя <code>find_slots</code> теперь указывает на <b>обёртку</b>. До оригинала #F можно добраться только изнутри #W (или через <code>find_slots.__wrapped__</code>, его добавляет <code>wraps</code>).' },
+    { line: 14, names: [['find_slots', '#W (wrapper)']], box: 3, out: '', note: 'Вызов <code>find_slots("пн")</code> на самом деле вызывает <b>wrapper</b>: <code>args = ("пн",)</code>, <code>kwargs = {}</code>.' },
+    { line: 4, names: [['find_slots', '#W (wrapper)']], box: 3, out: '', note: 'Обёртка делает свою работу <b>до</b> вызова: засекает время.' },
+    { line: 5, names: [['find_slots', '#W (wrapper)']], box: 4, out: '', note: '<code>func(*args, **kwargs)</code> — вызов оригинала #F с теми же аргументами. Выполняется строка 12, оригинал возвращает список.' },
+    { line: 6, names: [['find_slots', '#W (wrapper)']], box: 3, out: 'find_slots: 0.0 мс', note: 'Обёртка делает работу <b>после</b> вызова: печатает время. Благодаря <code>@wraps</code> <code>func.__name__</code> равно <code>find_slots</code>.' },
+    { line: 7, names: [['find_slots', '#W (wrapper)'], ['res', '["09:00", "09:20"]']], box: 0, out: 'find_slots: 0.0 мс', note: '<code>return result</code> отдаёт результат оригинала вызывающему. Если забыть этот <code>return</code>, декорированная функция всегда будет возвращать <code>None</code> — очень частая ошибка.' },
+  ];
+  Lab.stepper('#viz-deco', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      const W = s.box >= 2, inW = s.box === 3 || s.box === 4, inF = s.box === 4 || s.box === 1;
+      const boxes = W
+        ? `<div class="wrapbox ${inW ? 'on' : ''}">#W wrapper(*args, **kwargs)<div class="small muted">до: t0 = …; после: print, return</div><div class="inner ${inF ? 'on' : ''}">#F оригинал find_slots(day)<div class="small muted">return ["09:00", "09:20"]</div></div></div>`
+        : s.box === 1 ? `<div class="inner on" style="border:2px solid var(--ok);border-radius:10px;padding:8px;font:13px var(--mono);background:var(--ok-soft)">#F find_slots(day)</div>` : '';
+      stage.innerHTML = `<div class="two"><div><h4>Код</h4>${codeBlock(code, s.line)}</div>
+        <div><h4>Имена</h4>${s.names.map(n => `<div class="tagrow ${s.on === 'names' && n[0] === 'find_slots' ? 'on' : ''}">${Lab.esc(n[0])} → ${Lab.esc(n[1])}</div>`).join('')}
+        <h4 style="margin-top:12px">Объекты</h4>${boxes || '<span class="muted small">—</span>'}
+        <h4 style="margin-top:12px">Вывод</h4><div class="outbox">${Lab.esc(s.out)}</div></div></div>`;
+    },
+  })), { title: '@timer = find_slots = timer(find_slots)', sub: 'Следи за именем <code>find_slots</code>: после декорирования оно указывает на другой объект.' });
+})();
+
+/* ---- 4. Генератор ---- */
+(function () {
+  const gen = ['def slots(start, end, step):', '    cur = start', '    while cur + step <= end:', '        yield cur', '        cur += step'];
+  const caller = ['g = slots(540, 600, 20)', 'print(next(g))', 'print(next(g))', 'print(next(g))', 'print(next(g))  # ?'];
+  const S = { c: ['создан', ''], r: ['выполняется', 'run'], p: ['на паузе', 'pause'], e: ['завершён', 'end'] };
+  const steps = [
+    { cl: 1, gl: 0, st: 'c', vars: 'start=540, end=600, step=20', out: [], note: 'Вызов <code>slots(...)</code> <b>не выполняет</b> тело: он создаёт объект-генератор и запоминает аргументы. Ни одна строка тела ещё не запускалась.' },
+    { cl: 2, gl: 2, st: 'r', vars: 'start=540, end=600, step=20, cur=540', out: [], note: 'Первый <code>next(g)</code> запускает тело с начала: <code>cur = 540</code>.' },
+    { cl: 2, gl: 3, st: 'r', vars: 'cur=540', out: [], note: 'Проверка цикла: 540 + 20 ≤ 600 — да.' },
+    { cl: 2, gl: 4, st: 'p', vars: 'cur=540', out: ['540'], note: '<code>yield cur</code>: генератор отдаёт 540 и <b>замирает на этой строке</b>. Переменная <code>cur</code> сохранена. Вызывающий код печатает 540.' },
+    { cl: 3, gl: 5, st: 'r', vars: 'cur=560', out: ['540'], note: 'Второй <code>next(g)</code>: выполнение продолжается <b>со строки после yield</b>, а не с начала. <code>cur += 20</code> → 560.' },
+    { cl: 3, gl: 4, st: 'p', vars: 'cur=560', out: ['540', '560'], note: 'Проверка 580 ≤ 600 — да, снова <code>yield</code>: отдали 560, пауза.' },
+    { cl: 4, gl: 4, st: 'p', vars: 'cur=580', out: ['540', '560', '580'], note: 'Третий <code>next</code>: <code>cur</code> = 580, проверка 600 ≤ 600 — да, отдали 580.' },
+    { cl: 5, gl: 3, st: 'r', vars: 'cur=600', out: ['540', '560', '580'], note: 'Четвёртый <code>next</code>: <code>cur</code> = 600, проверка 620 ≤ 600 — <b>нет</b>, цикл заканчивается.' },
+    { cl: 5, gl: 0, st: 'e', vars: '—', out: ['540', '560', '580', 'StopIteration'], note: 'Тело функции закончилось → генератор бросает <code>StopIteration</code>. В цикле <code>for m in slots(...)</code> это исключение ловится автоматически, и цикл просто завершается. Повторно этот генератор уже ничего не выдаст.' },
+  ];
+  Lab.stepper('#viz-gen', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      stage.innerHTML = `<div class="two">
+        <div><h4>Генератор <span class="badge ${S[s.st][1]}">${S[s.st][0]}</span></h4>${codeBlock(gen, s.gl)}
+          <h4 style="margin-top:12px">Локальные переменные генератора</h4><div class="frame">${Lab.esc(s.vars)}</div></div>
+        <div><h4>Вызывающий код</h4>${codeBlock(caller, s.cl)}
+          <h4 style="margin-top:12px">Вывод</h4><div class="outbox">${Lab.esc(s.out.join('\n'))}</div></div></div>`;
+    },
+  })), { title: 'slots(540, 600, 20)', sub: 'Слева генератор, справа код, который его вызывает. Подсвечены текущие строки.', interval: 1400 });
+})();
+
+/* общие помощники для визуализаций теории 11–15 */
+function vizInputs(host, fields, onChange) {
+  const row = Lab.h('div', { class: 'legb-ctrl' },
+    fields.map(f => Lab.h('label', null, f.label, Lab.h('input', { type: 'number', id: f.id, value: f.value, min: f.min, max: f.max, style: 'width:110px' }))));
+  host.before(row);
+  fields.forEach(f => Lab.$('#' + f.id).addEventListener('change', onChange));
+}
+function numIn(id, lo, hi, def) {
+  let v = Math.floor(+Lab.$('#' + id).value);
+  if (!Number.isFinite(v)) v = def;
+  v = Math.max(lo, Math.min(hi, v));
+  Lab.$('#' + id).value = v;
+  return v;
+}
+const sbox = (name, val, cls) => `<div class="cell ${cls || ''}" style="min-width:110px">${name} = ${Lab.esc(String(val))}</div>`;
+
+/* ---- Теория 11: разложение на множители ---- */
+(function () {
+  const host = document.getElementById('viz-factor');
+  vizInputs(host, [{ label: 'n =', id: 'fc-n', value: 360, min: 2, max: 10000 }], build);
+  function build() {
+    const n0 = numIn('fc-n', 2, 10000, 360);
+    let n = n0, d = 2;
+    const f = [];
+    const steps = [{ note: `Начинаем: <code>n = ${n0}</code>, первый кандидат <code>d = 2</code>, множителей пока нет.`, n, d, f: [] }];
+    while (d * d <= n) {
+      if (n % d === 0) {
+        f.push(d); const was = n; n = n / d;
+        steps.push({ note: `<code>${d} * ${d} = ${d * d} &lt;= ${was}</code>, и <code>${was} % ${d} == 0</code> — делится. Записываем ${d}, <code>n = ${was} // ${d} = ${n}</code>. Тот же d пробуем ещё раз.`, n, d, f: f.slice(), hit: true });
+      } else {
+        steps.push({ note: `<code>${n} % ${d} = ${n % d}</code> — не делится. Переходим к <code>d = ${d + 1}</code>.${[...Array(d).keys()].some(q => q > 1 && (d + 1) % q === 0) ? ` Число ${d + 1} составное, но и оно ничего не поделит: его простые множители уже вынуты.` : ''}`, n, d, f: f.slice() });
+        d += 1;
+      }
+    }
+    steps.push({ note: `<code>d * d = ${d * d} &gt; n = ${n}</code> — дальше делителей у n быть не может, цикл закончен.`, n, d, f: f.slice(), stop: true });
+    if (n > 1) { f.push(n); steps.push({ note: `После цикла <code>n = ${n} &gt; 1</code> — это последний простой множитель, добавляем его. Ответ: <b>${f.join(' * ')}</b>.`, n, d, f: f.slice(), stop: true }); }
+    else steps.push({ note: `После цикла <code>n = 1</code> — всё разложено. Ответ: <b>${f.join(' * ')}</b>.`, n, d, f: f.slice(), stop: true });
+    Lab.stepper(host, steps.map(s => ({
+      note: s.note,
+      render(stage) {
+        stage.innerHTML = `<div style="display:grid;gap:14px;justify-items:center;width:100%">
+          <div class="cells">${sbox('n', s.n, 'hl')}${sbox('d', s.d, s.hit ? 'ok' : '')}${sbox('d * d', s.d * s.d, s.stop ? 'bad' : '')}</div>
+          <div>${s.f.length ? Lab.cells(s.f, Object.fromEntries(s.hit ? [[s.f.length - 1, 'ok up']] : []), { index: false }) : '<span class="muted small">множителей пока нет</span>'}</div></div>`;
+      },
+    })), { title: 'Делим, пока делится; d растёт, пока d * d <= n', sub: 'Внизу — найденные простые множители.', interval: 1100 });
+  }
+  build();
+})();
+
+/* ---- Теория 11: решето Эратосфена ---- */
+(function () {
+  const host = document.getElementById('viz-sieve');
+  vizInputs(host, [{ label: 'N =', id: 'sv-n', value: 30, min: 10, max: 80 }], build);
+  function build() {
+    const N = numIn('sv-n', 10, 80, 30);
+    const nums = []; for (let x = 2; x <= N; x++) nums.push(x);
+    const crossed = new Set();
+    const idx = x => x - 2;
+    const steps = [{ note: `Выписаны числа от 2 до ${N}. Ни одно ещё не вычеркнуто.`, crossed: new Set(), fresh: [], p: null }];
+    for (let p = 2; p * p <= N; p++) {
+      if (crossed.has(p)) { steps.push({ note: `${p} уже вычеркнуто — составное, его кратные вычеркнули раньше. Пропускаем.`, crossed: new Set(crossed), fresh: [], p }); continue; }
+      const fresh = [];
+      for (let m = p * p; m <= N; m += p) if (!crossed.has(m)) { crossed.add(m); fresh.push(m); }
+      steps.push({ note: `${p} не вычеркнуто — простое. Вычёркиваем ${[p * p, p * p + p, p * p + 2 * p].filter(m => m <= N).join(', ')}${p * p + 3 * p <= N ? ', …' : ''} (шаг ${p}, до ${N}): <code>sieve[${p * p}::${p}] = …</code>. Новых вычеркнуто: ${fresh.length}.`, crossed: new Set(crossed), fresh, p });
+    }
+    const pAfter = Math.floor(Math.sqrt(N)) + 1;
+    steps.push({ note: `Следующий кандидат ${pAfter}: <code>${pAfter} * ${pAfter} = ${pAfter * pAfter} &gt; ${N}</code> — стоп. Все невычеркнутые числа простые: ${nums.filter(x => !crossed.has(x)).length} штук.`, crossed: new Set(crossed), fresh: [], p: null, done: true });
+    Lab.stepper(host, steps.map(s => ({
+      note: s.note,
+      render(stage) {
+        const marks = {};
+        nums.forEach(x => {
+          if (x === s.p) marks[idx(x)] = 'hl up';
+          else if (s.fresh.includes(x)) marks[idx(x)] = 'warn';
+          else if (s.crossed.has(x)) marks[idx(x)] = 'bad dim';
+          else if (s.done || (s.p && x < s.p)) marks[idx(x)] = 'ok';
+        });
+        stage.innerHTML = Lab.cells(nums, marks, { index: false });
+      },
+    })), { title: 'Решето: вычёркиваем кратные, начиная с p * p', sub: 'Синий — текущее простое p, жёлтые — вычеркнутые на этом шаге, бледно-красные — вычеркнутые раньше, зелёные — точно простые.', interval: 1500 });
+  }
+  build();
+})();
+
+/* ---- Теория 12: перевод в k-ичную систему ---- */
+(function () {
+  const host = document.getElementById('viz-base');
+  vizInputs(host, [{ label: 'n =', id: 'bs-n', value: 100, min: 0, max: 100000000 }, { label: 'основание k =', id: 'bs-k', value: 3, min: 2, max: 36 }], build);
+  const DIG = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  function build() {
+    const n0 = numIn('bs-n', 0, 100000000, 100), k = numIn('bs-k', 2, 36, 3);
+    let n = n0;
+    const rev = [];
+    const steps = [{ note: `<code>n = ${n0}</code>, основание <code>k = ${k}</code>. Цифр пока нет.`, n, rev: [] }];
+    while (n > 0) {
+      const r = n % k, q = Math.floor(n / k);
+      rev.push(r);
+      steps.push({ note: `<code>${n} % ${k} = ${r}</code> — очередная цифра с конца${r > 9 ? ` (пишется буквой ${DIG[r]})` : ''}. <code>${n} // ${k} = ${q}</code>.`, n: q, rev: rev.slice(), last: true });
+      n = q;
+    }
+    const digits = rev.slice().reverse();
+    steps.push({ note: n0 === 0
+      ? 'Для <code>n = 0</code> цикл не выполнился ни разу, и список цифр пуст. А запись нуля — «0»: этот случай надо обработать отдельно.'
+      : `<code>n = 0</code> — стоп. Цифры собраны с конца, разворачиваем: <b>${digits.map(d => DIG[d]).join('')}</b> в системе с основанием ${k}. Проверка: <code>int("${digits.map(d => DIG[d]).join('')}", ${k}) == ${n0}</code>.`, n: 0, rev: rev.slice(), done: true });
+    Lab.stepper(host, steps.map(s => ({
+      note: s.note,
+      render(stage) {
+        const shown = s.done ? s.rev.slice().reverse() : s.rev;
+        const marks = {}; if (s.last && shown.length) marks[shown.length - 1] = 'hl up';
+        if (s.done) shown.forEach((_, i) => marks[i] = 'ok');
+        stage.innerHTML = `<div style="display:grid;gap:14px;justify-items:center;width:100%">
+          <div class="cells">${sbox('n', s.n, 'hl')}${sbox('k', k)}</div>
+          <div class="small muted">${s.done ? 'после разворота (старшая цифра слева):' : 'цифры в порядке получения (с конца):'}</div>
+          <div>${shown.length ? Lab.cells(shown.map(d => DIG[d]), marks, { index: false }) : '<span class="muted small">пусто</span>'}</div></div>`;
+      },
+    })), { title: 'n % k — цифра, n //= k — отрезать её', sub: 'Поменяй n и k: двоичная (2), восьмеричная (8), с буквами (16, 36).', interval: 1300 });
+  }
+  build();
+})();
+
+/* ---- Теория 15: пересечение интервалов ---- */
+(function () {
+  const $ = Lab.$;
+  const F = [['a', 0], ['b', 40], ['c', 30], ['d', 70]];
+  F.forEach(([k, v]) => $('#iv-ctrl').append(Lab.h('label', null, k + ' = ', Lab.h('b', { id: 'iv-' + k + '-v' }), Lab.h('input', { type: 'range', id: 'iv-' + k, min: 0, max: 120, step: 5, value: v }))));
+  const hhmm = m => { const t = 540 + m; return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
+  function seg(x1, x2, row, col, label) {
+    const L = 100 * Math.min(x1, x2) / 120, W = Math.max(0.8, 100 * Math.abs(x2 - x1) / 120);
+    return `<div style="position:absolute;top:${row * 34}px;height:26px;left:${L}%;width:${W}%;border:2px solid ${col};background:var(--surface);border-radius:6px;font:600 12px var(--mono);display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden">${label}</div>`;
+  }
+  function upd() {
+    const v = {}; F.forEach(([k]) => { v[k] = +$('#iv-' + k).value; $('#iv-' + k + '-v').textContent = v[k] + ' (' + hhmm(v[k]) + ')'; });
+    const { a, b, c, d } = v;
+    const bad = a >= b || c >= d;
+    const hit = a < d && c < b;
+    let over = '';
+    if (!bad && hit) over = `<div style="position:absolute;top:0;height:60px;left:${100 * Math.max(a, c) / 120}%;width:${100 * (Math.min(b, d) - Math.max(a, c)) / 120}%;background:var(--bad-soft);opacity:.75;border:2px dashed var(--bad);border-radius:4px;z-index:2"></div>`;
+    $('#iv-stage').innerHTML = `<div style="position:relative;width:100%;max-width:640px;height:84px">${seg(a, b, 0, 'var(--accent)', '[a, b)')}${seg(c, d, 1, 'var(--ok)', '[c, d)')}${over}
+      <div style="position:absolute;top:68px;left:0;font:11px var(--mono);color:var(--muted)">9:00</div><div style="position:absolute;top:68px;right:0;font:11px var(--mono);color:var(--muted)">11:00</div></div>`;
+    $('#iv-note').innerHTML = bad ? 'У интервала начало должно быть меньше конца: передвинь ползунки.'
+      : `<code>a &lt; d</code>: ${a} &lt; ${d} → ${a < d ? 'True' : 'False'}; <code>c &lt; b</code>: ${c} &lt; ${b} → ${c < b ? 'True' : 'False'}. ` +
+        (hit ? `<b>Пересекаются</b> на участке ${hhmm(Math.max(a, c))}–${hhmm(Math.min(b, d))} (подсвечен).`
+             : (b === c || d === a) ? '<b>Не пересекаются</b>: интервалы касаются концами. Для полуинтервалов это нормальная стыковка двух соседних приёмов.' : '<b>Не пересекаются</b>.');
+  }
+  F.forEach(([k]) => $('#iv-' + k).addEventListener('input', upd));
+  upd();
+})();
+</script>
+</body>
+</html>

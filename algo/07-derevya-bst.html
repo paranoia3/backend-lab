@@ -1,0 +1,1573 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Деревья и BST</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  /* только для этого урока */
+  .ctrl-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; font-size: .9rem; }
+  .ctrl-row label { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); }
+  .ctrl-row input[type="number"] { width: 90px; }
+  .tree-svg { width: 100%; max-width: 640px; display: block; margin: 0 auto; }
+  .tree-svg text { font: 600 13px var(--mono); fill: var(--text); }
+  .tree-svg text.badge { font: 700 11px var(--mono); fill: var(--ok); }
+  .trav-wrap { width: 100%; display: grid; gap: 14px; }
+  .trav-line { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center; font-size: .85rem; color: var(--muted); }
+  .trav-line .lbl { min-width: 110px; text-align: right; }
+  .stats { font: 12px var(--mono); color: var(--muted); text-align: center; margin-top: 6px; }
+  .degen { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .degen > div { border: 1px solid var(--border); border-radius: 10px; padding: 10px; background: var(--surface); }
+  .degen h4 { margin: 0 0 6px; font-size: .9rem; }
+  .degen svg { width: 100%; max-height: 360px; display: block; }
+  .degen svg text { font: 600 10px var(--mono); fill: var(--text); }
+  .btree { display: grid; gap: 22px; width: 100%; }
+  .brow { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; align-items: flex-start; }
+  .bpage { border: 2px solid var(--border); border-radius: 8px; background: var(--surface); padding: 4px; display: flex; gap: 4px; font: 600 11px var(--mono); transition: border-color .2s, background .2s; }
+  .bpage.leaf { flex-direction: column; min-width: 92px; }
+  .bpage.on { border-color: var(--accent); background: var(--accent-soft); }
+  .bpage span { padding: 3px 6px; border-radius: 5px; background: var(--surface-2); white-space: nowrap; }
+  .bpage span.cmp { background: var(--warn-soft); color: var(--warn); }
+  .bpage span.hit { background: var(--ok-soft); color: var(--ok); }
+  .bpage span.skip { opacity: .4; }
+  .bpage small { color: var(--faint); font-weight: 400; text-align: center; }
+  .blabel { font-size: .75rem; color: var(--faint); text-align: center; margin-bottom: -16px; }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ============================ ЗАЧЕМ ============================ -->
+<section data-tab="why" data-title="Зачем">
+  <h2>Что ты получишь после этого урока</h2>
+  <p>Деревья окружают бэкендера, даже если он сам ни одного дерева не пишет. JSON-ответ API — дерево. HTML-страница — дерево (DOM). Каждый индекс в PostgreSQL — B-дерево, и от того, понимаешь ли ты его, зависит, будет ли запрос «расписание врача на день» выполняться за миллисекунду или за секунды. А ещё деревья — главная тема рекурсии: почти каждая задача на дерево решается в три строки, если правильно сформулировать, что функция возвращает для поддерева.</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="mt0">Сможешь</h3>
+      <ul>
+        <li>обходить дерево в глубину (pre-, in-, post-order) рекурсией и стеком, в ширину очередью;</li>
+        <li>считать высоту, размер и другие величины «снизу вверх»;</li>
+        <li>искать, вставлять и удалять ключ в бинарном дереве поиска и проверять, что дерево корректно;</li>
+        <li>объяснить, почему BST вырождается и как это лечат AVL и красно-чёрные деревья;</li>
+        <li>объяснить на защите, почему индекс <code>(doctor_id, start_time)</code> ускоряет поиск записей.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="mt0">Сдашь</h3>
+      <ul>
+        <li>11 задач LeetCode: от Same Tree до Binary Tree Maximum Path Sum;</li>
+        <li>проект «Алгоритм в дипломе»: своё BST «расписание врача» с проверкой конфликта при записи и поиском ближайшего свободного времени, с тестами pytest.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout diploma">
+    <span class="ct">Где это в дипломе</span>
+    <p>Таблица <code>Appointment</code> (раздел 7 ТЗ) будет самой большой в базе. Запросы к ней: расписание врача на день и неделю (F12), «мои записи» (<code>GET /api/v1/appointments</code>), занятые слоты при подборе времени (F4, <code>GET /api/v1/slots/nearest</code>). Все они фильтруют по врачу и диапазону времени. Составной индекс PostgreSQL по <code>(doctor_id, start_time)</code> — это B-дерево: один спуск от корня к листу (3–4 страницы) и чтение подряд идущих записей. Без индекса PostgreSQL читает всю таблицу. Exclusion constraint из ТЗ («у одного врача не может быть двух пересекающихся записей») тоже работает через дерево, индекс GiST.</p>
+  </div>
+
+  <h3>Как проходить урок</h3>
+  <ol>
+    <li><b>Визуально</b>: прогони все четыре обхода на одном дереве и запиши порядки на бумаге. Повставляй числа в BST, потом нажми «по возрастанию» и посмотри, во что превращается дерево.</li>
+    <li><b>Теория</b>: каждый обход перепиши руками. Рекурсию на деревьях нужно уметь писать не задумываясь.</li>
+    <li><b>Практика</b>: Easy-задачи решай рекурсией за 10–15 минут, Medium с BFS и свойствами BST.</li>
+    <li><b>Проект</b>: своё дерево-расписание, тесты, ревью.</li>
+  </ol>
+</section>
+
+<!-- ============================ ВИЗУАЛЬНО ============================ -->
+<section data-tab="viz" data-title="Визуально">
+  <h2>Обходы дерева</h2>
+  <p>Выбери обход и пройди его по шагам. Зелёные цифры над узлами — порядок посещения. Жёлтым отмечены узлы, которые сейчас лежат на стеке вызовов (для обходов в глубину) или в очереди (для обхода в ширину).</p>
+  <div class="ctrl-row">
+    <label>Обход <select id="tr-type">
+      <option value="pre">pre-order: узел, левое, правое</option>
+      <option value="in" selected>in-order: левое, узел, правое</option>
+      <option value="post">post-order: левое, правое, узел</option>
+      <option value="bfs">BFS: по уровням</option>
+    </select></label>
+  </div>
+  <div id="viz-trav"></div>
+
+  <h2>Бинарное дерево поиска: вставка, поиск, удаление</h2>
+  <div class="viz">
+    <div class="viz-title">BST своими руками</div>
+    <div class="viz-sub">Введи число и нажми кнопку. Путь от корня подсвечивается по шагам: меньше — налево, больше — направо. Число шагов равно глубине, на которую мы спустились.</div>
+    <div class="ctrl-row">
+      <input type="number" id="bst-key" value="42" min="0" max="999">
+      <button class="btn primary" id="bst-ins">Вставить</button>
+      <button class="btn" id="bst-find">Найти</button>
+      <button class="btn" id="bst-del">Удалить</button>
+      <button class="btn" id="bst-rand">Случайное дерево</button>
+      <button class="btn" id="bst-sorted">Вставить 10…70 по возрастанию</button>
+      <button class="btn" id="bst-reset">↺ Исходное</button>
+    </div>
+    <svg class="tree-svg" id="bst-svg" viewBox="0 0 600 260" role="img" aria-label="Бинарное дерево поиска"></svg>
+    <div class="stats" id="bst-stats"></div>
+    <div class="viz-note" id="bst-note">Попробуй вставить 42, потом найти 65, потом удалить 30 (у него два ребёнка).</div>
+  </div>
+
+  <h2>Вырожденное дерево</h2>
+  <div class="viz">
+    <div class="viz-title">Одни и те же ключи, разный порядок вставки</div>
+    <div class="viz-sub">Слева ключи 1..n вставлены по возрастанию, справа — в другом порядке. Ключи одинаковые, а высота (и время поиска) отличаются в разы.</div>
+    <div class="ctrl-row">
+      <label>n = <b id="dg-n-v"></b><input type="range" id="dg-n" min="3" max="15" value="7"></label>
+      <label>справа <select id="dg-mode"><option value="mid">«середина первой» (идеальный баланс)</option><option value="rand">случайный порядок</option></select></label>
+      <button class="btn" id="dg-shuffle">Перемешать заново</button>
+    </div>
+    <div class="degen">
+      <div><h4 id="dg-l-h"></h4><svg id="dg-l" role="img" aria-label="Вырожденное дерево"></svg></div>
+      <div><h4 id="dg-r-h"></h4><svg id="dg-r" role="img" aria-label="Сбалансированное дерево"></svg></div>
+    </div>
+    <div class="viz-note" id="dg-note"></div>
+  </div>
+
+  <h2>B-дерево индекса: как PostgreSQL ищет записи врача</h2>
+  <p>Запрос «записи врача 5 на 2 декабря» по индексу <code>(doctor_id, start_time)</code>. Ключи в индексе отсортированы как кортежи: сначала по врачу, внутри врача по времени. В каждой странице много ключей, поэтому дерево низкое, а листья связаны в цепочку, и по ним можно идти подряд.</p>
+  <div id="viz-btree"></div>
+</section>
+
+<!-- ============================ ТЕОРИЯ ============================ -->
+<section data-tab="theory" data-title="Теория">
+  <h2 id="t1">1. Дерево: термины</h2>
+  <ul>
+    <li><b>Дерево</b> — связный граф без циклов. У каждого узла, кроме <b>корня</b>, ровно один <b>родитель</b>. От корня до любого узла ведёт единственный путь. Если узлов n, то рёбер n − 1.</li>
+    <li><b>Лист</b> — узел без детей. <b>Поддерево</b> — узел вместе со всеми потомками.</li>
+    <li><b>Глубина узла</b> — число рёбер от корня до него. <b>Высота дерева</b> — длина самого длинного пути от корня до листа. В этом уроке высоту считаем <b>в уровнях</b> (узлах): пустое дерево имеет высоту 0, один корень — 1. Так же считают «Maximum Depth» на LeetCode. Если где-то высоту считают в рёбрах, она на 1 меньше.</li>
+    <li><b>Бинарное дерево</b> — у каждого узла не больше двух детей: левый и правый. <b>Полное</b> (complete) — все уровни заполнены, кроме, может быть, последнего, а он заполнен слева. На этом построена куча (ALG 8).</li>
+  </ul>
+  <div class="callout lecture"><span class="ct">Лекции</span>
+    <p>ADS 5, часть II: терминология, Tree Node (left, right, data), обходы PreOrder, InOrder, PostOrder на дереве 9, 2, 6, 1, 7, свойство BST. Ниже используется то же дерево, так что можешь сверить вывод с лекцией. DAA 5 «Hashing and Trees» — то же с точки зрения анализа сложности.</p>
+  </div>
+
+  <h2 id="t2">2. Узел дерева в Python</h2>
+<pre data-run>
+class TreeNode:
+    def __init__(self, val, left=None, right=None):
+        self.val = val
+        self.left = left
+        self.right = right
+
+#       9
+#      / \
+#     2   6         дерево из лекции ADS 5
+#    / \
+#   1   7
+root = TreeNode(9, TreeNode(2, TreeNode(1), TreeNode(7)), TreeNode(6))
+print(root.val, root.left.val, root.right.val, root.left.right.val)
+print(root.right.left)          # None: детей нет
+</pre>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p>На Java: <code>class Node { int data; Node left, right; Node(int d) { data = d; } }</code> и проверки <code>if (node == null)</code>. В Python вместо <code>null</code> — <code>None</code>, проверка пишется <code>if node is None</code> или короче <code>if not node</code>. Тип поля не объявляется, а конструктор с аргументами по умолчанию позволяет собрать дерево одним выражением, как выше. На LeetCode класс называется так же, <code>TreeNode</code>, с полями <code>val</code>, <code>left</code>, <code>right</code>.</p>
+  </div>
+
+  <h2 id="t3">3. Обходы в глубину рекурсией</h2>
+  <p>Три обхода отличаются только тем, <b>когда</b> мы обрабатываем сам узел: до детей (pre), между ними (in) или после (post).</p>
+<pre data-run>
+class TreeNode:
+    def __init__(self, val, left=None, right=None):
+        self.val, self.left, self.right = val, left, right
+
+root = TreeNode(9, TreeNode(2, TreeNode(1), TreeNode(7)), TreeNode(6))
+
+def preorder(node, out):
+    if node is None:              # база: пустое поддерево
+        return out
+    out.append(node.val)          # узел
+    preorder(node.left, out)      # левое
+    preorder(node.right, out)     # правое
+    return out
+
+def inorder(node, out):
+    if node is None:
+        return out
+    inorder(node.left, out)
+    out.append(node.val)
+    inorder(node.right, out)
+    return out
+
+def postorder(node, out):
+    if node is None:
+        return out
+    postorder(node.left, out)
+    postorder(node.right, out)
+    out.append(node.val)
+    return out
+
+print("pre: ", preorder(root, []))
+print("in:  ", inorder(root, []))
+print("post:", postorder(root, []))
+</pre>
+  <p>Где какой обход нужен: <b>pre-order</b> — копировать или сериализовать дерево (сначала родитель, потом дети). <b>In-order</b> — в BST выдаёт ключи по возрастанию. <b>Post-order</b> — всё, где ответ для узла зависит от ответов детей: высота, размер, удаление дерева, подсчёт размера папки на диске.</p>
+  <h3>Обход генератором</h3>
+  <p>Питоновский способ — генератор с <code>yield from</code>: не нужен список-аккумулятор, и обход можно остановить на середине.</p>
+<pre data-run>
+class TreeNode:
+    def __init__(self, val, left=None, right=None):
+        self.val, self.left, self.right = val, left, right
+
+def inorder(node):
+    if node:
+        yield from inorder(node.left)
+        yield node.val
+        yield from inorder(node.right)
+
+root = TreeNode(9, TreeNode(2, TreeNode(1), TreeNode(7)), TreeNode(6))
+print(list(inorder(root)))
+print(next(inorder(root)))      # только первый элемент, остальное не считается
+</pre>
+
+  <h2 id="t4">4. Обходы стеком и предел рекурсии</h2>
+  <p>Рекурсия хранит путь в стеке вызовов. В Python его глубина по умолчанию ограничена примерно 1000 вызовов. Вырожденное дерево из 5000 узлов рекурсией не обойти:</p>
+<pre data-run>
+import sys
+
+class TreeNode:
+    def __init__(self, val, left=None, right=None):
+        self.val, self.left, self.right = val, left, right
+
+def size(node):
+    return 0 if node is None else 1 + size(node.left) + size(node.right)
+
+chain = None
+for v in range(3000):               # «палка» глубиной 3000
+    chain = TreeNode(v, right=chain)
+
+print("предел рекурсии:", sys.getrecursionlimit())
+try:
+    print(size(chain))
+except RecursionError as e:
+    print("RecursionError:", e)
+</pre>
+  <p>Решение — свой стек. Для pre-order всё просто: достаём узел, обрабатываем, кладём сначала правого ребёнка, потом левого (стек — LIFO, левый должен выйти первым).</p>
+<pre data-run>
+class TreeNode:
+    def __init__(self, val, left=None, right=None):
+        self.val, self.left, self.right = val, left, right
+
+def preorder_iter(root):
+    out, stack = [], [root] if root else []
+    while stack:
+        node = stack.pop()
+        out.append(node.val)
+        if node.right:
+            stack.append(node.right)
+        if node.left:
+            stack.append(node.left)
+    return out
+
+def postorder_iter(root):
+    # трюк: обход «узел, правое, левое», развёрнутый задом наперёд, даёт «левое, правое, узел»
+    out, stack = [], [root] if root else []
+    while stack:
+        node = stack.pop()
+        out.append(node.val)
+        if node.left:
+            stack.append(node.left)
+        if node.right:
+            stack.append(node.right)
+    return out[::-1]
+
+root = TreeNode(9, TreeNode(2, TreeNode(1), TreeNode(7)), TreeNode(6))
+print(preorder_iter(root))
+print(postorder_iter(root))
+</pre>
+  <p>Итеративный in-order устроен хитрее: нужно спускаться влево, складывая узлы на стек, а потом доставать узел и переходить в его правое поддерево. Напиши его сам: это задача LeetCode 94 в практике.</p>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p><code>sys.setrecursionlimit(10**6)</code> — не лечение. Предел защищает от переполнения настоящего стека процесса, и при большой глубине Python упадёт уже без понятной ошибки. На LeetCode деревья обычно неглубокие, рекурсия там нормальна. В бэкенде (обход вложенных комментариев, дерево категорий) стек надёжнее.</p>
+  </div>
+
+  <h2 id="t5">5. Обход в ширину (BFS) по уровням</h2>
+  <p>Очередь вместо стека: сначала все узлы глубины 0, потом все глубины 1 и так далее. Очередь в Python — <code>collections.deque</code>, у <code>list.pop(0)</code> сложность O(n) (см. ALG 1).</p>
+<pre data-run>
+from collections import deque
+
+class TreeNode:
+    def __init__(self, val, left=None, right=None):
+        self.val, self.left, self.right = val, left, right
+
+def bfs(root):
+    out = []
+    queue = deque([root] if root else [])
+    while queue:
+        node = queue.popleft()
+        out.append(node.val)
+        if node.left:
+            queue.append(node.left)
+        if node.right:
+            queue.append(node.right)
+    return out
+
+root = TreeNode(9, TreeNode(2, TreeNode(1), TreeNode(7)), TreeNode(6))
+print(bfs(root))
+</pre>
+  <p>Как получить не плоский список, а список уровней <code>[[9], [2, 6], [1, 7]]</code>, — задача LeetCode 102. Подсказка: в начале каждой итерации внешнего цикла в очереди лежит ровно один уровень.</p>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p><code>Queue&lt;Node&gt; q = new LinkedList&lt;&gt;(); q.add(root); while (!q.isEmpty()) { Node x = q.poll(); ... }</code>. В Python то же: <code>deque</code>, <code>append</code>, <code>popleft</code>. Стек на Java был <code>Deque&lt;Node&gt; st = new ArrayDeque&lt;&gt;()</code> с <code>push/pop</code>, в Python это обычный список с <code>append/pop</code>.</p>
+  </div>
+
+  <h2 id="t6">6. Высота, размер, сумма: рекурсия снизу вверх</h2>
+  <p>Шаблон почти всех задач на деревья: «предположим, функция уже правильно работает для детей. Как из их ответов получить ответ для узла?» И отдельно база: что вернуть для пустого дерева.</p>
+<pre data-run>
+class TreeNode:
+    def __init__(self, val, left=None, right=None):
+        self.val, self.left, self.right = val, left, right
+
+def height(node):                 # в уровнях: пустое дерево = 0
+    if node is None:
+        return 0
+    return 1 + max(height(node.left), height(node.right))
+
+def size(node):
+    if node is None:
+        return 0
+    return 1 + size(node.left) + size(node.right)
+
+def leaves(node):
+    if node is None:
+        return 0
+    if node.left is None and node.right is None:
+        return 1
+    return leaves(node.left) + leaves(node.right)
+
+root = TreeNode(9, TreeNode(2, TreeNode(1), TreeNode(7)), TreeNode(6))
+print("высота:", height(root), "узлов:", size(root), "листьев:", leaves(root))
+</pre>
+  <p>Каждая функция посещает каждый узел один раз: O(n) по времени и O(h) памяти на стек вызовов, где h — высота.</p>
+
+  <h2 id="t7">7. Бинарное дерево поиска: поиск и вставка</h2>
+  <p><b>Свойство BST</b>: для каждого узла все ключи левого поддерева меньше ключа узла, а все ключи правого поддерева больше. Именно <b>все в поддереве</b>, а не только непосредственные дети. Благодаря этому поиск — это спуск по одному пути: меньше — налево, больше — направо.</p>
+<pre data-run>
+class Node:
+    def __init__(self, key):
+        self.key = key
+        self.left = None
+        self.right = None
+
+def insert(node, key):
+    """Возвращает корень поддерева после вставки. Дубликаты игнорируем."""
+    if node is None:
+        return Node(key)
+    if key &lt; node.key:
+        node.left = insert(node.left, key)
+    elif key &gt; node.key:
+        node.right = insert(node.right, key)
+    return node
+
+def contains(node, key):
+    while node:                       # итеративно: стек не нужен
+        if key == node.key:
+            return True
+        node = node.left if key &lt; node.key else node.right
+    return False
+
+def inorder(node):
+    if node:
+        yield from inorder(node.left)
+        yield node.key
+        yield from inorder(node.right)
+
+root = None
+for k in [50, 30, 70, 20, 40, 60, 80, 35]:
+    root = insert(root, k)
+print(list(inorder(root)))            # всегда по возрастанию
+print(contains(root, 35), contains(root, 36))
+</pre>
+  <p>Время поиска и вставки — O(h). Минимум — самый левый узел, максимум — самый правый, тоже O(h).</p>
+
+  <h2 id="t8">8. Удаление из BST</h2>
+  <p>Три случая. <b>Лист</b>: просто убираем. <b>Один ребёнок</b>: ставим ребёнка на место узла. <b>Два ребёнка</b>: находим <b>преемника</b> (минимум правого поддерева: следующий по величине ключ), копируем его ключ в узел и удаляем преемника из правого поддерева. У преемника нет левого ребёнка, так что его удаление — простой случай.</p>
+<pre data-run>
+class Node:
+    def __init__(self, key):
+        self.key, self.left, self.right = key, None, None
+
+def insert(node, key):
+    if node is None:
+        return Node(key)
+    if key &lt; node.key:
+        node.left = insert(node.left, key)
+    elif key &gt; node.key:
+        node.right = insert(node.right, key)
+    return node
+
+def inorder(node):
+    if node:
+        yield from inorder(node.left)
+        yield node.key
+        yield from inorder(node.right)
+
+def min_node(node):
+    while node.left:
+        node = node.left
+    return node
+
+def delete(node, key):
+    if node is None:
+        return None
+    if key &lt; node.key:
+        node.left = delete(node.left, key)
+    elif key &gt; node.key:
+        node.right = delete(node.right, key)
+    else:
+        if node.left is None:             # лист или один правый ребёнок
+            return node.right
+        if node.right is None:            # один левый ребёнок
+            return node.left
+        succ = min_node(node.right)       # два ребёнка
+        node.key = succ.key
+        node.right = delete(node.right, succ.key)
+    return node
+
+root = None
+for k in [50, 30, 70, 20, 40, 60, 80, 35, 45]:
+    root = insert(root, k)
+root = delete(root, 30)     # два ребёнка (20 и 40): преемник 35
+root = delete(root, 20)     # лист
+root = delete(root, 50)     # корень, два ребёнка: преемник 60
+print(list(inorder(root)), "корень:", root.key)
+</pre>
+
+  <h2 id="t9">9. Проверка, что дерево — BST</h2>
+  <p>Классическая ошибка — сравнивать узел только с его детьми. Такая проверка пропустит дерево, где глубоко в левом поддереве лежит ключ больше корня.</p>
+<pre data-run>
+class Node:
+    def __init__(self, key, left=None, right=None):
+        self.key, self.left, self.right = key, left, right
+
+def is_bst_wrong(node):
+    if node is None:
+        return True
+    if node.left and node.left.key &gt;= node.key:
+        return False
+    if node.right and node.right.key &lt;= node.key:
+        return False
+    return is_bst_wrong(node.left) and is_bst_wrong(node.right)
+
+def is_bst(node):
+    """In-order обход BST строго возрастает. Проверяем это, помня предыдущий ключ."""
+    prev = None
+    def walk(n):
+        nonlocal prev
+        if n is None:
+            return True
+        if not walk(n.left):
+            return False
+        if prev is not None and n.key &lt;= prev:
+            return False
+        prev = n.key
+        return walk(n.right)
+    return walk(node)
+
+#      10
+#     /  \
+#    5    15
+#     \
+#      12        12 &gt; 10, а лежит слева от 10
+tree = Node(10, Node(5, None, Node(12)), Node(15))
+print("наивная проверка:", is_bst_wrong(tree))
+print("правильная:      ", is_bst(tree))
+</pre>
+  <p>Второй правильный способ — передавать в рекурсию допустимый диапазон (нижнюю и верхнюю границу) для ключей поддерева. Его напиши сам в задаче LeetCode 98.</p>
+
+  <h2 id="t10">10. Сложность и балансировка</h2>
+  <p>Все операции BST стоят O(h). Если дерево сбалансировано, h ≈ log₂ n. Если ключи приходят по возрастанию (а время записей именно так и приходит!), каждый новый ключ становится правым ребёнком предыдущего, и дерево вырождается в список: h = n.</p>
+<pre data-run>
+import math
+import random
+from collections import deque
+
+class Node:
+    def __init__(self, key):
+        self.key, self.left, self.right = key, None, None
+
+def build(keys):
+    root = None
+    for k in keys:                       # итеративная вставка: рекурсия упала бы на «палке»
+        if root is None:
+            root = Node(k)
+            continue
+        cur = root
+        while True:
+            side = "left" if k &lt; cur.key else "right"
+            nxt = getattr(cur, side)
+            if nxt is None:
+                setattr(cur, side, Node(k))
+                break
+            cur = nxt
+    return root
+
+def height(root):                        # BFS по уровням, без рекурсии
+    h, level = 0, deque([root] if root else [])
+    while level:
+        h += 1
+        for _ in range(len(level)):
+            node = level.popleft()
+            level.extend(c for c in (node.left, node.right) if c)
+    return h
+
+n = 1000
+random.seed(3)
+print("вставка по возрастанию:", height(build(range(n))))
+print("случайный порядок:     ", height(build(random.sample(range(n), n))))
+print("минимально возможная:  ", math.ceil(math.log2(n + 1)))
+</pre>
+  <p>Случайный порядок даёт высоту порядка 2–3·log₂ n, отсортированный — катастрофу. <b>Самобалансирующиеся деревья</b> после каждой вставки и удаления чинят форму поворотами (rotation): локальной перестановкой узла и его ребёнка, которая сохраняет свойство BST.</p>
+  <ul>
+    <li><b>AVL-дерево</b>: высоты левого и правого поддерева любого узла отличаются не больше чем на 1. Очень строгий баланс, поиск самый быстрый, вставка чуть дороже.</li>
+    <li><b>Красно-чёрное дерево</b>: узлы покрашены, и на любом пути от корня до листа одинаковое число чёрных узлов, а красные не идут подряд. Баланс мягче (h ≤ 2·log₂(n + 1)), но поворотов при вставке меньше. Это <code>TreeMap</code> и <code>TreeSet</code> в Java, <code>std::map</code> в C++.</li>
+  </ul>
+  <p>Реализовывать их руками в этом курсе не нужно. Нужно знать, что они гарантируют O(log n) на все операции, и уметь объяснить, зачем.</p>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p>В Java был готовый <code>TreeMap</code> (красно-чёрное дерево) с методами <code>floorKey</code>, <code>ceilingKey</code>, <code>headMap</code>, <code>subMap</code>. В стандартной библиотеке Python сбалансированного дерева <b>нет</b>. Замены: отсортированный список и модуль <code>bisect</code> (поиск O(log n), вставка O(n), но быстрая, потому что это сдвиг памяти в C), сторонняя библиотека <code>sortedcontainers</code> или просто <code>dict</code>, если нужен только точный поиск по ключу.</p>
+  </div>
+<pre data-run>
+from bisect import bisect_left, bisect_right, insort
+
+starts = [540, 600, 660, 780]       # начала записей врача, отсортированы
+insort(starts, 620)                 # вставка с сохранением порядка
+print(starts)
+
+t = 650
+i = bisect_right(starts, t)
+floor = starts[i - 1] if i else None             # последнее начало &lt;= t (floorKey)
+j = bisect_left(starts, t)
+ceiling = starts[j] if j &lt; len(starts) else None # первое начало &gt;= t (ceilingKey)
+print("floor:", floor, "ceiling:", ceiling)
+</pre>
+
+  <h2 id="t11">11. Деревья в бэкенде</h2>
+  <h3>B-дерево — индекс базы данных</h3>
+  <p>Индекс по умолчанию в PostgreSQL (<code>CREATE INDEX</code> без указания типа) — B-дерево, точнее его вариант B+-дерево. Отличия от BST:</p>
+  <ul>
+    <li><b>Много ключей в узле.</b> Узел — это страница на диске размером 8 КБ, в неё помещаются сотни ключей. Значит, у узла сотни детей, и дерево очень низкое.</li>
+    <li><b>Всегда сбалансировано</b>: все листья на одной глубине. Это поддерживается разбиением и слиянием страниц.</li>
+    <li><b>Листья связаны в цепочку</b>, поэтому диапазон (<code>BETWEEN</code>, <code>&gt;=</code> и <code>&lt;</code>, <code>ORDER BY</code>) читается так: один спуск, потом подряд по листьям.</li>
+  </ul>
+<pre data-run>
+import math
+
+for branching in [2, 100, 300]:
+    for n in [10**3, 10**6, 10**9]:
+        levels = math.ceil(math.log(n, branching))
+        print(f"ветвление {branching:&gt;3}, записей {n:&gt;13,}: уровней ≈ {levels}")
+    print()
+</pre>
+  <p>При ветвлении 300 даже миллиард записей — это 4 уровня, то есть 4 чтения страницы на поиск. Верхние уровни обычно лежат в памяти, так что реально читается 1–2 страницы с диска.</p>
+  <h3>Составной индекс <code>(doctor_id, start_time)</code></h3>
+  <p>Ключи составного индекса упорядочены как кортежи в Python: сначала по <code>doctor_id</code>, при равенстве по <code>start_time</code>. Поэтому все записи одного врача лежат в индексе рядом и уже отсортированы по времени.</p>
+<pre data-lang="text" data-label="SQL">
+CREATE INDEX appointment_doctor_start_idx ON appointment (doctor_id, start_time);
+
+-- расписание врача на день (F12): один спуск + чтение подряд, сортировка не нужна
+SELECT * FROM appointment
+WHERE doctor_id = 5
+  AND start_time &gt;= '2026-12-02' AND start_time &lt; '2026-12-03'
+ORDER BY start_time;
+</pre>
+  <ul>
+    <li>Работает для <code>WHERE doctor_id = 5</code> и для <code>doctor_id = 5 AND start_time ...</code>.</li>
+    <li>Почти не помогает для <code>WHERE start_time &gt;= ...</code> без врача: записи одного дня разбросаны по всему индексу, между разными врачами. Это правило «левого префикса». Порядок полей в составном индексе важен.</li>
+    <li>В Django такой индекс объявляют в модели: <code>class Meta: indexes = [models.Index(fields=["doctor", "start_time"])]</code>. Подробно в BE 3 и BE 15, там же проверим его через <code>EXPLAIN</code>.</li>
+  </ul>
+  <div class="callout tip"><span class="ct">Если время записи хранится диапазоном</span>
+    <p>Exclusion constraint из ТЗ («нет двух пересекающихся записей одного врача») строится на индексе <b>GiST</b>: это тоже сбалансированное дерево, но для диапазонов и геометрии, а не для упорядоченных ключей. Для условия <code>doctor_id WITH =</code> в нём нужно расширение <code>btree_gist</code>. Разберём в BE 10.</p>
+  </div>
+  <h3>JSON и DOM — тоже деревья</h3>
+  <p>Ответ API с вложенными сериализаторами (врач → клиника → адрес) — дерево, и обрабатывается теми же рекурсивными обходами.</p>
+<pre data-run>
+import json
+
+doc = json.loads("""
+{"doctor": {"id": 5, "name": "Ким А.",
+            "clinic": {"name": "Поликлиника №1", "address": {"city": "Астана"}},
+            "slots": [{"start": "09:00"}, {"start": "09:20"}]}}
+""")
+
+def leaves(x, path=""):
+    """Pre-order обход JSON: печатаем путь к каждому листу."""
+    if isinstance(x, dict):
+        for k, v in x.items():
+            yield from leaves(v, f"{path}.{k}" if path else k)
+    elif isinstance(x, list):
+        for i, v in enumerate(x):
+            yield from leaves(v, f"{path}[{i}]")
+    else:
+        yield path, x
+
+def depth(x):
+    if isinstance(x, dict):
+        return 1 + max((depth(v) for v in x.values()), default=0)
+    if isinstance(x, list):
+        return 1 + max((depth(v) for v in x), default=0)
+    return 0
+
+for p, v in leaves(doc):
+    print(p, "=", v)
+print("глубина:", depth(doc))
+</pre>
+
+  <div class="callout tip"><span class="ct">Дальше — приёмы для задач</span>
+    <p>Разделы 12–17 — то, что задачи на деревья требуют, а выше было только намечено: как LeetCode подаёт дерево и как проверить решение у себя, рекурсия по двум деревьям, рекурсия, которая возвращает пару, передача параметров сверху вниз, общий счётчик через <code>nonlocal</code> и рекурсия по индексам. Все примеры — на других задачах.</p>
+  </div>
+
+  <h2 id="t12">12. Деревья на LeetCode: TreeNode, Optional и проверка у себя</h2>
+  <p>Зачем: на сайте дерево приходит уже собранным, а в условии записано списком <code>[5,3,8,null,4,7]</code>. Чтобы отлаживать решение у себя, нужно уметь собрать такое дерево и посмотреть на него.</p>
+  <ul>
+    <li>Формат списка — <b>по уровням слева направо</b> (BFS, раздел 5), <code>null</code> означает «здесь узла нет». Дети несуществующих узлов не пишутся.</li>
+    <li><code>Optional[TreeNode]</code> в сигнатуре значит «<code>TreeNode</code> или <code>None</code>» (PY 7). Пустое дерево — это <code>root is None</code>, и это нормальный тест, а не ошибка.</li>
+    <li>Рекурсию можно писать самим методом (<code>self.countNodes(root.left)</code>) или внутренней функцией (ALG 5, раздел 13). Внутренняя функция удобнее, когда нужны общие переменные (раздел 16).</li>
+  </ul>
+<pre data-run>
+from collections import deque
+from typing import Optional
+
+class TreeNode:                       # ровно так его описывает LeetCode
+    def __init__(self, val=0, left=None, right=None):
+        self.val = val
+        self.left = left
+        self.right = right
+
+def build(values):
+    """Дерево из списка в формате LeetCode: по уровням, None — нет узла."""
+    if not values or values[0] is None:
+        return None
+    it = iter(values)
+    root = TreeNode(next(it))
+    queue = deque([root])
+    while queue:
+        node = queue.popleft()
+        for side in ("left", "right"):
+            v = next(it, None)
+            if v is not None:
+                child = TreeNode(v)
+                setattr(node, side, child)
+                queue.append(child)
+    return root
+
+def show(node, depth=0):
+    """Печать дерева боком: правое поддерево сверху."""
+    if node:
+        show(node.right, depth + 1)
+        print("    " * depth + str(node.val))
+        show(node.left, depth + 1)
+
+root = build([5, 3, 8, None, 4, 7])   # на сайте это пишут как [5,3,8,null,4,7]
+show(root)
+
+class Solution:
+    def countNodes(self, root: Optional[TreeNode]) -&gt; int:
+        if root is None:
+            return 0
+        return 1 + self.countNodes(root.left) + self.countNodes(root.right)
+
+print("узлов:", Solution().countNodes(root))
+</pre>
+<pre class="out" data-label="вывод (поверни голову налево: корень 5 слева)">
+    8
+        7
+5
+        4
+    3
+узлов: 5
+</pre>
+  <p>Сохрани <code>build</code> и <code>show</code> в файл <code>practice/algo-07/treeutil.py</code> и импортируй в каждой задаче: тесты из условия переносятся один в один, <code>null</code> заменяется на <code>None</code>.</p>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p>Обращаться к <code>root.val</code>, не проверив <code>root is None</code>: на тесте <code>[]</code> будет <code>AttributeError: 'NoneType' object has no attribute 'val'</code>. Первая строка почти любой рекурсивной функции по дереву — база для <code>None</code>.</p>
+  </div>
+
+  <h2 id="t13">13. Рекурсия по двум деревьям сразу</h2>
+  <p>Зачем: в задачах «сравнить два дерева» или «объединить два дерева» функция принимает <b>два</b> узла и спускается в оба одновременно. Главное — правильно перебрать базы: оба узла пустые, пуст ровно один, оба есть.</p>
+  <p>Пример: два дерева записей с одинаковым «каркасом» кабинетов, нужно сложить значения.</p>
+<pre data-run>
+class TreeNode:
+    def __init__(self, val=0, left=None, right=None):
+        self.val, self.left, self.right = val, left, right
+
+def add_trees(a, b):
+    """Новое дерево: где есть оба узла — сумма, где один — копия его поддерева."""
+    if a is None and b is None:       # база 1: оба пустые
+        return None
+    if a is None:                     # база 2: пусто только одно
+        return b
+    if b is None:
+        return a
+    node = TreeNode(a.val + b.val)    # оба есть: шаг
+    node.left = add_trees(a.left, b.left)
+    node.right = add_trees(a.right, b.right)
+    return node
+
+def preorder(n):
+    return [] if n is None else [n.val] + preorder(n.left) + preorder(n.right)
+
+# записи двух дней в одном и том же «каркасе» кабинетов
+mon = TreeNode(3, TreeNode(1), TreeNode(2, None, TreeNode(5)))
+tue = TreeNode(4, None, TreeNode(6, TreeNode(1)))
+print(preorder(add_trees(mon, tue)))
+</pre>
+<pre class="out" data-label="вывод">
+[7, 1, 8, 1, 5]
+</pre>
+<pre class="out" data-label="трассировка: какая база сработала">
+вызов                       случай           результат
+add(3, 4)                   оба есть         узел 7, спускаемся
+  add(1, None)              пусто одно (b)   поддерево 1 из mon
+  add(2, 6)                 оба есть         узел 8
+    add(None, 1)            пусто одно (a)   поддерево 1 из tue
+    add(5, None)            пусто одно (b)   поддерево 5 из mon
+</pre>
+  <div class="callout bug"><span class="ct">Типичная ошибка</span>
+    <p>Проверить только <code>if a is None and b is None</code> и сразу писать <code>a.val</code> — упадёт, когда пусто ровно одно дерево. Порядок такой: «оба пустые» → «пусто одно» → «оба есть». Заметь ещё, что <code>return b</code> не копирует поддерево, а <b>подвешивает</b> старые узлы в новое дерево: если потом их менять, изменится и исходное.</p>
+  </div>
+  <div class="callout tip"><span class="ct">Где ещё встречается</span>
+    <p>Одинаковы ли два дерева, является ли дерево зеркальным (сравниваем левое поддерево с <b>правым</b>), есть ли одно дерево внутри другого, сравнение двух JSON-ответов API в тестах. Меняется только шаг: что делать, когда оба узла есть, и в какие пары детей спускаться.</p>
+  </div>
+
+  <h2 id="t14">14. Рекурсия возвращает пару значений</h2>
+  <p>Зачем: часто узлу нужно от детей <b>две</b> величины сразу (высота и «сбалансировано ли», число узлов и сумма). Если считать каждую отдельной функцией, на каждом узле заново обходится поддерево: O(n²) на «палке». Вместо этого функция возвращает кортеж, и всё считается за один post-order проход, O(n).</p>
+  <p>Пример: найти наибольшее среднее значение среди всех поддеревьев. Среднее ребёнка не помогает посчитать среднее родителя, а <b>пара</b> (число узлов, сумма) помогает.</p>
+<pre data-run>
+class TreeNode:
+    def __init__(self, val=0, left=None, right=None):
+        self.val, self.left, self.right = val, left, right
+
+def best_average(root):
+    """Наибольшее среднее значение среди всех поддеревьев."""
+    best = float("-inf")
+
+    def walk(node):
+        """Возвращает ПАРУ: (число узлов, сумма) поддерева node."""
+        nonlocal best
+        if node is None:
+            return 0, 0
+        l_cnt, l_sum = walk(node.left)        # распаковка пары
+        r_cnt, r_sum = walk(node.right)
+        cnt = l_cnt + r_cnt + 1
+        total = l_sum + r_sum + node.val
+        best = max(best, total / cnt)         # кандидат в ответ
+        return cnt, total                     # наверх уходит пара, а не ответ
+
+    walk(root)
+    return best
+
+#        5
+#       / \
+#      6   1
+#     / \
+#    9   2
+root = TreeNode(5, TreeNode(6, TreeNode(9), TreeNode(2)), TreeNode(1))
+print(best_average(root))
+</pre>
+<pre class="out" data-label="вывод">
+9.0
+</pre>
+  <p>Посмотри, какие пары поднимаются от детей к родителю и как обновляется <code>best</code>:</p>
+  <div id="viz-pair"></div>
+  <p>Обрати внимание на разделение ролей: функция <b>возвращает</b> то, что нужно родителю (пару), а <b>ответ задачи</b> обновляет в отдельной переменной. Это два разных вопроса, и путать их — главная причина неверных решений в задачах на деревья.</p>
+  <div class="callout bug"><span class="ct">Типичные ошибки</span>
+    <p>1) База возвращает одно число, а шаг ждёт пару: <code>return 0</code> вместо <code>return 0, 0</code> → <code>TypeError: cannot unpack non-iterable int object</code>. База должна возвращать то же, что и шаг. 2) Вернуть наверх «ответ» (лучшее среднее), а не то, из чего родитель может собрать своё. 3) Вместо пары иногда используют «сигнальное» значение, например −1 для «уже сломано»: тогда каждый вызов должен проверять его у детей и сразу передавать наверх.</p>
+  </div>
+  <div class="callout tip"><span class="ct">Где ещё встречается</span>
+    <p>Высота + сбалансированность, (мин, макс) поддерева для проверки свойств, «лучший путь вниз» + «лучший путь через узел», (взять узел, не брать узел) в задачах ДП на деревьях (ALG 12). В бэкенде: размер папки + число файлов, сумма заказа + число позиций во вложенном JSON.</p>
+  </div>
+
+  <h2 id="t15">15. Сверху вниз: передаём детям параметры</h2>
+  <p>Зачем: раздел 6 собирает ответ <b>снизу вверх</b> (дети → родитель). Бывает наоборот: ребёнку нужно знать что-то о пути от корня — глубину, сумму, допустимый диапазон значений. Тогда это передают <b>аргументом</b> при спуске.</p>
+  <p>Пример: маршрут пациента по кабинетам, для каждого конечного кабинета нужен путь и общее время.</p>
+<pre data-run>
+class TreeNode:
+    def __init__(self, val=0, left=None, right=None):
+        self.val, self.left, self.right = val, left, right
+
+def routes(node, path, minutes):
+    """Сверху вниз: каждый узел получает от родителя путь и время до себя."""
+    if node is None:
+        return
+    path = path + [node.val[0]]           # новый список: у каждой ветки свой путь
+    minutes += node.val[1]
+    if node.left is None and node.right is None:
+        print(" → ".join(path), "=", minutes, "мин")
+        return
+    routes(node.left, path, minutes)
+    routes(node.right, path, minutes)
+
+# маршрут пациента: (кабинет, минуты на нём)
+tree = TreeNode(("терапевт", 20),
+                TreeNode(("анализы", 15), TreeNode(("кардиолог", 30))),
+                TreeNode(("УЗИ", 25)))
+routes(tree, [], 0)
+</pre>
+<pre class="out" data-label="вывод">
+терапевт → анализы → кардиолог = 65 мин
+терапевт → УЗИ = 45 мин
+</pre>
+  <p>Параметр — это ограничение или накопление «от предков». Когда нужна граница, которой пока нет, бери бесконечность: она больше и меньше любого числа.</p>
+<pre data-run>
+lo, hi = float("-inf"), float("inf")
+print(lo &lt; -10**18, 10**18 &lt; hi, max(lo, 5), min(hi, 5))
+</pre>
+<pre class="out" data-label="вывод">
+True True 5 5
+</pre>
+  <div class="callout bug"><span class="ct">Типичная ошибка</span>
+    <p><code>path.append(...)</code> вместо <code>path = path + [...]</code>: все ветки пишут в <b>один и тот же</b> список, и в путь правой ветки попадают кабинеты левой. Либо создавай новый список, либо после рекурсивных вызовов делай <code>path.pop()</code> (это «откат», он ещё встретится в переборе). С числами (<code>minutes</code>) такой проблемы нет: <code>int</code> неизменяем (PY 1, раздел 2).</p>
+  </div>
+  <div class="callout tip"><span class="ct">Где ещё встречается</span>
+    <p>Глубина каждого узла, «есть ли путь от корня до листа с суммой X», «узел больше всех своих предков», проверка BST через допустимый диапазон, хлебные крошки «Клиника → Отделение → Врач» в API. Признак: ответ для узла зависит от того, <b>что выше</b>, а не от того, что ниже.</p>
+  </div>
+
+  <h2 id="t16">16. Общий счётчик и ранняя остановка: nonlocal, self, генератор</h2>
+  <p>Зачем: иногда рекурсия ничего не возвращает «по смыслу», а должна посчитать что-то по всему дереву или остановиться, как только нашла нужное. Для этого нужна переменная, общая для всех вызовов.</p>
+<pre data-run>
+class TreeNode:
+    def __init__(self, val=0, left=None, right=None):
+        self.val, self.left, self.right = val, left, right
+
+def count_balanced_nodes(root):
+    """Сколько узлов, у которых значение равно сумме значений детей."""
+    count = 0
+    def walk(node):
+        nonlocal count            # без этого count += 1 даст UnboundLocalError
+        if node is None:
+            return
+        kids = (node.left.val if node.left else 0) + (node.right.val if node.right else 0)
+        if node.left or node.right:
+            if node.val == kids:
+                count += 1
+        walk(node.left)
+        walk(node.right)
+    walk(root)
+    return count
+
+class Solution:                   # то же через атрибут объекта
+    def countBalanced(self, root):
+        self.count = 0
+        self._walk(root)
+        return self.count
+
+    def _walk(self, node):
+        if node is None:
+            return
+        kids = (node.left.val if node.left else 0) + (node.right.val if node.right else 0)
+        if (node.left or node.right) and node.val == kids:
+            self.count += 1
+        self._walk(node.left)
+        self._walk(node.right)
+
+root = TreeNode(10, TreeNode(4, TreeNode(1), TreeNode(3)), TreeNode(6, None, TreeNode(6)))
+print(count_balanced_nodes(root), Solution().countBalanced(root))
+</pre>
+<pre class="out" data-label="вывод">
+3 3
+</pre>
+  <p>Два способа равноценны. <code>nonlocal</code> — короче, <code>self.count</code> — привычнее после Java. Почему без <code>nonlocal</code> не работает, разобрано в <a href="../python/03-funkcii.html#theory:t4">PY 3, раздел 4</a>: присваивание внутри функции делает имя локальным.</p>
+  <h3>Остановиться, не обходя всё дерево</h3>
+  <p>Генератор (раздел 3) отдаёт узлы по одному и не считает следующие, пока их не попросили. Значит, обход можно прервать <code>break</code>:</p>
+<pre data-run>
+class TreeNode:
+    def __init__(self, val=0, left=None, right=None):
+        self.val, self.left, self.right = val, left, right
+
+visited = 0
+
+def preorder(node):
+    global visited
+    if node:
+        visited += 1
+        yield node.val
+        yield from preorder(node.left)
+        yield from preorder(node.right)
+
+root = TreeNode(40, TreeNode(70, TreeNode(20), TreeNode(90)), TreeNode(60, TreeNode(80), TreeNode(10)))
+found = []
+for v in preorder(root):
+    if v &gt; 50:
+        found.append(v)
+        if len(found) == 2:        # нашли сколько нужно — остальное дерево не обходим
+            break
+print(found, "посещено узлов:", visited, "из 7")
+</pre>
+<pre class="out" data-label="вывод">
+[70, 90] посещено узлов: 4 из 7
+</pre>
+  <div class="callout bug"><span class="ct">Типичная ошибка</span>
+    <p>Счётчик как аргумент: <code>def walk(node, count): count += 1</code>. Каждый вызов получает свою копию числа, и увеличение пропадает при возврате. Число либо возвращают (раздел 6), либо держат в общей переменной (<code>nonlocal</code> или <code>self</code>). И не забывай обнулять <code>self.count</code> в начале метода: LeetCode может вызвать метод одного объекта несколько раз.</p>
+  </div>
+
+  <h2 id="t17">17. Рекурсия по индексам вместо срезов</h2>
+  <p>Зачем: «разделяй пополам» удобно писать срезами <code>a[:mid]</code> и <code>a[mid:]</code>, но каждый срез копирует элементы. На каждом уровне рекурсии копируется весь массив, уровней log n: O(n log n) лишней работы и памяти. Если передавать границы <code>lo, hi</code>, копий нет совсем.</p>
+<pre data-run>
+copied = 0
+
+def max_slices(a):
+    """Максимум делением пополам на срезах: каждый срез — копия."""
+    global copied
+    if len(a) == 1:
+        return a[0]
+    mid = len(a) // 2
+    copied += len(a)                       # a[:mid] и a[mid:] копируют все элементы
+    return max(max_slices(a[:mid]), max_slices(a[mid:]))
+
+def max_range(a, lo, hi):
+    """То же на индексах: работаем с a[lo..hi] без копий."""
+    if lo == hi:
+        return a[lo]
+    mid = (lo + hi) // 2
+    return max(max_range(a, lo, mid), max_range(a, mid + 1, hi))
+
+waits = list(range(1024))
+print(max_slices(waits), "скопировано элементов:", copied)
+print(max_range(waits, 0, len(waits) - 1), "скопировано: 0")
+</pre>
+<pre class="out" data-label="вывод">
+1023 скопировано элементов: 10240
+1023 скопировано: 0
+</pre>
+  <p>10240 = 1024 · log₂ 1024: ровно n log n копий. В LeetCode-методе удобно сделать внутреннюю функцию <code>def go(lo, hi)</code>, которая видит массив из внешней функции, и вызвать <code>go(0, len(nums) - 1)</code>.</p>
+  <div class="callout bug"><span class="ct">Типичная ошибка</span>
+    <p>Смешать отрезок <code>[lo, hi]</code> и полуинтервал <code>[lo, hi)</code> в одной функции: база <code>lo == hi</code> означает «один элемент» для отрезка и «пусто» для полуинтервала. Выбери одно и напиши его в docstring, как в ALG 5, раздел 9. Для «пустого» отрезка база обычно <code>if lo &gt; hi: return None</code>.</p>
+  </div>
+
+  <h2 id="sandbox">Песочница</h2>
+  <p>Допиши функцию <code>count_range(node, lo, hi)</code>: сколько ключей BST лежит в диапазоне [lo, hi]. Не обходи всё дерево: если ключ узла меньше lo, левое поддерево можно пропустить целиком. Это ровно то, что делает индекс БД на запросе с диапазоном.</p>
+  <div class="sandbox">
+    <textarea class="code-edit">
+class Node:
+    def __init__(self, key):
+        self.key, self.left, self.right = key, None, None
+
+def insert(node, key):
+    if node is None:
+        return Node(key)
+    if key &lt; node.key:
+        node.left = insert(node.left, key)
+    elif key &gt; node.key:
+        node.right = insert(node.right, key)
+    return node
+
+visited = 0
+
+def count_range(node, lo, hi):
+    global visited
+    if node is None:
+        return 0
+    visited += 1
+    # твой код: какие поддеревья можно не посещать?
+    return 0
+
+root = None
+for k in [540, 600, 480, 720, 560, 660, 900, 510, 620]:
+    root = insert(root, k)
+print(count_range(root, 550, 700), "ключей, посещено узлов:", visited)   # ждём 4
+    </textarea>
+  </div>
+</section>
+
+<!-- ============================ ПРАКТИКА ============================ -->
+<section data-tab="practice" data-title="Практика">
+  <h2>Задачи LeetCode</h2>
+  <p>Почти все задачи на деревья решаются по шаблону из раздела 6: «что функция возвращает для поддерева» и «что вернуть для пустого». Прежде чем писать код, сформулируй это одним предложением в комментарии.</p>
+  <div class="callout warn"><span class="ct">Правило</span>
+    <p>15 минут сам, потом первая подсказка, потом ещё 10 минут. Для каждой задачи напиши сложность по времени и по памяти, и не забудь про память на стек рекурсии: O(h).</p>
+  </div>
+  <h3 id="before-tasks">Перед задачами</h3>
+  <p>Сначала одной фразой ответь: функция считает <b>снизу вверх</b> (ответ из ответов детей) или получает что-то <b>сверху вниз</b> (параметр от родителя)? Возвращает одно значение, пару или обновляет общий ответ? Таблица подскажет, что перечитать.</p>
+  <table>
+    <tr><th>Группа задач</th><th>Что перечитать</th><th>Главный приём</th></tr>
+    <tr><td>Каркас и два дерева: 100, 226</td><td><a href="#theory:t2">2</a>, <a href="#theory:t12">12</a>, <a href="#theory:t13">13</a></td><td>база для <code>None</code>; рекурсия по двум узлам; обмен детей</td></tr>
+    <tr><td>Снизу вверх: 111, 110</td><td><a href="#theory:t6">6</a>, <a href="#theory:t14">14</a></td><td>ответ узла из ответов детей; пара или сигнальное значение вместо двух проходов</td></tr>
+    <tr><td>Обходы: 94, 102</td><td><a href="#theory:t3">3</a>, <a href="#theory:t4">4</a>, <a href="#theory:t5">5</a>, <a href="#theory:t10">10</a></td><td>in-order стеком; BFS по уровням через <code>len(queue)</code></td></tr>
+    <tr><td>Построение: 108</td><td><a href="#theory:t7">7</a>, <a href="#theory:t17">17</a></td><td>рекурсия по индексам, функция возвращает корень поддерева</td></tr>
+    <tr><td>Свойства BST: 98, 230, 235</td><td><a href="#theory:t7">7</a>, <a href="#theory:t9">9</a>, <a href="#theory:t15">15</a>, <a href="#theory:t16">16</a></td><td>диапазон сверху вниз; in-order с ранней остановкой; спуск по одному пути</td></tr>
+    <tr><td>Hard: 124</td><td><a href="#theory:t14">14</a>, <a href="#theory:t16">16</a></td><td>вернуть родителю одно, обновить общий ответ другим</td></tr>
+    <tr><td>Проект</td><td><a href="#theory:t4">4</a>, <a href="#theory:t7">7</a>, <a href="#theory:t10">10</a>, пересечение — <a href="06-sortirovki.html#theory:t11">ALG 6, раздел 11</a></td><td>итеративная вставка и обходы без рекурсии; проверка пересечения на пути спуска</td></tr>
+  </table>
+  <p class="small muted">Для отладки у себя собери дерево из списка LeetCode функцией <code>build</code> из <a href="#theory:t12">раздела 12</a>.</p>
+
+  <h3>Рекурсия на деревьях</h3>
+  <div class="tasks">
+    <div class="task" data-id="lc-100">
+      <a class="task-title" href="https://leetcode.com/problems/same-tree/" target="_blank" rel="noopener">LeetCode 100 · Same Tree</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Одинаковы ли два дерева по форме и значениям.</p>
+      <p class="small"><a class="theory-link" href="#theory:t12">Теория: раздел 12</a> · <a class="theory-link" href="#theory:t13">раздел 13</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Сначала базы: оба пустые, ровно одно пустое. Потом: корни равны и левые поддеревья одинаковы и правые одинаковы.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Функция принимает два узла, <code>p</code> и <code>q</code>, как в разделе 13. Три случая по порядку: оба <code>None</code> → одинаковы; ровно один <code>None</code> или значения разные → нет; иначе ответ зависит от двух рекурсивных вызовов, соединённых через <code>and</code>. Проверь на <code>[1,2]</code> и <code>[1,null,2]</code>: форма разная, значения одинаковые.</div></details>
+    </div>
+    <div class="task" data-id="lc-226">
+      <a class="task-title" href="https://leetcode.com/problems/invert-binary-tree/" target="_blank" rel="noopener">LeetCode 226 · Invert Binary Tree</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Зеркально отразить дерево.</p>
+      <p class="small"><a class="theory-link" href="#theory:t3">Теория: раздел 3</a> · <a class="theory-link" href="#theory:t5">раздел 5</a> · <a class="theory-link" href="#theory:t12">раздел 12</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Поменять местами детей и рекурсивно отразить каждого. Какой обход получился: pre или post? Работают оба. Потом сделай без рекурсии, через очередь.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Обмен детей одной строкой: <code>node.left, node.right = node.right, node.left</code> (множественное присваивание считает правую часть по старым значениям). Функция по условию возвращает корень. Не забудь базу для <code>None</code> и проверь на пустом дереве.</div></details>
+    </div>
+    <div class="task" data-id="lc-111">
+      <a class="task-title" href="https://leetcode.com/problems/minimum-depth-of-binary-tree/" target="_blank" rel="noopener">LeetCode 111 · Minimum Depth of Binary Tree</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Глубина ближайшего к корню листа. Похоже на высоту из теории, но с ловушкой.</p>
+      <p class="small"><a class="theory-link" href="#theory:t5">Теория: раздел 5</a> · <a class="theory-link" href="#theory:t6">раздел 6</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Почему <code>1 + min(left, right)</code> неверно для узла, у которого только один ребёнок?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Лист — узел без обоих детей. Если ребёнок один, идём только в него. А BFS найдёт первый лист раньше, чем обойдёт всё дерево. Чем это лучше?</div></details>
+    </div>
+    <div class="task" data-id="lc-110">
+      <a class="task-title" href="https://leetcode.com/problems/balanced-binary-tree/" target="_blank" rel="noopener">LeetCode 110 · Balanced Binary Tree</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Сбалансировано ли дерево в смысле AVL: высоты поддеревьев каждого узла отличаются не больше чем на 1.</p>
+      <p class="small"><a class="theory-link" href="#theory:t6">Теория: раздел 6</a> · <a class="theory-link" href="#theory:t14">раздел 14</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Решение «для каждого узла посчитать высоты детей» — O(n²) на вырожденном дереве. Почему?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Одна post-order функция, которая возвращает высоту, а при обнаружении дисбаланса — специальное значение (например, −1), и оно поднимается вверх. Итого O(n).</div></details>
+    </div>
+    <div class="task" data-id="lc-94">
+      <a class="task-title" href="https://leetcode.com/problems/binary-tree-inorder-traversal/" target="_blank" rel="noopener">LeetCode 94 · Binary Tree Inorder Traversal</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>In-order обход. Рекурсивную версию ты уже знаешь, сдай <b>итеративную</b>, со стеком.</p>
+      <p class="small"><a class="theory-link" href="#theory:t3">Теория: раздел 3</a> · <a class="theory-link" href="#theory:t4">раздел 4</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Указатель <code>cur</code>. Пока он не пустой, кладём его на стек и идём влево. Когда влево идти некуда, что делаем?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Снимаем узел со стека, записываем его значение и переходим в его <b>правое</b> поддерево. Цикл идёт, пока не пусты и стек, и <code>cur</code>.</div></details>
+    </div>
+    <div class="task" data-id="lc-108">
+      <a class="task-title" href="https://leetcode.com/problems/convert-sorted-array-to-binary-search-tree/" target="_blank" rel="noopener">LeetCode 108 · Convert Sorted Array to Binary Search Tree</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Построить сбалансированное BST из отсортированного массива. Это «правая половина» визуализации про вырожденное дерево.</p>
+      <p class="small"><a class="theory-link" href="#theory:t7">Теория: раздел 7</a> · <a class="theory-link" href="#theory:t17">раздел 17</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Какой элемент должен стать корнем, чтобы слева и справа было поровну? Дальше рекурсия на двух половинах. Передавай индексы, а не срезы: срезы дадут O(n log n) вместо O(n).</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Внутренняя функция <code>go(lo, hi)</code> строит дерево из <code>nums[lo..hi]</code> и возвращает его корень (раздел 17). База — пустой отрезок, <code>lo &gt; hi</code>. Шаг: корень из середины, левый ребёнок — <code>go</code> слева от середины, правый — справа.</div></details>
+    </div>
+  </div>
+
+  <h3>BFS и свойства BST</h3>
+  <div class="tasks">
+    <div class="task" data-id="lc-102">
+      <a class="task-title" href="https://leetcode.com/problems/binary-tree-level-order-traversal/" target="_blank" rel="noopener">LeetCode 102 · Binary Tree Level Order Traversal</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Значения по уровням: список списков.</p>
+      <p class="small"><a class="theory-link" href="#theory:t5">Теория: раздел 5</a> · <a class="theory-link" href="#theory:t10">раздел 10 (height)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>BFS из теории, но во внешнем цикле сначала запоминаем <code>len(queue)</code>: ровно столько узлов в текущем уровне. Внутренний цикл забирает их и кладёт детей.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Во внешнем цикле: <code>level = []</code>, потом <code>for _ in range(len(queue))</code> — забрать узел, записать значение в <code>level</code>, положить детей. После внутреннего цикла <code>level</code> — готовый уровень, добавь его в ответ. Тот же цикл есть в разделе 10 в функции <code>height</code>.</div></details>
+    </div>
+    <div class="task" data-id="lc-98">
+      <a class="task-title" href="https://leetcode.com/problems/validate-binary-search-tree/" target="_blank" rel="noopener">LeetCode 98 · Validate Binary Search Tree</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Проверить, что дерево — BST. Способ через in-order есть в теории, сдай способ <b>через границы</b>.</p>
+      <p class="small"><a class="theory-link" href="#theory:t9">Теория: раздел 9</a> · <a class="theory-link" href="#theory:t15">раздел 15</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Какие ключи допустимы в левом поддереве узла с ключом 10, если сам этот узел лежит в правом поддереве узла 5?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Функция <code>check(node, lo, hi)</code>: ключ должен быть строго между lo и hi. Налево идём с <code>hi = node.val</code>, направо с <code>lo = node.val</code>. Стартовые границы — <code>-inf</code> и <code>inf</code> (<code>float("inf")</code>).</div></details>
+    </div>
+    <div class="task" data-id="lc-230">
+      <a class="task-title" href="https://leetcode.com/problems/kth-smallest-element-in-a-bst/" target="_blank" rel="noopener">LeetCode 230 · Kth Smallest Element in a BST</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>k-й по величине ключ в BST.</p>
+      <p class="small"><a class="theory-link" href="#theory:t3">Теория: раздел 3</a> · <a class="theory-link" href="#theory:t16">раздел 16</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>In-order выдаёт ключи по возрастанию. Остановись на k-м, не обходя всё дерево: удобно с генератором или с итеративным обходом из задачи 94. Сложность O(h + k).</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Два пути. Генератор in-order из раздела 3 + перебор с счётчиком и <code>return</code> на k-м значении (ранняя остановка, раздел 16). Или итеративный in-order из задачи 94: k раз снять узел со стека. Обрати внимание, что k считается с 1.</div></details>
+    </div>
+    <div class="task" data-id="lc-235">
+      <a class="task-title" href="https://leetcode.com/problems/lowest-common-ancestor-of-a-binary-search-tree/" target="_blank" rel="noopener">LeetCode 235 · Lowest Common Ancestor of a Binary Search Tree</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Ближайший общий предок двух узлов BST.</p>
+      <p class="small"><a class="theory-link" href="#theory:t7">Теория: раздел 7</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Спускаемся от корня. Если оба ключа меньше текущего — налево, если оба больше — направо. В каком случае текущий узел и есть ответ? O(h) и O(1) памяти без рекурсии.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Если один ключ меньше текущего, а другой больше (или один из них равен текущему), пути к ним расходятся именно здесь — это и есть ответ. Цикл <code>while</code> с переходом <code>node = node.left</code> или <code>node.right</code>, как в <code>contains</code> из раздела 7.</div></details>
+    </div>
+    <div class="task" data-id="lc-124">
+      <a class="task-title" href="https://leetcode.com/problems/binary-tree-maximum-path-sum/" target="_blank" rel="noopener">LeetCode 124 · Binary Tree Maximum Path Sum</a>
+      <span class="task-meta"><span class="lvl hard">Hard ★</span></span>
+      <p>Максимальная сумма пути между любыми двумя узлами (путь может не проходить через корень, значения бывают отрицательными).</p>
+      <p class="small"><a class="theory-link" href="#theory:t14">Теория: раздел 14</a> · <a class="theory-link" href="#theory:t16">раздел 16</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Раздели два вопроса: «лучший путь, который <b>спускается</b> из узла вниз в одну сторону» (его можно продолжить родителем) и «лучший путь, который <b>поворачивает</b> в этом узле» (его продолжить нельзя, это кандидат в ответ).</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Post-order функция возвращает первое, а второе обновляет в общей переменной (<code>nonlocal</code>). Отрицательный вклад ребёнка заменяй нулём: такую ветку выгоднее не брать.</div></details>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ ПРОЕКТ ============================ -->
+<section data-tab="project" data-title="Проект">
+  <h2>Алгоритм в дипломе: расписание врача в виде BST</h2>
+  <div class="mission">
+    <div class="mission-head">Задание ALG-07 <span class="pill">≈ 2,5 ч</span> <span class="pill">practice/algo-07/schedule_bst.py</span></div>
+    <div class="mission-body">
+      <p>Расписание одного врача на день: BST, где ключ — начало записи, а в узле хранится интервал <code>[start, end)</code> в минутах. Нужно уметь записывать пациента с проверкой конфликта за O(h), без пересортировки всего расписания, и находить <b>ближайшее свободное время</b> заданной длительности. Это маленькая модель того, что в дипломе делают модуль записи (F5) и подбор слота (F4).</p>
+      <p class="small"><a class="theory-link" href="#theory:t4">Теория: раздел 4 (обходы стеком)</a> · <a class="theory-link" href="#theory:t7">раздел 7 (вставка)</a> · <a class="theory-link" href="#theory:t10">раздел 10 (итеративная вставка и высота)</a> · <a class="theory-link" href="06-sortirovki.html#theory:t11">ALG 6: пересечение интервалов</a></p>
+<pre data-label="practice/algo-07/schedule_bst.py">
+"""ALG-07: расписание врача на день как BST по началу записи. Реализацию пишешь ты."""
+
+
+class _Node:
+    __slots__ = ("start", "end", "left", "right")
+
+    def __init__(self, start: int, end: int):
+        self.start = start
+        self.end = end
+        self.left: "_Node | None" = None
+        self.right: "_Node | None" = None
+
+
+class DoctorSchedule:
+    """Занятые интервалы [start, end) одного врача. Интервалы в дереве не пересекаются."""
+
+    def __init__(self) -&gt; None:
+        self.root: _Node | None = None
+        self._size = 0
+
+    def __len__(self) -&gt; int:
+        return self._size
+
+    def book(self, start: int, end: int) -&gt; bool:
+        """Записать на [start, end). Если start &gt;= end или есть пересечение
+        с существующей записью — вернуть False и ничего не менять. O(h)."""
+        raise NotImplementedError
+
+    def is_free(self, start: int, end: int) -&gt; bool:
+        """Свободен ли интервал целиком. Дерево не меняет. O(h)."""
+        raise NotImplementedError
+
+    def intervals(self) -&gt; list[tuple[int, int]]:
+        """Все записи по возрастанию начала (in-order)."""
+        raise NotImplementedError
+
+    def height(self) -&gt; int:
+        """Высота в уровнях: пустое дерево — 0."""
+        raise NotImplementedError
+
+    def nearest_free(self, t: int, duration: int, day_end: int) -&gt; int | None:
+        """Самое раннее s &gt;= t, такое что [s, s + duration) свободно и s + duration &lt;= day_end.
+        Если такого нет — None."""
+        raise NotImplementedError
+</pre>
+<pre data-label="practice/algo-07/test_schedule_bst.py">
+import random
+
+import pytest
+
+from schedule_bst import DoctorSchedule
+
+
+def make(*intervals):
+    s = DoctorSchedule()
+    for iv in intervals:
+        assert s.book(*iv)
+    return s
+
+
+def test_empty():
+    s = DoctorSchedule()
+    assert len(s) == 0 and s.intervals() == [] and s.height() == 0
+    assert s.nearest_free(540, 20, 1020) == 540
+
+
+def test_book_keeps_order():
+    s = make((600, 620), (540, 560), (700, 720), (560, 580))
+    assert s.intervals() == [(540, 560), (560, 580), (600, 620), (700, 720)]
+    assert len(s) == 4
+
+
+@pytest.mark.parametrize("new", [(550, 570), (530, 545), (610, 615), (590, 710), (600, 620)])
+def test_conflicts_rejected(new):
+    s = make((540, 560), (600, 620), (700, 720))
+    assert s.book(*new) is False
+    assert len(s) == 3 and s.intervals() == [(540, 560), (600, 620), (700, 720)]
+
+
+def test_touching_allowed_and_bad_input_rejected():
+    s = make((540, 560))
+    assert s.book(560, 580) and s.book(520, 540)
+    assert s.book(600, 600) is False and s.book(610, 605) is False
+    assert len(s) == 3
+
+
+def test_is_free():
+    s = make((540, 560), (600, 620))
+    assert s.is_free(560, 600) and s.is_free(620, 700)
+    assert not s.is_free(555, 565) and not s.is_free(500, 700)
+    assert len(s) == 2
+
+
+def test_height_degenerate_and_balanced():
+    chain = make(*[(540 + 20 * k, 560 + 20 * k) for k in range(10)])
+    assert chain.height() == 10                     # по возрастанию — «палка»
+    balanced = make(*[(540 + 20 * k, 560 + 20 * k) for k in [3, 1, 5, 0, 2, 4, 6]])
+    assert balanced.height() == 3
+
+
+def test_nearest_free_examples():
+    s = make((540, 560), (560, 580), (600, 640))
+    assert s.nearest_free(540, 20, 1020) == 580
+    assert s.nearest_free(540, 30, 1020) == 640     # окно 580–600 короче 30 минут
+    assert s.nearest_free(545, 10, 1020) == 580     # t внутри занятого интервала
+    assert s.nearest_free(650, 20, 1020) == 650
+    assert s.nearest_free(1010, 20, 1020) is None   # не помещается до конца дня
+
+
+def test_against_brute_force():
+    rng = random.Random(4)
+    for _ in range(300):
+        s, booked = DoctorSchedule(), []
+        for _ in range(rng.randint(0, 15)):
+            a = rng.randrange(540, 1000, 10)
+            b = a + rng.choice([10, 20, 30])
+            ok = all(not (a &lt; e and st &lt; b) for st, e in booked)
+            assert s.book(a, b) is ok
+            if ok:
+                booked.append((a, b))
+        t, d = rng.randrange(540, 1020, 5), rng.choice([10, 20, 40])
+        expected = next((x for x in range(t, 1020 - d + 1)
+                         if all(not (x &lt; e and st &lt; x + d) for st, e in booked)), None)
+        assert s.nearest_free(t, d, 1020) == expected
+        assert s.intervals() == sorted(booked)
+</pre>
+      <h3>Критерии приёмки</h3>
+      <ul class="accept">
+        <li>Все тесты проходят: <code>pytest practice/algo-07 -q</code>.</li>
+        <li><code>book</code> и <code>is_free</code> не строят список всех интервалов и не обходят всё дерево: только спуск от корня, O(h). В docstring объяснено, почему проверки узлов на пути спуска достаточно.</li>
+        <li><code>intervals</code> и <code>height</code> работают без рекурсии (стек или очередь): вставка по порядку даёт «палку», и на 2000 записей рекурсия бы упала. Добавь тест на это.</li>
+        <li><code>nearest_free</code> не перебирает минуты по одной: кандидаты — это t и концы записей.</li>
+        <li>В <code>README.md</code> папки 3–5 предложений: какая высота у дерева, если пациенты записываются по порядку времени, чем это плохо и что бы ты использовал в настоящем проекте (подсказка: см. раздел 10 теории и индекс БД).</li>
+      </ul>
+      <details class="hint"><summary>С чего начать</summary><div>Сначала <code>book</code> без проверки конфликтов: обычная итеративная вставка по <code>start</code>. Потом <code>intervals</code> (in-order стеком) и <code>height</code> (BFS по уровням), чтобы тесты могли тебя проверять. Потом конфликт: пройди по пути спуска и проверяй пересечение нового интервала с каждым узлом пути формулой из ALG 6. Подумай, почему этого хватает: соседи нового интервала по времени (предыдущий и следующий) всегда лежат на этом пути.</div></details>
+      <details class="hint"><summary>Если застрял на nearest_free</summary><div>Сначала найди запись, которая содержит t или заканчивается после t, и сдвинь t на её конец. Потом смотри на следующую по времени запись (in-order преемник): если окно до её начала не меньше <code>duration</code> — ответ найден, иначе t = её конец, и так далее. Простой вариант — пройти <code>intervals()</code> по порядку, начиная с нужного места. Это O(n), и для начала этого достаточно. Улучшенный вариант с преемником за O(h + k) — по желанию.</div></details>
+      <div class="task" data-id="project" style="margin-top:14px">
+        <span class="task-title">Проект сделан, ревью пройдено, замечания исправлены</span>
+        <p>Отмечай, когда тесты зелёные, README написан и ревью пройдено.</p>
+      </div>
+      <p data-review="BST «расписание врача»: book, is_free, nearest_free (practice/algo-07/schedule_bst.py)"></p>
+    </div>
+  </div>
+
+  <div class="callout diploma"><span class="ct">Что дальше</span>
+    <p>В настоящем проекте своё дерево писать не будем: расписание хранит PostgreSQL, а дерево — это его индекс. Но теперь ты знаешь, что именно происходит на запросе <code>WHERE doctor_id = ... AND start_time ...</code>, и сможешь объяснить это на защите. В ALG 8 встретим ещё одно дерево, которое живёт в массиве, — кучу, и сделаем на ней топ-5 слотов. В BE 15 посмотрим на индекс через <code>EXPLAIN ANALYZE</code>.</p>
+  </div>
+</section>
+
+</main>
+
+<script src="../assets/registry.js"></script>
+<script src="../assets/lab.js"></script>
+<script>
+Lab.init({ id: 'algo-07' });
+
+/* ---- общие помощники для деревьев ---- */
+const Tree = (function () {
+  function Node(k) { this.k = k; this.l = null; this.r = null; }
+  function insert(root, k) {
+    const path = [];
+    if (!root) return { root: new Node(k), path, added: true };
+    let cur = root;
+    while (true) {
+      path.push(cur);
+      if (k === cur.k) return { root, path, added: false };
+      const side = k < cur.k ? 'l' : 'r';
+      if (!cur[side]) { cur[side] = new Node(k); return { root, path, added: true, node: cur[side] }; }
+      cur = cur[side];
+    }
+  }
+  function build(keys) { let root = null; keys.forEach(k => { root = insert(root, k).root; }); return root; }
+  function height(n) { if (!n) return 0; let h = 0, lvl = [n]; while (lvl.length) { h++; lvl = lvl.flatMap(x => [x.l, x.r].filter(Boolean)); } return h; }
+  function inorder(n, out = []) { const st = []; let cur = n; while (cur || st.length) { while (cur) { st.push(cur); cur = cur.l; } cur = st.pop(); out.push(cur); cur = cur.r; } return out; }
+  const STYLE = {
+    '': 'fill:var(--surface);stroke:var(--border)',
+    cur: 'fill:var(--accent-soft);stroke:var(--accent)',
+    ok: 'fill:var(--ok-soft);stroke:var(--ok)',
+    warn: 'fill:var(--warn-soft);stroke:var(--warn)',
+    bad: 'fill:var(--bad-soft);stroke:var(--bad)',
+  };
+  /* svg-строка: x — номер в in-order, y — глубина */
+  function svg(root, o) {
+    o = o || {};
+    const dx = o.dx || 50, dy = o.dy || 56, r = o.r || 17, pad = o.pad || 28;
+    const order = root ? inorder(root) : [];
+    const pos = new Map();
+    order.forEach((n, i) => pos.set(n, { x: pad + i * dx }));
+    (function depth(n, d) { if (!n) return; pos.get(n).y = pad + d * dy; depth(n.l, d + 1); depth(n.r, d + 1); })(root, 0);
+    const W = Math.max(pad * 2 + (order.length - 1) * dx, 120), H = pad * 2 + Math.max(0, height(root) - 1) * dy;
+    let s = '';
+    order.forEach(n => [n.l, n.r].forEach(c => { if (c) { const a = pos.get(n), b = pos.get(c); s += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" style="stroke:var(--faint);stroke-width:1.5"/>`; } }));
+    order.forEach(n => {
+      const p = pos.get(n), cls = o.cls ? o.cls(n) || '' : '';
+      const dim = cls === 'dim';
+      s += `<g style="opacity:${dim ? .3 : 1}"><circle cx="${p.x}" cy="${p.y}" r="${r}" style="${STYLE[dim ? '' : cls] || STYLE['']};stroke-width:2.5"/>`;
+      s += `<text x="${p.x}" y="${p.y + 4.5}" text-anchor="middle">${n.k}</text></g>`;
+      const b = o.badge ? o.badge(n) : null;
+      if (b != null) s += `<text class="badge" x="${p.x + r - 2}" y="${p.y - r + 1}" text-anchor="start">${b}</text>`;
+    });
+    if (!root) s = `<text x="60" y="40" text-anchor="middle" style="fill:var(--muted)">пусто</text>`;
+    return { inner: s, W, H };
+  }
+  function draw(el, root, o) { const t = svg(root, o); el.setAttribute('viewBox', `0 0 ${t.W} ${t.H}`); el.innerHTML = t.inner; }
+  return { Node, insert, build, height, inorder, svg, draw };
+})();
+
+/* ---- 1. Обходы ---- */
+(function () {
+  const $ = Lab.$;
+  const KEYS = [50, 30, 70, 20, 40, 60, 80, 35, 45, 65];
+  const root = Tree.build(KEYS);
+  const NAMES = { pre: 'preorder', in: 'inorder', post: 'postorder' };
+  function stepsFor(type) {
+    const steps = [], out = [];
+    const snap = (cur, store, note) => steps.push({ cur, store: store.slice(), out: out.slice(), note });
+    if (type === 'bfs') {
+      const q = [root];
+      snap(null, q, 'Кладём корень в очередь.');
+      while (q.length) {
+        const n = q.shift();
+        out.push(n);
+        const kids = [n.l, n.r].filter(Boolean);
+        kids.forEach(c => q.push(c));
+        snap(n, q, `Достаём из <b>начала</b> очереди ${n.k}, записываем в вывод${kids.length ? ', кладём в <b>конец</b> его детей: ' + kids.map(c => c.k).join(', ') : ', детей нет'}.`);
+      }
+      snap(null, [], 'Очередь пуста. Узлы посещены уровень за уровнем: сначала глубина 0, потом 1, 2, 3.');
+      return steps;
+    }
+    const stack = [];
+    const fn = NAMES[type];
+    (function rec(n) {
+      if (!n) return;
+      stack.push(n);
+      if (type === 'pre') { out.push(n); snap(n, stack, `Вызов ${fn}(${n.k}): сначала сам узел → выводим <b>${n.k}</b>, потом левое поддерево, потом правое.`); }
+      else snap(n, stack, `Вызов ${fn}(${n.k}): ${type === 'in' ? 'сначала левое поддерево' : 'сначала левое, потом правое поддерево'}${n.l ? '' : ' (левого нет)'}.`);
+      rec(n.l);
+      if (type === 'in') { out.push(n); snap(n, stack, `Левое поддерево ${n.k} готово → выводим <b>${n.k}</b>, дальше правое${n.r ? '' : ' (его нет)'}.`); }
+      rec(n.r);
+      if (type === 'post') { out.push(n); snap(n, stack, `Оба поддерева ${n.k} готовы → выводим <b>${n.k}</b> и возвращаемся к родителю.`); }
+      stack.pop();
+    })(root);
+    const tail = { pre: 'Pre-order: родитель всегда раньше детей. Так копируют и сериализуют дерево.', in: 'In-order у BST — ключи по возрастанию. Это главное свойство BST.', post: 'Post-order: дети всегда раньше родителя. Так считают высоту, размер, удаляют дерево.' };
+    snap(null, [], tail[type]);
+    return steps;
+  }
+  function build() {
+    const type = $('#tr-type').value;
+    const steps = stepsFor(type);
+    Lab.stepper('#viz-trav', steps.map(st => ({
+      note: st.note,
+      render(stage) {
+        const idx = new Map(st.out.map((n, i) => [n, i + 1]));
+        const inStore = new Set(st.store);
+        const t = Tree.svg(root, { cls: n => n === st.cur ? 'cur' : idx.has(n) ? 'ok' : inStore.has(n) ? 'warn' : '', badge: n => idx.get(n) });
+        const label = type === 'bfs' ? 'очередь' : 'стек вызовов';
+        stage.innerHTML = `<div class="trav-wrap"><svg class="tree-svg" viewBox="0 0 ${t.W} ${t.H}" role="img" aria-label="Дерево">${t.inner}</svg>
+          <div class="trav-line"><span class="lbl">${label}:</span>${st.store.length ? Lab.cells(st.store.map(n => n.k), {}, { index: false }) : '<span class="muted">пусто</span>'}</div>
+          <div class="trav-line"><span class="lbl">вывод:</span>${st.out.length ? Lab.cells(st.out.map(n => n.k), Object.fromEntries(st.out.map((_, i) => [i, 'ok'])), { index: false }) : '<span class="muted">пока пусто</span>'}</div></div>`;
+      },
+    })), { title: 'Обход дерева: ' + $('#tr-type').selectedOptions[0].textContent, sub: 'Синий — текущий узел, жёлтый — ждёт на стеке или в очереди, зелёный — уже выведен (цифра — порядок).', interval: 1000 });
+  }
+  $('#tr-type').addEventListener('change', build);
+  build();
+})();
+
+/* ---- 2. BST: вставка, поиск, удаление ---- */
+(function () {
+  const $ = Lab.$;
+  const DEFAULT = [50, 30, 70, 20, 40, 60, 80, 35, 65];
+  let root = Tree.build(DEFAULT), busy = false;
+  const svgEl = $('#bst-svg'), note = $('#bst-note');
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  function draw(cls) { Tree.draw(svgEl, root, { cls }); stats(); }
+  function stats() {
+    const n = root ? Tree.inorder(root).length : 0, h = Tree.height(root);
+    $('#bst-stats').textContent = `узлов: ${n} · высота: ${h} · минимум возможный ⌈log₂(n+1)⌉ = ${n ? Math.ceil(Math.log2(n + 1)) : 0} · in-order: ${root ? Tree.inorder(root).map(x => x.k).join(' ') : '—'}`;
+  }
+  function lock(v) { busy = v; ['#bst-ins', '#bst-find', '#bst-del', '#bst-rand', '#bst-sorted', '#bst-reset'].forEach(s => { $(s).disabled = v; }); }
+  async function walk(k, msg) {
+    let cur = root;
+    const path = [];
+    while (cur) {
+      path.push(cur);
+      const p = new Set(path);
+      draw(n => n === cur ? 'cur' : p.has(n) ? 'warn' : '');
+      if (k === cur.k) { note.innerHTML = `${msg}: ${k} = ${cur.k} — нашли за ${path.length} сравн.`; await sleep(650); return { node: cur, path }; }
+      note.innerHTML = `${msg}: ${k} ${k < cur.k ? '&lt;' : '&gt;'} ${cur.k} → идём ${k < cur.k ? 'налево' : 'направо'}.`;
+      await sleep(650);
+      cur = k < cur.k ? cur.l : cur.r;
+    }
+    return { node: null, path };
+  }
+  function key() { const v = parseInt($('#bst-key').value, 10); return Number.isFinite(v) ? Math.max(0, Math.min(999, v)) : null; }
+  $('#bst-ins').onclick = async () => {
+    const k = key(); if (k == null || busy) return; lock(true);
+    const r = await walk(k, 'Вставка ' + k);
+    if (r.node) { note.innerHTML = `Ключ ${k} уже есть в дереве. В нашем BST дубликаты не храним.`; draw(n => n === r.node ? 'ok' : ''); }
+    else {
+      root = Tree.insert(root, k).root;
+      const added = Tree.inorder(root).find(n => n.k === k);
+      draw(n => n === added ? 'ok' : '');
+      note.innerHTML = `Дошли до пустого места и вставили ${k} ${r.path.length ? (k < r.path[r.path.length - 1].k ? 'левым' : 'правым') + ' ребёнком ' + r.path[r.path.length - 1].k : 'корнем'}. Сравнений: ${r.path.length}, то есть O(h).`;
+    }
+    lock(false);
+  };
+  $('#bst-find').onclick = async () => {
+    const k = key(); if (k == null || busy) return; lock(true);
+    const r = await walk(k, 'Поиск ' + k);
+    if (r.node) draw(n => n === r.node ? 'ok' : '');
+    else { draw(n => r.path.includes(n) ? 'bad' : ''); note.innerHTML = `Спустились до пустого места за ${r.path.length} сравн. — ключа ${k} в дереве нет. Остальные узлы мы даже не смотрели.`; }
+    lock(false);
+  };
+  function del(n, k) {
+    if (!n) return null;
+    if (k < n.k) n.l = del(n.l, k);
+    else if (k > n.k) n.r = del(n.r, k);
+    else {
+      if (!n.l) return n.r;
+      if (!n.r) return n.l;
+      let s = n.r; while (s.l) s = s.l;
+      n.k = s.k; n.r = del(n.r, s.k);
+    }
+    return n;
+  }
+  $('#bst-del').onclick = async () => {
+    const k = key(); if (k == null || busy) return; lock(true);
+    const r = await walk(k, 'Удаление ' + k);
+    if (!r.node) { note.innerHTML = `Ключа ${k} нет — удалять нечего.`; draw(); lock(false); return; }
+    const t = r.node;
+    if (t.l && t.r) {
+      let s = t.r; while (s.l) s = s.l;
+      draw(n => n === t ? 'bad' : n === s ? 'ok' : '');
+      note.innerHTML = `У ${k} два ребёнка. Преемник — минимум правого поддерева: <b>${s.k}</b> (зелёный). Копируем ${s.k} на место ${k} и удаляем ${s.k} из правого поддерева.`;
+      await sleep(1600);
+    } else {
+      draw(n => n === t ? 'bad' : '');
+      note.innerHTML = t.l || t.r ? `У ${k} один ребёнок: ставим его на место ${k}.` : `${k} — лист, просто убираем.`;
+      await sleep(1100);
+    }
+    root = del(root, k);
+    draw();
+    note.innerHTML += ' Готово: in-order по-прежнему возрастает.';
+    lock(false);
+  };
+  $('#bst-rand').onclick = () => {
+    if (busy) return;
+    const ks = new Set(); while (ks.size < 9) ks.add(5 + Math.floor(Math.random() * 90));
+    root = Tree.build([...ks]); draw();
+    note.innerHTML = `Ключи вставлены в случайном порядке: ${[...ks].join(', ')}. Посмотри на высоту.`;
+  };
+  $('#bst-sorted').onclick = () => {
+    if (busy) return;
+    root = Tree.build([10, 20, 30, 40, 50, 60, 70]); draw();
+    note.innerHTML = 'Ключи 10, 20, …, 70 по возрастанию: каждый новый становится правым ребёнком предыдущего. Это уже не дерево, а связный список, и поиск стоит O(n).';
+  };
+  $('#bst-reset').onclick = () => { if (busy) return; root = Tree.build(DEFAULT); draw(); note.innerHTML = 'Исходное дерево.'; };
+  draw();
+})();
+
+/* ---- 3. Вырожденное дерево ---- */
+(function () {
+  const $ = Lab.$;
+  let randOrder = null;
+  function midOrder(lo, hi, out) { if (lo > hi) return out; const m = (lo + hi) >> 1; out.push(m); midOrder(lo, m - 1, out); midOrder(m + 1, hi, out); return out; }
+  function shuffle(n) { const a = Array.from({ length: n }, (_, i) => i + 1); for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+  function upd(reshuffle) {
+    const n = +$('#dg-n').value, mode = $('#dg-mode').value;
+    $('#dg-n-v').textContent = n;
+    if (reshuffle || !randOrder || randOrder.length !== n) randOrder = shuffle(n);
+    const left = Tree.build(Array.from({ length: n }, (_, i) => i + 1));
+    const order = mode === 'mid' ? midOrder(1, n, []) : randOrder;
+    const right = Tree.build(order);
+    const o = { dx: 30, dy: 34, r: 12, pad: 18 };
+    Tree.draw($('#dg-l'), left, o);
+    Tree.draw($('#dg-r'), right, o);
+    const hl = Tree.height(left), hr = Tree.height(right);
+    $('#dg-l-h').textContent = `по возрастанию: высота ${hl}`;
+    $('#dg-r-h').textContent = `${mode === 'mid' ? 'середина первой' : 'случайно'}: высота ${hr}`;
+    $('#dg-note').innerHTML = `Порядок вставки справа: ${order.join(', ')}. Поиск худшего ключа: <b>${hl}</b> сравнений слева против <b>${hr}</b> справа. При n = 10⁶ было бы 10⁶ против 20. Самобалансирующиеся деревья (AVL, красно-чёрное) поворотами держат высоту около log₂ n при любом порядке вставки.`;
+  }
+  $('#dg-n').addEventListener('input', () => upd(false));
+  $('#dg-mode').addEventListener('change', () => upd(false));
+  $('#dg-shuffle').addEventListener('click', () => { $('#dg-mode').value = 'rand'; upd(true); });
+  upd(true);
+})();
+
+/* ---- 4. B-дерево индекса ---- */
+(function () {
+  const K = (d, day, t) => ({ d, day, t, s: `${d} · ${day}.12 ${t}` });
+  const LEAVES = [
+    [K(1, 1, '09:00'), K(1, 1, '09:20'), K(2, 1, '09:00')],
+    [K(2, 2, '11:00'), K(3, 1, '09:00'), K(3, 4, '15:00')],
+    [K(4, 1, '09:00'), K(4, 2, '09:40'), K(5, 1, '16:40')],
+    [K(5, 2, '09:00'), K(5, 2, '09:20'), K(5, 2, '10:40')],
+    [K(5, 2, '14:00'), K(5, 3, '09:00'), K(6, 1, '09:00')],
+    [K(6, 5, '12:00'), K(7, 1, '09:00'), K(8, 2, '10:00')],
+  ];
+  const ROOT = [LEAVES[3][0]];
+  const INNER = [[LEAVES[1][0], LEAVES[2][0]], [LEAVES[4][0], LEAVES[5][0]]];
+  const steps = [
+    { page: null, marks: {}, note: 'Запрос: <code>doctor_id = 5 AND start_time &gt;= 02.12 AND start_time &lt; 03.12</code>. Ищем в индексе первый ключ ≥ (5, 02.12 00:00), а потом читаем подряд, пока ключ &lt; (5, 03.12 00:00).' },
+    { page: 'root', marks: { 'root-0': 'cmp' }, note: 'Корень (страница 1). (5, 02.12 00:00) &lt; (5 · 2.12 09:00) → идём в <b>левого</b> ребёнка. Сравниваем как кортежи: врач равен, день равен, время 00:00 &lt; 09:00.' },
+    { page: 'i0', marks: { 'root-0': 'cmp', 'i0-0': 'cmp', 'i0-1': 'cmp' }, note: 'Внутренняя страница 2. Искомый ключ больше (2 · 2.12 11:00) и больше (4 · 1.12 09:00) → идём в <b>третьего</b> ребёнка.' },
+    { page: 'l2', marks: { 'l2-0': 'skip', 'l2-1': 'skip', 'l2-2': 'skip' }, note: 'Лист (страница 3). Все ключи здесь меньше искомого: (5 · 1.12 16:40) — это прошлый день. Переходим по ссылке на <b>соседний лист</b>, обратно наверх подниматься не нужно.' },
+    { page: 'l3', marks: { 'l2-0': 'skip', 'l2-1': 'skip', 'l2-2': 'skip', 'l3-0': 'hit', 'l3-1': 'hit', 'l3-2': 'hit' }, note: 'Следующий лист: все три ключа подходят. Они уже лежат по времени, поэтому <code>ORDER BY start_time</code> выполняется бесплатно.' },
+    { page: 'l4', marks: { 'l2-0': 'skip', 'l2-1': 'skip', 'l2-2': 'skip', 'l3-0': 'hit', 'l3-1': 'hit', 'l3-2': 'hit', 'l4-0': 'hit', 'l4-1': 'cmp' }, note: '(5 · 2.12 14:00) подходит. (5 · 3.12 09:00) ≥ верхней границы → <b>стоп</b>. Дальше читать не нужно.' },
+    { page: null, marks: { 'l3-0': 'hit', 'l3-1': 'hit', 'l3-2': 'hit', 'l4-0': 'hit' }, note: 'Итог: 4 записи, прочитано 5 страниц из 9. В реальной таблице на 10⁶ записей будет 3 уровня по сотне ключей на странице: тоже 3–4 страницы на спуск плюс листья с результатом. Без индекса — чтение всей таблицы.' },
+  ];
+  function page(id, keys, leaf, st) {
+    return `<div class="bpage ${leaf ? 'leaf' : ''} ${st.page === id ? 'on' : ''}">${keys.map((k, i) => `<span class="${st.marks[id + '-' + i] || ''}">${k.s}</span>`).join('')}</div>`;
+  }
+  Lab.stepper('#viz-btree', steps.map(st => ({
+    note: st.note,
+    render(stage) {
+      stage.innerHTML = `<div class="btree">
+        <div class="blabel">корень</div><div class="brow">${page('root', ROOT, false, st)}</div>
+        <div class="blabel">внутренние страницы</div><div class="brow">${INNER.map((p, i) => page('i' + i, p, false, st)).join('')}</div>
+        <div class="blabel">листья (связаны слева направо →)</div><div class="brow">${LEAVES.map((p, i) => page('l' + i, p, true, st)).join('<span class="arrow">→</span>')}</div></div>`;
+    },
+  })), { title: 'Поиск по индексу (doctor_id, start_time)', sub: 'Ключ: врач · дата время. Синяя рамка — читаемая страница, жёлтое — сравнение, зелёное — подходит под условие.', interval: 2200 });
+})();
+
+/* ---- Теория 14: рекурсия возвращает пару ---- */
+(function () {
+  // дерево 5(6(9, 2), 1); координаты узлов в SVG
+  const N = {
+    a: { v: 5, x: 300, y: 40, kids: ['b', 'c'] },
+    b: { v: 6, x: 180, y: 120, kids: ['d', 'e'] },
+    c: { v: 1, x: 420, y: 120, kids: [] },
+    d: { v: 9, x: 110, y: 200, kids: [] },
+    e: { v: 2, x: 250, y: 200, kids: [] },
+  };
+  const steps = [];
+  const res = {};
+  let best = -Infinity;
+  const stack = [];
+  const fmt = x => (Math.round(x * 100) / 100).toString().replace('.', ',');
+  function walk(id) {
+    const n = N[id];
+    stack.push(id);
+    steps.push({ cur: id, res: { ...res }, best, stack: stack.slice(), note: `Вызов <code>walk(${n.v})</code>: ` + (n.kids.length ? 'сначала спросим пары у детей.' : 'детей нет, оба вызова для <code>None</code> вернут <code>(0, 0)</code>.') });
+    let cnt = 1, sum = n.v;
+    n.kids.forEach(k => { const [c, s] = walk(k); cnt += c; sum += s; });
+    const avg = sum / cnt;
+    const better = avg > best;
+    if (better) best = avg;
+    res[id] = [cnt, sum];
+    stack.pop();
+    const kidsTxt = n.kids.length ? n.kids.map(k => `(${res[k][0]}, ${res[k][1]})`).join(' и ') + ` от детей, плюс сам узел` : 'листья: (0, 0) + сам узел';
+    steps.push({ cur: id, res: { ...res }, best, stack: stack.slice(), done: true, note: `<code>walk(${n.v})</code>: ${kidsTxt} → возвращает <b>(${cnt}, ${sum})</b>. Среднее ${fmt(avg)}` + (better ? ` — новый рекорд, <code>best = ${fmt(best)}</code>.` : `, рекорд ${fmt(best)} не побит.`) });
+    return [cnt, sum];
+  }
+  walk('a');
+  steps.push({ cur: null, res: { ...res }, best, stack: [], note: `Обход закончен. Ответ — <code>best = ${fmt(best)}</code>. Каждый узел посещён один раз: O(n). Если бы размер и сумму каждого поддерева считали отдельными функциями, на каждом узле обходилось бы всё его поддерево.` });
+  Lab.stepper('#viz-pair', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      let g = '';
+      Object.values(N).forEach(n => n.kids.forEach(k => { g += `<line x1="${n.x}" y1="${n.y}" x2="${N[k].x}" y2="${N[k].y}" stroke="var(--border)" stroke-width="2"/>`; }));
+      Object.entries(N).forEach(([id, n]) => {
+        let fill = 'var(--surface)', stroke = 'var(--border)', sw = 2;
+        if (s.res[id]) { fill = 'var(--ok-soft)'; stroke = 'var(--ok)'; }
+        else if (s.stack.includes(id)) { stroke = 'var(--warn)'; sw = 3; }
+        if (id === s.cur) { stroke = 'var(--accent)'; sw = 4; if (!s.res[id]) fill = 'var(--accent-soft)'; }
+        g += `<circle cx="${n.x}" cy="${n.y}" r="20" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/><text x="${n.x}" y="${n.y + 5}" text-anchor="middle">${n.v}</text>`;
+        if (s.res[id]) g += `<text class="badge" x="${n.x}" y="${n.y + 38}" text-anchor="middle">(${s.res[id][0]}, ${s.res[id][1]})</text>`;
+      });
+      stage.innerHTML = `<div style="width:100%"><svg class="tree-svg" viewBox="0 0 600 250" role="img" aria-label="Пары, которые возвращает рекурсия">${g}</svg>
+        <div class="stats">best = ${isFinite(s.best) ? fmt(s.best) : '−∞'} · на стеке: ${s.stack.length ? s.stack.map(i => 'walk(' + N[i].v + ')').join(' → ') : 'пусто'}</div></div>`;
+    },
+  })), { title: 'walk(node) возвращает (число узлов, сумма)', sub: 'Жёлтая рамка — вызов ждёт ответа детей, синий — текущий, зелёный — вернул пару (она подписана под узлом).' });
+})();
+</script>
+</body>
+</html>

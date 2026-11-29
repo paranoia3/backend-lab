@@ -1,0 +1,1246 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Django: первое приложение</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  /* только для этого урока */
+  .flow.vert { flex-direction: column; align-items: stretch; gap: 4px; max-width: 520px; margin: 0 auto; }
+  .flow.vert .node { text-align: left; display: flex; justify-content: space-between; gap: 10px; align-items: baseline; padding: 7px 12px; }
+  .flow.vert .node small { display: inline; }
+  .flow .node.dim { opacity: .35; }
+  .life { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 14px; width: 100%; align-items: start; }
+  .life pre { margin: 0; white-space: pre-wrap; }
+  @media (max-width: 720px) { .life { grid-template-columns: 1fr; } }
+  .res-in { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+  .res-in input { flex: 1 1 260px; font-family: var(--mono); }
+  .res-ex { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .res-ex button { font: 12px var(--mono); border: 1px solid var(--border); background: var(--surface); color: var(--muted); border-radius: 6px; padding: 3px 8px; cursor: pointer; }
+  .res-ex button:hover { color: var(--text); }
+  .pat { font: 13px var(--mono); border: 2px solid var(--border); border-radius: 8px; padding: 6px 10px; margin-bottom: 5px; background: var(--surface); display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .pat em { font-style: normal; color: var(--muted); }
+  .pat.ok { border-color: var(--ok); background: var(--ok-soft); }
+  .pat.no { opacity: .55; }
+  .pat.no::before { content: "✗ "; color: var(--bad); }
+  .pat.ok::before { content: "✓ "; color: var(--ok); font-weight: 700; }
+  .pat.skip { opacity: .3; }
+  .pat.inc { border-style: dashed; }
+  .res-out { background: var(--surface-2); border-radius: 8px; padding: 10px 14px; margin-top: 8px; }
+  .tpl { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; width: 100%; }
+  .tpl h4 { margin: 0 0 6px; font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .tpl pre { margin: 0; white-space: pre-wrap; font-size: 12.5px; }
+  .tpl mark { background: color-mix(in srgb, var(--warn) 45%, transparent); color: inherit; border-radius: 3px; }
+  .tpl mark.b2 { background: color-mix(in srgb, var(--ok) 45%, transparent); }
+  .page-prev { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); padding: 0; overflow: hidden; font-size: 13px; }
+  .page-prev .pp-title { background: var(--surface-2); padding: 6px 10px; font: 600 12px var(--mono); color: var(--muted); }
+  .page-prev .nav { background: var(--back); color: #fff; padding: 6px 10px; font-weight: 600; }
+  .page-prev .body { padding: 8px 10px; }
+  .page-prev .foot { padding: 4px 10px; color: var(--muted); border-top: 1px solid var(--border); font-size: 11px; }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ============================ ЗАЧЕМ ============================ -->
+<section data-tab="why" data-title="Зачем">
+  <h2>Что ты получишь после этого урока</h2>
+  <p>В BE 1 ты написал мини-API на голом <code>http.server</code>: разбирал путь руками, ловил <code>int("abc")</code>, писал заголовки и коды, держал данные в списке. Django делает всё это (и ещё безопасность, пользователей, админку, миграции) за тебя. Но чтобы на защите объяснить «как запрос доходит до моего кода», нужно понимать, <b>что именно</b> он делает и в каком порядке. В этом уроке — классический Django с HTML-страницами на учебном проекте «Справочник клиник». DRF и JSON API будут в BE 6, но всё, что ты узнаешь здесь (проект, приложения, URL, views, настройки, middleware), там останется.</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="mt0">Сможешь</h3>
+      <ul>
+        <li>создать Django-проект и приложение, объяснить каждый файл;</li>
+        <li>настроить URL с конвертерами и пространствами имён, писать view-функции и ListView/DetailView;</li>
+        <li>собрать страницы на шаблонах с наследованием, подключить статику;</li>
+        <li>сделать форму с валидацией и CSRF-защитой, показать сообщение после сохранения;</li>
+        <li>подключить PostgreSQL через переменные окружения;</li>
+        <li>рассказать путь запроса через middleware → URL resolver → view → ORM → шаблон → ответ.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="mt0">Сдашь</h3>
+      <ul>
+        <li>12 упражнений, из которых по шагам складывается учебный проект;</li>
+        <li>проект «Справочник клиник»: 5 страниц и форма, PostgreSQL, тесты руками по чек-листу. Это песочница, <b>не</b> репозиторий диплома: в нём можно экспериментировать и ломать.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout diploma">
+    <span class="ct">Где это в дипломе</span>
+    <p>ТЗ, раздел 6: «весь бэкенд — один Django-проект». В <code>docs/07-architecture.md</code> он разбит на приложения-модули: <code>accounts</code>, <code>catalog</code>, <code>scheduling</code>, <code>booking</code>, <code>referrals</code>, <code>notifications</code>, <code>analytics</code>, <code>ml</code>, <code>audit</code>. Сегодняшнее приложение <code>clinics</code> — маленькая версия будущего <code>catalog</code> (F3: каталог клиник и врачей с фильтрами). Шаблоны в дипломе нужны только Django admin (F17), а вот настройки через <code>.env</code>, URLconf, middleware и жизненный цикл запроса — те же самые. В BE 5 ты создашь настоящий проект в <code>src/backend</code> репозитория.</p>
+  </div>
+
+  <div class="callout lecture"><span class="ct">Связь с лекциями</span>
+    <p>Web2 W3 — «Handling a request»: метод и путь, middleware, главная функция, ответ через <code>send()</code> / <code>json()</code> / <code>render()</code>. В Django та же схема, только middleware — классы из <code>settings.MIDDLEWARE</code>, маршруты — <code>urlpatterns</code>, а <code>res.render()</code> — функция <code>render()</code>.</p>
+  </div>
+
+  <h3>Как проходить урок</h3>
+  <ol>
+    <li><b>Визуально</b>: пройди путь запроса через Django, поиграй с URL-резолвером (особенно попробуй путь без слэша в конце), посмотри наследование шаблонов.</li>
+    <li><b>Теория</b>: читай и сразу делай в учебном проекте. Код Django в браузере не запускается — всё в своём терминале.</li>
+    <li><b>Практика</b>: 12 шагов по порядку. После каждого — <code>git commit</code> в репозиторий учебного проекта.</li>
+    <li><b>Проект</b>: доведи справочник до критериев приёмки, ревью.</li>
+  </ol>
+</section>
+
+<!-- ============================ ВИЗУАЛЬНО ============================ -->
+<section data-tab="viz" data-title="Визуально">
+  <h2>Путь запроса через Django</h2>
+  <p>Пользователь открывает страницу клиники: <code>GET /clinics/3/</code>. Пройди по шагам, через что проходит запрос и какой код в этот момент работает.</p>
+  <div id="viz-life"></div>
+
+  <h2>URL-резолвер: какой pattern сработает</h2>
+  <div class="viz">
+    <div class="viz-title">Введи путь — Django проверит шаблоны по порядку</div>
+    <div class="viz-sub">Слева — <code>urlpatterns</code> учебного проекта (корневой <code>config/urls.py</code> подключает <code>clinics/urls.py</code> через <code>include</code>). Первое совпадение побеждает, дальше Django не смотрит. Нажми на примеры или впиши свой путь.</div>
+    <div class="res-in"><input type="text" id="res-path" value="/clinics/3/" aria-label="путь"></div>
+    <div class="res-ex" id="res-ex"></div>
+    <div class="grid-2" style="margin:0">
+      <div id="res-pats"></div>
+      <div class="res-out" id="res-out"></div>
+    </div>
+  </div>
+
+  <h2>Наследование шаблонов: base.html → clinic_list.html</h2>
+  <p>Шапка, меню и подвал одинаковы на всех страницах. Их пишут один раз в <code>base.html</code> и оставляют «дырки» — блоки. Дочерний шаблон говорит «я расширяю base» и заполняет только свои блоки.</p>
+  <div id="viz-tpl"></div>
+</section>
+
+<!-- ============================ ТЕОРИЯ ============================ -->
+<section data-tab="theory" data-title="Теория">
+  <h2 id="t1">1. Что такое фреймворк и что Django делает за тебя</h2>
+  <p>Библиотеку вызываешь ты, а фреймворк вызывает тебя: Django принимает запрос, сам решает, какую твою функцию вызвать, и сам отправляет то, что она вернула. Ты пишешь только «начинку» — правила сайта. Сравни с мини-API из BE 1:</p>
+  <table>
+    <tr><th>В BE 1 ты писал руками</th><th>В Django</th></tr>
+    <tr><td>разбор <code>self.path</code> на сегменты, цепочка <code>if</code></td><td><code>urlpatterns</code>: <code>path("clinics/&lt;int:pk&gt;/", view)</code></td></tr>
+    <tr><td><code>int("abc")</code> → ловишь ошибку → 404</td><td>конвертер <code>&lt;int:pk&gt;</code> просто не совпадёт → 404 сам</td></tr>
+    <tr><td><code>send_response</code>, <code>send_header</code>, <code>wfile.write</code></td><td>вернуть <code>HttpResponse</code> / <code>render()</code> / <code>JsonResponse</code></td></tr>
+    <tr><td><code>json.loads</code> тела, проверки полей, 400</td><td>формы (<code>form.is_valid()</code>), в API — сериализаторы DRF</td></tr>
+    <tr><td>данные в списке, пропадают при перезапуске</td><td>ORM + PostgreSQL + миграции</td></tr>
+    <tr><td>CORS-заголовок руками</td><td>middleware</td></tr>
+    <tr><td>безопасности нет</td><td>CSRF-токены, экранирование HTML (XSS), защита от clickjacking, параметризованные SQL-запросы, проверка <code>Host</code></td></tr>
+    <tr><td>пользователей, сессий, админки нет</td><td><code>django.contrib.auth</code>, <code>sessions</code>, <code>admin</code> — из коробки</td></tr>
+  </table>
+  <p>Цена — правила игры: файлы лежат там, где ожидает Django, функции имеют определённую сигнатуру, настройки — в <code>settings.py</code>. Эти соглашения и есть содержание урока.</p>
+
+  <h2 id="t2">2. Установка и создание проекта</h2>
+<pre data-lang="sh">
+mkdir -p ~/practice/be-04 &amp;&amp; cd ~/practice/be-04
+python -m venv .venv &amp;&amp; source .venv/Scripts/activate
+python -m pip install "Django~=5.2.0"
+python -m django --version                 # 5.2.x
+
+django-admin startproject config .         # точка: создать в текущей папке, без лишней вложенности
+python manage.py migrate                   # создать служебные таблицы (пока в SQLite)
+python manage.py runserver                 # http://127.0.0.1:8000/ — страница с ракетой
+</pre>
+<pre class="out" data-label="вывод runserver (примерно)">
+Watching for file changes with StatReloader
+Performing system checks...
+
+System check identified no issues (0 silenced).
+November 26, 2026 - 18:00:00
+Django version 5.2, using settings 'config.settings'
+Starting development server at http://127.0.0.1:8000/
+Quit the server with CTRL-BREAK.
+</pre>
+  <div class="callout tip"><span class="ct">Почему config и точка</span>
+    <p><code>django-admin startproject mysite</code> без точки создаст <code>mysite/mysite/settings.py</code> — две папки с одним именем путают. Имя <code>config</code> сразу говорит, что внутри: настройки проекта, а не бизнес-логика. Так же сделаем в дипломе (<code>src/backend/config/</code>).</p>
+  </div>
+  <div class="callout bug"><span class="ct">Первый запуск: что может пойти не так</span>
+    <p><code>django-admin: command not found</code> — окружение не включено (нет <code>(.venv)</code> в приглашении) или Django поставлен в другой Python: <code>source .venv/Scripts/activate</code>, затем <code>python -m django --version</code>. Если забыл <code>migrate</code>, runserver предупредит:</p>
+<pre class="out" data-label="runserver без migrate">
+You have 18 unapplied migration(s). Your project may not work properly until you apply the migrations for app(s): admin, auth, contenttypes, sessions.
+Run 'python manage.py migrate' to apply them.
+</pre>
+    <p>Сайт при этом откроется, но <code>/admin/</code> упадёт с <code>no such table: django_session</code>. <code>Error: That port is already in use.</code> — порт 8000 занят прошлым запуском (BE 1, раздел 17), или запусти на другом: <code>python manage.py runserver 8001</code>.</p>
+  </div>
+  <div class="callout warn"><span class="ct">runserver — только для разработки</span>
+    <p>Он однопоточный по сути, не оптимизирован и не проверен на безопасность. Автоматически перезапускается при изменении .py-файлов — удобно. В Docker и на защите будет нормальный сервер приложений (BE 12).</p>
+  </div>
+
+  <h2 id="t3">3. Структура проекта</h2>
+<pre data-lang="text" data-label="~/practice/be-04">
+be-04/
+├── manage.py            # точка входа для команд: runserver, migrate, startapp, shell…
+├── db.sqlite3           # база по умолчанию (уйдёт, когда подключим PostgreSQL)
+└── config/              # пакет проекта
+    ├── __init__.py      # делает папку Python-пакетом
+    ├── settings.py      # ВСЕ настройки: приложения, БД, middleware, шаблоны, язык, пояс
+    ├── urls.py          # корневой URLconf: с чего начинается маршрутизация
+    ├── wsgi.py          # вход для WSGI-серверов (gunicorn): классический синхронный HTTP
+    └── asgi.py          # вход для ASGI-серверов (daphne): нужен для WebSocket (BE 14)
+</pre>
+  <p><code>wsgi.py</code> и <code>asgi.py</code> — это «разъёмы», через которые веб-сервер передаёт запрос Django. WSGI — синхронный стандарт Python (аналог того, как <code>http.server</code> вызывал твой <code>do_GET</code>), ASGI — асинхронный, умеет долгие соединения. В дипломе нужен ASGI, потому что там живая очередь на WebSocket.</p>
+
+  <h2 id="t4">4. Приложение (app)</h2>
+  <p><b>Проект</b> — весь сайт с настройками. <b>Приложение</b> — модуль с одной зоной ответственности: свои модели, views, URL, шаблоны, админка, тесты. Проект собирается из приложений, а хорошее приложение можно перенести в другой проект.</p>
+<pre data-lang="sh">
+python manage.py startapp clinics
+</pre>
+<pre data-lang="text" data-label="clinics/">
+clinics/
+├── migrations/      # история изменений схемы БД (генерирует makemigrations)
+├── __init__.py
+├── admin.py         # регистрация моделей в админке
+├── apps.py          # конфигурация приложения (ClinicsConfig)
+├── models.py        # модели = таблицы
+├── tests.py
+└── views.py         # обработчики запросов
+</pre>
+  <p>Приложение нужно <b>включить</b> в проект, иначе Django не увидит его модели и шаблоны:</p>
+<pre data-label="config/settings.py">
+INSTALLED_APPS = [
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    "clinics",                      # наше приложение
+]
+</pre>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p>Забыл добавить приложение в <code>INSTALLED_APPS</code> — <code>makemigrations</code> пишет «No changes detected», а шаблоны из <code>clinics/templates/</code> не находятся (<code>TemplateDoesNotExist</code>).</p>
+  </div>
+
+  <h2 id="t5">5. MTV против MVC</h2>
+  <p>Ты мог слышать про MVC (Model–View–Controller), например в Spring. Django называет свою схему <b>MTV</b> — те же три роли, но слова распределены иначе:</p>
+  <table>
+    <tr><th>Роль</th><th>MVC (Spring)</th><th>Django (MTV)</th><th>Где лежит</th></tr>
+    <tr><td>Данные и правила</td><td>Model</td><td><b>Model</b></td><td><code>models.py</code></td></tr>
+    <tr><td>Что показать (разметка)</td><td>View</td><td><b>Template</b></td><td><code>templates/*.html</code></td></tr>
+    <tr><td>Принять запрос, решить, что делать</td><td>Controller</td><td><b>View</b></td><td><code>views.py</code></td></tr>
+    <tr><td>Какой код вызвать по URL</td><td>аннотации <code>@GetMapping</code></td><td>URLconf</td><td><code>urls.py</code></td></tr>
+  </table>
+  <p>Главное, что надо запомнить: в Django <b>view — это контроллер</b>, функция или класс, которая получает <code>request</code> и возвращает <code>response</code>. В DRF (BE 6) роль Template займёт сериализатор: он превращает модель не в HTML, а в JSON.</p>
+  <div class="callout java"><span class="ct">Если сравнивать со Spring</span>
+    <p><code>@GetMapping("/clinics/{id}") public String detail(@PathVariable int id, Model model)</code> ≈ <code>path("clinics/&lt;int:pk&gt;/", views.clinic_detail)</code> + <code>def clinic_detail(request, pk)</code>. Внедрения зависимостей в Django нет: нужное импортируешь модулем.</p>
+  </div>
+
+  <h2 id="t6">6. URLconf и конвертеры путей</h2>
+<pre data-label="config/urls.py">
+from django.contrib import admin
+from django.urls import include, path
+
+urlpatterns = [
+    path("admin/", admin.site.urls),
+    path("", include("clinics.urls")),     # всё остальное решает приложение
+]
+</pre>
+<pre data-label="clinics/urls.py">
+from django.urls import path
+
+from . import views
+
+app_name = "clinics"                       # пространство имён: "clinics:detail"
+
+urlpatterns = [
+    path("", views.clinic_list, name="list"),
+    path("clinics/&lt;int:pk&gt;/", views.clinic_detail, name="detail"),
+    path("specialties/&lt;slug:slug&gt;/", views.specialty_detail, name="specialty"),
+]
+</pre>
+  <table>
+    <tr><th>Конвертер</th><th>Совпадает с</th><th>В view придёт</th></tr>
+    <tr><td><code>&lt;int:pk&gt;</code></td><td>одна или больше цифр</td><td><code>int</code></td></tr>
+    <tr><td><code>&lt;str:name&gt;</code> (по умолчанию)</td><td>любые символы, кроме <code>/</code></td><td><code>str</code></td></tr>
+    <tr><td><code>&lt;slug:slug&gt;</code></td><td>латиница, цифры, <code>-</code>, <code>_</code></td><td><code>str</code></td></tr>
+    <tr><td><code>&lt;uuid:id&gt;</code></td><td><code>6f1c2a3e-…</code> в нижнем регистре</td><td><code>uuid.UUID</code> — понадобится в дипломе</td></tr>
+    <tr><td><code>&lt;path:p&gt;</code></td><td>любые символы, включая <code>/</code></td><td><code>str</code></td></tr>
+  </table>
+  <p>Важные правила: путь пишется <b>без ведущего слэша</b>, но со слэшем в конце; шаблоны проверяются <b>по порядку</b>, побеждает первый совпавший; захваченные части передаются во view как <b>именованные аргументы</b>. У каждого маршрута есть <code>name</code>, и в коде URL не пишут строкой, а получают по имени — тогда смена пути не ломает ссылки:</p>
+<pre>
+from django.urls import reverse
+
+reverse("clinics:detail", kwargs={"pk": 3})      # '/clinics/3/'
+# в шаблоне:  &lt;a href="{% url 'clinics:detail' clinic.pk %}"&gt;…&lt;/a&gt;
+</pre>
+  <div class="callout tip"><span class="ct">APPEND_SLASH</span>
+    <p>Если путь <code>/clinics/3</code> (без слэша) ни с чем не совпал, а <code>/clinics/3/</code> совпал бы, <code>CommonMiddleware</code> отвечает редиректом <code>301</code> на версию со слэшем. Для GET это удобно, а для POST опасно: тело при редиректе теряется, и в DEBUG Django выдаст ошибку с объяснением. Поэтому фронт должен вызывать API сразу со слэшем — договорись об этом с Айгерим (в DRF роутер создаёт пути со слэшем).</p>
+  </div>
+
+  <h2 id="t7">7. View-функции</h2>
+<pre data-label="clinics/views.py">
+from django.http import HttpResponse, JsonResponse
+from django.shortcuts import get_object_or_404, render
+
+from .models import Clinic
+
+
+def hello(request):                                    # самая простая view
+    return HttpResponse("Привет из Django!")          # 200, text/html
+
+
+def clinic_list(request):
+    clinics = Clinic.objects.order_by("name")          # запрос к БД (ленивый)
+    return render(request, "clinics/clinic_list.html", {"clinics": clinics})
+
+
+def clinic_detail(request, pk):                        # pk пришёл из &lt;int:pk&gt;
+    clinic = get_object_or_404(Clinic, pk=pk)          # нет такой — сразу ответ 404
+    return render(request, "clinics/clinic_detail.html", {"clinic": clinic})
+
+
+def clinics_json(request):                             # мостик к BE 6: JSON без DRF
+    data = list(Clinic.objects.values("id", "name", "city"))
+    return JsonResponse(data, safe=False, json_dumps_params={"ensure_ascii": False})
+</pre>
+  <p>Что есть в объекте <code>request</code>:</p>
+  <table>
+    <tr><th>Атрибут</th><th>Что это</th><th>В <code>http.server</code> (BE 1)</th></tr>
+    <tr><td><code>request.method</code></td><td><code>"GET"</code>, <code>"POST"</code>…</td><td><code>self.command</code></td></tr>
+    <tr><td><code>request.path</code></td><td>путь без query</td><td>вырезал из <code>self.path</code> сам</td></tr>
+    <tr><td><code>request.GET</code></td><td>параметры query: <code>request.GET.get("city", "")</code></td><td><code>parse_qs</code></td></tr>
+    <tr><td><code>request.POST</code></td><td>поля HTML-формы (не JSON!)</td><td>—</td></tr>
+    <tr><td><code>request.body</code></td><td>сырое тело в байтах</td><td><code>self.rfile.read(n)</code></td></tr>
+    <tr><td><code>request.headers</code></td><td>заголовки</td><td><code>self.headers</code></td></tr>
+    <tr><td><code>request.user</code></td><td>текущий пользователь (добавляет middleware)</td><td>—</td></tr>
+  </table>
+  <p><code>render(request, шаблон, контекст)</code> находит шаблон, подставляет в него словарь контекста и возвращает <code>HttpResponse</code> с HTML. <code>redirect("clinics:list")</code> возвращает ответ 302.</p>
+  <div class="callout js"><span class="ct">Как это было на Express</span>
+    <p><code>app.get('/clinics/:id', async (req, res) =&gt; { const c = await Clinic.findById(req.params.id); if (!c) return res.status(404).send('Not found'); res.render('clinic', { clinic: c }); })</code>. В Django то же самое, но <code>:id</code> → <code>&lt;int:pk&gt;</code>, <code>req.params.id</code> → аргумент функции, а проверка и 404 — одна строка <code>get_object_or_404</code>.</p>
+  </div>
+
+  <h2 id="t8">8. Class-based views: ListView и DetailView</h2>
+  <p>Списки и карточки объектов пишутся одинаково во всех проектах, поэтому в Django есть готовые классы. Ты наследуешься и задаёшь атрибуты, а логику «достать объекты, обработать пагинацию, отрендерить шаблон, 404» класс берёт на себя.</p>
+<pre data-label="clinics/views.py">
+from django.views.generic import DetailView, ListView
+
+
+class ClinicListView(ListView):
+    model = Clinic
+    context_object_name = "clinics"           # имя в шаблоне (по умолчанию object_list и clinic_list)
+    paginate_by = 10                          # ?page=2 работает само
+    # template_name по умолчанию: "clinics/clinic_list.html"
+
+    def get_queryset(self):                   # переопределяем, чтобы добавить фильтр
+        qs = super().get_queryset().order_by("name")
+        city = self.request.GET.get("city")
+        if city:
+            qs = qs.filter(city=city)
+        return qs
+
+
+class ClinicDetailView(DetailView):
+    model = Clinic                            # ищет по pk или slug из URL, иначе 404
+    # шаблон по умолчанию "clinics/clinic_detail.html", в контексте clinic и object
+</pre>
+<pre data-label="clinics/urls.py">
+path("", views.ClinicListView.as_view(), name="list"),
+path("clinics/&lt;int:pk&gt;/", views.ClinicDetailView.as_view(), name="detail"),
+</pre>
+  <div class="callout tip"><span class="ct">Функция или класс?</span>
+    <p>Начинай с функции: в ней видно каждое действие. Класс бери, когда view почти целиком совпадает со стандартным списком или карточкой. В DRF (BE 6) классы будут основным инструментом (<code>ModelViewSet</code>), и понимание <code>get_queryset</code> там пригодится.</p>
+  </div>
+
+  <h2 id="t9">9. Модели — минимум для этого урока</h2>
+  <p>Подробно ORM — в BE 5. Сейчас нужны три таблицы учебной базы из BE 3. Модель — класс Python, Django по нему создаёт таблицу через миграцию.</p>
+<pre data-label="clinics/models.py">
+from django.db import models
+
+
+class Clinic(models.Model):
+    name = models.CharField("название", max_length=100, unique=True)
+    city = models.CharField("город", max_length=50)
+    address = models.CharField("адрес", max_length=200)
+
+    def __str__(self):
+        return self.name
+
+
+class Specialty(models.Model):
+    name = models.CharField(max_length=60, unique=True)
+    slug = models.SlugField(unique=True)                   # "kardiolog" — для красивых URL
+    referral_required = models.BooleanField(default=False)
+
+    def __str__(self):
+        return self.name
+
+
+class Doctor(models.Model):
+    full_name = models.CharField("ФИО", max_length=100)
+    clinic = models.ForeignKey(Clinic, on_delete=models.CASCADE, related_name="doctors")
+    specialty = models.ForeignKey(Specialty, on_delete=models.PROTECT, related_name="doctors")
+    slot_minutes = models.PositiveSmallIntegerField("длительность приёма, мин", default=20)
+
+    def __str__(self):
+        return f"{self.full_name} ({self.specialty})"
+</pre>
+<pre data-lang="sh">
+python manage.py makemigrations clinics    # описать изменения схемы в clinics/migrations/0001_initial.py
+python manage.py migrate                   # применить к БД
+python manage.py createsuperuser           # пользователь для /admin/
+</pre>
+<pre data-label="clinics/admin.py">
+from django.contrib import admin
+
+from .models import Clinic, Doctor, Specialty
+
+admin.site.register([Clinic, Specialty, Doctor])
+</pre>
+  <p>Теперь на <code>/admin/</code> можно завести клиники и врачей мышкой. <code>related_name="doctors"</code> позволит писать <code>clinic.doctors.all()</code> — все врачи клиники. Сравни с <code>FOREIGN KEY … ON DELETE CASCADE</code> из BE 3: <code>on_delete</code> — то же решение, но на стороне Django.</p>
+
+  <h2 id="t10">10. Шаблоны</h2>
+  <p>Шаблон — HTML с вставками: <code>{{ переменная }}</code> выводит значение, <code>{% тег %}</code> управляет логикой, <code>|фильтр</code> преобразует значение. Логики в шаблоне должно быть минимум: всё сложное — во view.</p>
+<pre data-lang="text" data-label="clinics/templates/clinics/clinic_list.html">
+{% extends "base.html" %}
+
+{% block title %}Клиники{% endblock %}
+
+{% block content %}
+  &lt;h1&gt;Клиники {% if request.GET.city %}— {{ request.GET.city }}{% endif %}&lt;/h1&gt;
+  &lt;ul&gt;
+    {% for clinic in clinics %}
+      &lt;li&gt;
+        &lt;a href="{% url 'clinics:detail' clinic.pk %}"&gt;{{ clinic.name }}&lt;/a&gt;
+        — {{ clinic.city }}, врачей: {{ clinic.doctors.count }}
+      &lt;/li&gt;
+    {% empty %}
+      &lt;li&gt;Клиник пока нет.&lt;/li&gt;
+    {% endfor %}
+  &lt;/ul&gt;
+{% endblock %}
+</pre>
+  <table>
+    <tr><th>Синтаксис</th><th>Что делает</th></tr>
+    <tr><td><code>{{ clinic.name }}</code></td><td>атрибут, ключ словаря или метод без аргументов (скобки не пишут)</td></tr>
+    <tr><td><code>{% for … %}{% empty %}{% endfor %}</code></td><td>цикл; <code>empty</code> — если список пуст</td></tr>
+    <tr><td><code>{% if … %}{% elif %}{% else %}{% endif %}</code></td><td>условие</td></tr>
+    <tr><td><code>{% url 'clinics:detail' clinic.pk %}</code></td><td>URL по имени маршрута (как <code>reverse</code>)</td></tr>
+    <tr><td><code>{{ name|upper }}</code>, <code>|default:"—"</code>, <code>|length</code>, <code>|truncatechars:40</code>, <code>|date:"d.m.Y"</code></td><td>фильтры</td></tr>
+    <tr><td><code>{% extends "base.html" %}</code>, <code>{% block x %}</code>, <code>{{ block.super }}</code></td><td>наследование (посмотри визуализацию)</td></tr>
+    <tr><td><code>{% include "clinics/_doctor_card.html" %}</code></td><td>вставить кусок шаблона</td></tr>
+  </table>
+  <p>Где Django ищет шаблоны: в папках из <code>TEMPLATES["DIRS"]</code> и (при <code>APP_DIRS: True</code>) в <code>templates/</code> каждого приложения. Общий <code>base.html</code> кладут в корневую <code>templates/</code>, а шаблоны приложения — в <code>clinics/templates/<b>clinics</b>/</code>: лишняя папка с именем приложения нужна, чтобы <code>detail.html</code> двух разных приложений не перепутались.</p>
+<pre data-label="config/settings.py">
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [BASE_DIR / "templates"],          # добавили: корневая папка шаблонов
+        "APP_DIRS": True,
+        "OPTIONS": {"context_processors": [...]},  # оставь как было
+    },
+]
+</pre>
+  <div class="callout tip"><span class="ct">Автоэкранирование</span>
+    <p>Если врач назовёт себя <code>&lt;script&gt;alert(1)&lt;/script&gt;</code>, шаблон выведет это как текст, а не выполнит: Django экранирует <code>&lt;</code> <code>&gt;</code> <code>&amp;</code> <code>"</code> в каждом <code>{{ }}</code>. Это защита от XSS. Фильтр <code>|safe</code> отключает её — не используй его для данных от пользователей.</p>
+  </div>
+
+  <h2 id="t11">11. Статика</h2>
+<pre data-label="config/settings.py">
+STATIC_URL = "static/"
+STATICFILES_DIRS = [BASE_DIR / "static"]       # корневая папка со своими css/js/картинками
+</pre>
+<pre data-lang="text" data-label="templates/base.html (фрагмент)">
+{% load static %}
+&lt;link rel="stylesheet" href="{% static 'css/site.css' %}"&gt;
+</pre>
+  <p>Пока <code>DEBUG = True</code>, <code>runserver</code> сам раздаёт файлы из <code>static/</code> и из <code>&lt;app&gt;/static/</code>. В продакшене это делает Nginx: команда <code>python manage.py collectstatic</code> собирает всё в одну папку <code>STATIC_ROOT</code> (BE 12). В дипломе статика нужна только админке — фронт у Айгерим свой.</p>
+
+  <h2 id="t12">12. Формы, валидация и CSRF</h2>
+  <p>Форма Django делает три вещи: рисует HTML-поля, проверяет пришедшие данные и сообщает об ошибках по полям. <code>forms.Form</code> — поля описываешь сам (например, поиск), <code>forms.ModelForm</code> — поля берутся из модели и форма умеет <code>save()</code>.</p>
+<pre data-label="clinics/forms.py">
+from django import forms
+
+from .models import Clinic
+
+
+class ClinicSearchForm(forms.Form):                  # обычная форма: не связана с моделью
+    city = forms.CharField(label="Город", max_length=50, required=False)
+
+
+class ClinicForm(forms.ModelForm):                   # форма по модели
+    class Meta:
+        model = Clinic
+        fields = ["name", "city", "address"]
+
+    def clean_name(self):                            # своя проверка одного поля
+        name = self.cleaned_data["name"].strip()
+        if len(name) &lt; 3:
+            raise forms.ValidationError("Слишком короткое название")
+        return name
+</pre>
+<pre data-label="clinics/views.py">
+from django.contrib import messages
+from django.shortcuts import redirect, render
+
+from .forms import ClinicForm
+
+
+def clinic_create(request):
+    if request.method == "POST":
+        form = ClinicForm(request.POST)              # заполнить данными из запроса
+        if form.is_valid():                          # все проверки: типы, max_length, unique, clean_*
+            clinic = form.save()
+            messages.success(request, f"Клиника «{clinic.name}» добавлена")
+            return redirect("clinics:detail", pk=clinic.pk)   # Post/Redirect/Get
+    else:
+        form = ClinicForm()                          # пустая форма для GET
+    return render(request, "clinics/clinic_form.html", {"form": form})   # при ошибках — с ними
+</pre>
+<pre data-lang="text" data-label="clinics/templates/clinics/clinic_form.html">
+{% extends "base.html" %}
+{% block content %}
+  &lt;h1&gt;Новая клиника&lt;/h1&gt;
+  &lt;form method="post" novalidate&gt;
+    {% csrf_token %}
+    {{ form.as_p }}
+    &lt;button type="submit"&gt;Сохранить&lt;/button&gt;
+  &lt;/form&gt;
+{% endblock %}
+</pre>
+  <p><b>Post/Redirect/Get</b>: после успешного POST всегда редирект. Иначе пользователь нажмёт F5, браузер повторит POST, и клиника создастся дважды (вспомни: POST не идемпотентен, BE 1).</p>
+  <p><b>CSRF</b> (Cross-Site Request Forgery): злой сайт может вставить форму, которая отправит POST на твой сайт от имени залогиненного пользователя (браузер сам приложит его cookie). Защита: <code>{% csrf_token %}</code> добавляет в форму скрытое поле с секретом, а <code>CsrfViewMiddleware</code> отклоняет POST без правильного токена ответом <code>403 Forbidden</code>. Чужой сайт этот секрет не знает.</p>
+  <div class="callout tip"><span class="ct">А в API диплома?</span>
+    <p>CSRF угрожает аутентификации через cookie. В дипломе фронт шлёт JWT в заголовке <code>Authorization</code>, который браузер сам не подставляет, поэтому DRF с JWT CSRF-токен не требует. Но Django admin работает на сессиях и cookie — там CSRF включён.</p>
+  </div>
+
+  <h2 id="t13">13. Сообщения (messages)</h2>
+  <p>После редиректа нужно показать «Клиника добавлена». Но редирект — это новый запрос, контекст старого потерян. Фреймворк сообщений кладёт текст в сессию и отдаёт его <b>один раз</b> на следующей странице. Он уже включён в новом проекте (<code>django.contrib.messages</code> в INSTALLED_APPS и <code>MessageMiddleware</code>).</p>
+<pre data-lang="text" data-label="templates/base.html (фрагмент)">
+{% if messages %}
+  &lt;ul class="messages"&gt;
+    {% for message in messages %}
+      &lt;li class="{{ message.tags }}"&gt;{{ message }}&lt;/li&gt;
+    {% endfor %}
+  &lt;/ul&gt;
+{% endif %}
+</pre>
+  <p>Уровни: <code>messages.success</code>, <code>info</code>, <code>warning</code>, <code>error</code> — <code>message.tags</code> даст CSS-класс.</p>
+
+  <h2 id="t14">14. settings.py: главное и PostgreSQL через окружение</h2>
+  <table>
+    <tr><th>Настройка</th><th>Смысл</th></tr>
+    <tr><td><code>SECRET_KEY</code></td><td>ключ для подписи сессий, CSRF-токенов, паролей сброса. Секрет — только из окружения</td></tr>
+    <tr><td><code>DEBUG</code></td><td><code>True</code> — подробные страницы ошибок с кодом и настройками. В продакшене <b>только</b> <code>False</code>: иначе любой увидит твои настройки</td></tr>
+    <tr><td><code>ALLOWED_HOSTS</code></td><td>какие значения заголовка <code>Host</code> принимать. При <code>DEBUG=True</code> и пустом списке разрешены localhost, 127.0.0.1 и [::1]; при <code>False</code> пустой список = ответ 400 на всё</td></tr>
+    <tr><td><code>INSTALLED_APPS</code></td><td>подключённые приложения</td></tr>
+    <tr><td><code>MIDDLEWARE</code></td><td>цепочка обработчиков каждого запроса (раздел 15)</td></tr>
+    <tr><td><code>DATABASES</code></td><td>подключение к БД</td></tr>
+    <tr><td><code>LANGUAGE_CODE</code>, <code>TIME_ZONE</code>, <code>USE_TZ</code></td><td><code>"ru"</code>, <code>"Asia/Almaty"</code>, <code>True</code> — время хранится в UTC (timestamptz), показывается в поясе</td></tr>
+  </table>
+  <p>Подключаем PostgreSQL из BE 3 так же, как в BE 2 читали <code>.env</code>:</p>
+<pre data-lang="sh">
+python -m pip install "psycopg[binary]~=3.2" python-dotenv
+docker start pg                                   # контейнер из BE 3
+docker exec -it pg createdb -U postgres clinic_directory
+</pre>
+<pre data-label="config/settings.py">
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / ".env")
+
+SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
+DEBUG = os.environ.get("DJANGO_DEBUG", "False") == "True"
+ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+
+DATABASES = {
+    "default": {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": os.environ["POSTGRES_DB"],
+        "USER": os.environ["POSTGRES_USER"],
+        "PASSWORD": os.environ["POSTGRES_PASSWORD"],
+        "HOST": os.environ.get("POSTGRES_HOST", "localhost"),
+        "PORT": os.environ.get("POSTGRES_PORT", "5432"),
+    }
+}
+
+LANGUAGE_CODE = "ru"
+TIME_ZONE = "Asia/Almaty"
+USE_TZ = True
+</pre>
+<pre data-lang="text" data-label=".env (не коммитится)">
+DJANGO_SECRET_KEY=dev-only-change-me
+DJANGO_DEBUG=True
+POSTGRES_DB=clinic_directory
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=devpass
+POSTGRES_HOST=localhost
+POSTGRES_PORT=5432
+</pre>
+<pre data-lang="sh">
+python manage.py migrate          # таблицы теперь создаются в PostgreSQL
+docker exec -it pg psql -U postgres -d clinic_directory -c "\dt"
+python manage.py check --deploy   # что надо поправить перед продакшеном (много предупреждений при DEBUG — это нормально)
+</pre>
+  <div class="callout bug"><span class="ct">Если migrate падает</span>
+    <p><i>connection refused</i> — контейнер не запущен (<code>docker ps</code>) или неверный порт. <i>password authentication failed</i> — пароль в <code>.env</code> не совпадает с <code>POSTGRES_PASSWORD</code> из <code>docker run</code>. <i>database "…" does not exist</i> — забыл <code>createdb</code>. <code>KeyError: 'POSTGRES_DB'</code> — <code>.env</code> лежит не рядом с <code>manage.py</code> или не загрузился.</p>
+  </div>
+
+  <h2 id="t15">15. Жизненный цикл запроса и middleware</h2>
+  <ol>
+    <li>Веб-сервер (runserver / gunicorn / daphne) принимает HTTP и через WSGI/ASGI создаёт объект <code>HttpRequest</code>.</li>
+    <li>Запрос проходит <b>middleware сверху вниз</b> по списку <code>MIDDLEWARE</code>: безопасность, сессия, общие правила (APPEND_SLASH), CSRF, пользователь, сообщения.</li>
+    <li><b>URL resolver</b> сравнивает путь с <code>urlpatterns</code> и выбирает view с аргументами. Нет совпадения → 404.</li>
+    <li><b>View</b> выполняет логику: читает данные через ORM (SQL уходит в PostgreSQL), рендерит шаблон или формирует JSON.</li>
+    <li>Ответ проходит <b>middleware снизу вверх</b> (каждый может добавить заголовки), и сервер отправляет его клиенту.</li>
+  </ol>
+<pre data-label="config/settings.py — список по умолчанию">
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",           # HTTPS-заголовки, редирект на https
+    "django.contrib.sessions.middleware.SessionMiddleware",    # request.session из cookie
+    "django.middleware.common.CommonMiddleware",               # APPEND_SLASH, запрещённые User-Agent
+    "django.middleware.csrf.CsrfViewMiddleware",               # проверка CSRF-токена у POST
+    "django.contrib.auth.middleware.AuthenticationMiddleware", # request.user по сессии
+    "django.contrib.messages.middleware.MessageMiddleware",    # messages
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",  # запрет показывать сайт в чужом iframe
+]
+</pre>
+  <p>Порядок важен: <code>AuthenticationMiddleware</code> читает сессию, поэтому стоит после <code>SessionMiddleware</code>. Свой middleware — это функция, которая принимает следующий обработчик и возвращает новый:</p>
+<pre data-label="clinics/middleware.py">
+import time
+
+
+def timing_middleware(get_response):
+    # выполняется один раз при старте сервера
+
+    def middleware(request):
+        start = time.perf_counter()              # код ДО view (запрос идёт вниз)
+        response = get_response(request)         # дальше по цепочке: другие middleware, view
+        elapsed = (time.perf_counter() - start) * 1000
+        response["X-Elapsed-ms"] = f"{elapsed:.1f}"   # код ПОСЛЕ view (ответ идёт вверх)
+        return response
+
+    return middleware
+</pre>
+  <p>У ответа есть <code>response.status_code</code> (число, например 200 или 404), у запроса — <code>request.method</code> и <code>request.path</code>: этого хватит для строки лога. Печать <code>print(...)</code> из middleware появится в окне, где запущен runserver, рядом с его собственной строкой лога.</p>
+  <p>Подключается строкой <code>"clinics.middleware.timing_middleware"</code> в <code>MIDDLEWARE</code>. Именно так в дипломе будут работать CORS (<code>django-cors-headers</code>), журнал доступа к медданным (NFR, audit) и логирование медленных запросов.</p>
+  <div class="callout js"><span class="ct">Как это было на Express</span>
+    <p><code>app.use((req, res, next) =&gt; { const t = Date.now(); res.on('finish', () =&gt; console.log(Date.now() - t)); next(); })</code>. В Express вызываешь <code>next()</code>, в Django — <code>get_response(request)</code>, и сразу получаешь ответ обратно, чтобы его изменить.</p>
+  </div>
+
+  <h2 id="t16">16. Контекст: как данные попадают в шаблон</h2>
+  <p>Шаблон видит <b>только</b> то, что view положила в словарь контекста (третий аргумент <code>render</code>), плюс несколько переменных, которые Django добавляет сам: <code>request</code>, <code>user</code>, <code>messages</code>, <code>perms</code>. Ключ словаря становится именем переменной в шаблоне.</p>
+<pre data-label="clinics/views.py">
+def city_clinics(request, city):
+    clinics = Clinic.objects.filter(city=city).order_by("name")
+    context = {
+        "city": city,                       # в шаблоне {{ city }}
+        "clinics": clinics,                 # {% for clinic in clinics %}
+        "total": clinics.count(),           # {{ total }}
+    }
+    return render(request, "clinics/city_clinics.html", context)
+</pre>
+  <h3>Точка в шаблоне ходит по связям</h3>
+  <p><code>{{ a.b }}</code> Django пробует по очереди: ключ словаря <code>a["b"]</code>, атрибут <code>a.b</code>, индекс списка <code>a[b]</code>. Если результат — метод, он вызывается <b>без скобок и без аргументов</b>. Поэтому через ForeignKey можно идти цепочкой:</p>
+<pre data-lang="text" data-label="фрагмент шаблона">
+{{ doctor.full_name }}                  → поле модели
+{{ doctor.clinic.name }}                → ForeignKey: врач → его клиника → название
+{{ doctor.clinic.city|upper }}          → и фильтр в конце
+{{ clinic.doctors.count }}              → related_name + метод count() без скобок
+{% for d in clinic.doctors.all %}       → все врачи клиники
+{% url 'clinics:detail' doctor.clinic.pk %}   → аргументы {% url %} — тоже через точку
+</pre>
+  <div class="callout bug"><span class="ct">Опечатка в имени — пустота без ошибки</span>
+    <p>Если переменной нет (<code>{{ clinik.name }}</code> или забыл положить её в контекст), шаблон молча выведет <b>пустую строку</b>, а <code>{% for %}</code> по ней — ноль итераций. Ошибки не будет. Страница «почему-то пустая» — первым делом сверь имена в контексте и в шаблоне. Временно можно вывести <code>{{ clinics }}</code> целиком и посмотреть, что там.</p>
+  </div>
+  <h3>Контекст в class-based view</h3>
+  <p>ListView и DetailView сами кладут в контекст объект или список (под именем из <code>context_object_name</code>). Добавить своё — переопредели <code>get_context_data</code>:</p>
+<pre data-label="clinics/views.py">
+class ClinicListView(ListView):
+    model = Clinic
+    context_object_name = "clinics"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)     # то, что класс положил сам
+        context["cities"] = Clinic.objects.values_list("city", flat=True).distinct()
+        return context
+</pre>
+
+  <h2 id="t17">17. ORM: минимум запросов для этого урока</h2>
+  <p>Подробно — в BE 5. Здесь — то, без чего не сделать страницы урока. Пробовать удобно в консоли Django: <code>python manage.py shell</code> (обычный Python, но с настройками проекта).</p>
+<pre data-lang="text" data-label="python manage.py shell">
+&gt;&gt;&gt; from clinics.models import Clinic, Doctor, Specialty
+&gt;&gt;&gt; Clinic.objects.all()
+&lt;QuerySet [&lt;Clinic: Городская поликлиника №4&gt;, &lt;Clinic: Медцентр Шипагер&gt;, &lt;Clinic: Поликлиника №1&gt;]&gt;
+&gt;&gt;&gt; Clinic.objects.filter(city="Астана").count()
+2
+&gt;&gt;&gt; Clinic.objects.get(pk=999)
+Traceback (most recent call last):
+  ...
+clinics.models.Clinic.DoesNotExist: Clinic matching query does not exist.
+</pre>
+  <p>В <code>&lt;Clinic: ...&gt;</code> видно то, что возвращает <code>__str__</code> модели. Без <code>__str__</code> было бы безликое <code>Clinic object (1)</code> — и в админке тоже.</p>
+  <table>
+    <tr><th>Запрос</th><th>Что вернёт</th><th>SQL примерно</th></tr>
+    <tr><td><code>Clinic.objects.all()</code></td><td>QuerySet всех строк</td><td><code>SELECT * FROM clinics_clinic</code></td></tr>
+    <tr><td><code>.filter(city="Астана")</code> / <code>.exclude(...)</code></td><td>QuerySet с условием / с отрицанием</td><td><code>WHERE city = 'Астана'</code></td></tr>
+    <tr><td><code>.order_by("name")</code>, <code>.order_by("-name")</code></td><td>по возрастанию / убыванию</td><td><code>ORDER BY name [DESC]</code></td></tr>
+    <tr><td><code>.get(pk=3)</code></td><td><b>один</b> объект; нет — <code>DoesNotExist</code>, больше одного — <code>MultipleObjectsReturned</code></td><td><code>WHERE id = 3</code></td></tr>
+    <tr><td><code>.count()</code>, <code>.exists()</code>, <code>.first()</code></td><td>число / bool / объект или None</td><td><code>COUNT(*)</code> / <code>LIMIT 1</code></td></tr>
+    <tr><td><code>clinic.doctors.all()</code></td><td>связанные объекты через <code>related_name</code></td><td><code>WHERE clinic_id = …</code></td></tr>
+  </table>
+  <h3>Фильтр по связанной модели</h3>
+  <p>По ForeignKey можно фильтровать объектом или его id — это одно и то же условие. А чтобы фильтровать по <b>полю</b> связанной модели, имена соединяют двойным подчёркиванием <code>__</code>: Django сам сделает JOIN.</p>
+<pre>
+clinic = Clinic.objects.get(pk=1)
+Doctor.objects.filter(clinic=clinic)              # объектом
+Doctor.objects.filter(clinic_id=1)                # тем же id: столбец в таблице называется clinic_id
+Doctor.objects.filter(clinic__city="Астана")      # поле связанной модели: JOIN clinics_clinic
+
+# в обратную сторону — по related_name:
+Clinic.objects.filter(doctors__specialty__slug="kardiolog").distinct()   # клиники, где есть кардиолог
+</pre>
+  <p><code>.distinct()</code> здесь по той же причине, что DISTINCT в SQL (BE 3, раздел 15): JOIN размножает клинику на каждого подходящего врача. QuerySet ленивый: SQL выполняется, только когда данные реально нужны (цикл, <code>count()</code>, вывод в шаблоне). Поэтому фильтры можно навешивать по одному, как в BE 1: <code>qs = ...; if city: qs = qs.filter(...)</code>.</p>
+  <h3>get_object_or_404 и фильтры</h3>
+<pre>
+clinic = get_object_or_404(Clinic, pk=pk)                       # по первичному ключу
+specialty = get_object_or_404(Specialty, slug=slug)             # по любому полю
+doctor = get_object_or_404(Doctor, pk=pk, clinic__city="Астана")  # несколько условий сразу
+</pre>
+  <p>Это <code>.get(...)</code>, который вместо <code>DoesNotExist</code> выбрасывает <code>Http404</code> — Django превращает его в ответ 404. Без него несуществующий id дал бы 500.</p>
+
+  <h2 id="t18">18. Форма по шагам: GET, POST, ошибки, сохранение</h2>
+  <p>Одна view обслуживает и показ пустой формы (GET), и приём данных (POST). Пройди по шагам, что происходит, когда пользователь ошибся, а потом исправился:</p>
+  <div id="viz-form-life"></div>
+  <h3>Связанная и несвязанная форма</h3>
+  <p><code>ClinicForm()</code> — <b>несвязанная</b> (unbound): данных нет, рисуются пустые поля, проверять нечего. <code>ClinicForm(request.POST)</code> — <b>связанная</b> (bound): в ней данные запроса. Только у связанной формы есть смысл звать <code>is_valid()</code>. Вот что внутри, в консоли <code>python manage.py shell</code>:</p>
+<pre data-lang="text" data-label="python manage.py shell (LANGUAGE_CODE = 'ru')">
+&gt;&gt;&gt; from clinics.forms import ClinicForm
+&gt;&gt;&gt; f = ClinicForm({"name": "АБ", "city": "Астана", "address": ""})
+&gt;&gt;&gt; f.is_bound
+True
+&gt;&gt;&gt; f.is_valid()
+False
+&gt;&gt;&gt; f.errors
+{'name': ['Слишком короткое название'], 'address': ['Обязательное поле.']}
+&gt;&gt;&gt; f.cleaned_data
+{'city': 'Астана'}
+</pre>
+  <ul>
+    <li><code>is_valid()</code> запускает все проверки: обязательность, тип, <code>max_length</code>, <code>unique</code> из модели, твои <code>clean_&lt;поле&gt;</code>. Возвращает True или False.</li>
+    <li><code>errors</code> — словарь «поле → список сообщений». В шаблоне: <code>{{ form.name.errors }}</code> у поля или всё сразу через <code>{{ form.as_p }}</code>. Ошибки, не привязанные к полю, — <code>{{ form.non_field_errors }}</code>.</li>
+    <li><code>cleaned_data</code> — проверенные значения <b>уже нужного типа</b> (у <code>IntegerField</code> — <code>int</code>, у <code>ModelChoiceField</code> — объект модели). Брать данные надо отсюда, а не из <code>request.POST</code>, где всё строки.</li>
+    <li>Если форма не прошла, view просто рендерит <b>ту же связанную форму</b>: поля уже заполнены тем, что ввёл пользователь, а рядом ошибки. Ничего специально «сохранять» не нужно.</li>
+  </ul>
+  <h3>Поле, которого нет в форме: commit=False</h3>
+  <p>Иногда часть данных берётся не из формы, а из URL или из <code>request.user</code>. Пример: гипотетическая модель отзыва <code>Review</code> с ForeignKey на клинику, а клиника берётся из адреса <code>/clinics/3/reviews/add/</code>:</p>
+<pre>
+review = form.save(commit=False)   # объект создан в памяти, в БД ещё не записан
+review.clinic = clinic             # дополняем то, чего не было в форме
+review.save()                      # теперь INSERT
+</pre>
+  <p>Если забыть дополнить и вызвать просто <code>form.save()</code>, БД откажет: <code>IntegrityError: NOT NULL constraint failed: ..._id</code> (в PostgreSQL — <code>null value in column "clinic_id" ... violates not-null constraint</code>).</p>
+  <h3>Свои проверки и диапазоны</h3>
+  <p>Проверка одного поля — метод <code>clean_&lt;поле&gt;</code> (пример <code>clean_name</code> в разделе 12): получаешь значение из <code>self.cleaned_data</code>, при ошибке бросаешь <code>forms.ValidationError("текст")</code>, иначе <b>возвращаешь</b> значение (забыл <code>return</code> — в <code>cleaned_data</code> окажется <code>None</code>). Диапазон чисел можно задать и без своего метода: у формы <code>forms.IntegerField(min_value=..., max_value=...)</code>, у модели — <code>validators=[MinValueValidator(...), MaxValueValidator(...)]</code> из <code>django.core.validators</code>; ModelForm подхватит валидаторы модели сама.</p>
+
+  <h3>GET-форма для поиска</h3>
+  <p>Поиск и фильтры не меняют данные, поэтому идут через GET (BE 1, раздел 5): результат можно скопировать ссылкой. В шаблоне <code>&lt;form method="get"&gt;</code>, без <code>{% csrf_token %}</code>. Во view трюк — <code>request.GET or None</code>: пока параметров нет, форма остаётся несвязанной и ничего не фильтрует. Пример на клиниках с формой <code>ClinicSearchForm</code> из раздела 12:</p>
+<pre data-label="clinics/views.py">
+def clinic_search(request):
+    form = ClinicSearchForm(request.GET or None)   # пустой GET → None → несвязанная форма
+    clinics = Clinic.objects.order_by("name")
+    if form.is_valid():                            # у несвязанной формы всегда False
+        city = form.cleaned_data["city"]
+        if city:                                   # поле необязательное: может прийти ""
+            clinics = clinics.filter(city__iexact=city)
+    return render(request, "clinics/clinic_search.html", {"form": form, "clinics": clinics})
+</pre>
+  <p>Выбранное значение «само» остаётся в поле после поиска: форма связана с <code>request.GET</code> и рисует то, что в нём пришло. Для выпадающего списка из моделей есть <code>forms.ModelChoiceField(queryset=..., required=False)</code>: в HTML будет <code>&lt;select&gt;</code>, а в <code>cleaned_data</code> — объект модели или <code>None</code>. <code>city__iexact</code> — сравнение без учёта регистра (подробнее о таких «лукапах» — BE 5).</p>
+
+  <h2 id="t19">19. Пагинация в шаблоне</h2>
+  <p>С <code>paginate_by</code> ListView кладёт в контекст <code>page_obj</code> (текущая страница) и <code>is_paginated</code>. Список на странице — как обычно, в <code>context_object_name</code>.</p>
+<pre data-lang="text" data-label="фрагмент шаблона списка">
+{% if is_paginated %}
+  &lt;nav&gt;
+    {% if page_obj.has_previous %}
+      &lt;a href="?page={{ page_obj.previous_page_number }}"&gt;← назад&lt;/a&gt;
+    {% endif %}
+    страница {{ page_obj.number }} из {{ page_obj.paginator.num_pages }}
+    {% if page_obj.has_next %}
+      &lt;a href="?page={{ page_obj.next_page_number }}"&gt;вперёд →&lt;/a&gt;
+    {% endif %}
+  &lt;/nav&gt;
+{% endif %}
+</pre>
+  <div class="callout bug"><span class="ct">Фильтр пропадает при переходе на страницу 2</span>
+    <p>Ссылка <code>?page=2</code> заменяет <b>всю</b> query-строку, и <code>?city=Астана</code> теряется. Параметры фильтра нужно дописать в ссылку: <code>?page={{ page_obj.next_page_number }}&amp;city={{ request.GET.city|urlencode }}</code>. <code>|urlencode</code> закодирует пробелы и кириллицу (BE 1, раздел 14). Если параметр пустой, получится <code>&amp;city=</code> — это нормально, твой фильтр должен пропускать пустое значение.</p>
+  </div>
+
+  <h2 id="t20">20. Частые ошибки Django и как их читать</h2>
+  <p>При <code>DEBUG = True</code> ошибка показывается жёлтой страницей. Читай её сверху: <b>тип исключения</b> и сообщение, строка <b>Exception Location</b> (файл и номер строки), ниже <b>Traceback</b> — ищи в нём первую строку из <b>своих</b> файлов (<code>clinics/...</code>), а не из <code>django/...</code>. У каждой строки трейсбека есть «Local vars»: там видно значения переменных в момент ошибки. Для шаблонов есть блок <b>Template-loader postmortem</b> — список папок, где Django искал шаблон.</p>
+  <p>В окне runserver каждый запрос — строка вида <code>[27/Nov/2026 10:00:00] "GET /clinics/3/ HTTP/1.1" 200 2154</code> (код ответа и размер), а при ошибке выше неё будет трейсбек.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Что видишь</th><th>Что это значит</th><th>Что делать</th></tr>
+    <tr><td><code>TemplateDoesNotExist at /</code> <code>clinics/clinic_list.html</code></td><td>шаблон не найден ни в одной папке</td><td>смотри Template-loader postmortem: где Django искал. Частые причины: приложение не в <code>INSTALLED_APPS</code>; файл лежит в <code>clinics/templates/clinic_list.html</code> без второй папки <code>clinics/</code>; для корневой <code>templates/</code> не прописан <code>DIRS</code> (раздел 10)</td></tr>
+    <tr><td><code>NoReverseMatch: Reverse for 'detail' not found. 'detail' is not a valid view function or pattern name.</code></td><td>нет маршрута с таким именем</td><td>с <code>app_name</code> имя пишется с пространством: <code>'clinics:detail'</code>; проверь <code>name=</code> в <code>urls.py</code></td></tr>
+    <tr><td><code>NoReverseMatch: 'clinics' is not a registered namespace</code></td><td>в <code>clinics/urls.py</code> нет <code>app_name = "clinics"</code> или файл не подключён через <code>include</code></td><td>раздел <a href="#theory:t6">6</a></td></tr>
+    <tr><td><code>NoReverseMatch: Reverse for 'detail' with arguments '('',)' not found. 1 pattern(s) tried: ['clinics/(?P&lt;pk&gt;[0-9]+)/...']</code></td><td>имя найдено, но аргумент не подошёл под конвертер: здесь пришла пустая строка</td><td>переменная в <code>{% url 'clinics:detail' clinic.pk %}</code> пустая — опечатка в имени (раздел <a href="#theory:t16">16</a>) или нет нужного объекта в контексте</td></tr>
+    <tr><td><code>Page not found (404)</code> и список <code>Using the URLconf defined in config.urls, Django tried these URL patterns, in this order:</code></td><td>путь не совпал ни с одним шаблоном</td><td>сравни свой URL со списком: слэш в конце, префикс из <code>include</code>, порядок шаблонов</td></tr>
+    <tr><td><code>Forbidden (403) CSRF verification failed. Request aborted.</code>, причина <code>CSRF token missing.</code></td><td>POST без скрытого поля токена</td><td><code>{% csrf_token %}</code> внутри <code>&lt;form method="post"&gt;</code></td></tr>
+    <tr><td>то же, причина <code>CSRF cookie not set.</code></td><td>у клиента нет CSRF-cookie: так бывает у curl, который не заходил на страницу с формой</td><td>для браузера — это защита сработала как надо (упражнение 9). В консоли runserver: <code>Forbidden (CSRF cookie not set.): /...</code></td></tr>
+    <tr><td><code>OperationalError: no such table: clinics_clinic</code> (SQLite) / <code>ProgrammingError: relation "clinics_clinic" does not exist</code> (PostgreSQL)</td><td>миграции не созданы или не применены к <b>этой</b> базе</td><td><code>makemigrations</code>, потом <code>migrate</code>. После переезда на PostgreSQL база новая — <code>migrate</code> заново</td></tr>
+    <tr><td><code>No changes detected</code> после <code>makemigrations</code></td><td>Django не видит изменений: приложение не в <code>INSTALLED_APPS</code> или модели не сохранены</td><td>раздел <a href="#theory:t4">4</a></td></tr>
+    <tr><td><code>TypeError: clinic_detail() got an unexpected keyword argument 'pk'</code></td><td>имя в пути (<code>&lt;int:pk&gt;</code>) не совпадает с параметром функции (<code>def clinic_detail(request, id)</code>)</td><td>одно имя в обоих местах</td></tr>
+    <tr><td><code>ValueError: The view clinics.views.clinic_create didn't return an HttpResponse object. It returned None instead.</code></td><td>в какой-то ветке функции нет <code>return</code></td><td>проверь все пути: GET, POST с ошибками, POST успешный (раздел <a href="#theory:t18">18</a>)</td></tr>
+    <tr><td><code>IntegrityError: NOT NULL constraint failed: clinics_doctor.clinic_id</code></td><td>сохраняешь объект без обязательной связи</td><td><code>save(commit=False)</code>, дополнить, <code>save()</code> (раздел <a href="#theory:t18">18</a>)</td></tr>
+    <tr><td><code>TemplateSyntaxError: Invalid block tag on line 5: 'static'. Did you forget to register or load this tag?</code></td><td>тег из библиотеки, которую не загрузили</td><td><code>{% load static %}</code> в начале <b>этого</b> шаблона: <code>load</code> не наследуется через <code>extends</code></td></tr>
+    <tr><td><code>RuntimeError: You called this URL via POST, but the URL doesn't end in a slash and you have APPEND_SLASH set.</code></td><td>форма отправляет POST на адрес без слэша</td><td>в <code>action</code> формы — <code>{% url %}</code>, он даст путь со слэшем</td></tr>
+    <tr><td><code>CommandError: You must set settings.ALLOWED_HOSTS if DEBUG is False.</code></td><td>при <code>DEBUG=False</code> пустой <code>ALLOWED_HOSTS</code></td><td>задай хосты в <code>.env</code> (раздел <a href="#theory:t14">14</a>)</td></tr>
+    <tr><td><code>ImproperlyConfigured: Error loading psycopg2 or psycopg module</code></td><td>не стоит драйвер PostgreSQL в этом окружении</td><td><code>pip install "psycopg[binary]"</code> при включённом venv</td></tr>
+    <tr><td>страница пустая, ошибок нет</td><td>имя переменной в шаблоне не совпадает с ключом контекста</td><td>раздел <a href="#theory:t16">16</a></td></tr>
+  </table></div>
+</section>
+
+<!-- ============================ ПРАКТИКА ============================ -->
+<section data-tab="practice" data-title="Практика">
+  <h2>Упражнения: «Справочник клиник» шаг за шагом</h2>
+  <p>Всё делается в отдельной папке <code>~/practice/be-04/</code> — это учебная песочница, <b>не репозиторий диплома</b>. Сделай в ней <code>git init</code> и после каждого упражнения коммит (тренировка из BE 2). В конце каждого упражнения — способ проверить себя.</p>
+  <div class="callout warn"><span class="ct">Правило</span>
+    <p>Код из теории — образец <b>для других</b> страниц (клиник, поиска по городу). Врачей, специальности, форму врача и поиск по специальности пишешь сам по аналогии. ИИ — только подсказки, не код.</p>
+  </div>
+
+  <h3>Перед заданиями</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Группа заданий</th><th>Перечитай в теории</th><th>Главное</th></tr>
+    <tr><td>1–3: каркас</td><td><a href="#theory:t2">2</a>–<a href="#theory:t4">4</a>, <a href="#theory:t6">6</a>, <a href="#theory:t7">7</a>, <a href="#theory:t9">9</a>, <a href="#theory:t20">20</a></td><td>startproject с точкой; приложение в <code>INSTALLED_APPS</code>; <code>include</code> + <code>app_name</code>; makemigrations → migrate</td></tr>
+    <tr><td>4–7: страницы</td><td><a href="#theory:t7">7</a>, <a href="#theory:t8">8</a>, <a href="#theory:t10">10</a>, <a href="#theory:t11">11</a>, <a href="#theory:t16">16</a>, <a href="#theory:t17">17</a>, <a href="#theory:t19">19</a></td><td>контекст → шаблон; точка ходит по ForeignKey; <code>{% url 'clinics:...' %}</code>; <code>get_object_or_404</code>; <code>page_obj</code></td></tr>
+    <tr><td>8–10: формы и поиск</td><td><a href="#theory:t12">12</a>, <a href="#theory:t13">13</a>, <a href="#theory:t17">17</a>, <a href="#theory:t18">18</a></td><td>связанная / несвязанная форма; <code>is_valid</code> → <code>cleaned_data</code>; <code>commit=False</code>; PRG; GET-форма с <code>request.GET or None</code></td></tr>
+    <tr><td>11–12: настройки и middleware</td><td><a href="#theory:t14">14</a>, <a href="#theory:t15">15</a>, <a href="#theory:t20">20</a></td><td>секреты из <code>.env</code>; <code>DEBUG=False</code> требует <code>ALLOWED_HOSTS</code>; middleware оборачивает view</td></tr>
+  </table></div>
+  <p>Любая ошибка на жёлтой странице или в консоли — сначала таблица в <a href="#theory:t20">разделе 20</a>.</p>
+
+  <h3>Каркас</h3>
+  <div class="tasks">
+    <div class="task" data-id="be4-setup">
+      <span class="task-title">1 · Проект и первый запуск</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>venv, Django 5.2, <code>startproject config .</code>, <code>migrate</code>, <code>runserver</code>. Проверка: страница с ракетой на <code>http://127.0.0.1:8000/</code>, <code>python manage.py check</code> → «no issues». Сделай первый коммит с <code>.gitignore</code> (что в нём должно быть, ты знаешь из BE 2).</p>
+      <a class="theory-link" href="#theory:t2">Теория: раздел 2</a> <a class="theory-link" href="../backend/02-instrumenty-git.html#theory:t11">BE 2: .gitignore</a>
+      <details class="hint"><summary>Подсказка</summary><div>Что из папки проекта создаётся на каждой машине заново или содержит данные/секреты? Это <code>.venv/</code>, <code>__pycache__/</code>, база <code>db.sqlite3</code> и будущий <code>.env</code>. Проверь <code>git status</code> перед первым коммитом.</div></details>
+    </div>
+    <div class="task" data-id="be4-app">
+      <span class="task-title">2 · Приложение и первая view</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Создай приложение <code>clinics</code>, подключи его, сделай view <code>hello</code> по адресу <code>/hello/</code> и подключи URL приложения через <code>include</code> с <code>app_name</code>. Проверка: <code>curl -i http://127.0.0.1:8000/hello/</code> → 200; <code>curl -i http://127.0.0.1:8000/hello</code> → какой код и почему?</p>
+      <a class="theory-link" href="#theory:t6">Теория: раздел 6</a> <a class="theory-link" href="#theory:t7">раздел 7</a> <a class="theory-link" href="#theory:t20">раздел 20</a>
+      <details class="hint"><summary>Подсказка 1</summary><div>Три файла: <code>clinics/views.py</code> (функция), <code>clinics/urls.py</code> (его ещё нет — создай, с <code>app_name</code>), <code>config/urls.py</code> (<code>include</code>). Ошибка <code>No module named 'clinics.urls'</code> — значит, второго файла нет.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Второй запрос — APPEND_SLASH. Посмотри заголовок <code>Location</code> в ответе.</div></details>
+    </div>
+    <div class="task" data-id="be4-models">
+      <span class="task-title">3 · Минимальные модели и админка</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Модели Clinic, Specialty, Doctor из раздела 9 теории, миграции, админка, суперпользователь. Через <code>/admin/</code> заведи 3 клиники, 4 специальности (со slug латиницей) и 6–8 врачей. Проверка: <code>python manage.py sqlmigrate clinics 0001</code> — найди в выводе <code>FOREIGN KEY</code> и сравни со своим SQL из BE 3.</p>
+      <a class="theory-link" href="#theory:t9">Теория: раздел 9</a> <a class="theory-link" href="#theory:t17">раздел 17</a>
+      <details class="hint"><summary>Подсказка 1</summary><div>Порядок: модели → <code>makemigrations clinics</code> → <code>migrate</code> → <code>createsuperuser</code> → <code>admin.py</code>. Если в админке объекты называются <code>Clinic object (1)</code> — нет <code>__str__</code>.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>В выводе <code>sqlmigrate</code> ищи <code>REFERENCES</code> или <code>FOREIGN KEY</code> рядом с <code>clinic_id</code> и <code>specialty_id</code>. Чем Django назвал таблицы и столбцы и что он добавил сам (индексы на FK)?</div></details>
+    </div>
+  </div>
+
+  <h3>Страницы</h3>
+  <div class="tasks">
+    <div class="task" data-id="be4-base">
+      <span class="task-title">4 · base.html и статика</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Корневые <code>templates/base.html</code> (шапка с навигацией, блоки <code>title</code> и <code>content</code>, вывод messages, подвал) и <code>static/css/site.css</code>. Проверка: в DevTools → Network запрос <code>site.css</code> отдаётся с кодом 200, стиль применился.</p>
+      <a class="theory-link" href="#theory:t10">Теория: раздел 10</a> <a class="theory-link" href="#theory:t11">раздел 11</a> <a class="theory-link" href="#theory:t13">раздел 13</a>
+      <details class="hint"><summary>Подсказка 1</summary><div>Посмотри анимацию «Наследование шаблонов» во вкладке «Визуально»: какие блоки объявляет родитель и что в них по умолчанию. Ссылки навигации — через <code>{% url %}</code>, вывод messages — фрагмент из раздела 13.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Если CSS даёт 404 — проверь <code>STATICFILES_DIRS</code>, <code>{% load static %}</code> в шаблоне и что путь в <code>{% static %}</code> — относительно папки <code>static/</code>. <code>TemplateDoesNotExist: base.html</code> — нет <code>DIRS</code> в настройке <code>TEMPLATES</code> (раздел 10).</div></details>
+    </div>
+    <div class="task" data-id="be4-list">
+      <span class="task-title">5 · Список клиник</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Главная <code>/</code>: список клиник (функцией), у каждой — город, число врачей, ссылка на карточку через <code>{% url %}</code>. Пустой список — понятный текст. Проверка: удали все клиники в админке и посмотри страницу; в коде шаблона нет ни одного URL, написанного строкой.</p>
+      <a class="theory-link" href="#theory:t7">Теория: раздел 7</a> <a class="theory-link" href="#theory:t10">раздел 10</a> <a class="theory-link" href="#theory:t16">раздел 16</a>
+      <details class="hint"><summary>Подсказка</summary><div>Разделы 7 и 10 — почти готовый образец этой страницы: перепиши их руками, а не копируй, и проговори каждую строку. Страница пустая без ошибок — сверь ключ контекста и имя в <code>{% for %}</code> (раздел 16).</div></details>
+    </div>
+    <div class="task" data-id="be4-detail">
+      <span class="task-title">6 · Страница клиники с врачами</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p><code>/clinics/&lt;pk&gt;/</code>: название, адрес, таблица врачей (ФИО, специальность, длительность приёма). Специальность — ссылка на <code>/specialties/&lt;slug&gt;/</code> со списком врачей этой специальности во всех клиниках. Проверка: <code>curl -i /clinics/999/</code> и <code>/specialties/net-takoy/</code> → 404, <code>/clinics/abc/</code> → 404, сервер не падает.</p>
+      <a class="theory-link" href="#theory:t16">Теория: раздел 16</a> <a class="theory-link" href="#theory:t17">раздел 17</a> <a class="theory-link" href="#theory:t6">раздел 6</a>
+      <details class="hint"><summary>Подсказка 1</summary><div>Врачей клиники можно получить через <code>related_name</code>, не делая отдельный запрос во view. Специальность ищи по <code>slug</code>, а не по <code>pk</code> (<code>get_object_or_404</code> принимает любое поле, раздел 17).</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Название специальности врача и её slug для ссылки достаются точкой через ForeignKey (раздел 16). Для маршрута специальности в <code>urls.py</code> уже есть конвертер <code>slug</code> (раздел 6) — что он сделает с <code>/specialties/Кардиолог/</code>?</div></details>
+    </div>
+    <div class="task" data-id="be4-cbv">
+      <span class="task-title">7 · Переписать на ListView и DetailView</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Перепиши список и карточку клиники на классы. Шаблоны не переписывай под имена по умолчанию — подстрой <code>context_object_name</code>; в шаблон списка добавь только ссылки пагинации (<code>page_obj</code>). Добавь пагинацию по 2 клиники и фильтр <code>?city=</code>. Проверка: <code>/?page=2</code>, <code>/?city=Астана</code>, <code>/?page=99</code> — что отдаёт ListView на несуществующей странице?</p>
+      <a class="theory-link" href="#theory:t8">Теория: раздел 8</a> <a class="theory-link" href="#theory:t19">раздел 19</a> <a class="theory-link" href="#theory:t16">раздел 16</a>
+      <details class="hint"><summary>Подсказка 1</summary><div>Карточке нужен список врачей, а DetailView кладёт в контекст только клинику. Хватит ли <code>clinic.doctors.all</code> в шаблоне, или нужен <code>get_context_data</code> (раздел 16)?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Ссылки «назад/вперёд» — раздел 19. Перейди на страницу 2 при включённом фильтре: город сохранился? Если нет — там же сказано почему.</div></details>
+    </div>
+  </div>
+
+  <h3>Формы и поиск</h3>
+  <div class="tasks">
+    <div class="task" data-id="be4-form">
+      <span class="task-title">8 · Форма добавления врача</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>На странице клиники — ссылка «Добавить врача» → <code>/clinics/&lt;pk&gt;/doctors/add/</code>. ModelForm без поля <code>clinic</code> (клиника берётся из URL). Проверки: длительность приёма от 5 до 120 минут; ФИО не короче двух слов. После сохранения — редирект на страницу клиники и сообщение «Врач добавлен». Проверка: отправь форму с ошибками — сообщения показаны у полей, введённые данные не пропали.</p>
+      <a class="theory-link" href="#theory:t12">Теория: раздел 12</a> <a class="theory-link" href="#theory:t18">раздел 18</a> <a class="theory-link" href="#theory:t13">раздел 13</a>
+      <details class="hint"><summary>Подсказка 0</summary><div>Пройди анимацию в разделе 18 и выпиши, какие ветки должны быть в твоей view: GET, POST с ошибками, POST успешный. В каждой должен быть <code>return</code>. Исключить поле из ModelForm — список <code>fields</code> в <code>Meta</code>.</div></details>
+      <details class="hint"><summary>Подсказка 1</summary><div>Поля, которых нет в форме, нужно заполнить до сохранения: <code>form.save(commit=False)</code> возвращает объект без записи в БД (раздел 18, пример с отзывом).</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Проверка одного поля — метод <code>clean_&lt;имя_поля&gt;</code>. Клинику из URL достань тем же способом, что и в карточке, чтобы на несуществующую клинику форма отдавала 404.</div></details>
+    </div>
+    <div class="task" data-id="be4-csrf">
+      <span class="task-title">9 · Сломать CSRF и посмотреть</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Убери <code>{% csrf_token %}</code> из формы врача и отправь её — какой код и какая страница? Верни токен. Затем отправь форму через <code>curl -X POST -d "full_name=Тест Тестов&amp;slot_minutes=20" …/doctors/add/</code> — почему снова отказ? Запиши в notes.md, от какой атаки это защищает.</p>
+      <a class="theory-link" href="#theory:t12">Теория: раздел 12</a> <a class="theory-link" href="#theory:t20">раздел 20</a>
+      <details class="hint"><summary>Подсказка</summary><div>Сравни <b>причину</b> отказа в двух случаях: строка «Reason given for failure» на странице 403 и строка <code>Forbidden (...)</code> в консоли runserver (раздел 20). Что из двух частей защиты — cookie и скрытого поля — нет у curl?</div></details>
+    </div>
+    <div class="task" data-id="be4-search">
+      <span class="task-title">10 · Поиск врачей по специальности</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Страница <code>/doctors/</code> с GET-формой: выпадающий список специальностей и (по желанию) город. Без параметров — все врачи; с параметром — отфильтрованные; ничего не найдено — сообщение. Выбранное значение остаётся выбранным после поиска. Проверка: ссылку с результатом поиска можно скопировать и открыть в другой вкладке — результат тот же (поэтому GET, а не POST).</p>
+      <a class="theory-link" href="#theory:t18">Теория: раздел 18 (GET-форма)</a> <a class="theory-link" href="#theory:t17">раздел 17 (фильтр по связи)</a>
+      <details class="hint"><summary>Подсказка 1</summary><div>Обычная <code>forms.Form</code> с <code>ModelChoiceField</code>, заполненная из <code>request.GET</code> — образец на клиниках в конце раздела 18. Что окажется в <code>cleaned_data</code> для <code>ModelChoiceField</code>: id или объект?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Фильтр по специальности — по ForeignKey объектом или id; по городу — по полю связанной модели через <code>__</code> (раздел 17). Фильтры навешивай по одному, пропуская пустые.</div></details>
+    </div>
+  </div>
+
+  <h3>Настройки и middleware</h3>
+  <div class="tasks">
+    <div class="task" data-id="be4-pg">
+      <span class="task-title">11 · Переезд на PostgreSQL через .env</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Вынеси <code>SECRET_KEY</code>, <code>DEBUG</code>, <code>ALLOWED_HOSTS</code> и настройки БД в <code>.env</code> (python-dotenv), сделай <code>.env.example</code>. Создай базу в контейнере <code>pg</code> из BE 3, <code>migrate</code>, заново заведи данные. Проверка: в psql <code>\dt</code> показывает <code>clinics_clinic</code>, <code>clinics_doctor</code>…; <code>git status</code> не показывает <code>.env</code>; при <code>DJANGO_DEBUG=False</code> страница несуществующей клиники — короткая 404 без отладочной информации.</p>
+      <a class="theory-link" href="#theory:t14">Теория: раздел 14</a> <a class="theory-link" href="../backend/02-instrumenty-git.html#theory:t2">BE 2: .env</a> <a class="theory-link" href="../backend/03-sql-postgresql.html#theory:t14">BE 3: Docker и psql</a>
+      <details class="hint"><summary>Подсказка 1</summary><div>Порядок: запустить контейнер → <code>createdb</code> → <code>.env</code> → <code>settings.py</code> → <code>pip install "psycopg[binary]"</code> → <code>migrate</code> → <code>createsuperuser</code> (пользователи тоже живут в базе, а база новая).</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>При <code>DEBUG=False</code> проверь, что <code>ALLOWED_HOSTS</code> не пустой — иначе любой запрос получит 400. Статика при этом перестанет раздаваться runserver'ом — это ожидаемо. Ошибки подключения к базе разобраны в конце раздела 14.</div></details>
+    </div>
+    <div class="task" data-id="be4-mw">
+      <span class="task-title">12 · Свой middleware</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Подключи <code>timing_middleware</code> из теории и добавь в него печать в консоль строки <code>METHOD path status время</code>. Проверка: <code>curl -i</code> любой страницы показывает заголовок <code>X-Elapsed-ms</code>; в консоли runserver видна твоя строка. Поставь middleware первым и последним в списке — изменилось ли измеренное время и почему?</p>
+      <a class="theory-link" href="#theory:t15">Теория: раздел 15</a>
+      <details class="hint"><summary>Подсказка 1</summary><div>Все нужные значения для строки лога есть в конце раздела 15: метод и путь — у запроса, код — у ответа. Печатать можно только <b>после</b> <code>get_response</code>: до него ответа ещё нет.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Первым в списке middleware оборачивает все остальные middleware и view, последним — только view. Что из этого больше по времени?</div></details>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ ПРОЕКТ ============================ -->
+<section data-tab="project" data-title="Проект">
+  <h2>Проект: учебный «Справочник клиник»</h2>
+  <div class="mission">
+    <div class="mission-head">Задание BE-04 <span class="pill">≈ 5 ч</span> <span class="pill">~/practice/be-04/</span> <span class="pill">песочница, не диплом</span></div>
+    <div class="mission-body">
+      <p>Доведи упражнения до законченного маленького сайта. Это последний проект на шаблонах: дальше в дипломе будет API. Его цель — чтобы ты уверенно знал каждую часть Django-проекта и мог рассказать путь любого запроса.</p>
+      <table>
+        <tr><th>Страница</th><th>URL</th><th>Что на ней</th></tr>
+        <tr><td>Список клиник</td><td><code>/</code></td><td>фильтр по городу (GET-форма), пагинация, число врачей у каждой</td></tr>
+        <tr><td>Клиника</td><td><code>/clinics/&lt;int:pk&gt;/</code></td><td>данные клиники, врачи по специальностям, ссылка «Добавить врача»</td></tr>
+        <tr><td>Специальность</td><td><code>/specialties/&lt;slug:slug&gt;/</code></td><td>все врачи специальности во всех клиниках; пометка «только по направлению», если <code>referral_required</code></td></tr>
+        <tr><td>Поиск врачей</td><td><code>/doctors/</code></td><td>фильтр по специальности и городу, пустой результат</td></tr>
+        <tr><td>Добавить врача</td><td><code>/clinics/&lt;int:pk&gt;/doctors/add/</code></td><td>ModelForm с валидацией, CSRF, PRG-редирект, сообщение</td></tr>
+      </table>
+      <p>Структура, к которой нужно прийти (файлы и сигнатуры, реализация — твоя):</p>
+<pre data-lang="text" data-label="~/practice/be-04/">
+be-04/
+├── manage.py
+├── .env.example  .gitignore  README.md  requirements.txt
+├── config/            settings.py  urls.py  …
+├── clinics/
+│   ├── models.py      Clinic, Specialty, Doctor
+│   ├── forms.py       DoctorForm, DoctorSearchForm
+│   ├── views.py       ClinicListView, ClinicDetailView, specialty_detail, doctor_search, doctor_create
+│   ├── urls.py        app_name = "clinics"
+│   ├── middleware.py  timing_middleware
+│   ├── admin.py
+│   └── templates/clinics/   clinic_list.html  clinic_detail.html  specialty_detail.html
+│                            doctor_search.html  doctor_form.html
+├── templates/base.html
+└── static/css/site.css
+</pre>
+      <h3>Критерии приёмки</h3>
+      <ul class="accept">
+        <li>Все 5 страниц работают, все внутренние ссылки — через <code>{% url %}</code> с пространством имён <code>clinics:</code>; все шаблоны наследуют <code>base.html</code>.</li>
+        <li>Несуществующие клиника/специальность и нечисловой pk → 404; при <code>DEBUG=False</code> — без отладочной страницы.</li>
+        <li>Форма врача: валидация длительности (5–120) и ФИО (не меньше двух слов) с сообщениями у полей; клиника берётся из URL; после успеха — редирект и сообщение; POST без CSRF-токена → 403.</li>
+        <li>Поиск и фильтр — через GET, результат воспроизводится по ссылке; выбранные значения сохраняются в форме.</li>
+        <li>База — PostgreSQL 17 из Docker, все секреты и параметры подключения — из <code>.env</code>; в репозитории только <code>.env.example</code>.</li>
+        <li>Заголовок <code>X-Elapsed-ms</code> есть в каждом ответе.</li>
+        <li><code>python manage.py check</code> без ошибок; <code>requirements.txt</code> позволяет поднять проект с нуля; в <code>README.md</code> — команды запуска.</li>
+        <li>В README — таблица «мини-API из BE 1 → Справочник»: что в BE 1 ты писал руками и какой механизм Django это заменил (минимум 6 строк, своими словами).</li>
+      </ul>
+      <p><a class="theory-link" href="#theory:t16">Теория: раздел 16 (контекст)</a> <a class="theory-link" href="#theory:t18">раздел 18 (формы)</a> <a class="theory-link" href="#theory:t19">раздел 19 (пагинация с фильтром)</a> <a class="theory-link" href="#theory:t20">раздел 20 (ошибки)</a></p>
+      <details class="hint"><summary>С чего начать</summary><div>Если упражнения 1–12 сделаны, осталось немного: страница специальности, пагинация с фильтром одновременно (ссылка на следующую страницу не должна терять <code>?city=</code>), README. Начни с README и таблицы сравнения: когда пишешь её, видно, что ещё не понимаешь.</div></details>
+      <div class="task" data-id="project" style="margin-top:14px">
+        <span class="task-title">Справочник работает по всем критериям, ревью пройдено</span>
+        <p>Отмечай, когда все пункты чек-листа проверены руками, ИИ сделал ревью и ты исправил замечания.</p>
+      </div>
+      <p data-review="Справочник клиник на Django (~/practice/be-04: views.py, forms.py, urls.py, шаблоны)"></p>
+    </div>
+  </div>
+
+  <div class="callout diploma"><span class="ct">Что дальше</span>
+    <p>BE 5 — переход в репозиторий диплома: задача <code>DIP-N</code>, Django-проект в <code>src/backend/config</code>, приложения <code>accounts</code>, <code>catalog</code>, <code>scheduling</code>, <code>booking</code>, <code>referrals</code> и модели всех 13 сущностей с миграциями и админкой (F17). Модели этого урока станут основой модуля <code>catalog</code>. В BE 6 view-функции и шаблоны заменят сериализаторы и ViewSet'ы DRF, и <code>/doctors/?specialty=</code> превратится в <code>GET /api/v1/doctors?specialty=</code> из ТЗ.</p>
+  </div>
+</section>
+
+</main>
+
+<script src="../assets/registry.js"></script>
+<script src="../assets/lab.js"></script>
+<script>
+Lab.init({ id: 'back-04' });
+
+/* ---- 1. Путь запроса через Django ---- */
+(function () {
+  const N = [
+    ['client', 'Браузер', 'GET /clinics/3/'],
+    ['server', 'runserver / WSGI', 'HttpRequest'],
+    ['mw', 'Middleware ↓', 'Security, Session, Common, Csrf, Auth, Messages'],
+    ['url', 'URL resolver', 'config/urls.py → clinics/urls.py'],
+    ['view', 'View', 'ClinicDetailView'],
+    ['orm', 'ORM → PostgreSQL', 'SELECT …'],
+    ['tpl', 'Template', 'clinic_detail.html + base.html'],
+    ['mwup', 'Middleware ↑', 'в обратном порядке'],
+  ];
+  const steps = [
+    { on: ['client', 'server'], note: 'runserver (или gunicorn / daphne) принимает TCP-соединение, разбирает HTTP и через WSGI создаёт объект <code>HttpRequest</code>: метод, путь, заголовки, cookie, тело. Всё, что ты делал руками в BE 1, уже сделано.',
+      code: 'GET /clinics/3/ HTTP/1.1\nHost: 127.0.0.1:8000\nCookie: sessionid=k2j3…; csrftoken=Xa9…\n\n→ request.method == "GET"\n→ request.path == "/clinics/3/"' },
+    { on: ['mw'], note: 'Запрос идёт по <code>MIDDLEWARE</code> <b>сверху вниз</b>. SessionMiddleware достаёт сессию по cookie, AuthenticationMiddleware кладёт <code>request.user</code>, CsrfViewMiddleware для POST проверил бы токен. Любой middleware может сразу вернуть ответ и не пустить запрос дальше.',
+      code: 'SecurityMiddleware      ✓\nSessionMiddleware       → request.session\nCommonMiddleware        ✓ (слэш на месте)\nCsrfViewMiddleware      ✓ (GET — проверять нечего)\nAuthenticationMiddleware → request.user = AnonymousUser\nMessageMiddleware       → request._messages' },
+    { on: ['url'], note: 'URL resolver идёт по <code>urlpatterns</code> по порядку: <code>admin/</code> не подходит, <code>""</code> с <code>include</code> отдаёт остаток пути приложению, там совпадает <code>clinics/&lt;int:pk&gt;/</code>. Конвертер превратил <code>"3"</code> в число 3.',
+      code: 'config/urls.py:\n  "admin/"            ✗\n  ""  include(clinics.urls)\nclinics/urls.py:\n  ""                  ✗\n  "clinics/<int:pk>/" ✓  kwargs = {"pk": 3}\n→ ClinicDetailView.as_view()(request, pk=3)' },
+    { on: ['view'], note: 'Вызывается твоя view. DetailView берёт <code>pk</code> из kwargs и строит QuerySet <code>Clinic.objects.filter(pk=3)</code>. QuerySet ленивый: SQL ещё не отправлен.',
+      code: 'class ClinicDetailView(DetailView):\n    model = Clinic\n\n# внутри get_object():\nqueryset.get(pk=3)   # нет такой → raise Http404' },
+    { on: ['orm'], note: 'ORM превращает запрос в SQL с параметрами (защита от SQL-инъекций) и отправляет в PostgreSQL через psycopg. Пришла одна строка → объект <code>Clinic</code>. Не пришло → <code>Http404</code>, и Django отдаст страницу 404.',
+      code: 'SELECT "clinics_clinic"."id", "clinics_clinic"."name",\n       "clinics_clinic"."city", "clinics_clinic"."address"\nFROM "clinics_clinic"\nWHERE "clinics_clinic"."id" = 3\nLIMIT 21;' },
+    { on: ['tpl', 'orm'], note: 'View вызывает рендер шаблона с контекстом <code>{"clinic": clinic, "object": clinic}</code>. Шаблон расширяет <code>base.html</code>. Когда шаблон делает <code>{% for d in clinic.doctors.all %}</code>, уходит <b>второй</b> SQL-запрос — за врачами. (Это место, где появляется проблема N+1, BE 5.)',
+      code: '{% extends "base.html" %}\n{% block content %}\n  <h1>{{ clinic.name }}</h1>\n  {% for d in clinic.doctors.all %}  ← SELECT … FROM clinics_doctor WHERE clinic_id = 3\n    <li>{{ d.full_name }}</li>\n  {% endfor %}\n{% endblock %}' },
+    { on: ['mwup'], note: 'View вернула <code>HttpResponse</code> с HTML. Он идёт по middleware <b>снизу вверх</b>: XFrameOptions добавит <code>X-Frame-Options: DENY</code>, Session при необходимости — <code>Set-Cookie</code>, твой timing_middleware — <code>X-Elapsed-ms</code>.',
+      code: 'XFrameOptionsMiddleware → X-Frame-Options: DENY\nMessageMiddleware       → сохранить непоказанные сообщения\nSessionMiddleware       → Set-Cookie, если сессия изменилась\nSecurityMiddleware      → X-Content-Type-Options: nosniff, …' },
+    { on: ['client'], ok: true, note: 'Сервер отправляет ответ. Весь путь занял несколько миллисекунд и два SQL-запроса. Если бы путь не совпал ни с одним шаблоном — ответ 404 сформировался бы на шаге URL resolver, и view вообще бы не вызывалась.',
+      code: 'HTTP/1.1 200 OK\nContent-Type: text/html; charset=utf-8\nX-Frame-Options: DENY\nX-Content-Type-Options: nosniff\nContent-Length: 1834\n\n<!doctype html> … Городская поликлиника №4 …' },
+  ];
+  Lab.stepper('#viz-life', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      const nodes = N.map(([k, t, sub]) => `<div class="node ${s.on.includes(k) ? (s.ok ? 'ok' : 'on') : 'dim'}">${t}<small>${Lab.esc(sub)}</small></div>`).join('');
+      stage.innerHTML = `<div class="life"><div class="flow vert">${nodes}</div><pre data-lang="text">${Lab.esc(s.code)}</pre></div>`;
+    },
+  })), { title: 'GET /clinics/3/ — от браузера до ответа', sub: 'Слева — кто сейчас работает, справа — что происходит в коде.', interval: 2600 });
+})();
+
+/* ---- 2. URL-резолвер ---- */
+(function () {
+  const CONV = {
+    int: ['[0-9]+', v => parseInt(v, 10)],
+    str: ['[^/]+', v => v],
+    slug: ['[-a-zA-Z0-9_]+', v => v],
+    uuid: ['[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}', v => `UUID('${v}')`],
+    path: ['.+', v => v],
+  };
+  const ROOT = [
+    { route: 'admin/', target: 'admin.site.urls', include: 'admin' },
+    { route: '', target: 'include("clinics.urls")', include: 'clinics' },
+  ];
+  const APP = [
+    { route: '', view: 'ClinicListView.as_view()', name: 'clinics:list' },
+    { route: 'clinics/<int:pk>/', view: 'ClinicDetailView.as_view()', name: 'clinics:detail' },
+    { route: 'clinics/<int:pk>/doctors/add/', view: 'doctor_create', name: 'clinics:doctor_add' },
+    { route: 'specialties/<slug:slug>/', view: 'specialty_detail', name: 'clinics:specialty' },
+    { route: 'doctors/', view: 'doctor_search', name: 'clinics:doctor_search' },
+    { route: 'api/v1/doctors/<uuid:doctor_id>/slots/', view: 'doctor_slots', name: 'clinics:doctor_slots' },
+    { route: 'files/<path:subpath>', view: 'serve_file', name: 'clinics:file' },
+  ];
+  function compile(route) {
+    const names = [];
+    let re = '';
+    let last = 0;
+    route.replace(/<(?:(\w+):)?(\w+)>/g, (m, conv, name, idx) => {
+      re += route.slice(last, idx).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const c = CONV[conv || 'str'];
+      re += '(' + c[0] + ')';
+      names.push([name, c[1]]);
+      last = idx + m.length;
+      return m;
+    });
+    re += route.slice(last).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return { re: new RegExp('^' + re + '$'), names };
+  }
+  function resolve(p) {
+    const tried = [];
+    if (p.startsWith('admin/')) return { match: { root: 0 }, tried: [{ lvl: 'root', i: 0, ok: true }] };
+    tried.push({ lvl: 'root', i: 0, ok: false });
+    tried.push({ lvl: 'root', i: 1, ok: true, inc: true });
+    for (let i = 0; i < APP.length; i++) {
+      const c = compile(APP[i].route);
+      const m = p.match(c.re);
+      if (m) {
+        const kw = {};
+        c.names.forEach(([n, f], k) => kw[n] = f(m[k + 1]));
+        tried.push({ lvl: 'app', i, ok: true });
+        return { match: { app: i, kw }, tried };
+      }
+      tried.push({ lvl: 'app', i, ok: false });
+    }
+    return { match: null, tried };
+  }
+  const inp = Lab.$('#res-path');
+  const EX = ['/', '/clinics/3/', '/clinics/3', '/clinics/abc/', '/clinics/12/doctors/add/', '/specialties/kardiolog/', '/specialties/кардиолог/', '/doctors/?specialty=2', '/api/v1/doctors/6f1c2a3e-9b7d-4c1e-8a2f-0d3b5e7a9c11/slots/', '/api/v1/doctors/42/slots/', '/files/docs/2026/report.pdf', '/admin/clinics/clinic/', '/nope/'];
+  EX.forEach(e => Lab.$('#res-ex').append(Lab.h('button', { onclick: () => { inp.value = e; draw(); } }, e)));
+  function draw() {
+    let raw = inp.value.trim() || '/';
+    const [pathPart, query] = raw.split('?');
+    let p = pathPart.replace(/^\//, '');
+    try { p = decodeURIComponent(p); } catch (e) { /* оставить как есть */ }
+    const r = resolve(p);
+    const st = (lvl, i) => { const t = r.tried.find(x => x.lvl === lvl && x.i === i); return t ? (t.ok ? 'ok' : 'no') : 'skip'; };
+    let html = '<div class="small muted" style="margin-bottom:4px">config/urls.py</div>' +
+      ROOT.map((x, i) => `<div class="pat ${st('root', i)}${x.include === 'clinics' ? ' inc' : ''}"><span>path("${x.route}", …)</span><em>${x.target}</em></div>`).join('') +
+      '<div class="small muted" style="margin:8px 0 4px">clinics/urls.py — app_name = "clinics"</div>' +
+      APP.map((x, i) => `<div class="pat ${r.match && r.match.root === 0 ? 'skip' : st('app', i)}"><span>${Lab.esc(x.route ? `path("${x.route}", …)` : 'path("", …)')}</span><em>${x.view}</em></div>`).join('');
+    Lab.$('#res-pats').innerHTML = html;
+    let out = `<p class="small">Путь для сопоставления (без ведущего слэша и query): <code>${Lab.esc(p) || '(пустая строка)'}</code>${query !== undefined ? `<br>Query <code>?${Lab.esc(query)}</code> в сопоставлении не участвует → <code>request.GET</code>` : ''}</p>`;
+    if (r.match && r.match.root === 0) {
+      out += '<p><b>✓ admin/</b></p><p>Совпал префикс <code>admin/</code> — дальше путь разбирает URLconf админки. Твои шаблоны приложения не проверяются вообще.</p>';
+    } else if (r.match) {
+      const a = APP[r.match.app];
+      const kw = Object.entries(r.match.kw).map(([k, v]) => `${k}=${typeof v === 'number' ? v : (String(v).startsWith('UUID') ? v : `'${Lab.esc(v)}'`)}`).join(', ');
+      out += `<p><b>✓ Совпало:</b> <code>${Lab.esc(a.route || '""')}</code>, имя <code>${a.name}</code></p>
+        <p>Django вызовет: <code>${a.view}(request${kw ? ', ' + kw : ''})</code></p>
+        <p class="small muted">${kw ? 'Захваченные части пути пришли именованными аргументами уже нужного типа.' : 'Аргументов из пути нет.'} Шаблоны ниже совпавшего не проверялись.</p>`;
+    } else {
+      const withSlash = !p.endsWith('/') && (resolve(p + '/').match);
+      if (withSlash) {
+        out += `<p><b>Совпадений нет</b>, но <code>${Lab.esc(p)}/</code> совпал бы.</p><p><code>CommonMiddleware</code> (APPEND_SLASH = True) ответит <b>301 Moved Permanently</b>, <code>Location: /${Lab.esc(p)}/</code>. Браузер повторит запрос сам. Для POST так нельзя: тело потеряется, Django в DEBUG покажет ошибку RuntimeError с объяснением.</p>`;
+      } else {
+        out += `<p><b>✗ 404 Page not found.</b></p><p class="small">При DEBUG = True Django покажет: «Using the URLconf defined in config.urls, Django tried these URL patterns, in this order:» и список шаблонов слева. View не вызывалась.</p>`;
+        if (/^clinics\/[^/]+\/$/.test(p)) out += '<p class="small muted">Конвертер <code>int</code> требует только цифры — <code>abc</code> не подошёл, поэтому до твоего кода дело не дошло. В BE 1 эту проверку ты писал сам.</p>';
+        if (/^specialties\//.test(p)) out += '<p class="small muted">Конвертер <code>slug</code> принимает только латиницу, цифры, <code>-</code> и <code>_</code>. Кириллица не подходит — поэтому slug специальностей пишут латиницей.</p>';
+        if (/^api\/v1\/doctors\//.test(p)) out += '<p class="small muted">Конвертер <code>uuid</code> ждёт строку вида <code>8-4-4-4-12</code> шестнадцатеричных цифр. В дипломе все id — uuid, и такой путь отсечёт мусор ещё до запроса в БД.</p>';
+      }
+    }
+    Lab.$('#res-out').innerHTML = out;
+  }
+  inp.addEventListener('input', draw);
+  draw();
+})();
+
+/* ---- 3. Наследование шаблонов ---- */
+(function () {
+  const base = [
+    '{% load static %}',
+    '<!doctype html>',
+    '<html lang="ru">',
+    '<head>',
+    '  <title>@@T1@@{% block title %}Справочник{% endblock %}@@/@@ — Клиники</title>',
+    '  <link rel="stylesheet" href="{% static \'css/site.css\' %}">',
+    '</head>',
+    '<body>',
+    '  <nav><a href="{% url \'clinics:list\' %}">Клиники</a> · <a href="{% url \'clinics:doctor_search\' %}">Врачи</a></nav>',
+    '  {% if messages %}…{% endif %}',
+    '  <main>',
+    '    @@T2@@{% block content %}{% endblock %}@@/@@',
+    '  </main>',
+    '  <footer>Учебный проект BE 4</footer>',
+    '</body>',
+    '</html>',
+  ].join('\n');
+  const child = [
+    '{% extends "base.html" %}',
+    '',
+    '@@T1@@{% block title %}Клиники{% endblock %}@@/@@',
+    '',
+    '@@T2@@{% block content %}',
+    '  <h1>Клиники</h1>',
+    '  <ul>',
+    '    {% for clinic in clinics %}',
+    '      <li><a href="{% url \'clinics:detail\' clinic.pk %}">{{ clinic.name }}</a></li>',
+    '    {% empty %}',
+    '      <li>Клиник пока нет.</li>',
+    '    {% endfor %}',
+    '  </ul>',
+    '{% endblock %}@@/@@',
+  ].join('\n');
+  const result = [
+    '<!doctype html>',
+    '<html lang="ru">',
+    '<head>',
+    '  <title>@@T1@@Клиники@@/@@ — Клиники</title>',
+    '  <link rel="stylesheet" href="/static/css/site.css">',
+    '</head>',
+    '<body>',
+    '  <nav><a href="/">Клиники</a> · <a href="/doctors/">Врачи</a></nav>',
+    '  <main>',
+    '    @@T2@@<h1>Клиники</h1>',
+    '  <ul>',
+    '      <li><a href="/clinics/1/">Городская поликлиника №4</a></li>',
+    '      <li><a href="/clinics/2/">Медцентр Шипагер</a></li>',
+    '  </ul>@@/@@',
+    '  </main>',
+    '  <footer>Учебный проект BE 4</footer>',
+    '</body>',
+    '</html>',
+  ].join('\n');
+  function mark(src, which) {
+    let s = Lab.esc(src);
+    s = s.replace(/@@T1@@([\s\S]*?)@@\/@@/g, (m, x) => which.includes(1) ? `<mark>${x}</mark>` : x);
+    s = s.replace(/@@T2@@([\s\S]*?)@@\/@@/g, (m, x) => which.includes(2) ? `<mark class="b2">${x}</mark>` : x);
+    return s;
+  }
+  const preview = `<div class="page-prev"><div class="pp-title">Клиники — Клиники</div><div class="nav">Клиники · Врачи</div>
+    <div class="body"><b style="font-size:15px">Клиники</b><ul style="margin:4px 0"><li><a href="#viz" onclick="return false">Городская поликлиника №4</a></li><li><a href="#viz" onclick="return false">Медцентр Шипагер</a></li></ul></div>
+    <div class="foot">Учебный проект BE 4</div></div>`;
+  const steps = [
+    { note: '<code>base.html</code> — скелет всех страниц: шапка, меню, место для сообщений, подвал. Блоки <code>title</code> и <code>content</code> — «дырки» со значением по умолчанию (у title — «Справочник», у content — пусто).',
+      cols: [['templates/base.html', base, [1, 2]]] },
+    { note: '<code>clinic_list.html</code> начинается с <code>{% extends "base.html" %}</code> — <b>обязательно первой строкой</b>. Всё, что в дочернем шаблоне написано вне блоков, игнорируется: важны только блоки с теми же именами.',
+      cols: [['templates/base.html', base, []], ['clinics/clinic_list.html', child, []]] },
+    { note: 'Блок <code>title</code> дочернего шаблона <b>заменяет</b> одноимённый блок родителя. Если бы его не было, остался бы текст по умолчанию «Справочник». Чтобы дописать, а не заменить, пишут <code>{% block title %}{{ block.super }} · Клиники{% endblock %}</code>.',
+      cols: [['templates/base.html', base, [1]], ['clinics/clinic_list.html', child, [1]]] },
+    { note: 'Блок <code>content</code> подставляется в <code>&lt;main&gt;</code>. Внутри работают все теги: цикл по <code>clinics</code> из контекста view, <code>{% url %}</code>, <code>{% empty %}</code>.',
+      cols: [['templates/base.html', base, [2]], ['clinics/clinic_list.html', child, [2]]] },
+    { note: 'Результат рендера — обычный HTML: теги выполнены, <code>{% url %}</code> и <code>{% static %}</code> превратились в пути, переменные — в экранированный текст. Это и есть тело ответа <code>200 OK</code>.',
+      cols: [['результат render()', result, [1, 2]]], prev: true },
+  ];
+  Lab.stepper('#viz-tpl', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      stage.innerHTML = '<div class="tpl">' + s.cols.map(([t, src, w]) => `<div><h4>${t}</h4><pre data-lang="text">${mark(src, w)}</pre></div>`).join('') +
+        (s.prev ? `<div><h4>как увидит браузер</h4>${preview}</div>` : '') + '</div>';
+    },
+  })), { title: 'extends и block', sub: 'Жёлтым — блок title, зелёным — блок content.', interval: 2800 });
+})();
+
+/* ---- Теория 18. Форма: GET → POST с ошибкой → POST → redirect → GET ---- */
+(function () {
+  const nodes = [['br', 'Браузер'], ['view', 'clinic_create'], ['form', 'ClinicForm'], ['db', 'PostgreSQL']];
+  const steps = [
+    { on: ['br', 'view'], note: 'Пользователь открывает <code>/clinics/add/</code>. Это <b>GET</b>: view создаёт <b>несвязанную</b> форму и рендерит пустые поля. В HTML уходит скрытое поле <code>csrfmiddlewaretoken</code>.',
+      code: 'GET /clinics/add/\n\nif request.method == "POST": ...   # нет\nelse:\n    form = ClinicForm()             # пустая\nreturn render(..., {"form": form})  → 200, пустая форма' },
+    { on: ['br', 'view'], note: 'Пользователь ввёл слишком короткое название и нажал «Сохранить». Браузер шлёт <b>POST</b> с полями формы и CSRF-токеном. CSRF-middleware проверил токен до view.',
+      code: 'POST /clinics/add/\nContent-Type: application/x-www-form-urlencoded\n\ncsrfmiddlewaretoken=…&name=АБ&city=Астана&address=пр.+Абая,+1' },
+    { on: ['view', 'form'], bad: true, note: 'View создаёт <b>связанную</b> форму из <code>request.POST</code> и зовёт <code>is_valid()</code>. <code>clean_name</code> бросил <code>ValidationError</code> → <code>False</code>. В БД ничего не пишется.',
+      code: 'form = ClinicForm(request.POST)\nform.is_valid()   → False\nform.errors       → {"name": ["Слишком короткое название"]}' },
+    { on: ['view', 'br'], bad: true, note: 'Ветка с ошибкой: view <b>рендерит ту же форму</b>. Пользователь видит свои данные в полях и ошибку у поля «название». Код ответа 200 — это не ошибка HTTP, а обычная страница с формой.',
+      code: 'return render(request, "clinics/clinic_form.html", {"form": form})\n→ 200, поля заполнены, у name — «Слишком короткое название»' },
+    { on: ['br', 'view', 'form'], note: 'Пользователь исправил название и отправил снова. Новый POST, новая связанная форма, <code>is_valid()</code> → <code>True</code>. В <code>cleaned_data</code> — проверенные значения.',
+      code: 'form = ClinicForm(request.POST)\nform.is_valid()   → True\nform.cleaned_data → {"name": "Клиника Сункар", "city": "Астана", "address": "пр. Абая, 1"}' },
+    { on: ['form', 'db'], ok: true, note: '<code>form.save()</code> делает INSERT и возвращает объект с новым <code>pk</code>. Сообщение кладётся в сессию — показать его прямо сейчас некуда, ведь дальше будет редирект.',
+      code: 'clinic = form.save()      # INSERT INTO clinics_clinic … RETURNING id → 7\nmessages.success(request, "Клиника «Клиника Сункар» добавлена")' },
+    { on: ['view', 'br'], ok: true, note: '<b>Redirect</b> вместо render: ответ 302 с заголовком <code>Location</code>. Тела почти нет. Так F5 на следующей странице повторит безопасный GET, а не POST.',
+      code: 'return redirect("clinics:detail", pk=clinic.pk)\n→ HTTP/1.1 302 Found\n  Location: /clinics/7/' },
+    { on: ['br', 'view'], ok: true, note: 'Браузер сам делает <b>GET</b> по адресу из <code>Location</code>. Страница клиники рендерится, <code>{% for message in messages %}</code> в <code>base.html</code> достаёт сообщение из сессии — один раз. Это и есть Post/Redirect/Get.',
+      code: 'GET /clinics/7/\n→ 200, вверху «Клиника «Клиника Сункар» добавлена»\n(обновил страницу — сообщения уже нет, клиника не задвоилась)' },
+  ];
+  Lab.stepper('#viz-form-life', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      const flow = nodes.map(([k, t], i) =>
+        `<div class="node ${s.on.includes(k) ? (s.bad ? 'bad' : s.ok ? 'ok' : 'on') : 'dim'}">${t}</div>` +
+        (i < nodes.length - 1 ? '<span class="arrow">⇄</span>' : '')).join('');
+      stage.innerHTML = `<div style="width:100%"><div class="flow">${flow}</div>
+        <pre data-lang="text" style="margin:12px auto 0;max-width:720px;white-space:pre-wrap">${Lab.esc(s.code)}</pre></div>`;
+    },
+  })), { title: 'Жизнь формы: от пустых полей до редиректа', sub: 'Красным — ветка с ошибкой валидации, зелёным — успешное сохранение.', interval: 2800 });
+})();
+</script>
+</body>
+</html>

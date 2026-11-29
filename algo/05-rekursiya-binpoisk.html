@@ -1,0 +1,1209 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Рекурсия и бинарный поиск</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  /* только для этого урока */
+  .viz-stage .cells { margin-bottom: 20px; }
+  .ctrl-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 6px 0 10px; font-size: .92rem; color: var(--muted); }
+  .ctrl-row input[type="number"] { width: 80px; }
+  .tree-wrap { width: 100%; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+  .tree-wrap svg { width: 100%; max-height: 420px; }
+  .stat-line { font: 13px var(--mono); color: var(--muted); text-align: center; display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
+  .stat-line b { color: var(--text); }
+  .callstack { font: 12px var(--mono); color: var(--muted); text-align: center; }
+  .callstack span { display: inline-block; padding: 1px 7px; border: 1px solid var(--accent); border-radius: 6px; margin: 2px; color: var(--text); background: var(--accent-soft); }
+  .stage-col { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: .85rem; color: var(--muted); justify-content: center; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 5px; border: 2px solid transparent; }
+  .koko svg { width: 100%; max-height: 300px; }
+  .big-num { font: 600 13px var(--mono); }
+  .mt-table td, .mt-table th { font-size: .9rem; }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ============================ ЗАЧЕМ ============================ -->
+<section data-tab="why" data-title="Зачем">
+  <h2>Что ты получишь после этого урока</h2>
+  <p>Рекурсия и бинарный поиск — два приёма, на которых держится половина курса алгоритмов: деревья (ALG 7), обходы графов (ALG 9), сортировка слиянием (ALG 6), динамическое программирование (ALG 12). Бинарный поиск — самый короткий алгоритм, в котором чаще всего ошибаются на ±1. В этом уроке ты научишься писать его по <b>инварианту</b>, а не наугад, и узнаешь, что искать можно не только в массиве, но и <b>по ответу</b>.</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="mt0">Сможешь</h3>
+      <ul>
+        <li>писать рекурсию через «базу» и «шаг», рисовать дерево вызовов и оценивать глубину;</li>
+        <li>объяснить <code>RecursionError</code> и почему не стоит просто поднимать <code>sys.setrecursionlimit</code>;</li>
+        <li>превращать экспоненциальную рекурсию в линейную через <code>functools.cache</code>;</li>
+        <li>составить рекуррентное соотношение и оценить его мастер-теоремой;</li>
+        <li>писать бинарный поиск левой и правой границы без ошибок ±1, пользоваться <code>bisect</code> и искать по ответу.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="mt0">Сдашь</h3>
+      <ul>
+        <li>12 задач LeetCode (минимум 9; одна со звёздочкой);</li>
+        <li>проект «Ближайший свободный слот»: <code>nearest_slot</code>, <code>nearest_slot_around</code>, <code>slots_between</code> на <code>bisect</code> и <code>earliest_day_with</code> со своим бинарным поиском — с тестами pytest.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout diploma">
+    <span class="ct">Где это в дипломе</span>
+    <p><b>F4 и алгоритм 4.1</b>: «подбор ближайшего свободного времени». Свободные слоты врача хранятся отсортированными по времени, и «первый слот не раньше 10:15» — это <code>bisect_left</code>, O(log n) вместо прохода по всему списку. <b>Маршрут пациента 4.4</b>: «самый ранний слот не раньше, чем конец предыдущего шага + время готовности результата» — снова бинарный поиск по времени, для каждого шага маршрута.</p>
+    <p>В базе то же самое делает индекс PostgreSQL: запрос <code>WHERE doctor_id = 7 AND start &gt;= '2026-12-01 10:15' ORDER BY start LIMIT 1</code> по B-tree индексу — это бинарный поиск по дереву на диске.</p>
+  </div>
+
+  <h3>Как проходить урок</h3>
+  <ol>
+    <li><b>Визуально</b>: дерево fib(5) прогони с кэшем и без и сравни счётчики. Бинарный поиск прогони во всех трёх режимах на одном и том же числе.</li>
+    <li><b>Теория</b>: шаблон левой границы (раздел 9) выучи наизусть вместе с инвариантом — он нужен в половине задач.</li>
+    <li><b>Практика</b>: в каждой задаче на бинарный поиск сначала запиши в комментарии: что ищем, какой предикат, где «нет», где «да».</li>
+    <li><b>Проект</b>: тесты → код → ревью.</li>
+  </ol>
+</section>
+
+<!-- ============================ ВИЗУАЛЬНО ============================ -->
+<section data-tab="viz" data-title="Визуально">
+  <h2>1. Дерево вызовов fib(n): с кэшем и без</h2>
+  <p>Каждый кружок — один вызов функции. Синий — выполняется сейчас, в синей рамке — ждут на стеке вызовов, зелёный — вернул значение, жёлтый — ответ взят из кэша. Без кэша одни и те же <code>fib(k)</code> считаются заново много раз.</p>
+  <div class="ctrl-row">
+    n = <input type="number" id="fib-n" min="2" max="7" value="5">
+    <label><input type="checkbox" id="fib-memo"> с мемоизацией (<code>@cache</code>)</label>
+    <button class="btn" id="fib-go">Пересчитать</button>
+  </div>
+  <div id="viz-fib"></div>
+  <p class="small muted" id="fib-big"></p>
+
+  <h2>2. Бинарный поиск: lo, mid, hi</h2>
+  <p>Каждый шаг отбрасывает половину оставшегося диапазона. Сравни три режима на числе 12, которое встречается дважды: точный поиск найдёт <i>какое-то</i> вхождение, <code>bisect_left</code> — первое, <code>bisect_right</code> — позицию сразу после последнего.</p>
+  <div class="ctrl-row">
+    Ищем x = <input type="number" id="bs-x" value="12">
+    <select id="bs-mode">
+      <option value="exact">точный поиск (lo..hi включительно)</option>
+      <option value="left">левая граница: первый a[i] ≥ x (bisect_left)</option>
+      <option value="right">правая граница: первый a[i] &gt; x (bisect_right)</option>
+    </select>
+    <button class="btn" id="bs-go">Пересчитать</button>
+  </div>
+  <div id="viz-bs"></div>
+
+  <h2>3. Бинарный поиск по ответу: Koko Eating Bananas</h2>
+  <p>Кучки бананов <code>[3, 6, 7, 11]</code>, за час Коко съедает до <code>k</code> бананов из одной кучки. Какая минимальная скорость <code>k</code> позволит съесть всё за <code>h</code> часов? Столбики — сколько часов нужно при скорости k. Это <b>монотонная</b> функция: чем быстрее ешь, тем меньше часов. Значит, предикат «успевает за h» выглядит как <code>нет, нет, нет, да, да, да</code>, и первое «да» ищется бинарным поиском.</p>
+  <div class="ctrl-row">h = <b id="kk-h-v">8</b> часов <input type="range" id="kk-h" min="4" max="20" value="8"></div>
+  <div id="viz-koko"></div>
+</section>
+
+<!-- ============================ ТЕОРИЯ ============================ -->
+<section data-tab="theory" data-title="Теория">
+  <h2 id="t1">1. Рекурсия: база и шаг</h2>
+  <p>Рекурсивная функция вызывает сама себя на <b>меньшей</b> задаче. Две обязательные части:</p>
+  <ul>
+    <li><b>база</b> — случай, который решается без рекурсии (иначе вызовы не кончатся);</li>
+    <li><b>шаг</b> — сведение задачи к меньшей того же вида, причём каждый шаг должен приближать к базе.</li>
+  </ul>
+<pre data-run>
+def print_up(n):
+    if n == 0:            # база: печатать нечего
+        return
+    print_up(n - 1)       # шаг: сначала напечатать 1..n-1
+    print(n, end=" ")     # потом само n
+
+print_up(5)
+print()
+
+def digit_sum(n):
+    if n &lt; 10:            # база: одна цифра
+        return n
+    return n % 10 + digit_sum(n // 10)   # последняя цифра + сумма остальных
+
+print(digit_sum(2026))
+</pre>
+  <div class="callout tip"><span class="ct">Как думать о рекурсии</span>
+    <p>Не пытайся прокрутить в голове все вызовы. Поверь, что вызов на меньшей задаче <b>уже работает правильно</b>, и проверь только две вещи: верна ли база и верно ли собирается ответ из ответа меньшей задачи. Это та же логика, что у доказательства по индукции.</p>
+  </div>
+  <div class="callout lecture"><span class="ct">Лекции</span>
+    <p>ADS 1 (Recursion, PrintNumbers) — ровно этот пример с печатью чисел, только на Java. DAA 2 «Recursion and Recurrence Relations… on the JVM» — как рекурсия выполняется через стек кадров JVM и как оценивать её сложность рекуррентными соотношениями (разделы 2, 6, 7 ниже).</p>
+  </div>
+
+  <h2 id="t2">2. Стек вызовов</h2>
+  <p>Каждый вызов функции создаёт <b>кадр</b> (frame) с её локальными переменными и местом, куда вернуться. Кадры складываются в стек вызовов (тот самый стек из ALG 4): новый вызов — <code>push</code>, <code>return</code> — <code>pop</code>. Пока вызов не вернулся, его кадр занимает память.</p>
+<pre data-run>
+def fact(n, depth=0):
+    pad = "    " * depth
+    print(f"{pad}fact({n}) вызван")
+    result = 1 if n &lt;= 1 else n * fact(n - 1, depth + 1)
+    print(f"{pad}fact({n}) вернул {result}")
+    return result
+
+fact(4)
+</pre>
+  <p>Отступ здесь — глубина стека. Сначала все вызовы «спускаются» до базы, потом результаты «поднимаются» обратно. Память рекурсии — O(глубина), даже если сама функция ничего не хранит.</p>
+
+  <h2 id="t3">3. Глубина рекурсии в Python</h2>
+<pre data-run>
+import sys
+
+print("лимит:", sys.getrecursionlimit())
+
+def depth(n):
+    return 0 if n == 0 else 1 + depth(n - 1)
+
+print(depth(500))
+try:
+    depth(5000)
+except RecursionError as e:
+    print("RecursionError:", e)
+
+def depth_loop(n):        # то же самое циклом — без ограничений
+    d = 0
+    while n:
+        n -= 1
+        d += 1
+    return d
+
+print(depth_loop(5000))
+</pre>
+  <p>По умолчанию Python разрешает около 1000 вложенных вызовов. <code>sys.setrecursionlimit(10_000)</code> поднимает лимит, но не размер настоящего стека процесса: при слишком большом значении интерпретатор может упасть целиком (segmentation fault), без красивого исключения. Правила:</p>
+  <ul>
+    <li>Глубина O(log n) (бинарный поиск, сбалансированное дерево, merge sort) — рекурсия безопасна.</li>
+    <li>Глубина O(n) при n больше нескольких сотен (связный список, «вырожденное» дерево, DFS по большому графу) — пиши цикл или явный стек (ALG 9).</li>
+    <li>В Python нет оптимизации хвостовой рекурсии: даже <code>return f(n - 1)</code> занимает кадр.</li>
+  </ul>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p>В Java та же ошибка называется <code>StackOverflowError</code>, а глубина ограничена размером стека потока (флаг JVM <code>-Xss</code>), обычно это порядка 10 000 кадров. В Python лимит меньше и задан явно числом, поэтому рекурсивное решение, которое проходило на Java, на Python может упасть. Типичный пример — рекурсивный DFS по сетке 1000×1000.</p>
+  </div>
+
+  <h2 id="t4">4. Экспоненциальная рекурсия</h2>
+  <p>Если функция вызывает себя <b>дважды</b> на почти той же задаче, дерево вызовов растёт экспоненциально. Классический пример — числа Фибоначчи в лоб (визуализация 1):</p>
+<pre data-run>
+calls = 0
+
+def fib(n):
+    global calls
+    calls += 1
+    return n if n &lt; 2 else fib(n - 1) + fib(n - 2)
+
+for n in (10, 20, 25):
+    calls = 0
+    print(f"fib({n}) = {fib(n)}, вызовов: {calls}")
+</pre>
+  <p>Вызовов примерно в 1,6 раза больше при увеличении n на 1: это O(φⁿ), где φ ≈ 1,618. fib(50) так не посчитать никогда. Причина видна на дереве: <code>fib(n − 2)</code> считается и в левой, и в правой ветке, и так на каждом уровне.</p>
+
+  <h2 id="t5">5. Мемоизация: functools.cache</h2>
+  <p>Если результат зависит только от аргументов, его можно запомнить в словаре «аргументы → результат» (ALG 3). Второй вызов с теми же аргументами возьмёт ответ из словаря за O(1). В Python для этого есть декоратор:</p>
+<pre data-run>
+from functools import cache
+
+@cache                     # то же, что @lru_cache(maxsize=None)
+def fib(n):
+    return n if n &lt; 2 else fib(n - 1) + fib(n - 2)
+
+print(fib(80))
+print(fib.cache_info())
+
+# то же руками — так пишут, когда кэш нужно контролировать
+memo = {}
+def fib2(n):
+    if n &lt; 2:
+        return n
+    if n not in memo:
+        memo[n] = fib2(n - 1) + fib2(n - 2)
+    return memo[n]
+
+print(fib2(80) == fib(80))
+</pre>
+  <p>Каждое <code>fib(k)</code> теперь вычисляется один раз: 81 промах кэша и 78 попаданий, O(n) вместо O(φⁿ). Это первый шаг к динамическому программированию (ALG 12).</p>
+  <div class="callout bug"><span class="ct">Частые ошибки</span>
+    <p>1) Аргументы кэшируемой функции должны быть <b>hashable</b>: <code>@cache</code> на функции, принимающей <code>list</code>, упадёт с <code>TypeError: unhashable type</code> — передавай кортеж. 2) Кэш на функции с побочными эффектами (запрос в БД, текущее время) вернёт устаревший ответ. 3) <code>@cache</code> не снимает ограничение глубины: <code>fib(5000)</code> на пустом кэше всё равно даст <code>RecursionError</code>.</p>
+  </div>
+
+  <h2 id="t6">6. Рекуррентные соотношения</h2>
+  <p>Время рекурсивного алгоритма удобно записать уравнением: «время на задачу размера n = время рекурсивных вызовов + работа в самом вызове».</p>
+  <div class="table-wrap"><table>
+    <tr><th>Алгоритм</th><th>Соотношение</th><th>Решение</th><th>Почему</th></tr>
+    <tr><td><code>print_up</code>, сумма списка рекурсией</td><td>T(n) = T(n − 1) + O(1)</td><td>O(n)</td><td>n уровней по O(1)</td></tr>
+    <tr><td>Наивный fib</td><td>T(n) = T(n − 1) + T(n − 2) + O(1)</td><td>O(φⁿ)</td><td>дерево ветвится на каждом уровне</td></tr>
+    <tr><td>Бинарный поиск, быстрое возведение в степень</td><td>T(n) = T(n / 2) + O(1)</td><td>O(log n)</td><td>log₂ n уровней по O(1)</td></tr>
+    <tr><td>Merge sort (ALG 6)</td><td>T(n) = 2T(n / 2) + O(n)</td><td>O(n log n)</td><td>log n уровней, на каждом суммарно O(n)</td></tr>
+    <tr><td>Обход дерева (ALG 7)</td><td>T(n) = 2T(n / 2) + O(1)</td><td>O(n)</td><td>каждый узел посещается один раз</td></tr>
+  </table></div>
+  <p><b>Метод дерева рекурсии</b>: нарисуй дерево вызовов, посчитай работу на каждом уровне и сложи уровни. Для merge sort на уровне i — 2ⁱ задач размера n/2ⁱ, работа на уровне n, уровней log₂ n.</p>
+
+  <h2 id="t7">7. Мастер-теорема кратко</h2>
+  <p>Для соотношений вида <b>T(n) = a·T(n / b) + O(n<sup>d</sup>)</b> (a подзадач размера n/b, плюс O(n<sup>d</sup>) работы на разбиение и сборку) сравни d с log<sub>b</sub> a:</p>
+  <div class="table-wrap"><table class="mt-table">
+    <tr><th>Случай</th><th>Ответ</th><th>Смысл</th><th>Пример</th></tr>
+    <tr><td>d &gt; log<sub>b</sub> a</td><td>O(n<sup>d</sup>)</td><td>основная работа — в корне</td><td>T = 2T(n/2) + O(n²) → O(n²)</td></tr>
+    <tr><td>d = log<sub>b</sub> a</td><td>O(n<sup>d</sup> log n)</td><td>все уровни поровну</td><td>merge sort: a = 2, b = 2, d = 1 → O(n log n); бинпоиск: a = 1, b = 2, d = 0 → O(log n)</td></tr>
+    <tr><td>d &lt; log<sub>b</sub> a</td><td>O(n<sup>log<sub>b</sub> a</sup>)</td><td>основная работа — в листьях</td><td>обход дерева: a = 2, b = 2, d = 0 → O(n); Карацуба: a = 3, b = 2, d = 1 → O(n<sup>1,585</sup>)</td></tr>
+  </table></div>
+  <p>Теорема не применяется, если подзадачи уменьшаются на константу (T(n − 1)), а не в b раз: для таких случаев — дерево рекурсии или подстановка.</p>
+  <div class="callout lecture"><span class="ct">Лекции</span>
+    <p>В DAA 2 разбирались три метода решения рекуррентных соотношений: подстановка, дерево рекурсии и мастер-теорема. На защите и экзамене чаще всего спрашивают merge sort и бинарный поиск — запомни их соотношения из таблицы.</p>
+  </div>
+
+  <h2 id="t8">8. Бинарный поиск: идея и классическая версия</h2>
+  <p>В отсортированном массиве сравни x со средним элементом: если x больше, левая половина не нужна, если меньше — правая. Каждый шаг делит диапазон пополам: для 10⁶ элементов хватает 20 сравнений, для 10⁹ — 30.</p>
+<pre data-run>
+def binary_search(a, x):
+    lo, hi = 0, len(a) - 1             # ищем в a[lo..hi] включительно
+    while lo &lt;= hi:
+        mid = (lo + hi) // 2
+        print(f"  lo={lo} hi={hi} mid={mid} a[mid]={a[mid]}")
+        if a[mid] == x:
+            return mid
+        if a[mid] &lt; x:
+            lo = mid + 1                # x правее mid
+        else:
+            hi = mid - 1                # x левее mid
+    return -1
+
+a = [2, 5, 5, 5, 8, 12, 12, 16, 23, 38, 41, 56]
+print("ищем 23 →", binary_search(a, 23))
+print("ищем 7  →", binary_search(a, 7))
+</pre>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p>На Java <code>int mid = (lo + hi) / 2;</code> переполняется, если <code>lo + hi &gt; 2³¹ − 1</code>. Этот баг почти 10 лет жил в <code>java.util.Arrays.binarySearch</code>, пока его не нашли в 2006 году. Правильно: <code>lo + (hi - lo) / 2</code>. В Python <code>int</code> не переполняется, и <code>(lo + hi) // 2</code> безопасно. Ещё отличие: <code>Arrays.binarySearch</code> при отсутствии элемента возвращает <code>-(точка вставки) - 1</code>, а в Python для этого есть отдельный <code>bisect_left</code>.</p>
+  </div>
+
+  <h2 id="t9">9. Левая и правая граница: поиск по инварианту</h2>
+  <p>Точный поиск плохо отвечает на вопросы «первое вхождение», «сколько раз встречается», «куда вставить», «ближайший не меньше x». Для них нужна <b>левая граница</b> — первый индекс <code>i</code>, где <code>a[i] ≥ x</code>. Пишем её по полуинтервалу <code>[lo, hi)</code> с инвариантом:</p>
+  <ul>
+    <li>все элементы <b>левее</b> <code>lo</code> меньше x;</li>
+    <li>все элементы <b>начиная с</b> <code>hi</code> не меньше x;</li>
+    <li>ответ лежит в <code>[lo, hi]</code>; когда <code>lo == hi</code>, ответ найден.</li>
+  </ul>
+<pre data-run>
+from bisect import bisect_left, bisect_right
+
+def lower_bound(a, x):
+    """Первый i, где a[i] &gt;= x; len(a), если такого нет. Как bisect_left."""
+    lo, hi = 0, len(a)
+    while lo &lt; hi:
+        mid = (lo + hi) // 2
+        if a[mid] &lt; x:
+            lo = mid + 1        # a[mid] &lt; x: mid и всё левее — не ответ
+        else:
+            hi = mid            # a[mid] &gt;= x: mid может быть ответом, не выкидываем
+    return lo
+
+a = [2, 5, 5, 5, 8, 12, 12, 16]
+for x in (5, 6, 1, 20):
+    print(f"x={x}: lower_bound={lower_bound(a, x)}, bisect_left={bisect_left(a, x)}, bisect_right={bisect_right(a, x)}")
+print("сколько пятёрок:", bisect_right(a, 5) - bisect_left(a, 5))
+</pre>
+  <p>Почему цикл не зацикливается: <code>mid &lt; hi</code> всегда (деление вниз), поэтому и <code>lo = mid + 1</code>, и <code>hi = mid</code> строго сужают диапазон. Правую границу (первый <code>a[i] &gt; x</code>) получи сам, поменяв одно сравнение, — это задача 34 в практике.</p>
+  <div class="callout bug"><span class="ct">Три ошибки, которые дают ±1</span>
+    <p>1) Смешать стили: <code>hi = len(a)</code> (полуинтервал) с <code>while lo &lt;= hi</code> (отрезок) → выход за границу массива. 2) Написать <code>hi = mid - 1</code> в поиске границы → можно выкинуть сам ответ. 3) В поиске «последнего да» оставить <code>mid = (lo + hi) // 2</code> вместе с <code>lo = mid</code> → вечный цикл при <code>hi = lo + 1</code>; нужно округление вверх <code>(lo + hi + 1) // 2</code> (раздел 11). Лекарство одно: перед кодом запиши инвариант.</p>
+  </div>
+
+  <h2 id="t10">10. Модуль bisect</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Функция</th><th>Что делает</th><th>Сложность</th></tr>
+    <tr><td><code>bisect_left(a, x)</code></td><td>первый индекс с <code>a[i] &gt;= x</code></td><td>O(log n)</td></tr>
+    <tr><td><code>bisect_right(a, x)</code> = <code>bisect(a, x)</code></td><td>первый индекс с <code>a[i] &gt; x</code></td><td>O(log n)</td></tr>
+    <tr><td><code>insort(a, x)</code></td><td>вставить, сохранив порядок</td><td>O(log n) поиск + <b>O(n)</b> сдвиг</td></tr>
+    <tr><td><code>bisect_left(a, x, key=f)</code></td><td>поиск по ключу (Python 3.10+); <code>x</code> — уже значение ключа</td><td>O(log n)</td></tr>
+  </table></div>
+<pre data-run>
+from bisect import bisect_left, bisect_right, insort
+
+# 1. Интервалы: в какую возрастную группу попадает пациент (признак для ML 4.5)
+bounds = [18, 35, 60]
+groups = ["до 18", "18–34", "35–59", "60+"]
+for age in (7, 18, 34, 60, 82):
+    print(age, "→", groups[bisect_right(bounds, age)])
+
+# 2. Время строками "ЧЧ:ММ" сравнивается правильно — если всегда две цифры
+busy = ["09:00", "10:20", "14:00"]
+insort(busy, "11:40")
+print(busy)
+
+# 3. Поиск по ключу в списке записей, отсортированном по времени
+appts = [("09:00", "Анна"), ("09:40", "Борис"), ("11:00", "Вика")]
+i = bisect_left(appts, "09:30", key=lambda a: a[0])
+print("первая запись не раньше 09:30:", appts[i])
+</pre>
+  <div class="callout warn"><span class="ct">insort — не бесплатно</span>
+    <p><code>insort</code> находит место за O(log n), но вставка в середину <code>list</code> сдвигает хвост — O(n). Для сотни слотов врача на день это неважно. Если нужно много вставок в большую упорядоченную коллекцию, нужна другая структура: куча (ALG 8) или сбалансированное дерево (ALG 7), а в базе — индекс.</p>
+  </div>
+
+  <h2 id="t11">11. Бинарный поиск по ответу</h2>
+  <p>Иногда ищут не элемент в массиве, а <b>число-ответ</b> в диапазоне: минимальную скорость, максимальную длительность, наименьшую вместимость. Если для ответа можно быстро проверить «подходит ли значение m», и проверка <b>монотонна</b> (после первого «да» идут только «да»), то ответ ищется бинарным поиском по диапазону значений.</p>
+  <p>Пример из диплома: свободные окна врача известны (ALG 2). Какую <b>максимальную</b> длительность приёма (кратную 5 минутам) можно поставить, чтобы в окна влезло не меньше k приёмов? Чем длиннее приём, тем меньше их помещается: предикат «влезает ≥ k» выглядит как <code>да, да, да, нет, нет</code>, и ищем <b>последнее</b> «да».</p>
+<pre data-run>
+def fits(windows, d, k):
+    """Помещается ли не меньше k приёмов длины d в свободные окна. O(len(windows))."""
+    return sum((end - start) // d for start, end in windows) &gt;= k
+
+def longest_duration(windows, k, step=5):
+    if not fits(windows, step, k):
+        return None                          # даже самые короткие не влезут
+    lo, hi = 1, max(e - s for s, e in windows) // step   # ответ в единицах step
+    while lo &lt; hi:                           # ищем последнее m, где fits — «да»
+        mid = (lo + hi + 1) // 2             # вверх, иначе lo = mid зациклится
+        if fits(windows, mid * step, k):
+            lo = mid
+        else:
+            hi = mid - 1
+    return lo * step
+
+windows = [(540, 600), (660, 780), (840, 1020)]    # 60, 120 и 180 минут
+for k in (6, 20, 100):
+    print(f"k={k}: {longest_duration(windows, k)}")
+</pre>
+  <p>Сложность: O(log(диапазон) × стоимость проверки). Здесь диапазон — до 36 значений, проверка O(число окон). Шаблон для «первого да» (Koko, задачи 875, 1011, 410) — как <code>lower_bound</code>: <code>if ok(mid): hi = mid else: lo = mid + 1</code>.</p>
+  <div class="callout tip"><span class="ct">Как узнать задачу на поиск по ответу</span>
+    <p>В условии «найди минимальное X, такое что…» или «максимальное X, при котором…», а проверить конкретное X легко (обычно жадно за O(n)), найти же его напрямую трудно. Первым делом убедись в монотонности: если X подходит, подходит ли X + 1?</p>
+  </div>
+
+  <h2 id="t12">12. Где это в дипломе</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Где</th><th>Что из урока</th></tr>
+    <tr><td><code>GET /api/v1/slots/nearest</code>, F4</td><td>Слоты каждого врача отсортированы → ближайший к желаемому времени через <code>bisect</code> за O(log n) на врача.</td></tr>
+    <tr><td>Маршрут пациента 4.4</td><td>Для каждого шага — первый слот не раньше «конец предыдущего + готовность результата»: <code>bisect_left</code>.</td></tr>
+    <tr><td>Индексы PostgreSQL</td><td>B-tree по <code>(doctor_id, start)</code>: тот же логарифмический поиск, но по дереву на диске (ALG 7).</td></tr>
+    <tr><td>Подбор весов w1, w2, w3 в 4.1</td><td>Если метрика монотонна по параметру — бинарный поиск по параметру вместо перебора.</td></tr>
+    <tr><td>Рекурсия в Django</td><td>Сериализация вложенных объектов, обход дерева специальностей или маршрута — следи за глубиной.</td></tr>
+  </table></div>
+
+  <div class="callout tip"><span class="ct">Дальше — приёмы для задач</span>
+    <p>Разделы 13–18 закрывают то, что нужно в практике, но выше было сказано одной строкой: как оформить решение на LeetCode, как переписать рекурсию циклом, как делить задачу пополам без лишних вызовов, два шаблона бинарного поиска по предикату и как писать проверку для поиска по ответу. Каждый приём показан на <b>других</b> данных: перенести его на задачу — твоя работа.</p>
+  </div>
+
+  <h2 id="t13">13. Как выглядит решение на LeetCode</h2>
+  <p>Зачем: на LeetCode код пишут не «программой с <code>input()</code>», как на ACMP, а методом класса. Если не понимать этот каркас, непонятно, куда ставить <code>@cache</code> и вспомогательные функции.</p>
+<pre data-run>
+from functools import cache
+
+class Solution:
+    def collatzSteps(self, n: int) -&gt; int:
+        @cache                       # кэш живёт внутри одного вызова метода
+        def steps(x: int) -&gt; int:
+            if x == 1:               # база
+                return 0
+            nxt = x // 2 if x % 2 == 0 else 3 * x + 1
+            return 1 + steps(nxt)    # шаг
+        return steps(n)
+
+s = Solution()                   # так LeetCode вызывает твой метод
+print(s.collatzSteps(6))         # 6 → 3 → 10 → 5 → 16 → 8 → 4 → 2 → 1
+print(s.collatzSteps(27))
+</pre>
+<pre class="out" data-label="вывод">
+8
+111
+</pre>
+  <ul>
+    <li><b>Класс <code>Solution</code> и <code>self</code></b> — просто обёртка: LeetCode создаёт объект и вызывает метод. <code>self</code> в простых задачах не нужен, но писать его обязательно (PY 4).</li>
+    <li><b><code>n: int</code>, <code>-&gt; int</code>, <code>List[int]</code></b> — аннотации типов, на работу не влияют (PY 7). <code>List</code> из <code>typing</code> на сайте уже импортирован. Вместо него можно писать <code>list[int]</code>.</li>
+    <li><b>Вспомогательная функция внутри метода</b> — обычный способ написать рекурсию. Она видит аргументы метода (замыкание, PY 3), а <code>@cache</code> на ней создаётся заново при каждом вызове метода, поэтому ответы разных тестов не перемешиваются.</li>
+    <li><b>Готовые функции сайта</b> (<code>guess(num)</code>, <code>isBadVersion(v)</code>) уже определены, писать их не надо. Чтобы проверить решение у себя, сделай заглушку: <code>def isBadVersion(v): return v &gt;= 4</code>.</li>
+    <li>Модули <code>heapq</code>, <code>bisect</code>, <code>collections</code>, <code>functools</code> на сайте обычно тоже доступны без импорта. Всё равно пиши <code>import</code> явно, тогда тот же файл запустится и локально.</li>
+  </ul>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p>На Java тот же каркас: <code>class Solution { public int climbStairs(int n) { ... } }</code>, а кэш — поле <code>Map&lt;Integer, Integer&gt; memo</code> или массив. В Python кэш одной строкой <code>@cache</code> на внутренней функции, а вложенные функции на Java пришлось бы делать отдельным приватным методом.</p>
+  </div>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p><code>@cache</code> прямо над методом (<code>@cache def climbStairs(self, n)</code>) формально работает, но кэширует пары <code>(self, n)</code> и держит объект в памяти. Ещё одна ловушка: рекурсивно вызвать метод как <code>climbStairs(n - 1)</code> без <code>self.</code> → <code>NameError</code>. Внутренняя функция снимает обе проблемы.</p>
+  </div>
+
+  <h2 id="t14">14. От рекурсии к циклу: снизу вверх</h2>
+  <p>Зачем: рекурсия с кэшем занимает O(n) памяти и упирается в предел глубины (раздел 3). Если ответ для n зависит только от нескольких <b>предыдущих</b> значений, их можно считать циклом от маленьких n к большим и хранить только последние.</p>
+  <p>Пример — трибоначчи: каждое число равно сумме трёх предыдущих (0, 1, 1, 2, 4, 7, 13, …).</p>
+<pre data-run>
+from functools import cache
+
+@cache
+def trib(n):                      # сверху вниз: рекурсия + кэш
+    if n == 0:
+        return 0
+    if n &lt;= 2:
+        return 1
+    return trib(n - 1) + trib(n - 2) + trib(n - 3)
+
+def trib_loop(n):                 # снизу вверх: только три последних значения
+    a, b, c = 0, 1, 1             # trib(0), trib(1), trib(2)
+    for _ in range(n):
+        a, b, c = b, c, a + b + c # сдвигаем окно на одно число вперёд
+    return a
+
+print([trib_loop(n) for n in range(10)])
+print(trib(30), trib_loop(30))
+</pre>
+<pre class="out" data-label="трассировка trib_loop(5)">
+шаг   a   b   c      что произошло
+ 0    0   1   1      a = trib(0)
+ 1    1   1   2      окно сдвинулось: a = trib(1)
+ 2    1   2   4
+ 3    2   4   7
+ 4    4   7  13
+ 5    7  13  24      ответ a = trib(5) = 7
+</pre>
+  <div class="callout bug"><span class="ct">Типичная ошибка: присваивание по очереди</span>
+    <p>Если написать <code>a = b</code>, <code>b = c</code>, <code>c = a + b + c</code> тремя строками, в последней строке <code>a</code> и <code>b</code> уже новые, и последовательность ломается: получится 0, 1, 1, 3, 7, 17… Множественное присваивание <code>a, b, c = b, c, a + b + c</code> сначала вычисляет всю правую часть по <b>старым</b> значениям, а потом присваивает (PY 1, раздел 10).</p>
+  </div>
+  <div class="callout tip"><span class="ct">Где ещё встречается</span>
+    <p>Любая задача «сколько способов дойти до n», где последний ход бывает нескольких видов. Сначала выведи формулу «ответ для n через ответы для меньших», проверь её рекурсией с <code>@cache</code> на маленьких n, потом перепиши циклом. В ALG 12 это станет главным приёмом динамического программирования.</p>
+  </div>
+
+  <h2 id="t15">15. Деление пополам: считай половину один раз</h2>
+  <p>Зачем: если задачу размера n можно собрать из ответа для n/2, получится O(log n) вызовов (раздел 6, T(n) = T(n/2) + O(1)). Но только если половина считается <b>один</b> раз. Две одинаковые рекурсивные ветки снова дают O(n).</p>
+  <p>Пример — умножить <code>a</code> на <code>n</code> одними сложениями. Идея: a·n = a·(n//2) + a·(n//2), и ещё одно <code>a</code>, если n нечётное.</p>
+<pre data-run>
+calls = 0
+
+def mul(a, n):
+    """a * n одними сложениями, n &gt;= 0."""
+    global calls
+    calls += 1
+    if n == 0:                    # база
+        return 0
+    half = mul(a, n // 2)         # половину считаем ОДИН раз
+    res = half + half
+    if n % 2 == 1:                # нечётное n: не хватает ещё одного a
+        res += a
+    return res
+
+def mul_slow(a, n):               # та же формула, но половина считается дважды
+    global calls
+    calls += 1
+    if n == 0:
+        return 0
+    res = mul_slow(a, n // 2) + mul_slow(a, n // 2)
+    return res + a if n % 2 else res
+
+for f in (mul, mul_slow):
+    calls = 0
+    print(f.__name__, f(3, 1000), "вызовов:", calls)
+</pre>
+<pre class="out" data-label="вывод">
+mul 3000 вызовов: 11
+mul_slow 3000 вызовов: 2047
+</pre>
+  <p>Пройди по шагам, как вызовы спускаются до базы и как результаты поднимаются обратно:</p>
+  <div id="viz-mul"></div>
+  <div class="callout bug"><span class="ct">Типичные ошибки</span>
+    <p>1) Две рекурсивные ветки вместо переменной <code>half</code> — дерево вызовов снова ветвится, и O(log n) превращается в O(n). 2) Забыть нечётный случай: 13 // 2 = 6, а 6 + 6 = 12, не 13. 3) Отрицательное n: <code>n // 2</code> у отрицательного числа округляется вниз (−7 // 2 = −4), и рекурсия до нуля не дойдёт. Сведи отрицательный случай к положительному <b>до</b> рекурсии.</p>
+  </div>
+  <div class="callout tip"><span class="ct">Где ещё встречается</span>
+    <p>Тот же каркас с другой операцией вместо сложения: быстрое возведение в степень, степень матрицы (числа Фибоначчи за O(log n)), возведение в степень по модулю (<code>pow(a, n, m)</code> в Python делает именно это), бинарный поиск.</p>
+  </div>
+
+  <h2 id="t16">16. Бинарный поиск по предикату: два шаблона</h2>
+  <p>Зачем: почти любая задача на бинарный поиск сводится к вопросу «где кончаются <i>нет</i> и начинаются <i>да</i>». Массив для этого не нужен: нужна функция <code>ok(x)</code>, которая монотонна (после первого «да» идут только «да», или наоборот). Запомни два шаблона, и ±1 перестанут быть угадайкой.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Что ищем</th><th>Как выглядит предикат</th><th>Ветки</th><th>mid</th></tr>
+    <tr><td><b>первое «да»</b> (минимальное подходящее)</td><td>нет нет нет <b>да</b> да да</td><td><code>if ok(mid): hi = mid</code><br><code>else: lo = mid + 1</code></td><td><code>(lo + hi) // 2</code></td></tr>
+    <tr><td><b>последнее «да»</b> (максимальное подходящее)</td><td>да да <b>да</b> нет нет</td><td><code>if ok(mid): lo = mid</code><br><code>else: hi = mid - 1</code></td><td><code>(lo + hi + 1) // 2</code> — вверх!</td></tr>
+  </table></div>
+  <p>В обоих шаблонах цикл <code>while lo &lt; hi</code>, а ответ — <code>lo</code> после цикла. Ветка, где mid подходит, mid <b>не выкидывает</b>: он может оказаться ответом.</p>
+<pre data-run>
+def first_true(lo, hi, ok):
+    """Наименьшее x из [lo, hi], для которого ok(x) — True.
+    Если ok(hi) ложно, вернётся hi — проверь это отдельно."""
+    while lo &lt; hi:
+        mid = (lo + hi) // 2
+        if ok(mid):
+            hi = mid              # mid подходит — ответ в [lo, mid]
+        else:
+            lo = mid + 1          # mid не подходит — ответ в [mid + 1, hi]
+    return lo
+
+def last_true(lo, hi, ok):
+    """Наибольшее x из [lo, hi], для которого ok(x) — True.
+    Если ok(lo) ложно, вернётся lo — проверь это отдельно."""
+    while lo &lt; hi:
+        mid = (lo + hi + 1) // 2  # округление ВВЕРХ
+        if ok(mid):
+            lo = mid              # mid подходит — ответ в [mid, hi]
+        else:
+            hi = mid - 1          # mid не подходит — ответ в [lo, mid - 1]
+    return lo
+
+# 1. Без массива: в очереди к минуте t стоит queue(t) человек, функция не убывает
+def queue(t):
+    return 3 * t // 4 + t // 10
+
+t = first_true(0, 10_000, lambda t: queue(t) &gt;= 50)
+print("первая минута с очередью от 50:", t, queue(t - 1), queue(t))
+
+# 2. Свободные слоты по дням только убывают: последний день, когда ещё есть место
+free = [9, 7, 7, 4, 2, 2, 0, 0, 0]
+d = last_true(0, len(free) - 1, lambda d: free[d] &gt; 0)
+print("последний день со свободным слотом:", d)
+
+# 3. «Виртуальный массив»: 5 дней по 8 слотов, общий номер слота 0..39
+day, k = divmod(29, 8)
+print("слот 29 — это день", day, "слот", k, "| обратно:", day * 8 + k)
+</pre>
+<pre class="out" data-label="вывод">
+первая минута с очередью от 50: 60 49 51
+последний день со свободным слотом: 5
+слот 29 — это день 3 слот 5 | обратно: 29
+</pre>
+  <p>Третий пример — приём «виртуального массива»: данные лежат в нескольких строках, но если пронумеровать их подряд, номер переводится в (строку, столбец) через <code>divmod</code>. Бинарный поиск идёт по номерам и даже не знает, что строк несколько.</p>
+  <h3>Почему «последнее да» требует округления вверх</h3>
+  <p>Когда остаются два соседних числа <code>lo</code> и <code>hi = lo + 1</code>, округление вниз даёт <code>mid = lo</code>. Если mid подходит, срабатывает <code>lo = mid</code> — и диапазон не меняется. Цикл крутится вечно. Посмотри оба варианта:</p>
+  <div class="ctrl-row">
+    <select id="lp-mode">
+      <option value="floor">mid = (lo + hi) // 2 — ошибка</option>
+      <option value="ceil">mid = (lo + hi + 1) // 2 — правильно</option>
+    </select>
+  </div>
+  <div id="viz-loop"></div>
+  <div class="callout tip"><span class="ct">Перед кодом — три строки комментария</span>
+    <p><code># ищем: первое / последнее x, где ...</code>, <code># ok(x): ...</code>, <code># ответ в [lo, hi]</code>. Если не можешь записать предикат одной строкой, бинарный поиск писать рано.</p>
+  </div>
+
+  <h2 id="t17">17. Когда массив отсортирован не целиком</h2>
+  <p>Зачем: бинарному поиску нужна не сортировка, а <b>монотонный предикат</b>. Иногда массив «почти» упорядочен, и монотонным оказывается не <code>a[mid] &lt; x</code>, а какой-то другой вопрос про <code>mid</code>.</p>
+  <p>Пример: загрузка регистратуры по часам сначала растёт, потом падает («горка»). Где пик? Вопрос «<code>a[mid] &lt; a[mid + 1]</code>?» (мы ещё поднимаемся?) даёт «да, да, да, нет, нет» — значит, пик ищется шаблоном «первое нет».</p>
+<pre data-run>
+def peak(a):
+    """Индекс вершины «горки»: a сначала строго растёт, потом строго убывает."""
+    lo, hi = 0, len(a) - 1
+    while lo &lt; hi:
+        mid = (lo + hi) // 2
+        if a[mid] &lt; a[mid + 1]:   # ещё поднимаемся: вершина правее mid
+            lo = mid + 1
+        else:                     # уже спускаемся: вершина в [lo, mid]
+            hi = mid
+    return lo
+
+loads = [3, 8, 15, 22, 19, 11, 4]   # пациентов в регистратуре по часам
+i = peak(loads)
+print("пиковый час:", i, "пациентов:", loads[i])
+print("предикат по индексам:", [loads[m] &lt; loads[m + 1] for m in range(len(loads) - 1)])
+</pre>
+<pre class="out" data-label="вывод">
+пиковый час: 3 пациентов: 22
+предикат по индексам: [True, True, True, False, False, False]
+</pre>
+  <p>Обрати внимание: <code>mid + 1</code> не выходит за массив, потому что при <code>lo &lt; hi</code> mid всегда меньше hi.</p>
+  <div class="callout tip"><span class="ct">Как думать о «повёрнутом» массиве</span>
+    <p>Общий вопрос: что я точно знаю про одну из половин после взгляда на <code>a[lo]</code>, <code>a[mid]</code>, <code>a[hi]</code>? Если одна половина гарантированно упорядочена, в ней легко проверить «лежит ли x между краями», и по ответу выбросить половину. Нарисуй на бумаге 3–4 повёрнутых массива и отметь, где оказывается mid.</p>
+  </div>
+
+  <h2 id="t18">18. Проверка для поиска по ответу: деление вверх и жадный проход</h2>
+  <p>Зачем: в поиске по ответу (раздел 11) бинарный поиск — простая часть. Сложная — функция-проверка «подходит ли значение m». Обычно она считает что-то за один проход и часто округляет деление вверх.</p>
+  <h3>Деление с округлением вверх без float</h3>
+<pre data-run>
+import math
+
+print(7 // 2, -(-7 // 2), (7 + 2 - 1) // 2)    # вниз, вверх, вверх
+big = 10**17 + 1
+print(math.ceil(big / 1) == big)               # float теряет точность!
+print(-(-big // 1) == big)
+</pre>
+<pre class="out" data-label="вывод">
+3 4 4
+False
+True
+</pre>
+  <p>«Сколько часов нужно, чтобы съесть 7 при 2 в час» — это 4, а не 3. <code>/</code> даёт float, а у float около 16 значащих цифр: на числах порядка 10¹⁷ ответ уже неверный. Целочисленные <code>-(-a // b)</code> и <code>(a + b - 1) // b</code> точны всегда.</p>
+  <h3>Жадная проверка</h3>
+  <p>Часто проверка — жадный проход: «бери, пока можно, иначе начинай новое». Пример: в коридоре свободны места с номерами <code>seats</code>. Можно ли посадить k пациентов так, чтобы между соседями было не меньше d мест? Жадно: первого на самое левое место, каждого следующего на первое место, которое не ближе d к предыдущему. Чем больше d, тем труднее, поэтому предикат «да…да нет…нет», и ищем последнее «да».</p>
+<pre data-run>
+def can_place(seats, k, d):
+    """Можно ли посадить k пациентов так, чтобы между соседями было не меньше d мест.
+    Жадно: первого — на самое левое место, каждого следующего — на первое подходящее."""
+    count, last = 1, seats[0]
+    for s in seats[1:]:
+        if s - last &gt;= d:
+            count += 1
+            last = s
+    return count &gt;= k
+
+seats = sorted([1, 2, 4, 8, 9, 15])      # номера свободных мест в коридоре
+k = 3
+print([can_place(seats, k, d) for d in range(1, 9)])   # да, да, …, нет, нет
+
+lo, hi = 1, seats[-1] - seats[0]
+while lo &lt; hi:                                         # последнее «да»
+    mid = (lo + hi + 1) // 2
+    if can_place(seats, k, mid):
+        lo = mid
+    else:
+        hi = mid - 1
+print("наибольшее минимальное расстояние:", lo)
+</pre>
+<pre class="out" data-label="вывод">
+[True, True, True, True, True, True, True, False]
+наибольшее минимальное расстояние: 7
+</pre>
+  <div class="callout bug"><span class="ct">Типичные ошибки в проверке</span>
+    <p>1) Неверные границы ответа. Для «первого да» <code>lo</code> — наименьшее значение, которое вообще может быть ответом, а <code>hi</code> — значение, которое точно подходит. Если ответ может лежать за <code>hi</code>, шаблон вернёт <code>hi</code>, и ты получишь неверный ответ без всякой ошибки. Выпиши обе границы в комментарии и объясни, почему они такие. 2) Проверка не монотонна из-за ошибки на краю (например, забыт последний «открытый» день или пациент) — тогда бинарный поиск выдаёт мусор. Проверь предикат так же, как выше: напечатай <code>[ok(m) for m in range(...)]</code> на маленьком примере и убедись, что там одна граница.</p>
+  </div>
+  <div class="callout tip"><span class="ct">Где ещё встречается</span>
+    <p>«Минимальная вместимость», «минимальная скорость», «минимальная наибольшая сумма части», «максимальное минимальное расстояние» — всё это поиск по ответу. В дипломе: «какое минимальное число кабинетов нужно, чтобы принять всех записанных за день» или «какой минимальный шаг сетки слотов не даёт очереди длиннее k».</p>
+  </div>
+
+  <h2 id="sandbox">Песочница</h2>
+  <p>Сколькими способами можно целиком заполнить свободное окно в 60 минут приёмами по 15, 20 и 30 минут, если порядок важен (15+15+30 и 30+15+15 — разные расписания)? Напиши рекурсию с базой и шагом, проверь на маленьком окне руками, потом добавь <code>@cache</code> и посчитай для окна 600 минут.</p>
+  <div class="sandbox">
+    <textarea class="code-edit">
+from functools import cache
+
+DURATIONS = (15, 20, 30)
+
+def ways(minutes):
+    # база: что вернуть при minutes == 0? а при minutes &lt; 0?
+    # шаг: последний приём длится d — сколько способов заполнить остаток?
+    pass
+
+print(ways(30))   # ждём 2: 15+15 и 30
+print(ways(60))   # ждём 6: 15·4, 20·3, 30+30 и три порядка 15+15+30
+    </textarea>
+  </div>
+</section>
+
+<!-- ============================ ПРАКТИКА ============================ -->
+<section data-tab="practice" data-title="Практика">
+  <h2>Задачи LeetCode</h2>
+  <p>Сдавай на <b>leetcode.com</b> на Python3, код храни в <code>practice/algo-05/</code>. Для каждой задачи на бинарный поиск запиши в комментарии три строки: <b>что ищем</b>, <b>предикат</b> (где «нет», где «да»), <b>инвариант</b> lo и hi.</p>
+  <div class="callout warn"><span class="ct">Правило</span>
+    <p>15 минут сам → подсказка 1 → 10 минут → подсказка 2. «Разбор сложности» — после Accepted. Решение с чужим кодом не засчитывается.</p>
+  </div>
+  <h3 id="before-tasks">Перед задачами</h3>
+  <p>Задача должна опираться на то, что уже объяснено. Если застрял, сначала перечитай раздел из таблицы, а потом открывай подсказку.</p>
+  <table>
+    <tr><th>Группа задач</th><th>Что перечитать</th><th>Главный приём</th></tr>
+    <tr><td>Рекурсия: 70, 50</td><td><a href="#theory:t1">1</a>, <a href="#theory:t5">5</a>, <a href="#theory:t13">13</a>, <a href="#theory:t14">14</a>, <a href="#theory:t15">15</a></td><td>база + шаг; ответ для n через ответы для меньших; кэш или цикл снизу вверх; половину считать один раз</td></tr>
+    <tr><td>Бинарный поиск по массиву: 374, 278, 69, 34, 74, 33</td><td><a href="#theory:t8">8</a>, <a href="#theory:t9">9</a>, <a href="#theory:t10">10</a>, <a href="#theory:t16">16</a>, <a href="#theory:t17">17</a></td><td>монотонный предикат; шаблоны «первое да» и «последнее да»; виртуальный массив через <code>divmod</code></td></tr>
+    <tr><td>Поиск по ответу: 875, 1011, 410</td><td><a href="#theory:t11">11</a>, <a href="#theory:t16">16</a>, <a href="#theory:t18">18</a></td><td>границы ответа + проверка за O(n) (жадно, деление вверх) + «первое да»</td></tr>
+    <tr><td>Проект</td><td><a href="#theory:t9">9</a>, <a href="#theory:t10">10</a>, префиксные суммы — <a href="02-dva-ukazatelya-okno.html#theory:t8">ALG 2, раздел 8</a></td><td><code>bisect</code> для готовых поисков, свой «первое да» по префиксам</td></tr>
+  </table>
+  <p class="small muted">Как устроен каркас <code>class Solution</code> и куда ставить <code>@cache</code> — <a href="#theory:t13">раздел 13</a>.</p>
+
+  <h3>Рекурсия</h3>
+  <div class="tasks">
+    <div class="task" data-id="lc-70">
+      <a class="task-title" href="https://leetcode.com/problems/climbing-stairs/" target="_blank" rel="noopener">LeetCode 70 · Climbing Stairs</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Сколькими способами подняться на n ступенек, шагая через 1 или 2.</p>
+      <p class="small"><a class="theory-link" href="#theory:t1">Теория: раздел 1</a> · <a class="theory-link" href="#theory:t5">раздел 5</a> · <a class="theory-link" href="#theory:t13">раздел 13</a> · <a class="theory-link" href="#theory:t14">раздел 14</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Каким мог быть <b>последний</b> шаг на ступеньку n? Запиши ответ для n через ответы для меньших n.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Получится соотношение как у Фибоначчи. Наивная рекурсия не пройдёт по времени при n = 45 — добавь <code>@cache</code>. Потом перепиши циклом с двумя переменными.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Наивно O(φⁿ). С кэшем O(n) времени и O(n) памяти. Циклом — O(n) и O(1).</div></details>
+    </div>
+    <div class="task" data-id="lc-50">
+      <a class="task-title" href="https://leetcode.com/problems/powx-n/" target="_blank" rel="noopener">LeetCode 50 · Pow(x, n)</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Возвести x в целую степень n (n может быть отрицательным и до 2³¹ по модулю) без <code>**</code>.</p>
+      <p class="small"><a class="theory-link" href="#theory:t6">Теория: раздел 6</a> · <a class="theory-link" href="#theory:t15">раздел 15</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Цикл из n умножений — O(n), при n ≈ 2·10⁹ не пройдёт. Как выразить xⁿ через x<sup>n/2</sup>?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>xⁿ = (x<sup>n//2</sup>)², и ещё раз умножить на x, если n нечётное. Посчитай x<sup>n//2</sup> <b>один</b> раз, а не два — иначе снова O(n). Отрицательную степень сведи к 1 / x<sup>−n</sup>.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>T(n) = T(n/2) + O(1) → O(log n) времени, O(log n) глубина рекурсии — безопасно (около 31 кадра).</div></details>
+    </div>
+  </div>
+
+  <h3>Бинарный поиск по массиву</h3>
+  <div class="tasks">
+    <div class="task" data-id="lc-374">
+      <a class="task-title" href="https://leetcode.com/problems/guess-number-higher-or-lower/" target="_blank" rel="noopener">LeetCode 374 · Guess Number Higher or Lower</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Угадать задуманное число от 1 до n, используя ответы «больше / меньше / угадал».</p>
+      <p class="small"><a class="theory-link" href="#theory:t8">Теория: раздел 8</a> · <a class="theory-link" href="#theory:t13">раздел 13</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Это классический бинарный поиск из раздела 8, только вместо <code>a[mid]</code> — вызов <code>guess(mid)</code>. Внимательно прочитай, что означают −1 и 1.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Отрезок <code>[1, n]</code>, <code>while lo &lt;= hi</code>. Напиши без подглядывания в теорию.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>O(log n) вызовов <code>guess</code>, O(1) памяти.</div></details>
+    </div>
+    <div class="task" data-id="lc-278">
+      <a class="task-title" href="https://leetcode.com/problems/first-bad-version/" target="_blank" rel="noopener">LeetCode 278 · First Bad Version</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Найти первую «плохую» версию, если все после неё тоже плохие, минимизируя вызовы <code>isBadVersion</code>.</p>
+      <p class="small"><a class="theory-link" href="#theory:t9">Теория: раздел 9</a> · <a class="theory-link" href="#theory:t16">раздел 16</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Предикат <code>isBadVersion</code>: нет, нет, …, да, да. Какой шаблон из теории ищет первое «да»?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Шаблон левой границы: если <code>mid</code> плохая, она может быть ответом (<code>hi = mid</code>), иначе <code>lo = mid + 1</code>.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>O(log n) вызовов. Так же <code>git bisect</code> ищет коммит, который сломал проект.</div></details>
+    </div>
+    <div class="task" data-id="lc-69">
+      <a class="task-title" href="https://leetcode.com/problems/sqrtx/" target="_blank" rel="noopener">LeetCode 69 · Sqrt(x)</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Целая часть квадратного корня без <code>math.sqrt</code> и <code>**</code>.</p>
+      <p class="small"><a class="theory-link" href="#theory:t11">Теория: раздел 11</a> · <a class="theory-link" href="#theory:t16">раздел 16</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Ответ — наибольшее m, для которого <code>m * m &lt;= x</code>. Монотонен ли этот предикат?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Поиск «последнего да» по диапазону <code>[0, x]</code>: вспомни, почему там нужно округление <code>mid</code> вверх (раздел 11).</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>O(log x) итераций. В Java здесь ещё нужно помнить о переполнении <code>mid * mid</code> — в Python нет.</div></details>
+    </div>
+    <div class="task" data-id="lc-34">
+      <a class="task-title" href="https://leetcode.com/problems/find-first-and-last-position-of-element-in-sorted-array/" target="_blank" rel="noopener">LeetCode 34 · Find First and Last Position of Element in Sorted Array</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Первая и последняя позиция значения в отсортированном массиве за O(log n), <code>[-1, -1]</code>, если его нет.</p>
+      <p class="small"><a class="theory-link" href="#theory:t9">Теория: раздел 9</a> · <a class="theory-link" href="#theory:t10">раздел 10</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Первая позиция — это <code>lower_bound</code> из теории. Где последняя, если знаешь, куда указывает правая граница (первый элемент <b>больше</b> x)?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Напиши свою <code>upper_bound</code>, поменяв одно сравнение. Последняя позиция — <code>upper_bound - 1</code>. Не забудь проверить, что элемент вообще нашёлся. Сдай без <code>bisect</code>.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Два бинарных поиска: O(log n). Найти любое вхождение и расширяться в стороны — O(n) в худшем (массив из одинаковых).</div></details>
+    </div>
+    <div class="task" data-id="lc-74">
+      <a class="task-title" href="https://leetcode.com/problems/search-a-2d-matrix/" target="_blank" rel="noopener">LeetCode 74 · Search a 2D Matrix</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Поиск в матрице, где строки отсортированы и каждая начинается после конца предыдущей.</p>
+      <p class="small"><a class="theory-link" href="#theory:t8">Теория: раздел 8</a> · <a class="theory-link" href="#theory:t16">раздел 16</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Если выписать строки подряд, что получится?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Один бинарный поиск по «виртуальному» массиву длины m·n: индекс <code>i</code> → ячейка <code>divmod(i, n)</code>.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>O(log(m·n)), память O(1).</div></details>
+    </div>
+    <div class="task" data-id="lc-33">
+      <a class="task-title" href="https://leetcode.com/problems/search-in-rotated-sorted-array/" target="_blank" rel="noopener">LeetCode 33 · Search in Rotated Sorted Array</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Найти число в отсортированном массиве, который «повернули» в неизвестной точке (<code>[4,5,6,7,0,1,2]</code>).</p>
+      <p class="small"><a class="theory-link" href="#theory:t8">Теория: раздел 8</a> · <a class="theory-link" href="#theory:t17">раздел 17</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Разрежь массив в точке <code>mid</code>. Одна из двух половин <b>точно</b> отсортирована. Как понять, какая?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Сравни <code>a[lo]</code> и <code>a[mid]</code>. В отсортированной половине проверка «лежит ли x между краями» тривиальна — по ней и решай, какую половину выкинуть. Разминка: LeetCode 153 · Find Minimum in Rotated Sorted Array.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>O(log n), память O(1).</div></details>
+    </div>
+  </div>
+
+  <h3>Бинарный поиск по ответу</h3>
+  <div class="tasks">
+    <div class="task" data-id="lc-875">
+      <a class="task-title" href="https://leetcode.com/problems/koko-eating-bananas/" target="_blank" rel="noopener">LeetCode 875 · Koko Eating Bananas</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Минимальная скорость поедания бананов, чтобы успеть за h часов.</p>
+      <p class="small"><a class="theory-link" href="#theory:t11">Теория: раздел 11</a> · <a class="theory-link" href="#theory:t16">раздел 16</a> · <a class="theory-link" href="#theory:t18">раздел 18</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Визуализация 3. Какой диапазон у ответа: минимально и максимально возможная скорость?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Проверка: часы при скорости k — сумма <code>ceil(p / k)</code>, без float: <code>(p + k - 1) // k</code> или <code>-(-p // k)</code>. Ищем первое k, где часы ≤ h.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>O(n · log(max(piles))). Перебор всех k — O(n · max), до 10⁹ · 10⁴.</div></details>
+    </div>
+    <div class="task" data-id="lc-1011">
+      <a class="task-title" href="https://leetcode.com/problems/capacity-to-ship-packages-within-d-days/" target="_blank" rel="noopener">LeetCode 1011 · Capacity To Ship Packages Within D Days</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Минимальная грузоподъёмность корабля, чтобы перевезти посылки по порядку за D дней.</p>
+      <p class="small"><a class="theory-link" href="#theory:t11">Теория: раздел 11</a> · <a class="theory-link" href="#theory:t18">раздел 18</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Та же схема, что у Koko. Какая нижняя граница ответа (подсказка: самая тяжёлая посылка) и какая верхняя?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Проверка для вместимости c — жадно: грузим посылки по порядку, пока влезают, иначе новый день. Считаем дни и сравниваем с D. В дипломе это «уложить очередь пациентов в D рабочих дней».</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>O(n · log(sum − max)).</div></details>
+    </div>
+  </div>
+
+  <h3>Со звёздочкой</h3>
+  <div class="tasks">
+    <div class="task" data-id="lc-410">
+      <a class="task-title" href="https://leetcode.com/problems/split-array-largest-sum/" target="_blank" rel="noopener">LeetCode 410 · Split Array Largest Sum</a>
+      <span class="task-meta"><span class="lvl hard">Hard</span><span class="lvl hard">*</span></span>
+      <p>Разбить массив на k непрерывных частей так, чтобы наибольшая сумма части была минимальной.</p>
+      <p class="small"><a class="theory-link" href="#theory:t11">Теория: раздел 11</a> · <a class="theory-link" href="#theory:t18">раздел 18</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Сравни с 1011. Чем «k частей» отличается от «D дней»?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Почти ничем: бинарный поиск по ответу «максимальная сумма части» с жадной проверкой. Есть и решение динамическим программированием за O(k·n²) — вернись к нему в ALG 12 и сравни.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>O(n · log(sum)) бинарным поиском против O(k · n²) в ДП.</div></details>
+    </div>
+  </div>
+
+  <div class="callout tip"><span class="ct">Если хочется ещё</span>
+    <p>LeetCode 704 · Binary Search и LeetCode 35 · Search Insert Position (по сути разделы 8 и 9 теории — сдай по памяти за 5 минут), LeetCode 153 · Find Minimum in Rotated Sorted Array, LeetCode 4 · Median of Two Sorted Arrays (Hard).</p>
+  </div>
+</section>
+
+<!-- ============================ ПРОЕКТ ============================ -->
+<section data-tab="project" data-title="Проект">
+  <h2>Алгоритм в дипломе: ближайший свободный слот</h2>
+  <div class="mission">
+    <div class="mission-head">Задание ALG-05 <span class="pill">≈ 2 ч</span> <span class="pill">practice/algo-05/nearest_slot.py</span></div>
+    <div class="mission-body">
+      <p>Модуль для F4 «ближайший свободный слот». Слоты — <b>отсортированный</b> список начал свободных приёмов одного врача. Функции должны работать с любым сравнимым типом: числами (минуты) и <code>datetime</code>.</p>
+      <p class="small"><a class="theory-link" href="#theory:t9">Теория: раздел 9</a> · <a class="theory-link" href="#theory:t10">раздел 10 (bisect)</a> · <a class="theory-link" href="#theory:t16">раздел 16 (первое «да»)</a> · <a class="theory-link" href="02-dva-ukazatelya-okno.html#theory:t8">ALG 2: префиксные суммы</a></p>
+      <ol>
+        <li><code>nearest_slot(slots, t)</code> — первый слот не раньше <code>t</code> или <code>None</code>. Через <code>bisect</code>.</li>
+        <li><code>nearest_slot_around(slots, t)</code> — слот, ближайший к <code>t</code> по модулю разности (раньше или позже); при равенстве — более ранний. Через <code>bisect</code>: кандидатов только два.</li>
+        <li><code>slots_between(slots, a, b)</code> — все слоты в полуинтервале <code>[a, b)</code>, через два <code>bisect</code> и срез.</li>
+        <li><code>earliest_day_with(free_per_day, k)</code> — первый день <code>d</code>, к концу которого накопится не меньше <code>k ≥ 1</code> свободных слотов (сумма <code>free_per_day[0..d]</code> ≥ k), или <code>None</code>. Префиксные суммы (ALG 2) + <b>свой</b> бинарный поиск, без <code>bisect</code>.</li>
+      </ol>
+<pre data-label="practice/algo-05/nearest_slot.py">
+from typing import Sequence, TypeVar
+
+T = TypeVar("T")   # int (минуты) или datetime
+
+
+def nearest_slot(slots: Sequence[T], t: T) -&gt; T | None:
+    raise NotImplementedError
+
+
+def nearest_slot_around(slots: Sequence[T], t: T) -&gt; T | None:
+    raise NotImplementedError
+
+
+def slots_between(slots: Sequence[T], a: T, b: T) -&gt; list[T]:
+    raise NotImplementedError
+
+
+def earliest_day_with(free_per_day: list[int], k: int) -&gt; int | None:
+    raise NotImplementedError
+</pre>
+<pre data-label="practice/algo-05/test_nearest_slot.py">
+from datetime import datetime
+
+import pytest
+from nearest_slot import earliest_day_with, nearest_slot, nearest_slot_around, slots_between
+
+SLOTS = [540, 560, 580, 660, 680, 900, 920]   # 09:00, 09:20, 09:40, 11:00, 11:20, 15:00, 15:20
+
+
+@pytest.mark.parametrize("t,expected", [(660, 660), (600, 660), (0, 540), (920, 920), (921, None)])
+def test_nearest_slot(t, expected):
+    assert nearest_slot(SLOTS, t) == expected
+
+
+def test_nearest_slot_empty():
+    assert nearest_slot([], 600) is None
+
+
+def test_nearest_slot_datetime():
+    s = [datetime(2026, 12, 1, 9, 0), datetime(2026, 12, 1, 9, 20), datetime(2026, 12, 2, 9, 0)]
+    assert nearest_slot(s, datetime(2026, 12, 1, 9, 5)) == datetime(2026, 12, 1, 9, 20)
+    assert nearest_slot(s, datetime(2026, 12, 1, 18, 0)) == datetime(2026, 12, 2, 9, 0)
+
+
+@pytest.mark.parametrize("t,expected", [(600, 580), (620, 580), (650, 660), (0, 540), (1000, 920), (680, 680)])
+def test_nearest_around(t, expected):
+    assert nearest_slot_around(SLOTS, t) == expected
+
+
+def test_nearest_around_empty():
+    assert nearest_slot_around([], 600) is None
+
+
+def test_slots_between():
+    assert slots_between(SLOTS, 560, 680) == [560, 580, 660]
+    assert slots_between(SLOTS, 600, 650) == []
+    assert slots_between(SLOTS, 0, 10_000) == SLOTS
+
+
+FREE = [0, 3, 0, 5, 2]
+
+
+@pytest.mark.parametrize("k,expected", [(1, 1), (3, 1), (4, 3), (8, 3), (9, 4), (10, 4), (11, None)])
+def test_earliest_day_with(k, expected):
+    assert earliest_day_with(FREE, k) == expected
+
+
+def test_earliest_day_empty():
+    assert earliest_day_with([], 1) is None
+</pre>
+      <h3>Критерии приёмки</h3>
+      <ul class="accept">
+        <li>Все тесты зелёные: <code>python -m pytest practice/algo-05 -q</code>.</li>
+        <li><code>nearest_slot</code>, <code>nearest_slot_around</code>, <code>slots_between</code> — O(log n) поиска (плюс O(m) на срез результата), без циклов по всем слотам.</li>
+        <li><code>earliest_day_with</code> — свой бинарный поиск по префиксным суммам; над циклом комментарием записан инвариант <code>lo</code> и <code>hi</code>.</li>
+        <li>Ни одна функция не изменяет переданный список.</li>
+        <li>В докстрингах — сложность и пример вызова.</li>
+      </ul>
+      <h3>Усложнение (по желанию)</h3>
+      <ul>
+        <li><code>nearest_for_doctors(slots_by_doctor, t, k=5)</code> — по словарю «врач → отсортированные слоты» (ALG 3) вернуть k ближайших пар <code>(слот, doctor_id)</code> не раньше t. Сначала сделай через <code>sorted</code> всех кандидатов, потом подумай, как сделать быстрее — ответ будет в ALG 8 (heapq).</li>
+        <li>Рекурсивная версия своего бинарного поиска. Какая у неё глубина при 10⁶ дней и почему здесь рекурсия безопасна, а в развороте списка из ALG 4 — нет?</li>
+      </ul>
+      <details class="hint"><summary>С чего начать</summary><div>Для <code>nearest_slot_around</code>: <code>i = bisect_left(slots, t)</code> — кандидаты <code>slots[i - 1]</code> и <code>slots[i]</code>, если индексы в границах. Для <code>earliest_day_with</code>: построй префиксы <code>P</code> без ведущего нуля (<code>P[d]</code> — сумма дней 0..d), они не убывают — ищи первый <code>d</code> с <code>P[d] &gt;= k</code> шаблоном левой границы.</div></details>
+      <div class="task" data-id="project" style="margin-top:14px">
+        <span class="task-title">Проект сделан, ревью пройдено, замечания исправлены</span>
+        <p>Отмечай, только когда ИИ или одногруппник посмотрел код и ты исправил всё, что он нашёл.</p>
+      </div>
+      <p data-review="Ближайший свободный слот (practice/algo-05/nearest_slot.py)"></p>
+    </div>
+  </div>
+
+  <div class="callout diploma"><span class="ct">Что дальше</span>
+    <p>В ALG 6 разберём сортировку слиянием — рекурсию с соотношением T(n) = 2T(n/2) + O(n) из этого урока — и сортировку интервалов. В ALG 8 <code>heapq</code> выберет топ-5 слотов среди всех врачей по формуле <code>score</code> из 4.1. В BE 9 <code>nearest_slot</code> станет частью сервиса для <code>GET /api/v1/slots/nearest</code>, а в главе диплома «Эксперименты» ты сравнишь «самый ранний слот» с взвешенной оценкой.</p>
+  </div>
+</section>
+
+</main>
+
+<script src="../assets/registry.js"></script>
+<script src="../assets/lab.js"></script>
+<script>
+Lab.init({ id: 'algo-05' });
+
+/* ---- 1. Дерево вызовов fib ---- */
+(function () {
+  const $ = Lab.$;
+  const fmt = n => n.toLocaleString('ru-RU');
+  function simulate(n, memo) {
+    let id = 0;
+    const nodes = [], events = [], cache = new Map();
+    function rec(k, depth, parent) {
+      const node = { id: id++, k, depth, parent, kids: [], val: null, hit: false };
+      nodes.push(node);
+      if (parent) parent.kids.push(node);
+      if (memo && cache.has(k)) { node.hit = true; node.val = cache.get(k); events.push({ t: 'hit', node }); return node.val; }
+      events.push({ t: 'call', node });
+      const v = k < 2 ? k : rec(k - 1, depth + 1, node) + rec(k - 2, depth + 1, node);
+      node.val = v;
+      if (memo) cache.set(k, v);
+      events.push({ t: 'ret', node });
+      return v;
+    }
+    rec(n, 0, null);
+    let leaf = 0;
+    (function place(nd) {
+      if (!nd.kids.length) { nd.x = leaf++; return; }
+      nd.kids.forEach(place);
+      nd.x = nd.kids.reduce((s, c) => s + c.x, 0) / nd.kids.length;
+    })(nodes[0]);
+    return { nodes, events, leaves: leaf, depth: Math.max(...nodes.map(x => x.depth)) };
+  }
+  function build() {
+    const n = Math.max(2, Math.min(7, Math.round(+$('#fib-n').value || 5)));
+    $('#fib-n').value = n;
+    const memo = $('#fib-memo').checked;
+    const sim = simulate(n, memo);
+    const total = sim.nodes.length;
+    const DX = 52, DY = 62, PAD = 30;
+    const W = Math.max(sim.leaves * DX + PAD * 2, 300), H = (sim.depth + 1) * DY + PAD;
+    const X = nd => PAD + nd.x * DX + DX / 2, Y = nd => PAD + nd.depth * DY;
+    const steps = [];
+    const seen = new Set(), done = new Set(), stack = [];
+    let calls = 0;
+    sim.events.forEach(ev => {
+      const nd = ev.node;
+      let note;
+      if (ev.t === 'call') {
+        seen.add(nd.id); stack.push(nd); calls++;
+        note = nd.k < 2 ? `Вызов <code>fib(${nd.k})</code> — база рекурсии, ответ ${nd.k} без новых вызовов.` : `Вызов <code>fib(${nd.k})</code>: нужно сначала посчитать <code>fib(${nd.k - 1})</code>, потом <code>fib(${nd.k - 2})</code>. Кадр ложится на стек.`;
+      } else if (ev.t === 'hit') {
+        seen.add(nd.id); done.add(nd.id); calls++;
+        note = `Вызов <code>fib(${nd.k})</code>: ответ <b>${nd.val}</b> уже в кэше — возвращаем сразу, поддерево не строится.`;
+      } else {
+        done.add(nd.id); stack.pop();
+        note = `<code>fib(${nd.k})</code> вернул <b>${nd.val}</b>. Кадр снимается со стека.` + (memo ? ' Результат записан в кэш.' : '');
+      }
+      steps.push({ cur: nd.id, seen: new Set(seen), done: new Set(done), stack: stack.map(s => s.k), calls, note, hit: ev.t === 'hit' });
+    });
+    const last = steps[steps.length - 1];
+    last.note += ` Итого вызовов: <b>${total}</b>${memo ? ` (вычислений ${n + 1}, остальные — попадания в кэш)` : ''}.`;
+    Lab.stepper('#viz-fib', steps.map(s => ({
+      note: s.note,
+      render(stage) {
+        let g = '';
+        sim.nodes.forEach(nd => {
+          if (!s.seen.has(nd.id) || !nd.parent) return;
+          g += `<line x1="${X(nd.parent)}" y1="${Y(nd.parent)}" x2="${X(nd)}" y2="${Y(nd)}" stroke="var(--border)" stroke-width="2"/>`;
+        });
+        const onStack = new Set();
+        sim.nodes.forEach(nd => { if (s.seen.has(nd.id) && !s.done.has(nd.id)) onStack.add(nd.id); });
+        sim.nodes.forEach(nd => {
+          if (!s.seen.has(nd.id)) return;
+          let fill = 'var(--surface)', stroke = 'var(--border)', sw = 2;
+          if (nd.hit) { fill = 'var(--warn-soft)'; stroke = 'var(--warn)'; }
+          else if (s.done.has(nd.id)) { fill = 'var(--ok-soft)'; stroke = 'var(--ok)'; }
+          else if (onStack.has(nd.id)) { stroke = 'var(--accent)'; sw = 3; }
+          if (nd.id === s.cur) { fill = nd.hit ? 'var(--warn-soft)' : 'var(--accent-soft)'; stroke = nd.hit ? 'var(--warn)' : 'var(--accent)'; sw = 4; }
+          g += `<circle cx="${X(nd)}" cy="${Y(nd)}" r="19" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+          g += `<text x="${X(nd)}" y="${Y(nd) + 4}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--text)" font-family="var(--mono)">f(${nd.k})</text>`;
+          if (s.done.has(nd.id)) g += `<text x="${X(nd)}" y="${Y(nd) + 33}" text-anchor="middle" font-size="11" fill="var(--muted)" font-family="var(--mono)">=${nd.val}</text>`;
+        });
+        stage.innerHTML = `<div class="tree-wrap"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Дерево вызовов fib(${n})">${g}</svg>
+          <div class="stat-line"><span>вызовов сделано: <b>${s.calls}</b> из ${total}</span><span>глубина стека: <b>${s.stack.length}</b></span></div>
+          <div class="callstack">стек вызовов (снизу вверх): ${s.stack.length ? s.stack.map(k => `<span>fib(${k})</span>`).join(' ') : '<i>пуст</i>'}</div></div>`;
+      },
+    })), { title: `fib(${n}) ${memo ? 'с @cache' : 'без кэша'}`, sub: 'Порядок вызовов — как в Python: сначала левая ветка fib(n−1) целиком, потом правая fib(n−2).', interval: 650 });
+    const naive = k => { let a = 1, b = 1; for (let i = 2; i <= k; i++) [a, b] = [b, a + b]; return 2 * b - 1; };
+    $('#fib-big').innerHTML = `Для сравнения без визуализации: fib(20) без кэша — <span class="big-num">${fmt(naive(20))}</span> вызовов, fib(30) — <span class="big-num">${fmt(naive(30))}</span>, fib(40) — <span class="big-num">${fmt(naive(40))}</span>. С кэшем fib(40) — <span class="big-num">79</span> вызовов: 41 вычисление и 38 попаданий в кэш.`;
+  }
+  $('#fib-go').addEventListener('click', build);
+  $('#fib-memo').addEventListener('change', build);
+  $('#fib-n').addEventListener('change', build);
+  build();
+})();
+
+/* ---- 2. Бинарный поиск ---- */
+(function () {
+  const $ = Lab.$;
+  const a = [2, 5, 5, 5, 8, 12, 12, 16, 23, 38, 41, 56];
+  function build() {
+    const x = Math.round(+$('#bs-x').value || 0);
+    const mode = $('#bs-mode').value;
+    const steps = [];
+    if (mode === 'exact') {
+      let lo = 0, hi = a.length - 1, res = -1;
+      steps.push({ lo, hi, mid: null, note: `Ищем ${x} в <code>a[lo..hi]</code> включительно: <code>lo = 0</code>, <code>hi = ${hi}</code>.` });
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        if (a[mid] === x) { res = mid; steps.push({ lo, hi, mid, found: mid, note: `<code>mid = (${lo} + ${hi}) // 2 = ${mid}</code>, <code>a[mid] = ${a[mid]}</code> — нашли. Индекс <b>${mid}</b>. Это <i>какое-то</i> вхождение, не обязательно первое.` }); break; }
+        if (a[mid] < x) { steps.push({ lo, hi, mid, note: `<code>mid = ${mid}</code>, <code>a[mid] = ${a[mid]}</code> &lt; ${x}: ответ правее. <b>lo = mid + 1 = ${mid + 1}</b>.` }); lo = mid + 1; }
+        else { steps.push({ lo, hi, mid, note: `<code>mid = ${mid}</code>, <code>a[mid] = ${a[mid]}</code> &gt; ${x}: ответ левее. <b>hi = mid − 1 = ${mid - 1}</b>.` }); hi = mid - 1; }
+      }
+      if (res < 0) steps.push({ lo, hi, mid: null, note: `<code>lo = ${lo}</code> &gt; <code>hi = ${hi}</code>: диапазон пуст, числа ${x} нет. Возвращаем −1. Заметь: <code>lo</code> указывает, куда ${x} можно вставить.` });
+    } else {
+      const strict = mode === 'right';
+      const cond = v => strict ? v <= x : v < x;
+      let lo = 0, hi = a.length;
+      steps.push({ lo, hi, mid: null, half: true, note: `Полуинтервал <code>[lo, hi)</code>: <code>lo = 0</code>, <code>hi = len(a) = ${hi}</code> (за массивом). Инвариант: всё левее lo ${strict ? '≤' : '&lt;'} ${x}, всё начиная с hi ${strict ? '&gt;' : '≥'} ${x}.` });
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (cond(a[mid])) { steps.push({ lo, hi, mid, half: true, note: `<code>a[${mid}] = ${a[mid]}</code> ${strict ? '≤' : '&lt;'} ${x}: mid и всё левее — не ответ. <b>lo = mid + 1 = ${mid + 1}</b>.` }); lo = mid + 1; }
+        else { steps.push({ lo, hi, mid, half: true, note: `<code>a[${mid}] = ${a[mid]}</code> ${strict ? '&gt;' : '≥'} ${x}: mid может быть ответом, его не выкидываем. <b>hi = mid = ${mid}</b>.` }); hi = mid; }
+      }
+      steps.push({ lo, hi, mid: null, half: true, ans: lo, note: `<code>lo == hi == ${lo}</code> — ответ <b>${lo}</b>: первый индекс, где <code>a[i] ${strict ? '&gt;' : '≥'} ${x}</code>${lo === a.length ? ' (такого нет — «за концом»)' : ''}. ${strict ? 'Совпадает с <code>bisect_right(a, ' + x + ')</code>.' : 'Совпадает с <code>bisect_left(a, ' + x + ')</code>.'}` });
+    }
+    Lab.stepper('#viz-bs', steps.map((s, k) => ({
+      note: s.note,
+      render(stage) {
+        const arr = s.half ? a.concat(['·']) : a;
+        const marks = {};
+        arr.forEach((_, i) => {
+          const inside = s.half ? (i >= s.lo && i < s.hi) : (i >= s.lo && i <= s.hi);
+          if (!inside) marks[i] = 'dim';
+        });
+        if (s.mid != null) marks[s.mid] = 'hl';
+        if (s.found != null) marks[s.found] = 'ok';
+        if (s.ans != null) marks[s.ans] = 'ok';
+        const lab = {};
+        arr.forEach((_, i) => { lab[i] = String(i); });
+        const ptr = {};
+        const add = (i, t) => { if (i >= 0 && i < arr.length) ptr[i] = (ptr[i] ? ptr[i] + ' ' : '') + t; };
+        add(s.lo, 'lo'); add(s.hi, 'hi'); if (s.mid != null) add(s.mid, 'mid');
+        Object.keys(ptr).forEach(i => { lab[i] = ptr[i]; });
+        stage.innerHTML = `<div class="stage-col">${Lab.cells(arr, marks, { labels: lab })}
+          <div class="stat-line"><span>шаг <b>${k}</b></span><span>в диапазоне осталось: <b>${Math.max(0, s.half ? s.hi - s.lo : s.hi - s.lo + 1)}</b></span><span>log₂(${a.length}) ≈ ${Math.log2(a.length).toFixed(1)}</span></div></div>`;
+      },
+    })), { title: mode === 'exact' ? 'Классический бинарный поиск' : (mode === 'left' ? 'Левая граница (bisect_left)' : 'Правая граница (bisect_right)'), sub: `a = [${a.join(', ')}]${mode !== 'exact' ? ', серая клетка «·» — позиция len(a) за концом массива' : ''}` });
+  }
+  $('#bs-go').addEventListener('click', build);
+  $('#bs-mode').addEventListener('change', build);
+  $('#bs-x').addEventListener('change', build);
+  build();
+})();
+
+/* ---- 3. Koko: поиск по ответу ---- */
+(function () {
+  const $ = Lab.$;
+  const piles = [3, 6, 7, 11];
+  const K = Math.max(...piles);
+  const hours = k => piles.reduce((s, p) => s + Math.ceil(p / k), 0);
+  function build() {
+    const h = +$('#kk-h').value;
+    $('#kk-h-v').textContent = h;
+    const steps = [];
+    let lo = 1, hi = K;
+    steps.push({ lo, hi, mid: null, note: `Ответ где-то в <code>[1, ${K}]</code>: скорость 1 — самая медленная, ${K} (самая большая кучка) — точно успевает за ${piles.length} ч. Ищем <b>первое</b> k, где часов ≤ ${h}.` });
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1, hm = hours(mid);
+      if (hm <= h) { steps.push({ lo, hi, mid, note: `<code>mid = ${mid}</code>: нужно ${hm} ч ≤ ${h} — успевает. Ответ ≤ ${mid}: <b>hi = mid = ${mid}</b>.` }); hi = mid; }
+      else { steps.push({ lo, hi, mid, note: `<code>mid = ${mid}</code>: нужно ${hm} ч &gt; ${h} — не успевает. Все скорости ≤ ${mid} тоже не успеют: <b>lo = mid + 1 = ${mid + 1}</b>.` }); lo = mid + 1; }
+    }
+    steps.push({ lo, hi, mid: null, ans: lo, note: `<code>lo == hi == ${lo}</code>: минимальная скорость <b>${lo}</b> (${hours(lo)} ч). Проверок понадобилось ${steps.length - 1} вместо ${K} при переборе. На реальных ограничениях (до 10⁹) это 30 проверок против миллиарда.` });
+    const W = 620, H = 270, L = 44, R = 14, T = 16, B = 44;
+    const maxH = hours(1);
+    const bw = (W - L - R) / K;
+    const x = k => L + (k - 1) * bw;
+    const y = v => T + (H - T - B) * (1 - v / maxH);
+    Lab.stepper('#viz-koko', steps.map(s => ({
+      note: s.note,
+      render(stage) {
+        let g = `<rect x="${x(s.lo)}" y="${T}" width="${(s.hi - s.lo + 1) * bw}" height="${H - T - B}" fill="var(--accent-soft)" rx="6"/>`;
+        for (let v = 0; v <= maxH; v += 5) g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--border)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--muted)" font-family="var(--mono)">${v}</text>`;
+        for (let k = 1; k <= K; k++) {
+          const hk = hours(k), ok = hk <= h;
+          let fill = ok ? 'var(--ok)' : 'var(--bad)', op = (k < s.lo || k > s.hi) ? 0.3 : 0.9;
+          if (k === s.mid) { fill = 'var(--accent)'; op = 1; }
+          if (k === s.ans) { fill = 'var(--ok)'; op = 1; }
+          g += `<rect x="${x(k) + 5}" y="${y(hk)}" width="${bw - 10}" height="${H - B - y(hk)}" fill="${fill}" opacity="${op}" rx="3"/>`;
+          g += `<text x="${x(k) + bw / 2}" y="${y(hk) - 4}" text-anchor="middle" font-size="11" fill="var(--muted)" font-family="var(--mono)">${hk}</text>`;
+          g += `<text x="${x(k) + bw / 2}" y="${H - B + 16}" text-anchor="middle" font-size="12" fill="var(--text)" font-family="var(--mono)" font-weight="${k === s.mid || k === s.ans ? 700 : 400}">${k}</text>`;
+        }
+        g += `<line x1="${L}" x2="${W - R}" y1="${y(h)}" y2="${y(h)}" stroke="var(--warn)" stroke-width="2" stroke-dasharray="6 4"/><text x="${W - R}" y="${y(h) - 6}" text-anchor="end" font-size="12" fill="var(--warn)" font-family="var(--mono)">h = ${h}</text>`;
+        g += `<text x="${(L + W - R) / 2}" y="${H - 6}" text-anchor="middle" font-size="12" fill="var(--muted)">k — скорость (бананов в час); над столбиком — часов при этой скорости</text>`;
+        stage.innerHTML = `<div class="koko" style="width:100%"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Часы в зависимости от скорости">${g}</svg>
+          <div class="legend"><span><i style="background:var(--bad)"></i>не успевает</span><span><i style="background:var(--ok)"></i>успевает</span><span><i style="background:var(--accent)"></i>mid</span><span><i style="background:var(--accent-soft)"></i>диапазон [lo, hi]</span></div></div>`;
+      },
+    })), { title: `piles = [${piles.join(', ')}], h = ${h}`, sub: 'Красные — «нет», зелёные — «да». Предикат монотонный, поэтому граница между ними одна.' });
+  }
+  $('#kk-h').addEventListener('input', build);
+  build();
+})();
+
+/* ---- Теория 15: mul(3, 13) — спуск до базы и подъём ---- */
+(function () {
+  const a = 3, n0 = 13;
+  const ns = [];
+  for (let n = n0; ; n = Math.floor(n / 2)) { ns.push(n); if (n === 0) break; }
+  const vals = {};
+  const steps = [];
+  ns.forEach((n, d) => {
+    steps.push({ depth: d, ret: -1, note: n === 0
+      ? `Вызов <code>mul(3, 0)</code> — база: вернём 0, новых вызовов нет. На стеке ${d + 1} кадров — это log₂ 13 + 2.`
+      : `Вызов <code>mul(3, ${n})</code>: сначала нужна половина, <code>mul(3, ${Math.floor(n / 2)})</code>. Кадр ждёт на стеке.` });
+  });
+  for (let d = ns.length - 1; d >= 0; d--) {
+    const n = ns[d];
+    let v, note;
+    if (n === 0) { v = 0; note = '<code>mul(3, 0)</code> возвращает <b>0</b>.'; }
+    else {
+      const half = vals[Math.floor(n / 2)];
+      v = half + half + (n % 2 ? a : 0);
+      note = `<code>mul(3, ${n})</code>: half = ${half}, half + half = ${2 * half}` + (n % 2 ? `, n нечётное — плюс ещё 3: <b>${v}</b>.` : `, n чётное: <b>${v}</b>.`);
+    }
+    vals[n] = v;
+    steps.push({ depth: ns.length - 1, ret: d, note });
+  }
+  steps[steps.length - 1].note += ` Итог 3 · 13 = 39 за ${ns.length} вызовов. Медленная версия сделала бы ${2 ** ns.length - 1}.`;
+  Lab.stepper('#viz-mul', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      const shown = ns.slice(0, s.depth + 1);
+      const marks = {}, labels = {};
+      shown.forEach((n, i) => {
+        if (s.ret >= 0 && i > s.ret) marks[i] = 'dim';
+        else if (s.ret >= 0 && i === s.ret) marks[i] = 'ok up';
+        else if (s.ret < 0 && i === s.depth) marks[i] = 'hl up';
+        labels[i] = (s.ret >= 0 && i >= s.ret) ? '= ' + vals[n] : 'ждёт';
+      });
+      stage.innerHTML = `<div class="stage-col">${Lab.cells(shown.map(n => 'mul(3,' + n + ')'), marks, { labels })}
+        <div class="stat-line"><span>глубина стека: <b>${s.ret >= 0 ? s.ret + 1 : s.depth + 1}</b></span></div></div>`;
+    },
+  })), { title: 'mul(3, 13): половина считается один раз', sub: 'Слева направо — вложенные вызовы. Синий — текущий вызов на спуске, зелёный — вызов, который сейчас вернул значение, серые уже сняты со стека.' });
+})();
+
+/* ---- Теория 16: «последнее да» и вечный цикл ---- */
+(function () {
+  const $ = Lab.$;
+  const pred = [true, true, true, true, true, false];
+  const show = pred.map(p => p ? 'да' : 'нет');
+  function build() {
+    const ceil = $('#lp-mode').value === 'ceil';
+    let lo = 0, hi = pred.length - 1;
+    const steps = [{ lo, hi, mid: null, note: `Ищем последнее «да»: <code>lo = 0</code>, <code>hi = ${hi}</code>, цикл <code>while lo &lt; hi</code>.` }];
+    let guard = 0, same = 0;
+    while (lo < hi && guard++ < 12) {
+      const mid = ceil ? (lo + hi + 1) >> 1 : (lo + hi) >> 1;
+      const f = ceil ? `(${lo} + ${hi} + 1) // 2` : `(${lo} + ${hi}) // 2`;
+      if (pred[mid]) {
+        const stuck = mid === lo;
+        steps.push({ lo, hi, mid, bad: stuck, note: `<code>mid = ${f} = ${mid}</code>, ok(${mid}) — да: <code>lo = mid = ${mid}</code>.` + (stuck ? ' <b>lo не изменился!</b> Диапазон тот же, что и на прошлом шаге.' : '') });
+        if (stuck) { same++; if (same >= 2) break; }
+        lo = mid;
+      } else {
+        steps.push({ lo, hi, mid, note: `<code>mid = ${f} = ${mid}</code>, ok(${mid}) — нет: <code>hi = mid − 1 = ${mid - 1}</code>.` });
+        hi = mid - 1;
+      }
+    }
+    if (lo < hi) steps.push({ lo, hi, mid: lo, bad: true, note: `И так навсегда: при <code>hi = lo + 1</code> округление вниз даёт <code>mid = lo</code>, ветка «да» ставит <code>lo = mid</code>, и ничего не меняется. Программа зависла (на LeetCode — Time Limit Exceeded). Переключи на округление вверх.` });
+    else steps.push({ lo, hi, mid: null, ans: lo, note: `<code>lo == hi == ${lo}</code> — последнее «да» найдено. Округление вверх гарантирует <code>mid &gt; lo</code>, поэтому <code>lo = mid</code> всегда сдвигает границу.` });
+    Lab.stepper('#viz-loop', steps.map(s => ({
+      note: s.note,
+      render(stage) {
+        const marks = {}, labels = {};
+        pred.forEach((_, i) => { if (i < s.lo || i > s.hi) marks[i] = 'dim'; labels[i] = String(i); });
+        if (s.mid != null) marks[s.mid] = s.bad ? 'bad up' : 'hl up';
+        if (s.ans != null) marks[s.ans] = 'ok up';
+        const add = (i, t) => { labels[i] = labels[i] + ' ' + t; };
+        add(s.lo, 'lo'); add(s.hi, 'hi'); if (s.mid != null) add(s.mid, 'mid');
+        stage.innerHTML = `<div class="stage-col">${Lab.cells(show, marks, { labels })}</div>`;
+      },
+    })), { title: ceil ? 'Округление вверх: цикл заканчивается' : 'Округление вниз: вечный цикл', sub: 'Над клетками — значения предиката ok(i). Ответ — индекс 4.' });
+  }
+  $('#lp-mode').addEventListener('change', build);
+  build();
+})();
+</script>
+</body>
+</html>

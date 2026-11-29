@@ -1,0 +1,1424 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Дейкстра и топосорт</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  .gsvg { width: 100%; max-width: 580px; height: auto; display: block; margin: 0 auto; user-select: none; }
+  .gsvg .ge { stroke: var(--border); stroke-width: 2.5; }
+  .gsvg .ge.hl { stroke: var(--accent); stroke-width: 4; }
+  .gsvg .ge.ok { stroke: var(--ok); stroke-width: 4; }
+  .gsvg .ge.bad { stroke: var(--bad); stroke-width: 3; stroke-dasharray: 6 4; }
+  .gsvg .ge.dim { opacity: .3; }
+  .gsvg .gn circle { fill: var(--surface); stroke: var(--faint); stroke-width: 2.5; }
+  .gsvg .gn text { fill: var(--text); font: 600 14px var(--mono); text-anchor: middle; dominant-baseline: central; }
+  .gsvg .gn.hl circle { stroke: var(--accent); fill: var(--accent-soft); }
+  .gsvg .gn.ok circle { stroke: var(--ok); fill: var(--ok-soft); }
+  .gsvg .gn.cur circle { stroke: var(--warn); fill: var(--warn-soft); stroke-width: 4; }
+  .gsvg .gn.bad circle { stroke: var(--bad); fill: var(--bad-soft); }
+  .gsvg .gn.dim { opacity: .4; }
+  .gsvg .gl { fill: var(--muted); font: 600 12px var(--mono); text-anchor: middle; }
+  .gsvg .gwb { fill: var(--surface); }
+  .gsvg .gw { fill: var(--text); font: 600 12px var(--mono); text-anchor: middle; dominant-baseline: central; }
+  .gsvg .ar { fill: var(--faint); }
+  .gsvg .ar.hl { fill: var(--accent); }
+  .gsvg .ar.ok { fill: var(--ok); }
+  .gsvg .ar.bad { fill: var(--bad); }
+
+  .side { display: grid; grid-template-columns: minmax(260px, 1.4fr) minmax(200px, 1fr); gap: 16px; width: 100%; align-items: start; }
+  @media (max-width: 720px) { .side { grid-template-columns: 1fr; } }
+  .panel h4 { margin: 0 0 6px; font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .panel .cells { justify-content: flex-start; margin-bottom: 24px; min-height: 44px; }
+  .panel .empty { color: var(--faint); font: 13px var(--mono); margin-bottom: 18px; }
+  .heap { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .heap span { font: 600 13px var(--mono); padding: 4px 8px; border-radius: 6px; border: 2px solid var(--border); background: var(--surface); }
+  .heap span.top { border-color: var(--warn); background: var(--warn-soft); }
+  .heap span.stale { opacity: .45; text-decoration: line-through; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; background: var(--surface); color: var(--muted); padding: 6px 14px; font: inherit; font-weight: 600; cursor: pointer; }
+  .seg button.on { background: var(--text); color: var(--bg); }
+  .ctrl-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+
+  .route-ctrl { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 10px; }
+  .route-ctrl label { font-size: .85rem; color: var(--muted); display: grid; gap: 4px; }
+  .gantt { width: 100%; height: auto; display: block; }
+  .gantt .day { fill: var(--surface-2); }
+  .gantt .work { fill: var(--accent-soft); }
+  .gantt .grid { stroke: var(--border); stroke-width: 1; }
+  .gantt .tick { fill: var(--muted); font: 11px var(--mono); text-anchor: middle; }
+  .gantt .row { fill: var(--text); font: 600 12px var(--font); dominant-baseline: central; }
+  .gantt .visit { fill: var(--ok); }
+  .gantt .visit.crit { fill: var(--bad); }
+  .gantt .wait { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1; stroke-dasharray: 4 3; }
+  .gantt .dep { stroke: var(--faint); stroke-width: 1.5; fill: none; }
+  .gantt .now { stroke: var(--dip); stroke-width: 2; }
+  .route-table td.crit { color: var(--bad); font-weight: 700; }
+  .route-table td, .route-table th { font-size: .88rem; }
+  .gd { border-collapse: collapse; width: auto; margin: 0 auto; }
+  .gd td { width: 58px; height: 50px; text-align: center; border: 1px solid var(--border); font: 600 15px var(--mono); padding: 0; position: relative; background: var(--surface); }
+  .gd td small { display: block; font: 600 11px var(--mono); color: var(--muted); }
+  .gd td.hl { background: var(--accent-soft); }
+  .gd td.ok { background: var(--ok-soft); }
+  .gd td.cur { background: var(--warn-soft); box-shadow: inset 0 0 0 3px var(--warn); }
+  .gd td.path { background: var(--ok); color: var(--bg); }
+  .gd td.path small { color: var(--bg); }
+  .bfrow { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+  .bfrow > b { min-width: 150px; font-size: .85rem; }
+  .bfrow .cells { margin: 0; }
+  .before-table td:first-child { white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ============================ ЗАЧЕМ ============================ -->
+<section data-tab="why" data-title="Зачем">
+  <h2>Что ты получишь после этого урока</h2>
+  <p>BFS из ALG 9 ищет кратчайший путь, когда все рёбра равны. В жизни рёбра разные: 2 км до одной клиники, 9 км до другой; анализ крови готов через сутки, а УЗИ через два часа. В этом уроке два инструмента: <b>Дейкстра</b> для кратчайших путей с весами и <b>топологическая сортировка</b> для графов зависимостей «сначала это, потом то». Второй — прямой алгоритм модуля «Маршрут пациента» из ТЗ.</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="mt0">Сможешь</h3>
+      <ul>
+        <li>писать Дейкстру на <code>heapq</code> с «ленивым удалением» и объяснить, почему она ломается на отрицательных весах;</li>
+        <li>узнавать задачи на Беллмана-Форда и 0-1 BFS;</li>
+        <li>делать топосорт алгоритмом Кана и через DFS, находить цикл;</li>
+        <li>считать самое раннее начало каждого шага и критический путь в DAG;</li>
+        <li>считать расстояние до клиники по координатам (haversine).</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="mt0">Сдашь</h3>
+      <ul>
+        <li>11 задач LeetCode и 1 задачу ACMP (минимум 9 из 12);</li>
+        <li>проект <code>build_route(...)</code>: ядро требования F11 «Маршрут пациента» по ТЗ 4.4, с тестами.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout diploma">
+    <span class="ct">Где это в дипломе</span>
+    <p><b>ТЗ 4.4, «Маршрут пациента»:</b> «для каждого шага найти самый ранний слот не раньше, чем конец предыдущего шага + время готовности результата». Шаги и их зависимости хранятся в сущности <code>ReferralStep</code> (порядковый номер, услуга, время готовности результата в часах). Зависимости шагов образуют <b>DAG</b> (ориентированный граф без циклов). Порядок обработки шагов — <b>топологическая сортировка</b>, а «не раньше чем» — это <b>самый ранний старт</b> (earliest start) из теории расписаний. Эндпоинт: <code>POST /api/v1/referrals/{id}/route</code>.</p>
+    <p><b>ТЗ 4.1, расстояние до клиники:</b> в оценке слота <code>score = w1·T + w2·D + w3·P</code> слагаемое D — расстояние от пациента до клиники. Для v1 это расстояние по прямой (формула haversine), а если когда-нибудь появится граф дорог, D станет кратчайшим путём Дейкстры.</p>
+  </div>
+
+  <h3>Как проходить урок</h3>
+  <ol>
+    <li><b>Визуально</b>: прогони Дейкстру и посмотри, как в куче появляются и выбрасываются устаревшие записи. Покрути ползунки в «Маршруте пациента».</li>
+    <li><b>Теория</b>: разделы 2, 3, 9 и 11 — главное. Дейкстру и Кана перепиши руками дважды.</li>
+    <li><b>Практика</b>: Course Schedule I и II обязательно до проекта.</li>
+    <li><b>Проект</b>: <code>build_route</code> по тестам, затем ревью.</li>
+  </ol>
+</section>
+
+<!-- ============================ ВИЗУАЛЬНО ============================ -->
+<section data-tab="viz" data-title="Визуально">
+  <h2>Дейкстра по шагам</h2>
+  <p>Веса — минуты в пути. A — дом пациента. Алгоритм каждый раз достаёт из кучи вершину с минимальным известным расстоянием и пробует улучшить («релаксировать») её соседей. Обрати внимание на шаги, где из кучи достаётся <b>устаревшая</b> запись: она пропускается.</p>
+  <div id="viz-dij"></div>
+
+  <h2>Почему отрицательный вес всё ломает</h2>
+  <div id="viz-neg"></div>
+
+  <h2>Топологическая сортировка: алгоритм Кана</h2>
+  <p>Граф с лекции DAA 7. Число над вершиной — её входящая степень (сколько зависимостей ещё не выполнено). В очередь попадают вершины с нулевой степенью. Включи ребро 9 → 7, чтобы получить цикл, и посмотри, где Кан остановится.</p>
+  <div class="ctrl-row">
+    <div class="seg" id="kahn-mode"><button data-m="0" class="on">DAG</button><button data-m="1">+ ребро 9 → 7 (цикл)</button></div>
+  </div>
+  <div id="viz-kahn"></div>
+
+  <h2>Маршрут пациента: самый ранний старт</h2>
+  <div class="viz">
+    <div class="viz-title">Анализ крови и УЗИ → эндокринолог → терапевт</div>
+    <div class="viz-sub">Клиника работает 09:00–18:00, слоты начинаются в :00 и :30. Пациент проходит шаги по одному в топологическом порядке. Каждый шаг начинается не раньше, чем готовы результаты всех его зависимостей (конец шага + время готовности). Красным отмечен <b>критический</b> шаг: тот, чья готовность определила время эндокринолога.</div>
+    <div class="route-ctrl">
+      <label>Готовность анализа крови: <b id="rt-blood-v"></b><input type="range" id="rt-blood" min="0" max="72" step="1" value="24"></label>
+      <label>Готовность УЗИ: <b id="rt-uzi-v"></b><input type="range" id="rt-uzi" min="0" max="48" step="1" value="2"></label>
+      <label>Пациент начинает (день 1): <b id="rt-start-v"></b><input type="range" id="rt-start" min="7" max="19" step="0.5" value="10"></label>
+    </div>
+    <svg class="gantt" id="rt-gantt" viewBox="0 0 640 230" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div class="muted small" style="margin:4px 0 8px">Голубое — часы работы клиники, жёлтый пунктир — ожидание результата, оранжевая линия — момент, когда пациент начинает. Тонкие линии — зависимости: от готовности результата к следующему шагу.</div>
+    <div class="table-wrap"><table class="route-table" id="rt-table"></table></div>
+  </div>
+</section>
+
+<!-- ============================ ТЕОРИЯ ============================ -->
+<section data-tab="theory" data-title="Теория">
+  <h2 id="t1">1. Взвешенный граф и задача кратчайшего пути</h2>
+  <p>Вес пути — сумма весов его рёбер. Задача <b>SSSP</b> (single-source shortest paths): найти кратчайшие расстояния от одной вершины до всех. BFS здесь не работает: он минимизирует <b>число рёбер</b>, а путь из трёх коротких рёбер может быть легче одного длинного.</p>
+  <p>Граф с весами храним как список смежности из пар <code>(сосед, вес)</code>:</p>
+<pre>
+from collections import defaultdict
+
+graph = defaultdict(list)
+for u, v, w in [("A", "B", 4), ("A", "C", 2), ("C", "B", 1)]:
+    graph[u].append((v, w))
+    graph[v].append((u, w))   # для неориентированного
+</pre>
+  <div class="callout lecture"><span class="ct">Лекции</span>
+    <p>Дейкстра — вторая половина ADS 9 (Edge-weighted graphs, The shortest path). Сильно связные компоненты, топологическая сортировка (DFS и Кан) и кратчайшие пути в DAG — DAA 7. В лекциях Дейкстру показывали таблицей «visited / dist», здесь та же таблица, но вместо поиска минимума перебором берём кучу из ALG 8.</p>
+  </div>
+
+  <h2 id="t2">2. Граф из условия задачи: веса, направление, нумерация</h2>
+  <p>Прежде чем запускать алгоритм, граф надо правильно собрать. В задачах этого урока он почти всегда приходит списком троек или пар, и три вопроса решают всё: <b>куда смотрит стрелка</b>, <b>с какого номера вершины</b>, <b>где лежит вес</b>.</p>
+
+  <h3>Вес — второй элемент кортежа</h3>
+  <p>Пример: автобусы <code>[откуда, куда, минуты]</code>, остановки с 1, движение в одну сторону.</p>
+<pre data-run>
+# автобусы: [откуда, куда, минуты]; остановки с 1, движение в одну сторону
+n = 4
+buses = [[1, 2, 30], [2, 3, 15], [1, 3, 50], [3, 4, 10]]
+
+graph = [[] for _ in range(n + 1)]     # graph[0] пустой и не нужен
+for u, v, w in buses:
+    graph[u].append((v, w))            # сосед и вес — в одном кортеже
+for u in range(1, n + 1):
+    print(u, graph[u])
+
+for v, w in graph[1]:                  # распаковка прямо в цикле
+    print(f"из 1 в {v} за {w} мин")
+</pre>
+  <p>Список длины <code>n + 1</code> — тот же приём, что в ALG 9 (<a href="09-grafy-bfs-dfs.html#theory:t3">раздел 3</a>): индекс совпадает с номером из условия. Кортеж <code>(сосед, вес)</code> распаковывается прямо в заголовке цикла.</p>
+
+  <h3>Куда смотрит стрелка</h3>
+  <p>«Чтобы сдать A, нужно сначала B» записывают парой <code>[A, B]</code>, но ребро в графе зависимостей идёт <b>от B к A</b>: от того, что делается раньше, к тому, что позже. Тогда входящая степень — это «сколько ещё ждать», и алгоритм Кана (раздел 9) стартует с вершин без зависимостей.</p>
+<pre data-run>
+from collections import defaultdict
+
+# [что, что нужно сделать ДО него]
+needs = [["экзамен", "зачёт"], ["зачёт", "лабы"], ["экзамен", "курсовая"]]
+
+adj = defaultdict(list)
+indeg = defaultdict(int)
+for after, before in needs:
+    adj[before].append(after)          # стрелка от того, что раньше, к тому, что позже
+    indeg[after] += 1
+
+print(dict(adj))
+print(dict(indeg))
+print("начинать можно с:", [x for x in ["лабы", "курсовая", "зачёт", "экзамен"] if indeg[x] == 0])
+</pre>
+  <div class="callout bug"><span class="ct">Частые ошибки</span>
+    <ul>
+      <li><b>Стрелка наоборот.</b> Для «есть ли цикл» это не важно, а вот порядок получится задом наперёд. Проверь на примере из условия: первым в ответе должно стоять то, что ни от чего не зависит.</li>
+      <li><b>defaultdict и чтение.</b> <code>indeg[x] == 0</code> на <code>defaultdict</code> создаёт ключ <code>x</code>. Если потом считаешь вершины через <code>len(indeg)</code>, получишь мусор. Надёжнее сразу завести словарь на все вершины: <code>{v: 0 for v in nodes}</code>.</li>
+      <li><b>Нумерация.</b> В одной задаче вершины <code>0..n-1</code>, в соседней <code>1..n</code>. Читай ограничения в условии, а не угадывай по примеру.</li>
+    </ul>
+  </div>
+
+  <h3>Развернуть граф</h3>
+  <p>Иногда вопрос задан «с другого конца»: не «от чего зависит X», а «кто зависит от X». Тогда граф разворачивают: каждое ребро <code>u → v</code> превращается в <code>v → u</code>. Это один проход по рёбрам, O(n + m).</p>
+<pre data-run>
+from collections import deque
+
+# пакет -&gt; от каких пакетов он зависит
+deps = {
+    "app": ["django", "requests"], "django": ["asgiref", "sqlparse"],
+    "requests": ["urllib3"], "celery": ["kombu"], "kombu": [],
+    "asgiref": [], "sqlparse": [], "urllib3": [],
+}
+
+rev = {p: [] for p in deps}            # развернуть: зависимость -&gt; кто от неё зависит
+for p, ds in deps.items():
+    for x in ds:
+        rev[x].append(p)
+
+def affected(pkg):
+    seen, q = {pkg}, deque([pkg])
+    while q:
+        u = q.popleft()
+        for v in rev[u]:
+            if v not in seen:
+                seen.add(v)
+                q.append(v)
+    return sorted(seen - {pkg})
+
+print("обновили sqlparse, проверить:", affected("sqlparse"))
+print("обновили kombu, проверить:", affected("kombu"))
+</pre>
+  <div class="callout tip"><span class="ct">Где ещё встречается</span>
+    <p><code>pip</code> и <code>poetry</code> так отвечают на «что сломается при обновлении пакета». В Django при удалении объекта с <code>on_delete=CASCADE</code> ORM обходит обратные связи: от удаляемого врача к его записям и дальше. Развёрнутый граф понадобится в разделе 12 (Косарайю) и в задачах, где проще идти от тупиков, чем к ним.</p>
+  </div>
+  <div class="callout tip"><span class="ct">Что спросить у ответа</span>
+    <p>После Дейкстры <code>dist</code> содержит только достигнутые вершины. Если задача спрашивает про <b>все</b> вершины («когда сигнал дойдёт до всех»), сначала сравни число достигнутых с n, а уже потом бери максимум.</p>
+  </div>
+
+  <h2 id="t3">3. Алгоритм Дейкстры</h2>
+  <p>Идея: держим текущие оценки <code>dist</code>. Каждый раз берём ещё не зафиксированную вершину с минимальной оценкой. При <b>неотрицательных</b> весах её оценка уже окончательная: любой другой путь до неё проходит через вершины с оценкой не меньше, а дальше веса только добавляются. Потом пробуем улучшить её соседей: <code>dist[v] = min(dist[v], dist[u] + w)</code> — это <b>релаксация</b>.</p>
+<pre data-run>
+import heapq
+
+graph = {
+    "A": [("B", 4), ("C", 2)],
+    "B": [("A", 4), ("C", 1), ("D", 5)],
+    "C": [("A", 2), ("B", 1), ("D", 8), ("E", 10)],
+    "D": [("B", 5), ("C", 8), ("E", 2), ("F", 6)],
+    "E": [("C", 10), ("D", 2), ("F", 3)],
+    "F": [("D", 6), ("E", 3)],
+}
+
+def dijkstra(graph, start):
+    dist = {start: 0}
+    heap = [(0, start)]                 # (расстояние, вершина): сравнение по первому
+    while heap:
+        d, u = heapq.heappop(heap)
+        if d &gt; dist[u]:                 # устаревшая запись — пропускаем
+            continue
+        for v, w in graph[u]:
+            nd = d + w
+            if nd &lt; dist.get(v, float("inf")):
+                dist[v] = nd
+                heapq.heappush(heap, (nd, v))
+    return dist
+
+print(dijkstra(graph, "A"))
+</pre>
+  <p>В <code>heapq</code> нет операции «уменьшить ключ». Поэтому при улучшении мы просто кладём <b>новую</b> пару, а старая остаётся в куче. Когда она всплывёт, проверка <code>d &gt; dist[u]</code> её выбросит. Это и называется ленивым удалением. Записей в куче не больше m, поэтому сложность <b>O((n + m) log n)</b>.</p>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p><code>PriorityQueue&lt;int[]&gt; pq = new PriorityQueue&lt;&gt;((a, b) -&gt; a[0] - b[0]);</code> — компаратор писали руками. В Python кортежи сравниваются лексикографически сами: сначала расстояние, при равенстве — вершина. В Java <code>PriorityQueue</code> тоже не умеет быстро уменьшать ключ (<code>remove(Object)</code> — это O(n)), поэтому ленивое удаление — стандартный приём в обоих языках.</p>
+  </div>
+  <div class="callout bug"><span class="ct">Частые ошибки</span>
+    <ul>
+      <li><code>heappush(heap, (v, nd))</code> — вершина первой: куча упорядочит по имени вершины, а не по расстоянию. Ответ будет неверным, но без ошибок.</li>
+      <li>Если вершины — объекты без сравнения (например, модели Django), при равных расстояниях Python попробует сравнить объекты и упадёт с <code>TypeError</code>. Лечится счётчиком: <code>(nd, next(counter), v)</code>.</li>
+      <li>Нет проверки устаревших записей: алгоритм останется верным, но может релаксировать соседей много раз. На плотных графах это TLE.</li>
+    </ul>
+  </div>
+
+  <h2 id="t4">4. Путь, а не только расстояние</h2>
+  <p>Как в BFS: запоминаем <code>parent[v] = u</code> при каждом улучшении. Если нужна одна цель, можно остановиться, как только её достали из кучи: её расстояние уже окончательное.</p>
+<pre data-run>
+import heapq
+
+graph = {
+    "A": [("B", 4), ("C", 2)], "B": [("A", 4), ("C", 1), ("D", 5)],
+    "C": [("A", 2), ("B", 1), ("D", 8), ("E", 10)],
+    "D": [("B", 5), ("C", 8), ("E", 2), ("F", 6)],
+    "E": [("C", 10), ("D", 2), ("F", 3)], "F": [("D", 6), ("E", 3)],
+}
+
+def shortest_path(graph, start, target):
+    dist, parent = {start: 0}, {start: None}
+    heap = [(0, start)]
+    while heap:
+        d, u = heapq.heappop(heap)
+        if u == target:
+            break                       # dist[target] окончательный
+        if d &gt; dist[u]:
+            continue
+        for v, w in graph[u]:
+            if d + w &lt; dist.get(v, float("inf")):
+                dist[v], parent[v] = d + w, u
+                heapq.heappush(heap, (d + w, v))
+    if target not in dist:
+        return None, []
+    path, x = [], target
+    while x is not None:
+        path.append(x)
+        x = parent[x]
+    return dist[target], path[::-1]
+
+print(shortest_path(graph, "A", "F"))
+</pre>
+
+  <h2 id="t5">5. Дейкстра на сетке и «другая длина пути»</h2>
+  <p>Дейкстре не нужен готовый список смежности. Достаточно уметь для вершины перечислить соседей с весами — как <code>DIRS</code> на сетке в ALG 9. А «длина пути» не обязана быть суммой.</p>
+
+  <h3>Сетка: в куче тройка (стоимость, строка, столбец)</h3>
+  <p>Пример: войти в клетку стоит столько, сколько в ней написано. Какая самая дешёвая дорога из левого верхнего угла в правый нижний? Ходить можно в 4 стороны, поэтому обычная динамика «только вправо и вниз» не подходит.</p>
+  <div id="viz-gdij"></div>
+<pre data-run>
+import heapq
+
+# войти в клетку стоит столько, сколько в ней написано
+cost = [
+    [1, 3, 1, 2],
+    [1, 5, 1, 9],
+    [4, 2, 1, 1],
+]
+R, C = len(cost), len(cost[0])
+
+def cheapest(sr, sc, tr, tc):
+    INF = float("inf")
+    dist = [[INF] * C for _ in range(R)]
+    dist[sr][sc] = cost[sr][sc]               # стартовую клетку тоже оплачиваем
+    heap = [(dist[sr][sc], sr, sc)]           # (стоимость, строка, столбец)
+    while heap:
+        d, r, c = heapq.heappop(heap)
+        if d &gt; dist[r][c]:
+            continue                          # устаревшая запись
+        if (r, c) == (tr, tc):
+            return d
+        for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            nr, nc = r + dr, c + dc
+            if 0 &lt;= nr &lt; R and 0 &lt;= nc &lt; C:
+                nd = d + cost[nr][nc]         # вес «ребра» = цена клетки, куда входим
+                if nd &lt; dist[nr][nc]:
+                    dist[nr][nc] = nd
+                    heapq.heappush(heap, (nd, nr, nc))
+    return -1
+
+print(cheapest(0, 0, 2, 3))
+</pre>
+  <p>Кортеж <code>(d, r, c)</code> сравнивается по первому элементу, при равенстве — по строке и столбцу, это безопасно: числа сравнимы всегда. <code>dist</code> — матрица того же размера, что поле, вместо словаря.</p>
+
+  <h3>Длина пути = самое тяжёлое ребро</h3>
+  <p>Электромобилю неважно, сколько всего ехать: важен самый длинный перегон без зарядки. Длина пути — <code>max</code> весов на нём. Алгоритм тот же, меняется одна строка: как продлить путь ребром.</p>
+<pre data-run>
+import heapq
+
+# электромобиль: длина пути не важна, важен САМЫЙ ДЛИННЫЙ перегон без зарядки
+roads = [("Астана", "Караганда", 220), ("Караганда", "Балхаш", 380),
+         ("Балхаш", "Алматы", 380), ("Астана", "Кокшетау", 300),
+         ("Кокшетау", "Тараз", 900), ("Тараз", "Алматы", 490),
+         ("Караганда", "Жезказган", 540), ("Жезказган", "Алматы", 750)]
+graph = {}
+for u, v, w in roads:
+    graph.setdefault(u, []).append((v, w))
+    graph.setdefault(v, []).append((u, w))
+
+def best(start, target, combine):
+    dist = {start: 0}
+    heap = [(0, start)]
+    while heap:
+        d, u = heapq.heappop(heap)
+        if d &gt; dist[u]:
+            continue
+        if u == target:
+            return d
+        for v, w in graph[u]:
+            nd = combine(d, w)                # единственная строка, которая меняется
+            if nd &lt; dist.get(v, float("inf")):
+                dist[v] = nd
+                heapq.heappush(heap, (nd, v))
+
+print("короче всего по сумме:", best("Астана", "Алматы", lambda d, w: d + w), "км")
+print("самый длинный перегон:", best("Астана", "Алматы", lambda d, w: max(d, w)), "км")
+</pre>
+  <p>Короткий по сумме и «лёгкий по самому длинному перегону» путь здесь совпали, но так бывает не всегда: поменяй 380 на 600 и сравни.</p>
+  <table>
+    <tr><th>Что минимизируем / максимизируем</th><th>Продлить путь ребром w</th><th>Старт</th><th>Куча</th></tr>
+    <tr><td>Сумма весов ≥ 0</td><td><code>d + w</code></td><td>0</td><td>min-куча</td></tr>
+    <tr><td>Самое тяжёлое ребро на пути (минимизировать)</td><td><code>max(d, w)</code></td><td>0</td><td>min-куча</td></tr>
+    <tr><td>Произведение вероятностей из [0, 1] (максимизировать)</td><td><code>d * p</code></td><td>1</td><td>max-куча: кладём <code>-d</code> (<a href="08-kuchi-heapq.html#theory:t7">ALG 8, раздел 7</a>)</td></tr>
+  </table>
+  <div class="callout warn"><span class="ct">Когда так можно</span>
+    <p>Дейкстра верна, если продление пути ребром <b>никогда не делает его лучше</b>: сумма неотрицательных чисел не уменьшается, максимум не уменьшается, произведение чисел из [0, 1] не растёт. Тогда вершина, первой вынутая из кучи, уже окончательна. С отрицательными весами это свойство ломается — раздел 6.</p>
+  </div>
+  <div class="callout bug"><span class="ct">Частые ошибки</span>
+    <ul>
+      <li>Для max-кучи забыть вернуть знак: из кучи достаёшь <code>-p</code>, а сравниваешь с <code>dist</code> как будто это <code>p</code>.</li>
+      <li>На сетке забыть оплатить стартовую клетку или, наоборот, оплатить её дважды. Реши пример руками и сверь.</li>
+      <li>Перепутать «вес ребра» на сетке: это может быть цена клетки, куда входишь, или разница высот двух соседних клеток. Прочитай, что именно стоит денег в условии.</li>
+    </ul>
+  </div>
+
+  <h2 id="t6">6. Отрицательные веса: где Дейкстра врёт</h2>
+  <p>Главное предположение Дейкстры — «дальше путь только удлиняется». Отрицательное ребро его нарушает: вершину уже зафиксировали, а потом нашёлся путь короче. Пример с визуализации:</p>
+<pre data-run>
+import heapq
+
+graph = {"A": [("B", 1), ("C", 3)], "B": [("D", 1)], "C": [("B", -3)], "D": []}
+
+def dijkstra_with_done(graph, start):
+    dist, done = {start: 0}, set()
+    heap = [(0, start)]
+    while heap:
+        d, u = heapq.heappop(heap)
+        if u in done:
+            continue
+        done.add(u)                     # классическая версия: зафиксировали навсегда
+        for v, w in graph[u]:
+            if v not in done and d + w &lt; dist.get(v, float("inf")):
+                dist[v] = d + w
+                heapq.heappush(heap, (d + w, v))
+    return dist
+
+print("Дейкстра:", dijkstra_with_done(graph, "A"))
+print("правильно: A=0, C=3, B=0, D=1")
+</pre>
+  <p>Для диплома это не проблема: километры и минуты не бывают отрицательными. Но на собеседовании этот вопрос задают почти всегда.</p>
+
+  <h2 id="t7">7. Беллман-Форд (кратко)</h2>
+  <p>Работает с отрицательными весами. Идея: n − 1 раз релаксировать <b>все</b> рёбра. Кратчайший путь без циклов содержит не больше n − 1 рёбер, а после k-го раунда верны все пути из ≤ k рёбер. Если на n-м раунде что-то ещё улучшается — есть <b>цикл отрицательного веса</b>, и кратчайшего пути не существует. Сложность O(n · m).</p>
+<pre data-run>
+def bellman_ford(n, edges, start):
+    INF = float("inf")
+    dist = [INF] * n
+    dist[start] = 0
+    for _ in range(n - 1):
+        changed = False
+        for u, v, w in edges:
+            if dist[u] != INF and dist[u] + w &lt; dist[v]:
+                dist[v] = dist[u] + w
+                changed = True
+        if not changed:                 # ранний выход
+            break
+    for u, v, w in edges:               # n-й раунд — проверка
+        if dist[u] != INF and dist[u] + w &lt; dist[v]:
+            return None                 # отрицательный цикл
+    return dist
+
+# A=0, B=1, C=2, D=3 — тот же граф, что выше
+edges = [(0, 1, 1), (0, 2, 3), (1, 3, 1), (2, 1, -3)]
+print(bellman_ford(4, edges, 0))
+print(bellman_ford(3, [(0, 1, 1), (1, 2, -2), (2, 1, 1)], 0))
+</pre>
+  <h3>Раунд = ещё одно ребро. Почему важна копия</h3>
+  <p>Смысл раундов: после раунда k верны все кратчайшие пути <b>не длиннее k рёбер</b>. Но это гарантия «не хуже», а не «ровно»: если в раунде обновлять <code>dist</code> на месте, новое значение тут же используется следующим ребром того же раунда, и за один раунд путь может пройти сразу несколько рёбер. Для обычного Беллмана-Форда это не беда (так даже быстрее). А если в задаче есть ограничение «не больше k рёбер», такое «забегание вперёд» даёт неверный ответ.</p>
+  <div id="viz-bf"></div>
+<pre class="out" data-label="трассировка одного раунда">
+цепочка A -1-&gt; B -1-&gt; C -1-&gt; D, рёбра в порядке A→B, B→C, C→D, старт A
+
+                     A   B   C   D
+до раунда            0   ∞   ∞   ∞
+раунд 1, на месте    0   1   2   3     ← C и D достигнуты за 1 раунд, хотя до них 2 и 3 ребра
+раунд 1, по копии    0   1   ∞   ∞     ← только пути из одного ребра
+</pre>
+  <p>Чтобы раунд добавлял <b>ровно одно</b> ребро, читать в нём надо значения прошлого раунда: перед раундом сделать копию <code>prev = dist[:]</code> и считать <code>prev[u] + w</code>, а записывать в <code>dist</code>. Это и есть идея для задач «не больше k пересадок».</p>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p><code>prev = dist</code> — это не копия, а второе имя того же списка (PY 1, «имена и объекты»). Копия: <code>dist[:]</code> или <code>dist.copy()</code>.</p>
+  </div>
+
+  <h2 id="t8">8. 0-1 BFS (кратко)</h2>
+  <p>Если веса только 0 и 1, кучу можно заменить на <code>deque</code>: ребро веса 0 кладём в <b>начало</b> очереди, веса 1 — в конец. Очередь остаётся упорядоченной, как в Дейкстре, но без логарифма: O(n + m). Пример: «сколько стен нужно сломать, чтобы пройти» — шаг в пустую клетку стоит 0, в стену 1.</p>
+<pre data-run>
+from collections import deque
+
+field = ["..#..", "..#..", "###..", "...##", "....."]
+R, C = len(field), len(field[0])
+INF = float("inf")
+dist = [[INF] * C for _ in range(R)]
+dist[0][0] = 0
+dq = deque([(0, 0)])
+while dq:
+    r, c = dq.popleft()
+    for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        nr, nc = r + dr, c + dc
+        if 0 &lt;= nr &lt; R and 0 &lt;= nc &lt; C:
+            w = 1 if field[nr][nc] == "#" else 0
+            if dist[r][c] + w &lt; dist[nr][nc]:
+                dist[nr][nc] = dist[r][c] + w
+                if w == 0:
+                    dq.appendleft((nr, nc))
+                else:
+                    dq.append((nr, nc))
+print("стен сломать:", dist[R - 1][C - 1])   # 1: левый верхний угол замурован
+</pre>
+
+  <h2 id="t9">9. DAG и топологическая сортировка: алгоритм Кана</h2>
+  <p><b>DAG</b> — ориентированный граф без циклов. <b>Топологический порядок</b> — такая расстановка вершин в ряд, что каждое ребро u → v идёт слева направо: всё, от чего зависит v, стоит раньше v. Порядок существует тогда и только тогда, когда циклов нет, и обычно он не единственный.</p>
+  <p><b>Кан:</b> считаем входящие степени. Все вершины со степенью 0 (их ничто не держит) — в очередь. Достаём вершину, пишем в ответ, «удаляем» её рёбра: уменьшаем степени соседей; кто дошёл до 0 — в очередь. Если в ответ попали не все вершины, оставшиеся держат друг друга — это цикл.</p>
+<pre data-run>
+from collections import deque
+
+def kahn(nodes, edges):
+    adj = {v: [] for v in nodes}
+    indeg = {v: 0 for v in nodes}
+    for u, v in edges:
+        adj[u].append(v)
+        indeg[v] += 1
+    q = deque(v for v in nodes if indeg[v] == 0)
+    order = []
+    while q:
+        u = q.popleft()
+        order.append(u)
+        for v in adj[u]:
+            indeg[v] -= 1
+            if indeg[v] == 0:
+                q.append(v)
+    if len(order) &lt; len(nodes):
+        stuck = [v for v in nodes if indeg[v] &gt; 0]   # в цикле или ждут цикл
+        raise ValueError(f"есть цикл, не упорядочены: {stuck}")
+    return order
+
+nodes = [3, 5, 7, 8, 11, 2, 9, 10]
+edges = [(5, 11), (7, 11), (7, 8), (3, 8), (3, 10), (11, 2), (11, 9), (11, 10), (8, 9)]
+print(kahn(nodes, edges))
+try:
+    kahn(nodes, edges + [(9, 7)])
+except ValueError as e:
+    print("ошибка:", e)
+</pre>
+  <p>Сложность O(n + m). Если нужен лексикографически наименьший порядок (или «при равенстве — в порядке ввода», как в проекте), вместо <code>deque</code> бери <code>heapq</code>: тогда O((n + m) log n).</p>
+  <h3>Кан с кучей: кто первый среди свободных</h3>
+  <p>Очередь отдаёт свободные вершины в порядке появления. Куча — в порядке ключа. Ключом может быть что угодно сравнимое: имя, приоритет, номер в исходном списке. Пример: задачи проекта, при равенстве — по алфавиту.</p>
+<pre data-run>
+import heapq
+
+tasks = ["тесты", "API", "модели", "миграции", "деплой", "доки"]
+edges = [("модели", "миграции"), ("модели", "API"), ("API", "тесты"),
+         ("миграции", "деплой"), ("тесты", "деплой")]
+
+adj = {t: [] for t in tasks}
+indeg = {t: 0 for t in tasks}
+for u, v in edges:
+    adj[u].append(v)
+    indeg[v] += 1
+
+heap = [t for t in tasks if indeg[t] == 0]
+heapq.heapify(heap)                     # из свободных первой выходит меньшая по алфавиту
+order = []
+while heap:
+    u = heapq.heappop(heap)
+    order.append(u)
+    for v in adj[u]:
+        indeg[v] -= 1
+        if indeg[v] == 0:
+            heapq.heappush(heap, v)
+print(order)
+</pre>
+  <p>Латиница в Python идёт раньше кириллицы (сравниваются коды символов), поэтому «API» стоит перед «миграции». Если нужен «порядок в исходном списке», клади в кучу не имя, а его индекс в этом списке, а имя доставай по индексу.</p>
+<pre class="out" data-label="трассировка">
+шаг   куча свободных         достали     освободились
+0     [доки, модели]         доки        —
+1     [модели]               модели      миграции, API
+2     [API, миграции]        API         тесты
+3     [миграции, тесты]      миграции    —  (у деплоя ещё 1)
+4     [тесты]                тесты       деплой
+5     [деплой]               деплой      —
+</pre>
+  <div class="callout tip"><span class="ct">Где ещё встречается</span>
+    <p>Порядок применения миграций Django (у каждой миграции есть <code>dependencies</code>), порядок сборки пакетов, порядок вычисления ячеек в таблице, порядок курсов по пререквизитам (Course Schedule). Django при <code>migrate</code> строит именно такой граф и падает с ошибкой, если в нём цикл.</p>
+  </div>
+
+  <h2 id="t10">10. Топосорт через DFS и поиск цикла</h2>
+  <p>Вершина, из которой DFS <b>вышел</b> последней, ни от кого «ниже» не зависит. Значит, порядок выхода (postorder), развёрнутый задом наперёд, — топологический. Для поиска цикла нужны три цвета: белый — не были, серый — в текущем стеке вызовов, чёрный — закончили. Ребро в <b>серую</b> вершину — это ребро назад по стеку, то есть цикл.</p>
+<pre data-run>
+WHITE, GRAY, BLACK = 0, 1, 2
+
+def topo_dfs(graph):
+    color = {v: WHITE for v in graph}
+    parent = {}
+    post = []
+
+    def visit(u):
+        color[u] = GRAY
+        for v in graph[u]:
+            if color[v] == GRAY:              # цикл: восстановим его
+                cyc, x = [u], u
+                while x != v:                 # от u вверх по parent до v
+                    x = parent[x]
+                    cyc.append(x)
+                raise ValueError("цикл: " + " -&gt; ".join(map(str, cyc[::-1] + [v])))
+            if color[v] == WHITE:
+                parent[v] = u
+                visit(v)
+        color[u] = BLACK
+        post.append(u)                        # момент выхода
+
+    for v in graph:
+        if color[v] == WHITE:
+            visit(v)
+    return post[::-1]
+
+dag = {"кровь": ["эндокринолог"], "УЗИ": ["эндокринолог"],
+       "эндокринолог": ["терапевт"], "терапевт": []}
+print(topo_dfs(dag))
+
+bad = {"a": ["b"], "b": ["c"], "c": ["a"]}
+try:
+    topo_dfs(bad)
+except ValueError as e:
+    print(e)
+</pre>
+  <div class="callout warn"><span class="ct">Рекурсия</span>
+    <p>Рекурсивный DFS упадёт на графе-цепочке длиннее ~1000 вершин (ALG 9). Для маршрута пациента из 3–10 шагов это неважно, но в задачах LeetCode с n = 10⁵ бери Кана: он итеративный и сразу даёт проверку на цикл.</p>
+  </div>
+
+  <h2 id="t11">11. Кратчайший и длиннейший путь в DAG. Критический путь</h2>
+  <p>В DAG кратчайшие пути считаются без кучи: идём по вершинам в топологическом порядке и релаксируем исходящие рёбра. Когда мы дошли до вершины, все входящие в неё рёбра уже обработаны, значит её расстояние окончательное. Сложность O(n + m), и <b>отрицательные веса не мешают</b>.</p>
+  <p>Если заменить <code>min</code> на <code>max</code>, получится <b>длиннейший</b> путь (в произвольном графе это NP-трудная задача, а в DAG — линейная). В расписаниях это <b>самое раннее время начала</b> (earliest start): шаг может начаться, только когда готовы <b>все</b> его зависимости, то есть в максимум по ним. Цепочка, на которой этот максимум достигается, — <b>критический путь</b>: задержка любого шага на ней сдвигает весь маршрут.</p>
+<pre data-run>
+from graphlib import TopologicalSorter   # стандартная библиотека, Python 3.9+
+
+# длительность шага и время готовности результата, в часах
+duration = {"кровь": 0.25, "УЗИ": 0.5, "эндокринолог": 0.5, "терапевт": 0.5}
+ready = {"кровь": 24, "УЗИ": 2, "эндокринолог": 0, "терапевт": 0}
+deps = {"эндокринолог": ["кровь", "УЗИ"], "терапевт": ["эндокринолог"]}
+
+order = list(TopologicalSorter(deps).static_order())
+start, why = {}, {}
+for s in order:
+    start[s] = 0.0
+    why[s] = None
+    for d in deps.get(s, []):
+        t = start[d] + duration[d] + ready[d]  # когда результат шага d готов
+        if t &gt; start[s]:
+            start[s], why[s] = t, d             # max по зависимостям
+for s in order:
+    print(f"{s:13} старт через {start[s]:5.2f} ч  (ждём: {why[s]})")
+
+path, x = [], "терапевт"
+while x is not None:                           # критический путь — по why назад
+    path.append(x)
+    x = why[x]
+print("критический путь:", " -&gt; ".join(path[::-1]))
+</pre>
+  <h3>То же самое прямо внутри Кана</h3>
+  <p>Отдельный проход по готовому порядку не обязателен. В Кане вершина попадает в очередь ровно тогда, когда учтены <b>все</b> её предшественники. Значит, обновлять её значение можно в момент «снятия» каждого входящего ребра, а к моменту попадания в очередь оно уже окончательное. Пример: каждый курс длится семестр, курсы можно брать параллельно. В каком самом раннем семестре можно взять каждый курс?</p>
+<pre data-run>
+from collections import deque
+
+# курс -&gt; курсы, которые открываются после него; каждый курс длится один семестр
+opens = {"матан": ["диффуры", "тервер"], "алгебра": ["тервер"],
+         "диффуры": ["матфиз"], "тервер": ["статистика"],
+         "матфиз": [], "статистика": [], "философия": []}
+
+indeg = {c: 0 for c in opens}
+for c in opens:
+    for nxt in opens[c]:
+        indeg[nxt] += 1
+
+sem = {c: 1 for c in opens}            # самый ранний семестр, в котором можно взять курс
+q = deque(c for c in opens if indeg[c] == 0)
+while q:
+    u = q.popleft()
+    for v in opens[u]:
+        sem[v] = max(sem[v], sem[u] + 1)   # v не раньше, чем через семестр после u
+        indeg[v] -= 1
+        if indeg[v] == 0:              # все предшественники учтены — sem[v] окончательный
+            q.append(v)
+
+for c, s in sorted(sem.items(), key=lambda kv: kv[1]):
+    print(s, c)
+print("всего семестров:", max(sem.values()))
+</pre>
+<pre class="out" data-label="трассировка">
+снимаем ребро        sem до    sem после
+матан → диффуры      1         max(1, 1 + 1) = 2
+матан → тервер       1         2
+алгебра → тервер     2         max(2, 1 + 1) = 2
+диффуры → матфиз     1         3
+тервер → статистика  1         3
+</pre>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p>Писать <code>sem[v] = sem[u] + 1</code> без <code>max</code>: тогда побеждает <b>последний</b> обработанный предшественник, а не самый поздний. Ответ зависит от порядка рёбер и иногда случайно совпадает с правильным, поэтому ошибку легко пропустить.</p>
+  </div>
+  <div class="callout tip"><span class="ct">graphlib</span>
+    <p><code>graphlib.TopologicalSorter</code> принимает словарь «вершина → её предшественники» (ровно как <code>deps</code> в проекте) и бросает <code>graphlib.CycleError</code> при цикле. В проекте напиши Кана сам — это суть задания, а в продакшен-коде диплома можно использовать <code>graphlib</code> и сослаться на это в пояснительной записке.</p>
+  </div>
+  <div class="callout diploma"><span class="ct">ТЗ 4.4 и рабочие часы</span>
+    <p>В примере выше врачи работают круглосуточно. В дипломе после «не раньше чем» нужно ещё найти реальный свободный слот: функция <code>find_slot(step, not_before)</code> из модуля подбора (BE 9). Поэтому в проекте она передаётся параметром: алгоритм маршрута не знает про расписания, он только задаёт «не раньше чем», а слот ищет другой модуль. Это хороший пример разделения ответственности для главы про архитектуру.</p>
+  </div>
+
+  <h2 id="t12">12. Сильно связные компоненты (кратко)</h2>
+  <p>В орграфе вершины u и v сильно связаны, если есть путь u → v и v → u. Граф распадается на <b>сильно связные компоненты</b> (SCC). Если сжать каждую SCC в одну вершину, получится <b>конденсация</b> — всегда DAG, к ней применим всё, что выше.</p>
+  <p><b>Косарайю</b>: (1) DFS по графу, запоминаем порядок выхода; (2) разворачиваем все рёбра; (3) идём по вершинам в порядке убывания времени выхода и запускаем DFS по развёрнутому графу: каждый запуск собирает одну SCC. Два обхода — O(n + m). Тарьян делает то же за один DFS с массивом <code>low</code> (DAA 7), но его сложнее написать без ошибок.</p>
+<pre data-run>
+def kosaraju(graph):
+    order, seen = [], set()
+    for s in graph:                         # 1) порядок выхода, итеративно
+        if s in seen:
+            continue
+        seen.add(s)
+        stack = [(s, iter(graph[s]))]
+        while stack:
+            u, it = stack[-1]
+            v = next(it, None)
+            if v is None:
+                stack.pop()
+                order.append(u)
+            elif v not in seen:
+                seen.add(v)
+                stack.append((v, iter(graph[v])))
+    rev = {v: [] for v in graph}            # 2) развернуть рёбра
+    for u in graph:
+        for v in graph[u]:
+            rev[v].append(u)
+    comp = {}                               # 3) обход по убыванию выхода
+    for s in reversed(order):
+        if s in comp:
+            continue
+        comp[s] = s
+        stack = [s]
+        while stack:
+            u = stack.pop()
+            for v in rev[u]:
+                if v not in comp:
+                    comp[v] = s
+                    stack.append(v)
+    groups = {}
+    for v, root in comp.items():
+        groups.setdefault(root, []).append(v)
+    return sorted(sorted(g) for g in groups.values())
+
+g = {1: [2], 2: [3], 3: [1, 4], 4: [5], 5: [6], 6: [4], 7: [6]}
+print(kosaraju(g))
+</pre>
+
+  <h2 id="t13">13. Расстояние до клиники: haversine</h2>
+  <p>Пока в дипломе нет графа дорог, D из формулы 4.1 — расстояние по поверхности Земли между координатами пациента (<code>PatientProfile</code>) и клиники (<code>Clinic</code>). Формула гаверсинусов:</p>
+<pre data-run>
+from math import radians, sin, cos, asin, sqrt
+
+EARTH_R_KM = 6371.0
+
+def haversine_km(lat1, lon1, lat2, lon2):
+    p1, p2 = radians(lat1), radians(lat2)
+    dp, dl = p2 - p1, radians(lon2 - lon1)
+    a = sin(dp / 2) ** 2 + cos(p1) * cos(p2) * sin(dl / 2) ** 2
+    return 2 * EARTH_R_KM * asin(sqrt(a))
+
+patient = (51.1282, 71.4304)               # условная точка в Астане
+clinics = {"Клиника 1": (51.1605, 71.4704),
+           "Клиника 2": (51.0909, 71.4188),
+           "Клиника 3": (51.1801, 71.4460)}
+dist = {name: haversine_km(*patient, *pt) for name, pt in clinics.items()}
+for name, d in sorted(dist.items(), key=lambda kv: kv[1]):
+    print(f"{name}: {d:.2f} км")
+
+# нормализация для score из ТЗ 4.1: 0 — ближайшая, 1 — самая дальняя
+lo, hi = min(dist.values()), max(dist.values())
+print({k: round((d - lo) / (hi - lo), 2) for k, d in dist.items()})
+</pre>
+  <div class="callout tip"><span class="ct">Когда нужна Дейкстра</span>
+    <p>Haversine — это «по прямой». Если нужна реальная дорога или время в пути, берут внешний сервис (в ТЗ: 2GIS API), который внутри решает ту же задачу кратчайшего пути на графе дорог, только с ускорениями (A*, contraction hierarchies). Для F6 «сортировка клиник по расстоянию» прямой линии достаточно, и это надо честно написать в ограничениях.</p>
+  </div>
+
+  <h2 id="t14">14. Шпаргалка</h2>
+  <table>
+    <tr><th>Граф</th><th>Алгоритм</th><th>Сложность</th></tr>
+    <tr><td>Без весов</td><td>BFS</td><td>O(n + m)</td></tr>
+    <tr><td>Веса 0 и 1</td><td>0-1 BFS на deque</td><td>O(n + m)</td></tr>
+    <tr><td>Веса ≥ 0</td><td>Дейкстра на heapq</td><td>O((n + m) log n)</td></tr>
+    <tr><td>Есть отрицательные веса</td><td>Беллман-Форд</td><td>O(n · m)</td></tr>
+    <tr><td>DAG, любые веса</td><td>топосорт + релаксация</td><td>O(n + m)</td></tr>
+    <tr><td>Порядок зависимостей</td><td>Кан / DFS</td><td>O(n + m)</td></tr>
+    <tr><td>SCC</td><td>Косарайю / Тарьян</td><td>O(n + m)</td></tr>
+  </table>
+
+  <h2 id="t15">Песочница</h2>
+  <p>На вход — шаги и зависимости. Выведи топологический порядок или сообщение о цикле. Потом добавь вывод самого раннего старта, если у каждого шага есть длительность.</p>
+  <div class="sandbox" data-stdin="4 4&#10;кровь эндокринолог&#10;УЗИ эндокринолог&#10;эндокринолог терапевт&#10;кровь терапевт">
+    <textarea class="code-edit">
+from collections import deque, defaultdict
+
+n, m = map(int, input().split())
+adj, indeg, nodes = defaultdict(list), defaultdict(int), []
+for _ in range(m):
+    u, v = input().split()
+    for x in (u, v):
+        if x not in nodes:
+            nodes.append(x)
+    adj[u].append(v)
+    indeg[v] += 1
+
+q = deque(v for v in nodes if indeg[v] == 0)
+order = []
+while q:
+    u = q.popleft()
+    order.append(u)
+    for v in adj[u]:
+        indeg[v] -= 1
+        if indeg[v] == 0:
+            q.append(v)
+print(order if len(order) == len(nodes) else "цикл!")
+    </textarea>
+  </div>
+</section>
+
+<!-- ============================ ПРАКТИКА ============================ -->
+<section data-tab="practice" data-title="Практика">
+  <h2>Задачи</h2>
+  <p>Код храни в <code>practice/algo-10/</code>. Перед кодом каждой задачи ответь в комментарии: есть ли веса, могут ли они быть отрицательными, есть ли циклы. Эти три ответа выбирают алгоритм по шпаргалке из <a href="#theory:t14">раздела 14</a>.</p>
+  <div class="callout warn"><span class="ct">Правило</span>
+    <p>15 минут сам, потом первая подсказка, потом ещё 10 минут. Не помогло — спроси ИИ про подход, а не код.</p>
+  </div>
+
+  <h3>Перед задачами</h3>
+  <table class="before-table">
+    <tr><th>Задачи</th><th>Разделы теории</th><th>Главный приём</th></tr>
+    <tr><td>LC 1436, 1557</td><td><a href="#theory:t2">2</a>, <a href="#theory:t9">9</a>; <a href="09-grafy-bfs-dfs.html#theory:t4">ALG 9, разд. 4</a></td><td>степени вершин, множество «откуда»</td></tr>
+    <tr><td>ACMP 185</td><td><a href="09-grafy-bfs-dfs.html#theory:t3">ALG 9, разд. 3</a> и <a href="09-grafy-bfs-dfs.html#theory:t13">13</a>; <a href="#theory:t2">2</a></td><td>ввод до стоп-строки, достижимость в орграфе</td></tr>
+    <tr><td>LC 207, 210, 802</td><td><a href="#theory:t2">2</a>, <a href="#theory:t9">9</a>, <a href="#theory:t10">10</a></td><td>направление рёбер, Кан, три цвета, развёрнутый граф</td></tr>
+    <tr><td>LC 2050</td><td><a href="#theory:t11">11</a></td><td>max по предшественникам прямо внутри Кана</td></tr>
+    <tr><td>LC 743</td><td><a href="#theory:t2">2</a>, <a href="#theory:t3">3</a></td><td>Дейкстра на списке троек, проверка «дошли до всех»</td></tr>
+    <tr><td>LC 1514, 1631, 778</td><td><a href="#theory:t5">5</a></td><td>Дейкстра с другой «длиной пути», Дейкстра на сетке</td></tr>
+    <tr><td>LC 787</td><td><a href="#theory:t7">7</a></td><td>раунды Беллмана-Форда по копии</td></tr>
+    <tr><td>Проект</td><td><a href="#theory:t9">9</a>, <a href="#theory:t11">11</a></td><td>Кан с кучей индексов, самое раннее начало</td></tr>
+  </table>
+
+  <h3>Разминка: степени и достижимость</h3>
+  <div class="tasks">
+    <div class="task" data-id="lc-1436">
+      <a class="task-title" href="https://leetcode.com/problems/destination-city/" target="_blank" rel="noopener">LeetCode 1436 · Destination City</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Маршрут задан парами «откуда → куда». Найти город, из которого никуда не уходит путь. <a class="theory-link" href="09-grafy-bfs-dfs.html#theory:t4">ALG 9, раздел 4</a> · <a class="theory-link" href="03-hesh-tablicy.html#theory:t8">ALG 3: set</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Чем конечный город отличается от всех остальных, если смотреть только на пары «откуда → куда»?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Это вершина с исходящей степенью 0. Множество всех «откуда» — и один проход по «куда».</div></details>
+    </div>
+    <div class="task" data-id="lc-1557">
+      <a class="task-title" href="https://leetcode.com/problems/minimum-number-of-vertices-to-reach-all-nodes/" target="_blank" rel="noopener">LeetCode 1557 · Minimum Number of Vertices to Reach All Nodes</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>В DAG найти минимальный набор вершин, из которого достижимы все. <a class="theory-link" href="#theory:t9">Теория: раздел 9</a> · <a class="theory-link" href="#theory:t2">Теория: раздел 2</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Может ли вершина с входящим ребром быть обязательной? До неё ведь кто-то доходит.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Ответ — все вершины с входящей степенью 0. Это те же «стартовые» вершины, с которых начинается алгоритм Кана.</div></details>
+    </div>
+    <div class="task" data-id="acmp-185">
+      <a class="task-title" href="https://acmp.ru/index.asp?main=task&id_task=185" target="_blank" rel="noopener">ACMP 185 · Скачки</a>
+      <span class="task-meta"><span class="lvl easy">32%</span></span>
+      <p>Известно, какая лошадь быстрее какой (для некоторых пар). Можно ли быть уверенным, что лошадь K быстрее всех? <a class="theory-link" href="09-grafy-bfs-dfs.html#theory:t3">ALG 9, раздел 3</a> · <a class="theory-link" href="09-grafy-bfs-dfs.html#theory:t13">ALG 9, раздел 13</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>«X быстрее Y» и «Y быстрее Z» дают «X быстрее Z». Какой это граф и что значит «K быстрее всех» на его языке?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Рёбра X → Y. K точно победит, если из K достижимы все остальные N − 1 лошадей. Обход из ALG 9. Ввод читается до строки с нулём.</div></details>
+    </div>
+  </div>
+
+  <h3>Топологическая сортировка</h3>
+  <div class="tasks">
+    <div class="task" data-id="lc-207">
+      <a class="task-title" href="https://leetcode.com/problems/course-schedule/" target="_blank" rel="noopener">LeetCode 207 · Course Schedule</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Курсы с пререквизитами. Можно ли пройти все? То есть: есть ли в графе цикл? <a class="theory-link" href="#theory:t2">Теория: раздел 2</a> · <a class="theory-link" href="#theory:t9">Теория: раздел 9</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Что здесь вершины и рёбра? Курсы нумеруются <code>0..n-1</code>, и курс без пререквизитов тоже вершина — его нет в списке пар.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Кан: если в порядок попали все n курсов — циклов нет. Обрати внимание на направление пары <code>[a, b]</code>: чтобы пройти a, нужен b, значит ребро b → a.</div></details>
+    </div>
+    <div class="task" data-id="lc-210">
+      <a class="task-title" href="https://leetcode.com/problems/course-schedule-ii/" target="_blank" rel="noopener">LeetCode 210 · Course Schedule II</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>То же, но вернуть сам порядок курсов (или пустой список при цикле). <a class="theory-link" href="#theory:t9">Теория: раздел 9</a> · <a class="theory-link" href="#theory:t10">Теория: раздел 10</a></p>
+      <details class="hint"><summary>Подсказка</summary><div>Если 207 решён Каном, здесь меняется одна строка. Если решал DFS — вспомни, почему нужен развёрнутый postorder.</div></details>
+    </div>
+    <div class="task" data-id="lc-802">
+      <a class="task-title" href="https://leetcode.com/problems/find-eventual-safe-states/" target="_blank" rel="noopener">LeetCode 802 · Find Eventual Safe States</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Вершина «безопасна», если любой путь из неё заканчивается в тупике, а не в цикле. Найти все такие. <a class="theory-link" href="#theory:t10">Теория: раздел 10</a> · <a class="theory-link" href="#theory:t2">Теория: раздел 2</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Три цвета из раздела 10: какие вершины точно небезопасны?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Другой путь: разверни рёбра и запусти Кана от тупиков (исходящая степень 0). Всё, что Кан успел вывести, безопасно.</div></details>
+    </div>
+    <div class="task" data-id="lc-2050">
+      <a class="task-title" href="https://leetcode.com/problems/parallel-courses-iii/" target="_blank" rel="noopener">LeetCode 2050 · Parallel Courses III</a>
+      <span class="task-meta"><span class="lvl hard">Hard</span> <span class="lvl hard">★</span></span>
+      <p>У каждого курса длительность, курсы можно проходить параллельно. За какое минимальное время пройти все? Это ровно критический путь. <a class="theory-link" href="#theory:t11">Теория: раздел 11</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Когда может начаться курс? Перечитай раздел 11 и визуализацию маршрута пациента.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Курсы здесь нумеруются с 1, а <code>time</code> — с 0: <code>time[v - 1]</code>. В порядке Кана: <code>finish[v] = time[v] + max(finish[u] по всем u → v)</code>. Ответ — максимум <code>finish</code>. Это почти твой проект без рабочих часов.</div></details>
+    </div>
+  </div>
+
+  <h3>Кратчайшие пути</h3>
+  <div class="tasks">
+    <div class="task" data-id="lc-743">
+      <a class="task-title" href="https://leetcode.com/problems/network-delay-time/" target="_blank" rel="noopener">LeetCode 743 · Network Delay Time</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Сигнал из узла k. Через сколько он дойдёт до всех узлов (или -1)? <a class="theory-link" href="#theory:t2">Теория: раздел 2</a> · <a class="theory-link" href="#theory:t3">Теория: раздел 3</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Граф ориентированный? С какого номера узлы? Где в тройке <code>times[i]</code> вес? Ответь на это до кода (раздел 2).</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Дейкстра из k, ответ — максимум расстояний. Если какой-то узел не достигнут — -1. Узлы нумеруются с 1.</div></details>
+    </div>
+    <div class="task" data-id="lc-1514">
+      <a class="task-title" href="https://leetcode.com/problems/path-with-maximum-probability/" target="_blank" rel="noopener">LeetCode 1514 · Path with Maximum Probability</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>У рёбер вероятности успеха. Найти путь с максимальным произведением вероятностей. <a class="theory-link" href="#theory:t5">Теория: раздел 5</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Произведение чисел из [0, 1] только уменьшается по ходу пути. На что это похоже?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Дейкстра «наоборот»: max-heap (кладём <code>-p</code>), релаксация через умножение. Работает, потому что путь только «ухудшается», как с неотрицательными весами.</div></details>
+    </div>
+    <div class="task" data-id="lc-1631">
+      <a class="task-title" href="https://leetcode.com/problems/path-with-minimum-effort/" target="_blank" rel="noopener">LeetCode 1631 · Path With Minimum Effort</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Сетка высот. «Усилие» пути — максимальный перепад между соседними клетками. Минимизировать усилие. <a class="theory-link" href="#theory:t5">Теория: раздел 5</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Что здесь вершины, что рёбра и какой у ребра вес? Как из двух чисел — «усилие пути до сих пор» и «перепад на новом шаге» — получить усилие продлённого пути?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Дейкстра, где длина пути — не сумма, а <code>max</code>. Вершины — клетки, вес ребра — <code>abs(h1 - h2)</code>. Другой путь — бинарный поиск по ответу из ALG 5 + BFS.</div></details>
+    </div>
+    <div class="task" data-id="lc-787">
+      <a class="task-title" href="https://leetcode.com/problems/cheapest-flights-within-k-stops/" target="_blank" rel="noopener">LeetCode 787 · Cheapest Flights Within K Stops</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Самый дешёвый перелёт из src в dst не более чем с k пересадками. <a class="theory-link" href="#theory:t7">Теория: раздел 7</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Почему обычная Дейкстра может дать неверный ответ? Дешёвый путь может быть с большим числом пересадок.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Беллман-Форд ровно k + 1 раундов. Важно: в каждом раунде читай расстояния из <b>копии</b> прошлого раунда, иначе за раунд пройдёшь больше одного ребра (раздел 7, трассировка).</div></details>
+      <details class="hint"><summary>Подсказка 3</summary><div>k пересадок — это сколько рёбер? Нарисуй путь src → A → B → dst: пересадок 2, рёбер 3.</div></details>
+    </div>
+    <div class="task" data-id="lc-778">
+      <a class="task-title" href="https://leetcode.com/problems/swim-in-rising-water/" target="_blank" rel="noopener">LeetCode 778 · Swim in Rising Water</a>
+      <span class="task-meta"><span class="lvl hard">Hard</span> <span class="lvl hard">★</span></span>
+      <p>Вода поднимается, в клетку можно войти, когда уровень не ниже её высоты. Когда можно доплыть до угла? <a class="theory-link" href="#theory:t5">Теория: раздел 5</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Если путь уже найден, в какой момент по нему можно проплыть? От какой клетки пути это зависит?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Та же идея, что в 1631: «длина» пути — максимум высот на нём. Дейкстра с <code>max</code> вместо суммы. В ALG 11 вернись и реши её же через DSU: добавляй клетки по возрастанию высоты, пока угол не соединится со стартом.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Клеток n², у каждой 4 соседа: O(n² log n) для Дейкстры. Решение через DSU — сортировка клеток O(n² log n) плюс почти линейные объединения.</div></details>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ ПРОЕКТ ============================ -->
+<section data-tab="project" data-title="Проект">
+  <h2>Алгоритм в дипломе: маршрут пациента (ТЗ 4.4)</h2>
+  <div class="mission">
+    <div class="mission-head">Задание ALG-10 <span class="pill">≈ 3 ч</span> <span class="pill">practice/algo-10/route.py</span></div>
+    <div class="mission-body">
+      <p>Напиши функцию <code>build_route</code>: по шагам направления, их зависимостям и времени готовности результатов она строит маршрут — топологический порядок шагов и для каждого шага самый ранний слот. Поиск слота не твоя забота: функция <code>find_slot</code> приходит параметром (в дипломе её даст модуль подбора из BE 9, в тестах — подделка).</p>
+      <p>Правила: (1) шаги обрабатываются в топологическом порядке, при равенстве — в порядке списка <code>steps</code>; (2) шаг начинается не раньше <code>start</code>, не раньше <b>готовности</b> каждой зависимости (конец + <code>ready_hours</code>) и не раньше конца предыдущего шага маршрута — пациент не может быть в двух кабинетах сразу; (3) цикл в зависимостях — исключение <code>RouteCycleError</code>.</p>
+<pre data-label="practice/algo-10/route.py">
+"""Маршрут пациента по направлению (ТЗ 4.4): топосорт + самое раннее начало."""
+from collections.abc import Callable
+from datetime import datetime, timedelta
+import heapq
+
+FindSlot = Callable[[str, datetime], tuple[datetime, datetime]]
+
+
+class RouteCycleError(ValueError):
+    """В зависимостях шагов есть цикл — маршрут построить нельзя."""
+
+
+def topo_order(steps: list[str], deps: dict[str, list[str]]) -&gt; list[str]:
+    """Алгоритм Кана. deps[s] — шаги, которые должны быть выполнены ДО s.
+
+    При нескольких доступных шагах первым идёт тот, что раньше в steps
+    (подсказка: куча из индексов). Неизвестный шаг в deps — ValueError,
+    цикл — RouteCycleError.
+    """
+    raise NotImplementedError
+
+
+def build_route(
+    steps: list[str],
+    deps: dict[str, list[str]],
+    ready_hours: dict[str, float],
+    find_slot: FindSlot,
+    *,
+    start: datetime,
+) -&gt; list[dict]:
+    """Вернуть [{"step", "start", "end", "ready"}, ...] в порядке topo_order.
+
+    ready = end + timedelta(hours=ready_hours.get(step, 0)).
+    not_before для шага = max(start, конец предыдущего шага маршрута,
+                              ready каждой зависимости).
+    Слот: find_slot(step, not_before) -&gt; (начало, конец).
+    """
+    raise NotImplementedError
+</pre>
+<pre data-label="practice/algo-10/test_route.py">
+from datetime import datetime, timedelta
+
+import pytest
+
+from route import RouteCycleError, build_route, topo_order
+
+DUR = {"blood": 15, "uzi": 30, "endo": 30, "ther": 20}   # минуты
+START = datetime(2027, 3, 1, 10, 0)                       # понедельник, 10:00
+
+
+def fake_find_slot(step, not_before):
+    """Клиника 09:00-18:00 каждый день, слоты начинаются в :00 и :30."""
+    t = not_before.replace(second=0, microsecond=0)
+    if t != not_before or t.minute % 30:
+        t += timedelta(minutes=30 - t.minute % 30)
+    while True:
+        day_start = t.replace(hour=9, minute=0)
+        day_end = t.replace(hour=18, minute=0)
+        t = max(t, day_start)
+        end = t + timedelta(minutes=DUR.get(step, 30))
+        if end &lt;= day_end:
+            return t, end
+        t = day_start + timedelta(days=1)
+
+
+def test_topo_order_ties_follow_steps_list():
+    assert topo_order(["c", "a", "b"], {}) == ["c", "a", "b"]
+    assert topo_order(["endo", "blood", "uzi"], {"endo": ["blood", "uzi"]}) == ["blood", "uzi", "endo"]
+
+
+def test_topo_order_cycle():
+    with pytest.raises(RouteCycleError):
+        topo_order(["a", "b", "c"], {"a": ["c"], "b": ["a"], "c": ["b"]})
+
+
+def test_topo_order_unknown_step():
+    with pytest.raises(ValueError):
+        topo_order(["a"], {"a": ["ghost"]})
+
+
+def test_route_blood_uzi_endo():
+    route = build_route(
+        ["endo", "blood", "uzi"], {"endo": ["blood", "uzi"]},
+        {"blood": 24, "uzi": 2}, fake_find_slot, start=START,
+    )
+    got = [(r["step"], r["start"].strftime("%d %H:%M")) for r in route]
+    assert got == [("blood", "01 10:00"), ("uzi", "01 10:30"), ("endo", "02 10:30")]
+    assert route[0]["ready"] == datetime(2027, 3, 2, 10, 15)
+
+
+def test_route_waits_for_slowest_dependency():
+    route = build_route(
+        ["blood", "uzi", "endo"], {"endo": ["blood", "uzi"]},
+        {"blood": 2, "uzi": 48}, fake_find_slot, start=START,
+    )
+    endo = route[-1]
+    assert endo["step"] == "endo"
+    assert endo["start"] == datetime(2027, 3, 3, 11, 0)   # УЗИ 10:30-11:00 + 48 ч
+
+
+def test_route_moves_to_next_day_after_closing():
+    route = build_route(["blood", "ther"], {"ther": ["blood"]}, {}, fake_find_slot,
+                        start=datetime(2027, 3, 1, 17, 50))
+    assert route[0]["start"] == datetime(2027, 3, 2, 9, 0)
+    assert route[1]["start"] == datetime(2027, 3, 2, 9, 30)
+
+
+def test_find_slot_gets_correct_not_before():
+    calls = []
+
+    def spy(step, not_before):
+        calls.append((step, not_before))
+        return fake_find_slot(step, not_before)
+
+    build_route(["blood", "endo"], {"endo": ["blood"]}, {"blood": 24}, spy, start=START)
+    assert calls == [("blood", START), ("endo", datetime(2027, 3, 2, 10, 15))]
+
+
+def test_route_cycle_raises():
+    with pytest.raises(RouteCycleError):
+        build_route(["a", "b"], {"a": ["b"], "b": ["a"]}, {}, fake_find_slot, start=START)
+
+
+def test_empty_route():
+    assert build_route([], {}, {}, fake_find_slot, start=START) == []
+</pre>
+<pre data-lang="sh">
+cd practice/algo-10
+python -m pytest -q
+</pre>
+      <h3>Критерии приёмки</h3>
+      <ul class="accept">
+        <li>Все 9 тестов проходят.</li>
+        <li><code>topo_order</code> — алгоритм Кана на <code>heapq</code> с индексами шагов, без <code>graphlib</code>; сложность в комментарии.</li>
+        <li><code>build_route</code> не знает про рабочие часы и слоты: всё про время клиники — только внутри <code>find_slot</code>.</li>
+        <li>Сообщение <code>RouteCycleError</code> называет шаги, которые не удалось упорядочить.</li>
+        <li>Свой тест на «ромб»: A → B, A → C, B → D, C → D.</li>
+      </ul>
+      <h3>Усложнение (по желанию)</h3>
+      <ul>
+        <li>Верни для каждого шага ещё и <code>"waits_for"</code>: зависимость, которая определила <code>not_before</code> (критический шаг, как красный цвет на визуализации). Пригодится, чтобы показать пациенту «эндокринолог 2 марта, потому что ждём анализ крови».</li>
+        <li>ТЗ 4.4, пункт 2: «по возможности объединять шаги в одной клинике в один день». Подумай и опиши в docstring, как бы ты это сделал (подсказка: <code>find_slot</code> может принимать предпочитаемую клинику).</li>
+      </ul>
+      <details class="hint"><summary>С чего начать</summary><div>Теория: <a href="#theory:t9">раздел 9</a> (Кан с кучей) и <a href="#theory:t11">раздел 11</a> (самое раннее начало). Сначала <code>topo_order</code> и его три теста. Вход в формате «шаг → его предшественники», а Кану нужны рёбра «предшественник → шаг»: переверни словарь и посчитай входящие степени как <code>len(deps.get(s, []))</code>. Потом <code>build_route</code>: один цикл по порядку, в словаре <code>ready_at[step]</code> храни момент готовности результата.</div></details>
+      <div class="task" data-id="project" style="margin-top:14px">
+        <span class="task-title">Проект сделан, ревью пройдено, замечания исправлены</span>
+        <p>Отмечай, только когда тесты зелёные и ревью разобрано.</p>
+      </div>
+      <p data-review="Маршрут пациента build_route (practice/algo-10/route.py)"></p>
+    </div>
+  </div>
+
+  <div class="callout diploma"><span class="ct">Что дальше</span>
+    <p>В BE 9 появится настоящий <code>find_slot</code> поверх <code>ScheduleTemplate</code> и занятых <code>Appointment</code>, а в BE 16 (версия v2) <code>build_route</code> переедет в сервис <code>POST /api/v1/referrals/{id}/route</code>: шаги возьмутся из <code>ReferralStep</code>, а «записать на все шаги одной кнопкой» станет одной транзакцией из BE 10. В ALG 11 — DSU и объединение дублей пациентов.</p>
+  </div>
+</section>
+
+</main>
+
+<script src="../assets/registry.js"></script>
+<script src="../assets/lab.js"></script>
+<script>
+Lab.init({ id: 'algo-10' });
+
+/* ---------- рисовальщик графов на SVG (рёбра [u, v, вес]) ---------- */
+let GID = 0;
+function gsvg(G, st, o) {
+  st = st || {}; o = o || {};
+  const W = o.w || 560, H = o.h || 320, R = o.r || 18, id = 'g' + (++GID);
+  const nst = st.n || {}, est = st.e || {}, lab = st.lab || {};
+  const ek = (u, v) => est[u + '-' + v] || (!G.dir && est[v + '-' + u]) || '';
+  let s = `<svg class="gsvg" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img">`;
+  if (G.dir) s += '<defs>' + ['', 'hl', 'ok', 'bad'].map(c =>
+    `<marker id="${id}m${c}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ar ${c}"/></marker>`).join('') + '</defs>';
+  let wl = '';
+  for (const [u, v, w] of G.e) {
+    const [x1, y1] = G.n[u], [x2, y2] = G.n[v];
+    const d = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / d, uy = (y2 - y1) / d;
+    const c = ek(u, v), a = G.dir ? R + 4 : 0;
+    s += `<line class="ge ${c}" x1="${x1 + ux * (G.dir ? R : 0)}" y1="${y1 + uy * (G.dir ? R : 0)}" x2="${x2 - ux * a}" y2="${y2 - uy * a}"${G.dir ? ` marker-end="url(#${id}m${['hl', 'ok', 'bad'].includes(c) ? c : ''})"` : ''}/>`;
+    if (w != null) {
+      const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, tw = String(w).length * 8 + 8;
+      wl += `<rect class="gwb" x="${mx - tw / 2}" y="${my - 10}" width="${tw}" height="20" rx="5"/><text class="gw" x="${mx}" y="${my}">${w}</text>`;
+    }
+  }
+  s += wl;
+  for (const [k, [x, y]] of Object.entries(G.n)) {
+    s += `<g class="gn ${nst[k] || ''}"><circle cx="${x}" cy="${y}" r="${R}"/><text x="${x}" y="${y}">${Lab.esc(k)}</text></g>`;
+    if (lab[k] != null) s += `<text class="gl" x="${x}" y="${y - R - 7}">${Lab.esc(String(lab[k]))}</text>`;
+  }
+  return s + '</svg>';
+}
+const cellsOrEmpty = (arr, marks, txt, labels) => arr.length ? Lab.cells(arr, marks || {}, labels ? { labels } : { index: false }) : `<div class="empty">${txt}</div>`;
+
+/* ---- 1. Дейкстра ---- */
+(function () {
+  const G = {
+    n: { A: [50, 170], B: [190, 60], C: [190, 280], D: [360, 60], E: [360, 280], F: [510, 170] },
+    e: [['A', 'B', 4], ['A', 'C', 2], ['B', 'C', 1], ['B', 'D', 5], ['C', 'D', 8], ['C', 'E', 10], ['D', 'E', 2], ['D', 'F', 6], ['E', 'F', 3]],
+  };
+  const adj = {}; Object.keys(G.n).forEach(k => adj[k] = []);
+  G.e.forEach(([u, v, w]) => { adj[u].push([v, w]); adj[v].push([u, w]); });
+  Object.values(adj).forEach(l => l.sort());
+  const names = Object.keys(G.n);
+  const dist = { A: 0 }, par = {}, done = new Set();
+  let heap = [[0, 'A']];
+  const steps = [];
+  const hsort = () => heap.sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1));
+  const snap = (cur, edge, ec, note, popped) => {
+    const n = {}, e = {}, lab = {};
+    Object.keys(dist).forEach(v => { n[v] = 'hl'; lab[v] = dist[v]; });
+    done.forEach(v => n[v] = 'ok');
+    if (cur) n[cur] = 'cur';
+    Object.entries(par).forEach(([v, p]) => { if (done.has(v)) e[p + '-' + v] = 'ok'; });
+    if (edge) e[edge[0] + '-' + edge[1]] = ec;
+    hsort();
+    steps.push({ svg: gsvg(G, { n, e, lab }), heap: heap.map(x => x.slice()), dist: { ...dist }, done: new Set(done), note, popped });
+  };
+  snap(null, null, '', 'Старт: <code>dist = {A: 0}</code>, в куче одна пара <code>(0, A)</code>. Остальные расстояния пока ∞.');
+  while (heap.length) {
+    hsort();
+    const [d, u] = heap.shift();
+    if (done.has(u) || d > dist[u]) {
+      snap(null, null, '', `<code>heappop</code> → <b>(${d}, ${u})</b>. Но <code>dist[${u}] = ${dist[u]}</code> &lt; ${d}: запись <b>устарела</b>, пропускаем.`, [d, u]);
+      continue;
+    }
+    done.add(u);
+    snap(u, null, '', `<code>heappop</code> → <b>(${d}, ${u})</b>: минимум в куче. Расстояние до ${u} окончательное: <b>${d}</b>.`, [d, u]);
+    for (const [v, w] of adj[u]) {
+      if (done.has(v)) continue;
+      const nd = d + w, old = dist[v];
+      if (old == null || nd < old) {
+        dist[v] = nd; par[v] = u; heap.push([nd, v]);
+        snap(u, [u, v], 'hl', `Ребро ${u}–${v} (${w}): ${d} + ${w} = <b>${nd}</b> &lt; ${old == null ? '∞' : old}. Улучшили <code>dist[${v}]</code>, положили <code>(${nd}, ${v})</code>${old != null ? ' — старая пара остаётся в куче' : ''}.`);
+      } else {
+        snap(u, [u, v], 'bad', `Ребро ${u}–${v} (${w}): ${d} + ${w} = ${nd} ≥ ${old}. Не лучше, ничего не делаем.`);
+      }
+    }
+  }
+  snap(null, null, '', 'Куча пуста. Зелёные рёбра — дерево кратчайших путей: A→C→B→D→E→F. До F <b>13</b> минут, хотя через D напрямую вышло бы 14.');
+  Lab.stepper('#viz-dij', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      const vals = names.map(k => s.dist[k] == null ? '∞' : s.dist[k]);
+      const marks = {}; names.forEach((k, i) => { if (s.done.has(k)) marks[i] = 'ok'; else if (s.dist[k] != null) marks[i] = 'hl'; });
+      const heapHtml = s.heap.length ? s.heap.map((x, i) => `<span class="${i === 0 ? 'top' : ''}${s.dist[x[1]] < x[0] ? ' stale' : ''}">(${x[0]}, ${x[1]})</span>`).join('') : '<span>пусто</span>';
+      stage.innerHTML = `<div class="side"><div>${s.svg}</div><div class="panel">
+        <h4>dist</h4>${Lab.cells(vals, marks, { labels: Object.fromEntries(names.map((k, i) => [i, k])) })}
+        <h4>Куча (по возрастанию)</h4><div class="heap">${heapHtml}</div>
+        ${s.popped ? `<h4>Достали</h4><div class="heap"><span class="top">(${s.popped[0]}, ${s.popped[1]})</span></div>` : ''}
+      </div></div>`;
+    },
+  })), { title: 'Дейкстра из A', sub: 'Жёлтая — вершина, которую обрабатываем. Зачёркнутые пары в куче — устаревшие.', interval: 1300 });
+})();
+
+/* ---- 2. Отрицательный вес ---- */
+(function () {
+  const G = { dir: true, n: { A: [70, 170], B: [300, 60], C: [300, 280], D: [500, 60] }, e: [['A', 'B', 1], ['A', 'C', 3], ['C', 'B', -3], ['B', 'D', 1]] };
+  const S = (n, e, lab, note) => ({ html: gsvg(G, { n, e, lab }, { w: 580, h: 330 }), note });
+  Lab.stepper('#viz-neg', [
+    S({ A: 'ok' }, {}, { A: 0 }, 'Старт A = 0. Рёбра: A→B (1), A→C (3), C→B (<b>−3</b>), B→D (1).'),
+    S({ A: 'ok', B: 'hl', C: 'hl' }, { 'A-B': 'hl', 'A-C': 'hl' }, { A: 0, B: 1, C: 3 }, 'Из A: B = 1, C = 3. Минимум в куче — B.'),
+    S({ A: 'ok', B: 'ok', C: 'hl', D: 'hl' }, { 'A-B': 'ok', 'B-D': 'hl' }, { A: 0, B: 1, C: 3, D: 2 }, 'B <b>зафиксирована</b> с расстоянием 1 (Дейкстра уверена, что лучше не будет). Из B: D = 2.'),
+    S({ A: 'ok', B: 'ok', C: 'ok', D: 'ok' }, { 'A-B': 'ok', 'B-D': 'ok', 'A-C': 'ok' }, { A: 0, B: 1, C: 3, D: 2 }, 'D = 2 фиксируется, затем C = 3. Ребро C→B ведёт в уже зафиксированную вершину и не рассматривается.'),
+    S({ A: 'ok', B: 'bad', C: 'ok', D: 'bad' }, { 'A-C': 'ok', 'C-B': 'bad' }, { A: 0, B: '0 ≠ 1', C: 3, D: '1 ≠ 2' }, 'А на самом деле A→C→B = 3 + (−3) = <b>0</b>, и D = 1. Дейкстра ответила B = 1, D = 2 — <b>неверно</b>. Нужен Беллман-Форд.'),
+  ], { title: 'Контрпример для Дейкстры', sub: 'Ориентированный граф с одним отрицательным ребром.', interval: 1500 });
+})();
+
+/* ---- 3. Кан ---- */
+(function () {
+  const pos = { 5: [80, 50], 7: [290, 50], 3: [500, 50], 11: [185, 165], 8: [395, 165], 2: [80, 285], 9: [290, 285], 10: [500, 285] };
+  const base = [[5, 11], [7, 11], [7, 8], [3, 8], [3, 10], [11, 2], [11, 9], [11, 10], [8, 9]];
+  const nodes = [3, 5, 7, 8, 11, 2, 9, 10];
+  function build(cyc) {
+    const E = cyc ? base.concat([[9, 7]]) : base;
+    const G = { dir: true, n: pos, e: E };
+    const adj = {}, indeg = {};
+    nodes.forEach(v => { adj[v] = []; indeg[v] = 0; });
+    E.forEach(([u, v]) => { adj[u].push(v); indeg[v]++; });
+    const q = nodes.filter(v => indeg[v] === 0), order = [], used = new Set(), steps = [];
+    const snap = (cur, edge, note) => {
+      const n = {}, e = {}, lab = {};
+      nodes.forEach(v => { if (!order.includes(v)) lab[v] = 'in=' + indeg[v]; });
+      q.forEach(v => n[v] = 'hl');
+      order.forEach(v => n[v] = 'ok');
+      if (cur != null) n[cur] = 'cur';
+      E.forEach(([a, b]) => { if (used.has(a + '-' + b)) e[a + '-' + b] = 'dim'; });
+      if (edge) e[edge[0] + '-' + edge[1]] = 'hl';
+      steps.push({ svg: gsvg(G, { n, e, lab }, { w: 580, h: 330 }), q: q.slice(), order: order.slice(), note });
+    };
+    snap(null, null, `Входящие степени посчитаны. Степень 0 у ${q.join(', ')} — их ничто не держит, они в очереди.`);
+    while (q.length) {
+      const u = q.shift(); order.push(u);
+      snap(u, null, `Достаём <b>${u}</b> и дописываем в порядок. Теперь «удаляем» его исходящие рёбра.`);
+      for (const v of adj[u]) {
+        indeg[v]--; used.add(u + '-' + v);
+        if (indeg[v] === 0) q.push(v);
+        snap(u, [u, v], `Ребро ${u} → ${v}: степень ${v} уменьшилась до <b>${indeg[v]}</b>${indeg[v] === 0 ? ` — ${v} свободна, в очередь.` : '.'}`);
+      }
+    }
+    const left = nodes.filter(v => !order.includes(v));
+    steps.push({ ...steps[steps.length - 1], note: left.length
+      ? `Очередь пуста, а в порядок попали только ${order.length} из ${nodes.length} вершин. У вершин <b>${left.join(', ')}</b> степень так и не стала 0: часть из них в <b>цикле</b> 7 → 8 → 9 → 7, остальные зависят от него. Топологического порядка нет.`
+      : `Готово: <b>${order.join(', ')}</b>. Каждое ребро идёт слева направо. Это один из многих верных порядков — на слайде DAA 7 их перечислено несколько.` });
+    Lab.stepper('#viz-kahn', steps.map(s => ({
+      note: s.note,
+      render(stage) {
+        stage.innerHTML = `<div class="side"><div>${s.svg}</div><div class="panel">
+          <h4>Очередь (степень 0)</h4>${cellsOrEmpty(s.q, s.q.length ? { 0: 'warn' } : {}, 'пусто')}
+          <h4>Топологический порядок</h4>${cellsOrEmpty(s.order, {}, '—')}
+        </div></div>`;
+      },
+    })), { title: cyc ? 'Кан на графе с циклом' : 'Кан на DAG из лекции', sub: 'Синие — в очереди, зелёные — уже в порядке. Блёклые рёбра «удалены».', interval: 900 });
+  }
+  Lab.$$('#kahn-mode button').forEach(b => b.addEventListener('click', () => {
+    Lab.$$('#kahn-mode button').forEach(x => x.classList.toggle('on', x === b));
+    build(b.dataset.m === '1');
+  }));
+  build(false);
+})();
+
+/* ---- 4. Маршрут пациента ---- */
+(function () {
+  const $ = Lab.$;
+  const STEPS = [
+    { id: 'blood', name: 'Анализ крови', dur: 15, deps: [] },
+    { id: 'uzi', name: 'УЗИ щитовидной', dur: 30, deps: [] },
+    { id: 'endo', name: 'Эндокринолог', dur: 30, deps: ['blood', 'uzi'] },
+    { id: 'ther', name: 'Терапевт', dur: 20, deps: ['endo'] },
+  ];
+  const fmt = m => { const d = Math.floor(m / 1440), r = m % 1440; return `день ${d + 1}, ${String(Math.floor(r / 60)).padStart(2, '0')}:${String(r % 60).padStart(2, '0')}`; };
+  const fmtH = h => h % 24 === 0 && h ? `${h} ч (${h / 24} сут)` : `${h} ч`;
+  function findSlot(nb, dur) {           // минуты от начала дня 1
+    let t = Math.ceil(nb / 30) * 30;
+    for (;;) {
+      const day = Math.floor(t / 1440), ds = day * 1440 + 540, de = day * 1440 + 1080;
+      if (t < ds) t = ds;
+      if (t + dur <= de) return t;
+      t = ds + 1440;
+    }
+  }
+  function upd() {
+    const rb = +$('#rt-blood').value, ru = +$('#rt-uzi').value, st = +$('#rt-start').value;
+    $('#rt-blood-v').textContent = fmtH(rb); $('#rt-uzi-v').textContent = fmtH(ru);
+    const sm = Math.round(st * 60);
+    $('#rt-start-v').textContent = `${String(Math.floor(sm / 60)).padStart(2, '0')}:${String(sm % 60).padStart(2, '0')}`;
+    const readyH = { blood: rb, uzi: ru, endo: 0, ther: 0 };
+    const res = {}; let prevEnd = sm;
+    for (const s of STEPS) {         // уже в топологическом порядке
+      let nb = Math.max(sm, prevEnd), why = prevEnd > sm ? 'пациент занят' : 'старт';
+      for (const d of s.deps) {
+        const r = res[d].ready;
+        if (r >= nb) { nb = r; why = d; }
+      }
+      const t = findSlot(nb, s.dur);
+      res[s.id] = { start: t, end: t + s.dur, ready: t + s.dur + readyH[s.id] * 60, nb, why };
+      prevEnd = t + s.dur;
+    }
+    // критический путь: от последнего шага назад по why
+    const crit = new Set(); let x = 'ther';
+    while (x && res[x]) { crit.add(x); const w = res[x].why; x = STEPS.some(s => s.id === w) ? w : null; }
+    // таблица
+    const nameOf = id => STEPS.find(s => s.id === id).name;
+    $('#rt-table').innerHTML = '<tr><th>Шаг (топопорядок)</th><th>Зависит от</th><th>Не раньше</th><th>Почему</th><th>Слот</th><th>Результат готов</th></tr>' +
+      STEPS.map(s => { const r = res[s.id];
+        return `<tr><td class="${crit.has(s.id) ? 'crit' : ''}">${s.name}</td><td>${s.deps.map(nameOf).join(', ') || '—'}</td><td>${fmt(r.nb)}</td>
+        <td>${STEPS.some(q => q.id === r.why) ? 'ждём: ' + nameOf(r.why) : r.why}</td><td>${fmt(r.start)} (${s.dur} мин)</td><td>${fmt(r.ready)}</td></tr>`; }).join('');
+    // диаграмма Ганта
+    const lastDay = Math.floor(Math.max(...STEPS.map(s => res[s.id].ready)) / 1440) + 1;
+    const days = Math.max(2, lastDay), X0 = 120, W = 640 - X0 - 10, sc = W / (days * 1440);
+    const X = m => X0 + m * sc;
+    let g = '';
+    for (let d = 0; d < days; d++) {
+      g += `<rect class="${d % 2 ? 'day' : 'day'}" x="${X(d * 1440)}" y="22" width="${1440 * sc}" height="${STEPS.length * 44 + 4}" opacity="${d % 2 ? 1 : .5}"/>`;
+      g += `<rect class="work" x="${X(d * 1440 + 540)}" y="22" width="${540 * sc}" height="${STEPS.length * 44 + 4}"/>`;
+      g += `<line class="grid" x1="${X(d * 1440)}" x2="${X(d * 1440)}" y1="18" y2="${STEPS.length * 44 + 30}"/>`;
+      g += `<text class="tick" x="${X(d * 1440 + 720)}" y="14">день ${d + 1}</text>`;
+    }
+    g += `<line class="now" x1="${X(sm)}" x2="${X(sm)}" y1="18" y2="${STEPS.length * 44 + 30}"/>`;
+    STEPS.forEach((s, i) => {
+      const r = res[s.id], y = 30 + i * 44;
+      g += `<text class="row" x="4" y="${y + 14}">${s.name}</text>`;
+      if (r.ready > r.end) g += `<rect class="wait" x="${X(r.end)}" y="${y + 6}" width="${Math.max(1, X(r.ready) - X(r.end))}" height="16" rx="3"/>`;
+      g += `<rect class="visit ${crit.has(s.id) ? 'crit' : ''}" x="${X(r.start)}" y="${y + 2}" width="${Math.max(5, X(r.end) - X(r.start))}" height="24" rx="3"/>`;
+      s.deps.forEach(d => { const j = STEPS.findIndex(q => q.id === d); const rd = res[d];
+        g += `<path class="dep" d="M${X(rd.ready)},${30 + j * 44 + 14} L${X(r.start)},${y + 14}"/>`; });
+    });
+    const svg = $('#rt-gantt');
+    svg.setAttribute('viewBox', `0 0 640 ${STEPS.length * 44 + 36}`);
+    svg.innerHTML = g;
+  }
+  ['#rt-blood', '#rt-uzi', '#rt-start'].forEach(s => $(s).addEventListener('input', upd));
+  upd();
+})();
+
+/* ---- Теория 5: Дейкстра на сетке ---- */
+(function () {
+  const cost = [[1, 3, 1, 2], [1, 5, 1, 9], [4, 2, 1, 1]], R = 3, C = 4;
+  const INF = Infinity, dist = cost.map(r => r.map(() => INF)), par = {}, done = new Set();
+  dist[0][0] = cost[0][0];
+  let heap = [[cost[0][0], 0, 0]];
+  const steps = [];
+  const hs = () => heap.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+  const snap = (cur, note, path) => { hs(); steps.push({ dist: dist.map(r => r.slice()), heap: heap.map(x => x.slice()), done: new Set(done), cur, note, path: path || [] }); };
+  snap(null, 'Старт (0, 0): заходим и платим 1. В куче одна тройка <code>(1, 0, 0)</code>. Внизу клетки — текущий <code>dist</code>.');
+  while (heap.length) {
+    hs();
+    const [d, r, c] = heap.shift();
+    if (d > dist[r][c]) { snap([r, c], `Достали <code>(${d}, ${r}, ${c})</code>, но <code>dist[${r}][${c}] = ${dist[r][c]}</code> меньше — запись устарела, пропускаем.`); continue; }
+    done.add(r + ',' + c);
+    if (r === R - 1 && c === C - 1) {
+      const path = []; let k = r + ',' + c;
+      while (k) { path.push(k); k = par[k]; }
+      snap([r, c], `Достали цель (${r}, ${c}) со стоимостью <b>${d}</b>. Раз она вышла из кучи, это окончательный минимум. Зелёным — путь по <code>parent</code>.`, path);
+      break;
+    }
+    const upd = [];
+    for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nr = r + dr, nc = c + dc;
+      if (nr < 0 || nr >= R || nc < 0 || nc >= C) continue;
+      const nd = d + cost[nr][nc];
+      if (nd < dist[nr][nc]) { dist[nr][nc] = nd; par[nr + ',' + nc] = r + ',' + c; heap.push([nd, nr, nc]); upd.push(`(${nr}, ${nc}) → ${nd}`); }
+    }
+    snap([r, c], `Достали <code>(${d}, ${r}, ${c})</code>: минимум в куче, клетка окончательна. ${upd.length ? 'Улучшили соседей: ' + upd.join(', ') + '.' : 'Ни одного соседа улучшить не вышло.'}`);
+  }
+  Lab.stepper('#viz-gdij', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      let t = '<table class="gd">';
+      for (let r = 0; r < R; r++) {
+        t += '<tr>';
+        for (let c = 0; c < C; c++) {
+          const k = r + ',' + c;
+          let cl = s.path.includes(k) ? 'path' : s.cur && s.cur[0] === r && s.cur[1] === c ? 'cur' : s.done.has(k) ? 'ok' : s.dist[r][c] < INF ? 'hl' : '';
+          t += `<td class="${cl}">${cost[r][c]}<small>${s.dist[r][c] === INF ? '∞' : s.dist[r][c]}</small></td>`;
+        }
+        t += '</tr>';
+      }
+      t += '</table>';
+      const hp = s.heap.length ? s.heap.map((x, i) => `<span class="${i === 0 ? 'top' : ''}${x[0] > s.dist[x[1]][x[2]] ? ' stale' : ''}">(${x[0]}, ${x[1]}, ${x[2]})</span>`).join('') : '<span>пусто</span>';
+      stage.innerHTML = `<div class="side"><div style="display:grid;place-items:center">${t}</div><div class="panel"><h4>Куча (d, r, c)</h4><div class="heap">${hp}</div></div></div>`;
+    },
+  })), { title: 'Самая дешёвая дорога по сетке', sub: 'Крупно — цена клетки, мелко — dist. Жёлтая — обрабатываем, зелёные — окончательные, синие — есть оценка.', interval: 1200 });
+})();
+
+/* ---- Теория 7: раунд Беллмана-Форда на месте и по копии ---- */
+(function () {
+  const names = ['A', 'B', 'C', 'D'], edges = [[0, 1, 1], [1, 2, 1], [2, 3, 1]];
+  const inplace = [0, Infinity, Infinity, Infinity], prev = inplace.slice(), copy = inplace.slice();
+  const show = a => a.map(x => x === Infinity ? '∞' : x);
+  const steps = [{ note: 'Цепочка A → B → C → D, каждое ребро весом 1. Перед раундом 1: <code>prev = dist[:]</code> — снимок «как было до раунда».', a: inplace.slice(), b: copy.slice(), hi: null }];
+  edges.forEach(([u, v, w]) => {
+    const n1 = inplace[u] + w < inplace[v]; if (n1) inplace[v] = inplace[u] + w;
+    const n2 = prev[u] + w < copy[v]; if (n2) copy[v] = prev[u] + w;
+    steps.push({ hi: v, a: inplace.slice(), b: copy.slice(),
+      note: `Ребро ${names[u]} → ${names[v]}. <b>На месте:</b> читаем <code>dist[${names[u]}] = ${show([inplace[u]])[0]}</code> — ${n1 ? `${names[v]} становится ${inplace[v]}` : 'улучшения нет'}. <b>По копии:</b> читаем <code>prev[${names[u]}] = ${show([prev[u]])[0]}</code> — ${n2 ? `${names[v]} становится ${copy[v]}` : 'до раунда в ' + names[u] + ' не было пути, улучшения нет'}.` });
+  });
+  steps.push({ ...steps[steps.length - 1], hi: null, note: 'Итог раунда 1. На месте D получила расстояние по пути из <b>трёх</b> рёбер — раунд «забежал вперёд». По копии за раунд добавилось ровно одно ребро: верны только пути длины 1. Для задач с ограничением на число рёбер нужна копия.' });
+  Lab.stepper('#viz-bf', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      const lab = Object.fromEntries(names.map((n, i) => [i, n]));
+      const mk = arr => { const m = {}; arr.forEach((x, i) => { if (x !== Infinity) m[i] = 'ok'; }); if (s.hi != null) m[s.hi] = (m[s.hi] ? m[s.hi] + ' ' : '') + 'up'; return m; };
+      stage.innerHTML = `<div style="width:100%">
+        <div class="bfrow"><b>на месте (dist)</b>${Lab.cells(show(s.a), mk(s.a), { labels: lab })}</div>
+        <div class="bfrow"><b>по копии (prev → dist)</b>${Lab.cells(show(s.b), mk(s.b), { labels: lab })}</div></div>`;
+    },
+  })), { title: 'Один раунд Беллмана-Форда', sub: 'Рёбра перебираются в порядке A→B, B→C, C→D.', interval: 1600 });
+})();
+</script>
+</body>
+</html>

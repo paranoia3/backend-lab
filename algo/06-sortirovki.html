@@ -1,0 +1,1401 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Сортировки</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  /* только для этого урока */
+  .ctrl-row { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; font-size: .9rem; }
+  .ctrl-row label { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); }
+  .sort-stage { width: 100%; display: grid; gap: 30px; justify-items: center; }
+  .stat { font: 12px var(--mono); color: var(--muted); }
+  .mtree { width: 100%; max-width: 640px; }
+  .mrow { display: grid; gap: 4px; margin-bottom: 10px; min-height: 36px; }
+  .mnode { border: 2px solid var(--border); border-radius: 8px; display: flex; justify-content: center; gap: 2px; padding: 3px 2px; font: 600 13px var(--mono); background: var(--surface); transition: background .2s, border-color .2s; }
+  .mnode span { min-width: 22px; text-align: center; }
+  .mnode.cur { border-color: var(--accent); background: var(--accent-soft); }
+  .mnode.merged { border-color: var(--ok); background: var(--ok-soft); }
+  .mnode.old { opacity: .45; }
+  .timeline { width: 100%; max-width: 700px; display: block; }
+  .timeline text { font: 11px var(--mono); fill: var(--muted); }
+  .stab-table td, .stab-table th { font-family: var(--mono); font-size: .88rem; }
+  .stab-table tr.k1 td:nth-child(2) { color: var(--accent); font-weight: 700; }
+  .stab-table td.badorder { color: var(--bad); font-weight: 700; }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ============================ ЗАЧЕМ ============================ -->
+<section data-tab="why" data-title="Зачем">
+  <h2>Что ты получишь после этого урока</h2>
+  <p>В Python сортировка — одна строка <code>sorted(...)</code>, и писать её руками в бэкенде ты не будешь. Но знать, как она устроена, нужно по трём причинам. Первая: сортировка — главный пример приёма «разделяй и властвуй», он ещё не раз встретится. Вторая: на защите и на собеседовании спросят, почему <code>sorted</code> работает за O(n log n) и что такое устойчивость. Третья, практическая: <b>сортировка интервалов</b> — основа всего, что связано с расписаниями, а диплом целиком про расписания.</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="mt0">Сможешь</h3>
+      <ul>
+        <li>объяснить и написать merge sort и quick sort, назвать их сложность и слабые места;</li>
+        <li>понять, когда сортировка подсчётом обгоняет любую сортировку сравнениями;</li>
+        <li>объяснить, почему быстрее O(n log n) сравнениями отсортировать нельзя;</li>
+        <li>сортировать по нескольким ключам с разным направлением через <code>key=</code> и кортежи;</li>
+        <li>сливать пересекающиеся интервалы и проверять пересечение записей за O(n log n).</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="mt0">Сдашь</h3>
+      <ul>
+        <li>11 задач LeetCode: от Merge Sorted Array до Count of Smaller Numbers After Self;</li>
+        <li>проект «Алгоритм в дипломе»: <code>merge_intervals</code>, <code>has_overlap</code> и <code>free_windows</code> для записей врача с тестами pytest.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout diploma">
+    <span class="ct">Где это в дипломе</span>
+    <p><b>ТЗ 4.1, шаг 4</b>: «посчитать оценку каждого слота и вернуть 5 лучших». Самый простой вариант — <code>sorted(slots, key=score)[:5]</code>, это O(N log N). <b>ТЗ 4.2 и раздел 7</b>: «у одного врача не может быть двух активных записей с пересекающимся временем». В базе за это отвечает exclusion constraint, но тот же запрет нужно проверять и в Python: при импорте расписания, при переносе записей (F18) и в тестах. Проверка «есть ли пересечение» делается сортировкой по началу за O(n log n). <b>F12</b> (расписание врача на день) и <code>GET /api/v1/doctors/{id}/slots</code>: свободные окна врача — это рабочий день минус слитые занятые интервалы.</p>
+  </div>
+
+  <h3>Как проходить урок</h3>
+  <ol>
+    <li><b>Визуально</b>: запусти все пять сортировок на одном массиве и сравни счётчики сравнений. Потом то же на отсортированном массиве: увидишь, где ломается quick sort.</li>
+    <li><b>Теория</b>: merge sort и quick sort перепиши руками, не копируя. На защите их просят написать на доске.</li>
+    <li><b>Практика</b>: сначала задачи на сортировку, потом на интервалы.</li>
+    <li><b>Проект</b>: функции для интервалов, тесты, ревью.</li>
+  </ol>
+</section>
+
+<!-- ============================ ВИЗУАЛЬНО ============================ -->
+<section data-tab="viz" data-title="Визуально">
+  <h2>Сортировки в анимации</h2>
+  <p>Выбери алгоритм и тип входных данных. Внизу считаются сравнения и записи в массив. Попробуй сравнить: случайный массив на 16 элементов против отсортированного, quick sort против merge sort.</p>
+  <div class="ctrl-row">
+    <label>Алгоритм <select id="s-alg">
+      <option value="bubble">Пузырёк</option>
+      <option value="insertion">Вставки</option>
+      <option value="merge" selected>Слиянием (merge)</option>
+      <option value="quick">Быстрая (quick, Ломуто)</option>
+      <option value="counting">Подсчётом (counting)</option>
+    </select></label>
+    <label>Данные <select id="s-kind">
+      <option value="random">случайные</option>
+      <option value="sorted">уже отсортированы</option>
+      <option value="reversed">в обратном порядке</option>
+      <option value="few">много одинаковых</option>
+    </select></label>
+    <label>n = <b id="s-n-v"></b><input type="range" id="s-n" min="6" max="16" value="10"></label>
+    <label>Скорость <select id="s-speed"><option value="700">медленно</option><option value="300" selected>средне</option><option value="90">быстро</option></select></label>
+    <button class="btn" id="s-new">Новый массив</button>
+  </div>
+  <div id="viz-sort"></div>
+
+  <h2>Дерево рекурсии merge sort</h2>
+  <p>Merge sort делит массив пополам, пока не останутся отрезки из одного элемента, а потом сливает их обратно уже отсортированными. Синим отмечен текущий вызов, зелёным — уже отсортированные отрезки. Обрати внимание на порядок: сначала полностью обрабатывается левая половина и только потом правая. Это обход дерева в глубину, о нём подробнее в ALG 7.</p>
+  <div id="viz-mtree"></div>
+
+  <h2>Слияние интервалов: занятое время врача</h2>
+  <p>На входе записи врача на день в случайном порядке. Нужно получить непрерывные занятые блоки, а из них свободные окна. Ключевой шаг — сначала <b>отсортировать по началу</b>. После этого достаточно одного прохода.</p>
+  <div id="viz-intervals"></div>
+
+  <h2>Устойчивость сортировки</h2>
+  <div class="viz">
+    <div class="viz-title">Сначала по времени, потом по врачу</div>
+    <div class="viz-sub">Хотим список записей, сгруппированный по врачу, а внутри врача по времени. Отсортируй сначала по времени, потом по врачу. Устойчивая сортировка (Timsort в <code>sorted</code>) сохранит порядок по времени внутри каждого врача, неустойчивая (сортировка выбором) может его сломать. Красным отмечено нарушение.</div>
+    <div class="viz-ctrl" style="margin:0 0 10px">
+      <button class="btn" id="st-reset">↺ Исходные</button>
+      <button class="btn" id="st-time">1. По времени</button>
+      <button class="btn primary" id="st-stable">2. По врачу: sorted (устойчиво)</button>
+      <button class="btn" id="st-unstable">2. По врачу: выбором (неустойчиво)</button>
+    </div>
+    <div class="table-wrap"><table class="stab-table" id="st-table"></table></div>
+    <div class="viz-note" id="st-note">Нажимай кнопки по порядку: 1, потом один из вариантов 2.</div>
+  </div>
+</section>
+
+<!-- ============================ ТЕОРИЯ ============================ -->
+<section data-tab="theory" data-title="Теория">
+  <h2 id="t1">1. Что нужно знать о любой сортировке</h2>
+  <ul>
+    <li><b>Сложность</b> в лучшем, среднем и худшем случае.</li>
+    <li><b>Дополнительная память</b>: «на месте» (in-place, O(1) или O(log n) на стек) или нужен второй массив O(n).</li>
+    <li><b>Устойчивость</b> (stability): сохраняет ли сортировка исходный порядок равных элементов.</li>
+    <li><b>На чём основана</b>: на сравнениях (<code>&lt;</code>) или на значениях ключей (подсчёт, поразрядная).</li>
+  </ul>
+  <div class="table-wrap"><table>
+    <tr><th>Алгоритм</th><th>Лучший</th><th>Средний</th><th>Худший</th><th>Память</th><th>Устойчива</th></tr>
+    <tr><td>Пузырёк (с ранним выходом)</td><td>O(n)</td><td>O(n²)</td><td>O(n²)</td><td>O(1)</td><td>да</td></tr>
+    <tr><td>Вставки</td><td>O(n)</td><td>O(n²)</td><td>O(n²)</td><td>O(1)</td><td>да</td></tr>
+    <tr><td>Выбором</td><td>O(n²)</td><td>O(n²)</td><td>O(n²)</td><td>O(1)</td><td>нет</td></tr>
+    <tr><td>Слиянием (merge)</td><td>O(n log n)</td><td>O(n log n)</td><td>O(n log n)</td><td>O(n)</td><td>да</td></tr>
+    <tr><td>Быстрая (quick)</td><td>O(n log n)</td><td>O(n log n)</td><td>O(n²)</td><td>O(log n) стек</td><td>нет</td></tr>
+    <tr><td>Пирамидальная (heap)</td><td>O(n log n)</td><td>O(n log n)</td><td>O(n log n)</td><td>O(1)</td><td>нет</td></tr>
+    <tr><td>Подсчётом (counting)</td><td>O(n + k)</td><td>O(n + k)</td><td>O(n + k)</td><td>O(n + k)</td><td>да (вариант с префиксами)</td></tr>
+    <tr><td>Timsort (<code>sorted</code>)</td><td>O(n)</td><td>O(n log n)</td><td>O(n log n)</td><td>O(n)</td><td>да</td></tr>
+  </table></div>
+  <div class="callout lecture"><span class="ct">Лекции</span>
+    <p>ADS 6 «Sorting»: bubble sort, heap sort, «разделяй и властвуй», merge sort (фон Нейман, 1945) и quick sort (Хоар, 1959–60) с опорным элементом «первый / последний / средний». Здесь всё то же, плюс то, чего в лекции не было: устойчивость, нижняя граница, сортировка подсчётом и то, как сортирует сам Python. Heap sort подробно разберём в ALG 8 вместе с кучей.</p>
+  </div>
+
+  <h2 id="t2">2. Пузырёк и вставки: кратко</h2>
+  <p><b>Пузырёк</b> проходит по массиву и меняет соседей, стоящих не по порядку. После k-го прохода k самых больших элементов стоят на своих местах. Если за проход не было ни одного обмена, массив уже отсортирован, и можно выходить: так лучший случай становится O(n).</p>
+  <p><b>Вставки</b> держат слева отсортированную часть и вставляют в неё очередной элемент, сдвигая большие вправо. На почти отсортированных данных вставки очень быстрые: каждый элемент сдвигается недалеко. Поэтому Timsort использует их для коротких кусков.</p>
+<pre data-run>
+def insertion_sort(a):
+    a = a[:]                          # не портим вход
+    comparisons = 0
+    for i in range(1, len(a)):
+        key = a[i]
+        j = i - 1
+        while j &gt;= 0:
+            comparisons += 1
+            if a[j] &lt;= key:           # &lt;=, а не &lt;: равные не перепрыгивают, сортировка устойчива
+                break
+            a[j + 1] = a[j]           # сдвигаем больший вправо
+            j -= 1
+        a[j + 1] = key
+    return a, comparisons
+
+print(insertion_sort([5, 2, 4, 6, 1, 3]))
+print("отсортированный:", insertion_sort(list(range(10)))[1], "сравнений")         # n − 1
+print("обратный:       ", insertion_sort(list(range(10, 0, -1)))[1], "сравнений")  # n(n − 1)/2
+</pre>
+
+  <h2 id="t3">3. Merge sort: разделяй и властвуй</h2>
+  <ol>
+    <li><b>Разделяй</b>: режем массив пополам.</li>
+    <li><b>Властвуй</b>: рекурсивно сортируем обе половины.</li>
+    <li><b>Объединяй</b>: сливаем две отсортированные половины в одну за линейное время, двумя указателями.</li>
+  </ol>
+<pre data-run>
+def merge(left, right):
+    result = []
+    i = j = 0
+    while i &lt; len(left) and j &lt; len(right):
+        if left[i] &lt;= right[j]:      # &lt;= сохраняет устойчивость
+            result.append(left[i])
+            i += 1
+        else:
+            result.append(right[j])
+            j += 1
+    result.extend(left[i:])          # остаток одной из половин
+    result.extend(right[j:])
+    return result
+
+def merge_sort(a):
+    if len(a) &lt;= 1:                  # база рекурсии
+        return a
+    mid = len(a) // 2
+    return merge(merge_sort(a[:mid]), merge_sort(a[mid:]))
+
+print(merge([3, 27, 38, 43], [9, 10, 82]))
+print(merge_sort([38, 27, 43, 3, 9, 82, 10]))
+</pre>
+  <p><b>Почему O(n log n).</b> Рекуррентное соотношение: T(n) = 2·T(n/2) + O(n). Дерево рекурсии имеет log₂ n уровней, и на каждом уровне слияния вместе обрабатывают все n элементов. Итого n · log₂ n. Это верно для любых данных, поэтому лучший и худший случай совпадают. Цена — O(n) дополнительной памяти на слияние.</p>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p>На Java merge sort писали с индексами <code>lo, mid, hi</code> и вспомогательным массивом <code>aux</code>, потому что срезы массивов в Java копировать неудобно. В Python <code>a[:mid]</code> короче, но каждый срез — это копия, O(n) памяти на уровне. Для учебного кода это нормально, для «боевого» в Python есть <code>sorted</code>.</p>
+  </div>
+
+  <h2 id="t4">4. Quick sort: разбиение и выбор опорного</h2>
+  <p>Выбираем <b>опорный элемент</b> (pivot) и переставляем массив так, чтобы слева оказались элементы меньше опорного, а справа не меньше. Опорный встаёт на своё окончательное место. Потом рекурсивно сортируем левую и правую части. Слияние не нужно: всё делается на месте.</p>
+  <h3>Разбиение Ломуто</h3>
+  <p>Опорный — последний элемент. Указатель <code>i</code> — граница зоны «меньше опорного». Идём <code>j</code> слева направо и, встретив элемент меньше опорного, меняем его с <code>a[i]</code> и сдвигаем <code>i</code>.</p>
+<pre data-run>
+import random
+
+def partition(a, lo, hi):
+    """Ломуто: опорный a[hi]. Возвращает итоговую позицию опорного."""
+    pivot = a[hi]
+    i = lo
+    for j in range(lo, hi):
+        if a[j] &lt; pivot:
+            a[i], a[j] = a[j], a[i]
+            i += 1
+    a[i], a[hi] = a[hi], a[i]
+    return i
+
+def quick_sort(a, lo=0, hi=None):
+    if hi is None:
+        hi = len(a) - 1
+    if lo &lt; hi:
+        r = random.randint(lo, hi)        # случайный опорный против худшего случая
+        a[r], a[hi] = a[hi], a[r]
+        p = partition(a, lo, hi)
+        quick_sort(a, lo, p - 1)
+        quick_sort(a, p + 1, hi)
+
+demo = [7, 2, 9, 4, 1, 5]
+print("опорный встал на позицию", partition(demo, 0, len(demo) - 1), "→", demo)
+
+data = [38, 27, 43, 3, 9, 82, 10]
+quick_sort(data)
+print(data)
+</pre>
+  <h3>Разбиение Хоара</h3>
+  <p>Два указателя идут навстречу друг другу: левый ищет элемент не меньше опорного, правый — не больше, и они меняются местами. Обменов в среднем примерно втрое меньше, чем у Ломуто, и массивы из одинаковых элементов делятся пополам, а не вырождаются. Опорный здесь не обязательно встаёт на своё место, поэтому рекурсия идёт по отрезкам <code>[lo, p]</code> и <code>[p + 1, hi]</code>.</p>
+<pre data-run>
+def hoare_partition(a, lo, hi):
+    pivot = a[(lo + hi) // 2]
+    i, j = lo - 1, hi + 1
+    while True:
+        i += 1
+        while a[i] &lt; pivot:
+            i += 1
+        j -= 1
+        while a[j] &gt; pivot:
+            j -= 1
+        if i &gt;= j:
+            return j
+        a[i], a[j] = a[j], a[i]
+
+def quick_sort_hoare(a, lo, hi):
+    if lo &lt; hi:
+        p = hoare_partition(a, lo, hi)
+        quick_sort_hoare(a, lo, p)        # p входит в левую часть!
+        quick_sort_hoare(a, p + 1, hi)
+
+data = [3, 3, 3, 1, 3, 2, 3, 3]
+quick_sort_hoare(data, 0, len(data) - 1)
+print(data)
+</pre>
+  <h3>Почему важен выбор опорного</h3>
+  <p>Если опорный каждый раз оказывается минимумом или максимумом, разбиение даёт части размером 0 и n−1. Получается n уровней рекурсии и O(n²) сравнений. Опорный «последний элемент» (как в лекции) именно так ведёт себя на <b>уже отсортированном</b> массиве, а на практике данные часто бывают почти отсортированы. Лекарства: случайный опорный, медиана трёх (первый, средний, последний) или разбиение на три части при множестве равных элементов.</p>
+<pre data-run>
+import random
+
+def count_comparisons(values, pick):
+    a = list(values)
+    comps = 0
+    def sort(lo, hi):
+        nonlocal comps
+        if lo &gt;= hi:
+            return
+        r = pick(lo, hi)
+        a[r], a[hi] = a[hi], a[r]
+        pivot, i = a[hi], lo
+        for j in range(lo, hi):
+            comps += 1
+            if a[j] &lt; pivot:
+                a[i], a[j] = a[j], a[i]
+                i += 1
+        a[i], a[hi] = a[hi], a[i]
+        sort(lo, i - 1)
+        sort(i + 1, hi)
+    sort(0, len(a) - 1)
+    return comps
+
+random.seed(1)
+n = 500
+last = lambda lo, hi: hi
+rand = lambda lo, hi: random.randint(lo, hi)
+print("отсортированный, опорный последний:", count_comparisons(range(n), last))
+print("отсортированный, опорный случайный:", count_comparisons(range(n), rand))
+print("n·log2(n) ≈", round(n * 8.97))
+</pre>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p>В Java <code>Arrays.sort(int[])</code> для примитивов — это dual-pivot quick sort (два опорных, три части): устойчивость для чисел не нужна, зато он быстрый и работает на месте. А <code>Arrays.sort(Object[])</code> и <code>Collections.sort</code> используют <b>TimSort</b>, тот же алгоритм, что и Python, потому что для объектов важна устойчивость.</p>
+  </div>
+
+  <h2 id="t5">5. Сортировка подсчётом: быстрее n log n</h2>
+  <p>Если ключи — целые числа из небольшого диапазона 0..k, сравнивать ничего не нужно. Считаем, сколько раз встретилось каждое значение, и выписываем значения по порядку. Время O(n + k), память O(k). В дипломе так можно сортировать минуты от начала суток (k = 1440), возраст пациентов (k ≈ 120) или номер дня в горизонте (k = 14).</p>
+<pre data-run>
+def counting_sort(a, max_value):
+    count = [0] * (max_value + 1)
+    for x in a:
+        count[x] += 1
+    result = []
+    for value, c in enumerate(count):
+        result.extend([value] * c)
+    return result
+
+ages = [34, 7, 34, 65, 7, 18, 90, 18, 34]
+print(counting_sort(ages, 120))
+</pre>
+  <p>Чтобы сортировать не числа, а <b>записи по ключу</b> и при этом устойчиво, считают префиксные суммы: <code>count[k]</code> превращается в индекс, с которого начинаются записи с ключом k. Этот вариант лежит в основе поразрядной сортировки (radix sort).</p>
+<pre data-run>
+def counting_sort_by(records, key, max_key):
+    count = [0] * (max_key + 2)
+    for r in records:
+        count[key(r) + 1] += 1
+    for k in range(1, len(count)):
+        count[k] += count[k - 1]          # count[k] — где начинаются записи с ключом k
+    out = [None] * len(records)
+    for r in records:                     # слева направо, поэтому устойчиво
+        out[count[key(r)]] = r
+        count[key(r)] += 1
+    return out
+
+appointments = [("Аня", 10), ("Бек", 9), ("Вика", 10), ("Дана", 9), ("Ерлан", 11)]
+print(counting_sort_by(appointments, key=lambda a: a[1], max_key=23))
+</pre>
+  <div class="callout warn"><span class="ct">Когда подсчёт не подходит</span>
+    <p>Если диапазон ключей огромный (k = 10⁹) или ключи не целые (строки, дробные числа), массив <code>count</code> не поместится в память. Тогда нужна сортировка сравнениями, то есть <code>sorted</code>.</p>
+  </div>
+
+  <h2 id="t6">6. Нижняя граница: почему не быстрее n log n</h2>
+  <p>Любую сортировку <b>сравнениями</b> можно представить как дерево решений: в каждом узле вопрос «a[i] &lt; a[j]?», в каждом листе — одна из перестановок. Разных перестановок n!, значит, листьев не меньше n!. Двоичное дерево с n! листьями имеет высоту не меньше log₂(n!), а это ≈ n log₂ n − 1,44n. Высота дерева равна числу сравнений в худшем случае. Значит, <b>любая</b> сортировка сравнениями в худшем случае делает Ω(n log n) сравнений, и merge sort оптимален.</p>
+<pre data-run>
+import math
+
+for n in [5, 10, 100, 1000]:
+    lower = math.ceil(math.log2(math.factorial(n)))
+    print(f"n={n:&gt;5}: минимум {lower:&gt;6} сравнений в худшем случае, n·log2 n = {n * math.log2(n):&gt;8.0f}")
+</pre>
+  <p>Сортировка подсчётом эту границу не нарушает: она вообще не сравнивает элементы, а использует их значения как индексы.</p>
+
+  <h2 id="t7">7. Устойчивость: зачем она нужна</h2>
+  <p>Сортировка <b>устойчива</b>, если равные по ключу элементы остаются в исходном порядке. Это позволяет сортировать в несколько проходов: сначала по второстепенному ключу, потом по главному. Главный ключ «победит», а внутри равных главных останется порядок по второстепенному.</p>
+<pre data-run>
+appointments = [
+    ("Аня", "Ким", "09:40"),
+    ("Бек", "Ли", "09:00"),
+    ("Вика", "Ким", "09:00"),
+    ("Дана", "Ли", "10:20"),
+]
+by_time = sorted(appointments, key=lambda a: a[2])
+by_doctor = sorted(by_time, key=lambda a: a[1])     # внутри врача порядок по времени сохранится
+for a in by_doctor:
+    print(a)
+</pre>
+  <p>Устойчивы: вставки, пузырёк, merge sort, подсчёт (с префиксами), Timsort. Неустойчивы: выбором, quick sort, heap sort.</p>
+
+  <h2 id="t8">8. Как сортирует Python: Timsort</h2>
+  <p><code>sorted</code> и <code>list.sort</code> используют <b>Timsort</b> (Тим Питерс, 2002). Это гибрид merge sort и сортировки вставками, рассчитанный на реальные данные, в которых часто есть уже упорядоченные куски.</p>
+  <ul>
+    <li>Ищет в массиве <b>серии</b> (runs) — уже возрастающие или строго убывающие куски. Убывающие разворачивает.</li>
+    <li>Короткие серии добивает вставками до минимальной длины (от 32 до 64 элементов).</li>
+    <li>Сливает серии попарно, как merge sort, следя за балансом их длин. В Python 3.11 правило выбора пар заменили на powersort, но идея та же.</li>
+    <li>При слиянии использует «галоп»: если одна серия долго выигрывает, прыгает по ней экспоненциальным поиском.</li>
+  </ul>
+  <p>Итог: O(n) на уже отсортированных данных, O(n log n) в худшем случае, устойчиво. Посчитаем сравнения:</p>
+<pre data-run>
+import random
+
+class Counted:
+    comparisons = 0
+    def __init__(self, v):
+        self.v = v
+    def __lt__(self, other):          # sorted использует только &lt;
+        Counted.comparisons += 1
+        return self.v &lt; other.v
+
+def comps(values):
+    Counted.comparisons = 0
+    sorted(Counted(v) for v in values)
+    return Counted.comparisons
+
+n = 10_000
+random.seed(7)
+print("уже отсортирован:   ", comps(range(n)))
+print("обратный порядок:   ", comps(range(n, 0, -1)))
+print("две склеенные серии:", comps(list(range(0, n, 2)) + list(range(1, n, 2))))
+print("случайный:          ", comps(random.sample(range(n), n)))
+print("n·log2(n) ≈         ", round(n * 13.29))
+</pre>
+
+  <h2 id="t9">9. <code>sorted</code>, <code>list.sort</code>, <code>key</code> и <code>reverse</code></h2>
+  <ul>
+    <li><code>sorted(iterable)</code> возвращает <b>новый</b> список и принимает что угодно: кортеж, множество, генератор, ключи словаря.</li>
+    <li><code>lst.sort()</code> сортирует <b>на месте</b> и возвращает <code>None</code>.</li>
+    <li><code>key=функция</code> вычисляется <b>один раз</b> для каждого элемента, и сравниваются уже ключи.</li>
+    <li><code>reverse=True</code> сортирует по убыванию и при этом остаётся устойчивой.</li>
+  </ul>
+<pre data-run>
+from operator import itemgetter
+
+doctors = [("Ким", 4.8, 12), ("Ли", 4.9, 3), ("Ахметов", 4.8, 7)]   # имя, рейтинг, стаж
+print(sorted(doctors))                                  # кортежи: по имени, потом дальше
+print(sorted(doctors, key=itemgetter(2)))               # по стажу
+print(sorted(doctors, key=lambda d: d[1], reverse=True))  # по рейтингу, убывание
+
+lst = [3, 1, 2]
+result = lst.sort()
+print(result, lst)                                      # None [1, 2, 3]
+</pre>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p><code>slots = slots.sort()</code> — и в <code>slots</code> теперь <code>None</code>. Либо <code>slots.sort()</code> без присваивания, либо <code>slots = sorted(slots)</code>.</p>
+  </div>
+
+  <h2 id="t10">10. Сортировка по нескольким ключам</h2>
+  <p>Кортежи сравниваются поэлементно: сначала первые элементы, при равенстве вторые и так далее. Поэтому ключ-кортеж сразу задаёт несколько уровней сортировки. Чтобы какой-то числовой ключ шёл по убыванию, возьми его со знаком минус. Для строк минус не работает: тогда используй два устойчивых прохода.</p>
+<pre data-run>
+from dataclasses import dataclass
+
+@dataclass
+class Slot:
+    doctor: str
+    day: int
+    start: str
+    rating: float
+
+slots = [
+    Slot("Ли", 2, "10:00", 4.9), Slot("Ким", 1, "11:00", 4.8),
+    Slot("Ким", 1, "09:00", 4.8), Slot("Ахметов", 2, "09:00", 4.5),
+]
+# по дню, внутри дня по времени
+for s in sorted(slots, key=lambda s: (s.day, s.start)):
+    print(s.day, s.start, s.doctor)
+print("---")
+# по рейтингу по убыванию, при равенстве по дню и времени по возрастанию
+for s in sorted(slots, key=lambda s: (-s.rating, s.day, s.start)):
+    print(s.rating, s.day, s.start, s.doctor)
+print("---")
+# врач по убыванию (строка!), внутри врача время по возрастанию: два прохода
+step = sorted(slots, key=lambda s: (s.day, s.start))
+for s in sorted(step, key=lambda s: s.doctor, reverse=True):
+    print(s.doctor, s.day, s.start)
+</pre>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p>На Java писали <code>Comparator.comparing(Slot::getRating).reversed().thenComparing(Slot::getDay)</code> или <code>compare(a, b)</code>, возвращающий −1/0/1. В Python вместо компаратора — функция-ключ. Если очень нужен именно компаратор (например, переносишь Java-код), есть <code>functools.cmp_to_key(compare)</code>. Но ключ проще и быстрее: он вычисляется n раз, а компаратор вызывается при каждом из n log n сравнений.</p>
+  </div>
+<pre data-run>
+from functools import cmp_to_key
+
+def compare(a, b):                      # как Comparator в Java
+    if a[1] != b[1]:
+        return -1 if a[1] &gt; b[1] else 1     # рейтинг по убыванию
+    return (a[0] &gt; b[0]) - (a[0] &lt; b[0])    # имя по возрастанию
+
+doctors = [("Ким", 4.8), ("Ли", 4.9), ("Ахметов", 4.8)]
+print(sorted(doctors, key=cmp_to_key(compare)))
+print(sorted(doctors, key=lambda d: (-d[1], d[0])))    # то же самое ключом
+</pre>
+
+  <h2 id="t11">11. Интервалы: пересечение и слияние</h2>
+  <p>Запись к врачу — это интервал времени. Храним его как полуоткрытый <code>[start, end)</code> в минутах: приём 09:00–09:20 — это <code>(540, 560)</code>. Полуоткрытость удобна: соседние приёмы 09:00–09:20 и 09:20–09:40 <b>касаются, но не пересекаются</b>. Так же устроен тип <code>tstzrange</code> в PostgreSQL, на котором построен exclusion constraint из ТЗ.</p>
+  <p>Два интервала <code>[a, b)</code> и <code>[c, d)</code> пересекаются тогда и только тогда, когда <code>a &lt; d and c &lt; b</code>. Запомни эту формулу: она покрывает и частичное перекрытие, и вложенность.</p>
+<pre data-run>
+def overlaps(x, y):
+    return x[0] &lt; y[1] and y[0] &lt; x[1]
+
+print(overlaps((540, 600), (580, 620)))   # True: частичное перекрытие
+print(overlaps((540, 600), (600, 620)))   # False: касание
+print(overlaps((540, 700), (560, 580)))   # True: вложенный
+print(overlaps((540, 560), (600, 620)))   # False: разрыв
+</pre>
+  <h3>Есть ли хоть одно пересечение</h3>
+  <p>Проверить все пары — O(n²). Но если отсортировать интервалы по началу, то пересечение, если оно есть, обязательно найдётся <b>между соседями</b>. Почему: пусть интервал i пересекается с каким-то j &gt; i. Тогда начало i+1 лежит между началами i и j, а значит, раньше конца i, и i пересекается уже с i+1. Получаем O(n log n) на сортировку и O(n) на проход по соседям.</p>
+  <h3>Слияние пересекающихся интервалов</h3>
+  <ol>
+    <li>Отсортировать по началу.</li>
+    <li>Первый интервал становится текущим блоком.</li>
+    <li>Для каждого следующего: если он начинается не позже конца текущего блока, блок расширяется, и его конец становится равен <b>максимуму</b> из двух концов. Иначе текущий блок закрывается и начинается новый.</li>
+  </ol>
+  <p>Почему максимум, а не просто конец нового интервала: новый может лежать <b>целиком внутри</b> блока (интервал F в визуализации). Это самый частый баг в этой задаче.</p>
+  <p>Свободные окна врача — это промежутки между слитыми блоками внутри рабочего дня. Здесь касающиеся блоки удобно склеивать: между 09:20 и 09:20 окна нет.</p>
+  <div class="callout tip"><span class="ct">Касание: склеивать или нет</span>
+    <p>Это зависит от вопроса. «Есть ли конфликт записей?» — касание не конфликт, условие строгое: <code>a &lt; d</code>. «Какие блоки времени заняты?» — касающиеся интервалы образуют один блок, условие нестрогое: <code>start &lt;= end</code>. Перед тем как писать код, реши, какой вопрос ты решаешь, и закрепи это тестом.</p>
+  </div>
+
+  <div class="callout diploma"><span class="ct">Сортировка в дипломе</span>
+    <p>Топ-5 слотов по score: <code>sorted(free_slots, key=score)[:5]</code>. При N = 33 600 слотов это около 5·10⁵ сравнений, то есть десятки миллисекунд, и требование «до 1 с» выполняется. Но полная сортировка ради пяти элементов делает лишнюю работу. В ALG 8 заменим её на <code>heapq.nsmallest(5, ...)</code> за O(N log 5). Для экспериментов из ТЗ 4.1 («сравнить с вариантом самый ранний слот») пригодится сортировка по кортежу <code>(start, distance)</code>.</p>
+  </div>
+
+  <div class="callout tip"><span class="ct">Дальше — приёмы для задач</span>
+    <p>Разделы 12–16 объясняют то, что в задачах практики нужно, а выше было сказано мимоходом: запись с конца, разбиение на зоны за один проход, свой порядок через компаратор, жадный выбор по концу интервала и слияние, которое заодно считает. Примеры — на других данных, перенос на задачу за тобой.</p>
+  </div>
+
+  <h2 id="t12">12. Пишем с конца, чтобы не затереть</h2>
+  <p>Зачем: когда результат пишется в тот же массив, откуда читаются данные, запись слева направо может затереть ещё не прочитанные элементы. Если свободное место есть <b>в конце</b>, писать надо с конца.</p>
+  <p>Пример: в массиве 3 значения и 2 свободных места в конце, нужно сдвинуть значения на 2 вправо.</p>
+<pre data-run>
+a = [5, 7, 9, 0, 0]          # 3 значения и 2 свободных места в конце
+
+wrong = a[:]
+for i in range(3):           # слева направо
+    wrong[i + 2] = wrong[i]
+print("слева направо:", wrong)    # 9 затёрта раньше, чем её успели скопировать
+
+right = a[:]
+for i in range(2, -1, -1):   # справа налево
+    right[i + 2] = right[i]
+print("справа налево:", right)
+</pre>
+<pre class="out" data-label="вывод">
+слева направо: [5, 7, 5, 7, 5]
+справа налево: [5, 7, 5, 7, 9]
+</pre>
+<pre class="out" data-label="трассировка «слева направо»">
+i   что делаем          массив
+0   a[2] = a[0] = 5     [5, 7, 5, 7, 0]   ← 9 потеряна навсегда
+1   a[3] = a[1] = 7     [5, 7, 5, 7, 0]
+2   a[4] = a[2] = 5     [5, 7, 5, 7, 5]   ← копируем уже испорченное
+</pre>
+  <p>Общее правило: индекс записи не должен обгонять индекс чтения. Если пишем с конца, а запас стоит в конце, запись всегда идёт <b>правее</b> всего, что ещё предстоит прочитать.</p>
+  <div class="callout tip"><span class="ct">Где ещё встречается</span>
+    <p>Слияние двух отсортированных массивов «на месте», когда в первом в конце оставлен запас; «удвоить каждый ноль на месте» (LeetCode 1089); заполнение результата с конца, когда самые большие элементы находятся по краям (два встречных указателя из <a href="02-dva-ukazatelya-okno.html#theory:t2">ALG 2, раздел 2</a>). Итерируйся с конца через <code>range(n - 1, -1, -1)</code> или <code>reversed(range(n))</code>.</p>
+  </div>
+
+  <h2 id="t13">13. Разбиение на зоны за один проход</h2>
+  <p>Зачем: разбиение (partition) из quick sort — отдельный полезный приём. Переставить элементы на месте так, чтобы «подходящие» оказались слева, а остальные справа, можно за один проход и O(1) памяти. Главное — держать <b>инвариант зон</b>.</p>
+  <p>Пример: очередь пациентов, срочных надо переставить вперёд. Два указателя:</p>
+  <ul>
+    <li><code>q[:lo]</code> — уже проверенные срочные;</li>
+    <li><code>q[hi + 1:]</code> — уже проверенные обычные;</li>
+    <li><code>q[lo..hi]</code> — ещё не проверенные. Цикл идёт, пока эта зона не пуста.</li>
+  </ul>
+<pre data-run>
+def urgent_first(q):
+    """На месте: срочные (True) вперёд, обычные назад. Один проход, O(1) памяти."""
+    lo, hi = 0, len(q) - 1      # q[:lo] — срочные, q[hi+1:] — обычные, между ними — не проверено
+    while lo &lt;= hi:
+        if q[lo][1]:            # срочный уже на своей стороне
+            lo += 1
+        else:                   # обычный: меняем с последним непроверенным
+            q[lo], q[hi] = q[hi], q[lo]
+            hi -= 1             # lo НЕ двигаем: пришедший с конца ещё не проверен
+    return lo                   # сколько срочных
+
+queue = [("Аня", False), ("Бек", True), ("Вика", False), ("Дана", True), ("Ерлан", True)]
+k = urgent_first(queue)
+print(k, queue)
+</pre>
+<pre class="out" data-label="вывод">
+3 [('Ерлан', True), ('Бек', True), ('Дана', True), ('Вика', False), ('Аня', False)]
+</pre>
+  <div id="viz-zones"></div>
+  <div class="callout bug"><span class="ct">Типичная ошибка</span>
+    <p>После обмена с правой границей сделать ещё и <code>lo += 1</code>. На место <code>lo</code> пришёл элемент из непроверенной зоны, и если он обычный, он навсегда останется среди срочных. Проверь на очереди «обычный, обычный, срочный»: правильный код даст срочного первым. Обрати внимание и на порядок: внутри зон он не сохраняется, такое разбиение <b>неустойчиво</b> (раздел 7).</p>
+  </div>
+  <div class="callout tip"><span class="ct">Где ещё встречается</span>
+    <p>Разбиение Ломуто и Хоара (раздел 4) — то же самое с вопросом «меньше опорного?». Три зоны («меньше, равно, больше») — тот же инвариант с ещё одной границей: так quick sort перестаёт тормозить на массивах из одинаковых элементов, и так же устроена сортировка трёх значений за один проход. Перед кодом нарисуй зоны и подпиши, что лежит в каждой.</p>
+  </div>
+  <div class="callout warn"><span class="ct">Quick sort в Python и глубина рекурсии</span>
+    <p>На уже отсортированном массиве с опорным «последний» глубина рекурсии равна n. В Java это «всего лишь» O(n²) по времени, а в Python программа упадёт раньше: лимит около 1000 кадров (ALG 5, раздел 3).</p>
+  </div>
+<pre data-run>
+import sys
+
+def quick_sort_last(a, lo, hi):         # опорный — всегда последний
+    if lo &lt; hi:
+        pivot, i = a[hi], lo
+        for j in range(lo, hi):
+            if a[j] &lt; pivot:
+                a[i], a[j] = a[j], a[i]
+                i += 1
+        a[i], a[hi] = a[hi], a[i]
+        quick_sort_last(a, lo, i - 1)
+        quick_sort_last(a, i + 1, hi)
+
+data = list(range(3000))                 # уже отсортирован
+try:
+    quick_sort_last(data, 0, len(data) - 1)
+except RecursionError:
+    print("RecursionError: глубина рекурсии ~ n, лимит", sys.getrecursionlimit())
+</pre>
+
+  <h2 id="t14">14. Свой порядок: компаратор и cmp_to_key</h2>
+  <p>Зачем: обычно порядок задаётся ключом (разделы 9–10). Но бывает, что для элемента нельзя посчитать «число-ключ», а можно только ответить, кто из <b>двух</b> должен идти раньше. Тогда пишут компаратор и превращают его в ключ через <code>functools.cmp_to_key</code>.</p>
+  <p>Каркас словами: возьми два элемента a и b, построй оба варианта порядка («a, потом b» и «b, потом a»), сравни их по тому, что нужно задаче, и верни отрицательное число, если a должен быть раньше, положительное, если b, и 0, если всё равно.</p>
+  <p>Пример: у заявок есть длительность и важность. Нужен порядок, при котором сумма «важность × момент окончания приёма» минимальна. Ключ сразу не придумать, а сравнить два порядка для пары легко.</p>
+<pre data-run>
+from functools import cmp_to_key
+from itertools import permutations
+
+# заявки: (имя, длительность в минутах, важность). Хотим порядок, при котором
+# сумма «важность × момент окончания приёма» минимальна.
+requests = [("Аня", 30, 1), ("Бек", 10, 3), ("Вика", 20, 2), ("Дана", 15, 3)]
+
+def penalty(order):
+    t, total = 0, 0
+    for _, dur, weight in order:
+        t += dur
+        total += weight * t
+    return total
+
+def compare(a, b):
+    """Кто раньше — a или b? Сравниваем два порядка: «a, потом b» и «b, потом a»."""
+    ab = penalty([a, b])
+    ba = penalty([b, a])
+    return ab - ba              # &lt; 0 — a раньше, &gt; 0 — b раньше, 0 — всё равно
+
+best = sorted(requests, key=cmp_to_key(compare))
+print([r[0] for r in best], penalty(best))
+print("перебор всех порядков:", min(penalty(p) for p in permutations(requests)))
+</pre>
+<pre class="out" data-label="вывод">
+['Бек', 'Дана', 'Вика', 'Аня'] 270
+перебор всех порядков: 270
+</pre>
+<pre class="out" data-label="трассировка: compare(Аня, Бек)">
+порядок        конец 1-го   конец 2-го   штраф
+Аня, Бек       30           40           1·30 + 3·40 = 150
+Бек, Аня       10           40           3·10 + 1·40 =  70
+ab − ba = 150 − 70 = 80 &gt; 0  →  Бек раньше Ани
+</pre>
+  <p>Перебор всех порядков подтвердил, что сортировка нашла лучший. Такая проверка перебором на маленьком примере — хороший способ убедиться, что компаратор правильный.</p>
+  <div class="callout bug"><span class="ct">Типичные ошибки</span>
+    <p>1) Вернуть <code>bool</code> вместо числа: <code>lambda a, b: a &gt; b</code> даёт только 0 и 1 и никогда не говорит «a раньше», поэтому сортировка молча ничего не делает (пример ниже). 2) В Python 3 нет <code>sorted(..., cmp=f)</code>, только <code>key=cmp_to_key(f)</code>. 3) Компаратор должен быть согласованным: если a раньше b и b раньше c, то a раньше c. Иначе результат зависит от порядка входа.</p>
+  </div>
+<pre data-run>
+from functools import cmp_to_key
+
+nums = [5, 1, 4, 2]
+bad = sorted(nums, key=cmp_to_key(lambda a, b: a &gt; b))     # bool: только 0 и 1
+good = sorted(nums, key=cmp_to_key(lambda a, b: a - b))
+print(bad, good)
+</pre>
+<pre class="out" data-label="вывод">
+[5, 1, 4, 2] [1, 2, 4, 5]
+</pre>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p>Это ровно <code>Comparator&lt;T&gt;</code> с методом <code>compare(a, b)</code>: отрицательное, ноль, положительное. Разница только в том, что в Python его надо обернуть в <code>cmp_to_key</code>. Для строк вместо <code>a.compareTo(b)</code> пиши <code>(a &gt; b) - (a &lt; b)</code> — получится −1, 0 или 1 (раздел 10).</p>
+  </div>
+  <div class="callout tip"><span class="ct">Где ещё встречается</span>
+    <p>Везде, где порядок пары решается сравнением двух вариантов их расположения: склейки строк, порядок задач по штрафам, порядок версий «1.10» и «1.9» (там можно и ключом-кортежем). Такое рассуждение называется <b>аргументом обмена</b>: если поменять местами соседей a и b и стало хуже, значит, a должен быть раньше.</p>
+  </div>
+
+  <h2 id="t15">15. Жадный выбор интервалов: сортировка по концу</h2>
+  <p>Зачем: в задачах «оставить как можно больше непересекающихся интервалов» или «поставить как можно меньше точек» сортировка по <b>началу</b> не работает, а сортировка по <b>концу</b> даёт простой жадный алгоритм.</p>
+  <p>Каркас словами: отсортируй по концу. Иди по порядку и помни конец последнего взятого интервала. Интервал, который начинается не раньше этого конца, бери, остальные пропускай. Почему это верно: из всех интервалов, с которых можно начать, интервал с самым ранним концом оставляет <b>больше всего места</b> для остальных. Если в каком-то лучшем ответе первым стоит другой интервал, его можно заменить на наш, и ответ не станет хуже.</p>
+  <p>Пример: доклады в одном зале, хотим провести как можно больше. Пройди по шагам:</p>
+  <div id="viz-greedy"></div>
+<pre class="out" data-label="почему не по началу">
+доклады: [0, 10)  [1, 3)  [4, 7)
+по началу: берём [0, 10) — он перекрывает всё остальное   → 1 доклад
+по концу:  берём [1, 3), потом [4, 7), [0, 10) пропускаем → 2 доклада
+</pre>
+  <p>Синтаксис, который понадобится:</p>
+<pre data-run>
+talks = [(0, 10), (1, 3), (2, 5), (4, 7), (6, 9), (8, 10)]   # [начало, конец)
+print("по началу:", sorted(talks))
+print("по концу: ", sorted(talks, key=lambda iv: iv[1]))
+lists = [[4, 7], [1, 3]]
+lists.sort(key=lambda iv: iv[1])      # LeetCode даёт списки, а не кортежи — так тоже можно
+res = [lists[0][:]]                   # копия: чтобы не менять вход
+res[-1][1] = 5                        # последний в ответе — res[-1], его можно менять
+print(lists, res)
+</pre>
+<pre class="out" data-label="вывод">
+по началу: [(0, 10), (1, 3), (2, 5), (4, 7), (6, 9), (8, 10)]
+по концу:  [(1, 3), (2, 5), (4, 7), (6, 9), (0, 10), (8, 10)]
+[[1, 3], [4, 7]] [[1, 5]]
+</pre>
+  <div class="callout bug"><span class="ct">Типичные ошибки</span>
+    <p>1) Касание: для полуоткрытых <code>[a, b)</code> интервал, начинающийся ровно в конце предыдущего, не пересекается (<code>start &gt;= last_end</code>). Для закрытых <code>[a, b]</code> касание — уже пересечение (<code>start &gt; last_end</code>). Перечитай в условии, какие интервалы. 2) Начальное значение <code>last_end = 0</code> ломается на отрицательных координатах: бери <code>float("-inf")</code> или конец первого интервала. 3) <code>res[-1] = ...</code> на пустом списке — <code>IndexError</code>: сначала положи в ответ первый интервал.</p>
+  </div>
+  <div class="callout tip"><span class="ct">Где ещё встречается</span>
+    <p>Максимум приёмов в одном кабинете, минимум «проверок», покрывающих все интервалы, расписание докладов. Слияние интервалов (раздел 11), наоборот, сортирует по началу: там важно, что блоки идут слева направо. Перед кодом спроси себя: «мне важно, где интервал начинается или где он заканчивается?»</p>
+  </div>
+
+  <h2 id="t16">16. Слияние, которое ещё и считает</h2>
+  <p>Зачем: во время слияния в merge sort мы точно знаем, сколько элементов одной половины меньше элемента другой. Это позволяет за O(n log n) посчитать то, что перебором стоит O(n²).</p>
+  <p>Пример: <b>инверсии</b> — пары «пришёл раньше, а номер больше» (i &lt; j, но a[i] &gt; a[j]). Когда при слиянии выходит элемент из <b>правой</b> половины, он меньше всех ещё не вышедших левых, и каждый из них образует с ним инверсию. Рекурсия здесь возвращает <b>пару</b>: отсортированный список и число инверсий.</p>
+<pre data-run>
+def sort_count(a):
+    """Возвращает (отсортированный список, число инверсий: пар i &lt; j, где a[i] &gt; a[j])."""
+    if len(a) &lt;= 1:
+        return a, 0
+    mid = len(a) // 2
+    left, inv_left = sort_count(a[:mid])        # рекурсия возвращает ПАРУ
+    right, inv_right = sort_count(a[mid:])
+    merged, i, j = [], 0, 0
+    inv = inv_left + inv_right
+    while i &lt; len(left) and j &lt; len(right):
+        if left[i] &lt;= right[j]:
+            merged.append(left[i])
+            i += 1
+        else:
+            merged.append(right[j])
+            j += 1
+            inv += len(left) - i     # right[j] меньше всех ещё не вышедших левых
+    merged += left[i:] + right[j:]
+    return merged, inv
+
+arrivals = [3, 1, 4, 2, 5, 0]        # номера пациентов в порядке прихода
+print(sort_count(arrivals))
+brute = sum(arrivals[i] &gt; arrivals[j] for i in range(6) for j in range(i + 1, 6))
+print("перебором:", brute)
+</pre>
+<pre class="out" data-label="вывод">
+([0, 1, 2, 3, 4, 5], 8)
+перебором: 8
+</pre>
+<pre class="out" data-label="трассировка последнего слияния: left = [1, 3, 4], right = [0, 2, 5]">
+выходит   откуда   не вышло левых   inv +=
+0         right    3 (1, 3, 4)      3
+1         left     —                0
+2         right    2 (3, 4)         2
+3         left     —                0
+4         left     —                0
+5         right    0                0     → в этом слиянии 5, в половинах 1 + 2, всего 8
+</pre>
+  <h3>Как не потерять исходную позицию</h3>
+  <p>Если ответ нужен <b>для каждого элемента</b>, сортируй не значения, а пары <code>(значение, исходный индекс)</code> из <code>enumerate</code>, и записывай результат в ячейку исходного индекса.</p>
+<pre data-run>
+waits = [40, 15, 40, 5]
+pairs = sorted((w, i) for i, w in enumerate(waits))   # значение + исходный индекс
+print(pairs)
+rank = [0] * len(waits)
+for place, (w, i) in enumerate(pairs):
+    rank[i] = place                  # ответ пишем на ИСХОДНОЕ место
+print(rank)
+</pre>
+<pre class="out" data-label="вывод">
+[(5, 3), (15, 1), (40, 0), (40, 2)]
+[2, 1, 3, 0]
+</pre>
+  <div class="callout bug"><span class="ct">Типичная ошибка</span>
+    <p>Считать «сколько уже вышло» не с той стороны или при неверном знаке сравнения. Для равных значений <code>&lt;=</code> и <code>&lt;</code> дают разный ответ: реши по условию, считаются ли равные, и проверь себя перебором на случайных маленьких массивах, как в примере.</p>
+  </div>
+  <div class="callout tip"><span class="ct">Где ещё встречается</span>
+    <p>Число инверсий — мера «насколько список не отсортирован»: сколько раз пациентов «обогнали» в очереди, насколько расходятся два рейтинга врачей. Тот же трюк «посчитать во время слияния» решает задачи «сколько элементов правее меньше» и «сколько пар с условием».</p>
+  </div>
+
+  <h2 id="sandbox">Песочница</h2>
+  <p>Отсортируй записи так: сначала по дню, внутри дня по врачу в алфавитном порядке, внутри врача по времени <b>по убыванию</b>. Время — строка, поэтому минус к ней не применить. Сделай это двумя способами: двумя проходами и одним ключом, переведя время в минуты.</p>
+  <div class="sandbox">
+    <textarea class="code-edit">
+appointments = [
+    (2, "Ли", "10:00"), (1, "Ким", "09:00"), (1, "Ахметов", "11:20"),
+    (1, "Ким", "10:40"), (2, "Ли", "09:20"), (1, "Ахметов", "09:40"),
+]
+
+def to_min(hhmm):
+    h, m = map(int, hhmm.split(":"))
+    return h * 60 + m
+
+# способ 1: два устойчивых прохода
+step = sorted(appointments, key=lambda a: a[2], reverse=True)
+result1 = sorted(step, key=lambda a: (a[0], a[1]))
+
+# способ 2: один ключ
+result2 = sorted(appointments, key=lambda a: (a[0], a[1], -to_min(a[2])))
+
+for row in result1:
+    print(row)
+print(result1 == result2)
+    </textarea>
+  </div>
+</section>
+
+<!-- ============================ ПРАКТИКА ============================ -->
+<section data-tab="practice" data-title="Практика">
+  <h2>Задачи LeetCode</h2>
+  <p>Решай на Python 3. В задачах «на сортировку» <code>sorted</code> использовать можно, если не сказано иное. Но в 912 и 75 смысл как раз в том, чтобы обойтись без него.</p>
+  <div class="callout warn"><span class="ct">Правило</span>
+    <p>15 минут сам, потом первая подсказка, потом ещё 10 минут. Перед отправкой напиши в комментарии сложность по времени и памяти.</p>
+  </div>
+  <h3 id="before-tasks">Перед задачами</h3>
+  <p>Каждая задача опирается на разделы теории. Застрял — перечитай раздел из таблицы, потом открывай подсказку.</p>
+  <table>
+    <tr><th>Группа задач</th><th>Что перечитать</th><th>Главный приём</th></tr>
+    <tr><td>Слияние: 88, 977</td><td><a href="#theory:t3">3</a>, <a href="#theory:t12">12</a>, <a href="02-dva-ukazatelya-okno.html#theory:t2">ALG 2, раздел 2</a></td><td>слияние двумя указателями; писать с конца, чтобы не затереть</td></tr>
+    <tr><td>Подсчёт и зоны: 1051, 75</td><td><a href="#theory:t5">5</a>, <a href="#theory:t13">13</a></td><td>сортировка подсчётом; разбиение на зоны с инвариантом</td></tr>
+    <tr><td>Своя сортировка: 912</td><td><a href="#theory:t3">3</a>, <a href="#theory:t4">4</a>, <a href="#theory:t13">13</a></td><td>merge sort по памяти; quick sort со случайным опорным и тремя зонами; глубина рекурсии</td></tr>
+    <tr><td>Свой порядок: 179</td><td><a href="#theory:t10">10</a>, <a href="#theory:t14">14</a></td><td>компаратор «сравни два варианта расположения» + <code>cmp_to_key</code></td></tr>
+    <tr><td>Интервалы: 56, 57, 435, 452</td><td><a href="#theory:t11">11</a>, <a href="#theory:t15">15</a></td><td>сортировка по началу для слияния, по концу для жадного выбора; закрытые и полуоткрытые интервалы</td></tr>
+    <tr><td>Hard: 315</td><td><a href="#theory:t3">3</a>, <a href="#theory:t16">16</a></td><td>считать во время слияния; пары (значение, индекс)</td></tr>
+    <tr><td>Проект</td><td><a href="#theory:t11">11</a>, <code>zip</code> — <a href="../python/02-stroki-i-kollekcii.html#theory:t10">PY 2, раздел 10</a></td><td>сортировка по началу, проход по соседям, слияние блоков</td></tr>
+  </table>
+  <p class="small muted">Каркас решения на LeetCode (<code>class Solution</code>, вспомогательная функция внутри метода) — <a href="05-rekursiya-binpoisk.html#theory:t13">ALG 5, раздел 13</a>. <code>nonlocal</code> в примерах раздела 4 — <a href="../python/03-funkcii.html#theory:t4">PY 3, раздел 4</a>.</p>
+
+  <h3>Сортировка и слияние</h3>
+  <div class="tasks">
+    <div class="task" data-id="lc-88">
+      <a class="task-title" href="https://leetcode.com/problems/merge-sorted-array/" target="_blank" rel="noopener">LeetCode 88 · Merge Sorted Array</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Слить два отсортированных массива на месте, в первый (в конце у него запас нулей). Это шаг merge sort, только без дополнительной памяти.</p>
+      <p class="small"><a class="theory-link" href="#theory:t3">Теория: раздел 3 (merge)</a> · <a class="theory-link" href="#theory:t12">раздел 12</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Если заполнять с начала, затрёшь элементы первого массива. С какого конца безопасно писать?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Три указателя: конец значимой части nums1, конец nums2 и позиция записи в самом конце. Каждый раз пишем больший из двух.</div></details>
+    </div>
+    <div class="task" data-id="lc-977">
+      <a class="task-title" href="https://leetcode.com/problems/squares-of-a-sorted-array/" target="_blank" rel="noopener">LeetCode 977 · Squares of a Sorted Array</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Отсортированный массив с отрицательными числами: вернуть отсортированные квадраты. Решение через <code>sorted</code> — O(n log n), найди O(n).</p>
+      <p class="small"><a class="theory-link" href="#theory:t12">Теория: раздел 12</a> · <a class="theory-link" href="02-dva-ukazatelya-okno.html#theory:t2">ALG 2: встречные указатели</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Самый большой квадрат лежит на одном из краёв. Два указателя с краёв и заполнение результата с конца — снова слияние, только «снаружи внутрь».</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Указатели <code>l = 0</code> и <code>r = n - 1</code>, позиция записи <code>w</code> идёт с конца результата. На каждом шаге сравни <b>модули</b> (или квадраты) <code>nums[l]</code> и <code>nums[r]</code>: больший квадрат пишется в <code>w</code>, его указатель сдвигается внутрь. Проверь на <code>[-7, -3, 2, 3, 11]</code> таблицей трассировки (раздел 12).</div></details>
+    </div>
+    <div class="task" data-id="lc-1051">
+      <a class="task-title" href="https://leetcode.com/problems/height-checker/" target="_blank" rel="noopener">LeetCode 1051 · Height Checker</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Сколько учеников стоят не на своём месте относительно отсортированного по росту порядка.</p>
+      <p class="small"><a class="theory-link" href="#theory:t5">Теория: раздел 5</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Сравни с <code>sorted</code>. А потом обрати внимание на ограничения роста (до 100) и сделай сортировку подсчётом за O(n + k).</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Подсчёт: массив <code>count</code> длины 101, потом пройди по росту от 1 до 100 и «выдавай» ожидаемые значения по порядку, одновременно сравнивая их с <code>heights[i]</code>. Отдельный отсортированный список при этом строить не обязательно.</div></details>
+    </div>
+    <div class="task" data-id="lc-912">
+      <a class="task-title" href="https://leetcode.com/problems/sort-an-array/" target="_blank" rel="noopener">LeetCode 912 · Sort an Array</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Отсортировать массив без встроенных функций за O(n log n). Напиши <b>по памяти</b> merge sort и сдай. Потом quick sort с опорным «последний элемент» и посмотри, что будет.</p>
+      <p class="small"><a class="theory-link" href="#theory:t3">Теория: раздел 3</a> · <a class="theory-link" href="#theory:t4">раздел 4</a> · <a class="theory-link" href="#theory:t13">раздел 13</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Quick sort с фиксированным опорным получит Time Limit Exceeded: в тестах есть отсортированные массивы и массивы из одинаковых чисел. Какой из двух случаев лечит случайный опорный, а какой нет?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Против одинаковых элементов помогает разбиение на три части: «меньше, равно, больше опорного» (так называемый «голландский флаг», см. задачу 75) или разбиение Хоара.</div></details>
+    </div>
+    <div class="task" data-id="lc-75">
+      <a class="task-title" href="https://leetcode.com/problems/sort-colors/" target="_blank" rel="noopener">LeetCode 75 · Sort Colors</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Массив из 0, 1 и 2 отсортировать на месте за один проход.</p>
+      <p class="small"><a class="theory-link" href="#theory:t5">Теория: раздел 5</a> · <a class="theory-link" href="#theory:t13">раздел 13</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Подсчётом за два прохода решается сразу. Попробуй ещё и за один проход.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Три указателя: граница нулей слева, граница двоек справа и текущий элемент. Осторожно: после обмена с правой границей текущий элемент ещё не проверен.</div></details>
+    </div>
+    <div class="task" data-id="lc-179">
+      <a class="task-title" href="https://leetcode.com/problems/largest-number/" target="_blank" rel="noopener">LeetCode 179 · Largest Number</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Составить из чисел самое большое число (строкой). Задача на свой порядок сравнения.</p>
+      <p class="small"><a class="theory-link" href="#theory:t10">Теория: раздел 10</a> · <a class="theory-link" href="#theory:t14">раздел 14</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Обычная сортировка строк по убыванию ломается на паре «3» и «30». Как понять, какое из двух чисел должно идти первым?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Сравнивай склейки <code>a + b</code> и <code>b + a</code>. Ключом это не выразить, нужен <code>functools.cmp_to_key</code>. Не забудь случай, когда все числа нули.</div></details>
+    </div>
+  </div>
+
+  <h3>Интервалы</h3>
+  <div class="tasks">
+    <div class="task" data-id="lc-56">
+      <a class="task-title" href="https://leetcode.com/problems/merge-intervals/" target="_blank" rel="noopener">LeetCode 56 · Merge Intervals</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Слить все пересекающиеся интервалы. Ровно то, что в визуализации и в проекте. Здесь интервалы закрытые: [1,4] и [4,5] сливаются.</p>
+      <p class="small"><a class="theory-link" href="#theory:t11">Теория: раздел 11</a> · <a class="theory-link" href="#theory:t15">раздел 15 (синтаксис)</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Сортировка по началу и один проход. Проверь себя на вложенном интервале [1,10], [2,3]: ответ должен быть [1,10].</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>На LeetCode интервалы — списки, поэтому последний блок ответа можно расширять прямо в нём: <code>res[-1][1] = max(...)</code> (раздел 15, синтаксис). Условие слияния для закрытых интервалов — начало нового не больше конца последнего блока.</div></details>
+    </div>
+    <div class="task" data-id="lc-57">
+      <a class="task-title" href="https://leetcode.com/problems/insert-interval/" target="_blank" rel="noopener">LeetCode 57 · Insert Interval</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Вставить новую запись в отсортированный список непересекающихся интервалов и слить при необходимости. Сортировать заново не нужно: O(n).</p>
+      <p class="small"><a class="theory-link" href="#theory:t11">Теория: раздел 11</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Три фазы прохода: интервалы, которые целиком левее нового; интервалы, которые пересекаются с новым (их сливаем в один); интервалы правее.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Пусть <code>new</code> — вставляемый интервал. Фаза 1: пока конец текущего меньше начала <code>new</code>, интервал целиком левее — копируй в ответ. Фаза 2: пока начало текущего не больше конца <code>new</code>, расширяй <code>new</code> минимумом начал и максимумом концов. Потом добавь <code>new</code> и скопируй остаток.</div></details>
+    </div>
+    <div class="task" data-id="lc-435">
+      <a class="task-title" href="https://leetcode.com/problems/non-overlapping-intervals/" target="_blank" rel="noopener">LeetCode 435 · Non-overlapping Intervals</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Минимум интервалов, которые нужно удалить, чтобы остальные не пересекались. Касание здесь не пересечение.</p>
+      <p class="small"><a class="theory-link" href="#theory:t11">Теория: раздел 11</a> · <a class="theory-link" href="#theory:t15">раздел 15</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Перевёрнутый вопрос: какое максимальное число записей можно оставить без конфликтов?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Жадный алгоритм: сортируй по <b>концу</b> и бери интервал, если он начинается не раньше конца последнего взятого. Подумай, почему сортировка по началу здесь не работает.</div></details>
+    </div>
+    <div class="task" data-id="lc-452">
+      <a class="task-title" href="https://leetcode.com/problems/minimum-number-of-arrows-to-burst-balloons/" target="_blank" rel="noopener">LeetCode 452 · Minimum Number of Arrows to Burst Balloons</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Минимум точек, которые «протыкают» все отрезки. Близкий родственник задачи 435.</p>
+      <p class="small"><a class="theory-link" href="#theory:t15">Теория: раздел 15</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Сортировка по концу. Стрела в конце первого отрезка протыкает все, что начинаются не позже этой точки. Отрезки здесь закрытые: касание считается пересечением.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Счётчик стрел и позиция последней стрелы. Отрезок, который начинается правее неё, требует новую стрелу в своём конце; иначе он уже проткнут. Сравни с разделом 15: это тот же жадный проход, только касание здесь считается пересечением. Значения до ±2³¹: в Python переполнения нет, но начальную позицию бери <code>float("-inf")</code>, а не 0.</div></details>
+    </div>
+    <div class="task" data-id="lc-315">
+      <a class="task-title" href="https://leetcode.com/problems/count-of-smaller-numbers-after-self/" target="_blank" rel="noopener">LeetCode 315 · Count of Smaller Numbers After Self</a>
+      <span class="task-meta"><span class="lvl hard">Hard ★</span></span>
+      <p>Для каждого элемента посчитать, сколько элементов правее него меньше. Перебор — O(n²), нужен O(n log n).</p>
+      <p class="small"><a class="theory-link" href="#theory:t3">Теория: раздел 3</a> · <a class="theory-link" href="#theory:t16">раздел 16</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Вспомни слияние в merge sort. Когда элемент из левой половины уходит в результат, сколько элементов правой половины уже ушло до него, и что это значит?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Сортируй не значения, а пары (значение, исходный индекс), и при каждом выходе элемента из левой половины прибавляй к его ответу число уже вышедших правых.</div></details>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ ПРОЕКТ ============================ -->
+<section data-tab="project" data-title="Проект">
+  <h2>Алгоритм в дипломе: интервалы записей врача</h2>
+  <div class="mission">
+    <div class="mission-head">Задание ALG-06 <span class="pill">≈ 2 ч</span> <span class="pill">practice/algo-06/intervals.py</span></div>
+    <div class="mission-body">
+      <p>Три функции, которые понадобятся в модуле записи. <code>merge_intervals</code> склеивает занятое время в блоки. <code>has_overlap</code> проверяет, нет ли конфликтующих записей: это Python-версия того, что в базе гарантирует exclusion constraint. <code>free_windows</code> строит свободные окна внутри рабочего дня. Из этих окон в BE 9 будут нарезаться слоты для <code>GET /api/v1/doctors/{id}/slots</code>.</p>
+      <p class="small"><a class="theory-link" href="#theory:t11">Теория: раздел 11 (интервалы)</a> · <a class="theory-link" href="#theory:t15">раздел 15 (сортировка и res[-1])</a> · <a class="theory-link" href="../python/02-stroki-i-kollekcii.html#theory:t10">PY 2: zip</a></p>
+<pre data-label="practice/algo-06/intervals.py">
+"""ALG-06: интервалы записей. Интервал — (start, end) в минутах, полуоткрытый [start, end), start &lt; end."""
+
+Interval = tuple[int, int]
+
+
+def merge_intervals(intervals: list[Interval]) -&gt; list[Interval]:
+    """Сливает пересекающиеся И касающиеся интервалы.
+    Возвращает новый отсортированный список, вход не меняет. O(n log n)."""
+    raise NotImplementedError
+
+
+def has_overlap(intervals: list[Interval]) -&gt; bool:
+    """True, если хотя бы два интервала пересекаются. Касание — не пересечение.
+    O(n log n), без перебора всех пар."""
+    raise NotImplementedError
+
+
+def free_windows(work: Interval, busy: list[Interval], min_len: int = 0) -&gt; list[Interval]:
+    """Свободные окна внутри рабочего дня work за вычетом busy.
+    busy может быть не отсортирован, пересекаться и выходить за границы work.
+    Окна короче min_len минут не возвращаются."""
+    raise NotImplementedError
+</pre>
+<pre data-label="practice/algo-06/test_intervals.py">
+import random
+import time
+
+import pytest
+
+from intervals import free_windows, has_overlap, merge_intervals
+
+
+@pytest.mark.parametrize("given,expected", [
+    ([], []),
+    ([(540, 600)], [(540, 600)]),
+    ([(600, 640), (540, 580), (570, 600)], [(540, 640)]),     # перекрытие и касание
+    ([(540, 600), (600, 620)], [(540, 620)]),                 # касание склеиваем
+    ([(540, 700), (560, 580), (590, 600)], [(540, 700)]),     # вложенные
+    ([(600, 620), (540, 560)], [(540, 560), (600, 620)]),     # разрыв, вход не отсортирован
+])
+def test_merge_intervals(given, expected):
+    assert merge_intervals(given) == expected
+
+
+def test_merge_does_not_mutate_input():
+    data = [(600, 640), (540, 580)]
+    merge_intervals(data)
+    assert data == [(600, 640), (540, 580)]
+
+
+@pytest.mark.parametrize("given,expected", [
+    ([], False),
+    ([(540, 600)], False),
+    ([(540, 600), (600, 620)], False),                        # касание — не конфликт
+    ([(600, 620), (540, 601)], True),
+    ([(540, 700), (600, 610), (800, 820)], True),             # вложенный
+    ([(800, 820), (540, 560), (700, 720), (559, 561)], True),
+])
+def test_has_overlap(given, expected):
+    assert has_overlap(given) is expected
+
+
+def test_has_overlap_matches_brute_force():
+    rng = random.Random(6)
+    for _ in range(300):
+        items = []
+        for _ in range(rng.randint(0, 8)):
+            s = rng.randrange(540, 1000, 10)
+            items.append((s, s + rng.choice([10, 20, 30, 60])))
+        brute = any(a[0] &lt; b[1] and b[0] &lt; a[1]
+                    for i, a in enumerate(items) for b in items[i + 1:])
+        assert has_overlap(items) is brute
+
+
+def test_free_windows_basic():
+    busy = [(600, 640), (540, 580), (570, 600), (660, 680)]
+    assert free_windows((540, 1020), busy) == [(640, 660), (680, 1020)]
+
+
+def test_free_windows_clip_and_min_len():
+    busy = [(500, 560), (1000, 1100), (700, 705)]
+    assert free_windows((540, 1020), busy) == [(560, 700), (705, 1000)]
+    assert free_windows((540, 1020), busy, min_len=200) == [(705, 1000)]
+
+
+def test_free_windows_edge_cases():
+    assert free_windows((540, 1020), []) == [(540, 1020)]
+    assert free_windows((540, 1020), [(0, 1440)]) == []
+
+
+def test_merge_is_fast():
+    rng = random.Random(1)
+    data = [(s, s + 20) for s in (rng.randrange(0, 10**6) for _ in range(100_000))]
+    t0 = time.perf_counter()
+    merge_intervals(data)
+    assert time.perf_counter() - t0 &lt; 1.0
+</pre>
+      <h3>Критерии приёмки</h3>
+      <ul class="accept">
+        <li>Все тесты проходят: <code>pytest practice/algo-06 -q</code>.</li>
+        <li>Ни одна функция не перебирает все пары: сложность O(n log n), и она написана в docstring с объяснением.</li>
+        <li>Формула пересечения <code>a &lt; d and c &lt; b</code> (или её следствие для соседей) записана в коде один раз, в маленькой функции с понятным именем, а не размазана по условиям.</li>
+        <li><code>free_windows</code> использует <code>merge_intervals</code>, а не повторяет её логику.</li>
+        <li>Добавь минимум 2 своих теста на случаи, которых здесь нет. Например: все записи вне рабочего дня или запись, начинающаяся ровно в конце дня.</li>
+      </ul>
+      <details class="hint"><summary>С чего начать</summary><div>Начни с <code>merge_intervals</code>, по шагам из визуализации. Сортировка по началу — <code>sorted(intervals)</code>: кортежи и так сравниваются по первому элементу. Потом <code>has_overlap</code>: сортировка и проход по парам соседей (<code>zip(a, a[1:])</code>). <code>free_windows</code>: сначала обрежь каждый занятый интервал по границам рабочего дня, выкинь пустые, слей, а потом пройди по «промежуткам» между блоками.</div></details>
+      <div class="task" data-id="project" style="margin-top:14px">
+        <span class="task-title">Проект сделан, ревью пройдено, замечания исправлены</span>
+        <p>Отмечай, когда тесты зелёные и ревью пройдено.</p>
+      </div>
+      <p data-review="Интервалы записей: merge_intervals, has_overlap, free_windows (practice/algo-06/intervals.py)"></p>
+    </div>
+  </div>
+
+  <div class="callout diploma"><span class="ct">Что дальше</span>
+    <p>В ALG 7 сделаем то же «расписание врача», но в виде дерева поиска: вставка новой записи с проверкой конфликта за O(log n) вместо пересортировки. В ALG 8 заменим полную сортировку слотов на кучу. В BE 9 <code>free_windows</code> станет частью генерации слотов, а в BE 10 проверку пересечений возьмёт на себя exclusion constraint в PostgreSQL, и ты будешь понимать, что именно он проверяет.</p>
+  </div>
+</section>
+
+</main>
+
+<script src="../assets/registry.js"></script>
+<script src="../assets/lab.js"></script>
+<script>
+Lab.init({ id: 'algo-06' });
+
+/* ---- 1. Анимация сортировок ---- */
+(function () {
+  const $ = Lab.$;
+  let base = [];
+  function gen() {
+    const n = +$('#s-n').value, kind = $('#s-kind').value;
+    let a = Array.from({ length: n }, () => 1 + Math.floor(Math.random() * 15));
+    if (kind === 'sorted') a.sort((x, y) => x - y);
+    if (kind === 'reversed') a.sort((x, y) => y - x);
+    if (kind === 'few') a = a.map(() => [4, 9, 13][Math.floor(Math.random() * 3)]);
+    base = a;
+  }
+  function frames(alg, src) {
+    const a = src.slice(), n = a.length, F = [];
+    let cmp = 0, wr = 0;
+    const fixed = new Set();
+    const snap = (marks, note, counts) => {
+      const m = {};
+      fixed.forEach(i => { m[i] = 'ok'; });
+      Object.assign(m, marks);
+      F.push({ a: a.slice(), m, note, cmp, wr, counts: counts ? counts.slice() : null });
+    };
+    const swap = (i, j) => { const t = a[i]; a[i] = a[j]; a[j] = t; wr += 2; };
+    snap({}, 'Исходный массив. Нажми «Играть» или «Вперёд».');
+
+    if (alg === 'bubble') {
+      for (let i = 0; i < n - 1; i++) {
+        let swapped = false;
+        for (let j = 0; j < n - 1 - i; j++) {
+          cmp++;
+          snap({ [j]: 'hl', [j + 1]: 'hl' }, `Сравниваем соседей ${a[j]} и ${a[j + 1]}.`);
+          if (a[j] > a[j + 1]) { swap(j, j + 1); swapped = true; snap({ [j]: 'bad', [j + 1]: 'bad' }, 'Левый больше — меняем местами.'); }
+        }
+        fixed.add(n - 1 - i);
+        if (!swapped) { snap({}, 'За весь проход ни одного обмена: массив уже отсортирован, выходим досрочно.'); break; }
+        snap({}, `Проход ${i + 1} окончен: максимум из оставшихся «всплыл» на позицию ${n - 1 - i}.`);
+      }
+    } else if (alg === 'insertion') {
+      for (let i = 1; i < n; i++) {
+        snap({ [i]: 'warn' }, `Берём a[${i}] = ${a[i]} и вставляем в отсортированную левую часть.`);
+        let j = i;
+        while (j > 0) {
+          cmp++;
+          snap({ [j - 1]: 'hl', [j]: 'warn' }, `${a[j - 1]} > ${a[j]}?`);
+          if (a[j - 1] > a[j]) { swap(j - 1, j); j--; snap({ [j]: 'warn' }, 'Да — сдвигаем больший вправо.'); }
+          else { snap({ [j]: 'ok' }, 'Нет — элемент на месте. Равные не обгоняют друг друга, поэтому сортировка устойчива.'); break; }
+        }
+      }
+    } else if (alg === 'merge') {
+      const ms = (lo, hi) => {
+        if (hi - lo <= 1) return;
+        const mid = (lo + hi) >> 1;
+        ms(lo, mid); ms(mid, hi);
+        const L = a.slice(lo, mid), R = a.slice(mid, hi);
+        const range = () => { const m = {}; for (let k = lo; k < hi; k++) m[k] = k < mid ? 'hl' : 'warn'; return m; };
+        snap(range(), `Сливаем отсортированные [${L.join(', ')}] (синие) и [${R.join(', ')}] (жёлтые).`);
+        let i = 0, j = 0, k = lo;
+        while (i < L.length || j < R.length) {
+          let note;
+          if (i < L.length && j < R.length) {
+            cmp++;
+            if (L[i] <= R[j]) { note = `${L[i]} ≤ ${R[j]}: берём левый`; a[k] = L[i++]; }
+            else { note = `${L[i]} > ${R[j]}: берём правый`; a[k] = R[j++]; }
+          } else if (i < L.length) { note = 'правая половина кончилась, дописываем левую'; a[k] = L[i++]; }
+          else { note = 'левая половина кончилась, дописываем правую'; a[k] = R[j++]; }
+          wr++;
+          const m = {}; for (let t = lo; t < hi; t++) m[t] = t <= k ? 'ok' : 'dim';
+          snap(m, `${note} → a[${k}] = ${a[k]}.`);
+          k++;
+        }
+      };
+      ms(0, n);
+    } else if (alg === 'quick') {
+      const qs = (lo, hi) => {
+        if (lo > hi) return;
+        if (lo === hi) { fixed.add(lo); snap({}, `Отрезок из одного элемента a[${lo}] = ${a[lo]} уже на месте.`); return; }
+        const pivot = a[hi];
+        let i = lo;
+        snap({ [hi]: 'bad' }, `Отрезок [${lo}..${hi}]. Опорный — последний элемент: ${pivot}.`);
+        for (let j = lo; j < hi; j++) {
+          cmp++;
+          const m = { [hi]: 'bad' };
+          for (let t = lo; t < i; t++) m[t] = 'warn';
+          m[j] = 'hl';
+          const less = a[j] < pivot;
+          snap(m, `${a[j]} < ${pivot}? ${less ? 'Да — в зону «меньше» (жёлтая), граница i = ' + (i + 1) + '.' : 'Нет — остаётся справа.'}`);
+          if (less) { if (i !== j) swap(i, j); i++; }
+        }
+        swap(i, hi); fixed.add(i);
+        const m = {}; for (let t = lo; t < i; t++) m[t] = 'warn';
+        snap(m, `Ставим опорный ${pivot} на позицию ${i}: это его окончательное место. Дальше рекурсивно левая и правая части.`);
+        qs(lo, i - 1); qs(i + 1, hi);
+      };
+      qs(0, n - 1);
+    } else if (alg === 'counting') {
+      const mx = Math.max(...a);
+      const cnt = Array(mx + 1).fill(0);
+      for (let i = 0; i < n; i++) { cnt[a[i]]++; snap({ [i]: 'hl' }, `Подсчёт: значение ${a[i]} встретилось ${cnt[a[i]]} раз(а). Ни одного сравнения!`, cnt); }
+      const left = cnt.slice();
+      let k = 0;
+      for (let v = 0; v <= mx; v++) {
+        while (left[v] > 0) { a[k] = v; left[v]--; wr++; fixed.add(k); snap({ [k]: 'ok' }, `Выписываем значение ${v} на позицию ${k}.`, left); k++; }
+      }
+    }
+    for (let k = 0; k < n; k++) fixed.add(k);
+    snap({}, `Готово. n = ${n}: сравнений <b>${cmp}</b>, записей в массив ${wr}. Для сравнения: n·log₂n ≈ ${Math.round(n * Math.log2(n))}, n(n−1)/2 = ${n * (n - 1) / 2}.`);
+    return F;
+  }
+  function build() {
+    $('#s-n-v').textContent = $('#s-n').value;
+    const alg = $('#s-alg').value;
+    const F = frames(alg, base);
+    const used = Array.from(new Set(base)).sort((x, y) => x - y);
+    Lab.stepper('#viz-sort', F.map(f => ({
+      note: f.note + `<br><span class="stat">сравнений: ${f.cmp} · записей: ${f.wr}</span>`,
+      render(stage) {
+        let extra = '';
+        if (f.counts) {
+          const lo = used[0], hi = used[used.length - 1];
+          const vals = [], labels = {};
+          for (let v = lo; v <= hi; v++) { labels[v - lo] = v; vals.push(f.counts[v] || 0); }
+          extra = `<div><div class="stat" style="text-align:center;margin-bottom:4px">count[значение]</div>${Lab.cells(vals, {}, { labels })}</div>`;
+        }
+        stage.innerHTML = `<div class="sort-stage">${Lab.bars(f.a, f.m)}${extra}</div>`;
+      },
+    })), { title: $('#s-alg').selectedOptions[0].textContent, sub: 'Синий — сравниваем, красный — обмен или опорный, жёлтый — особая зона (см. пояснение), зелёный — на своём месте.', interval: +$('#s-speed').value });
+  }
+  $('#s-new').addEventListener('click', () => { gen(); build(); });
+  ['#s-kind', '#s-n'].forEach(s => $(s).addEventListener('change', () => { gen(); build(); }));
+  $('#s-n').addEventListener('input', () => { $('#s-n-v').textContent = $('#s-n').value; });
+  ['#s-alg', '#s-speed'].forEach(s => $(s).addEventListener('change', build));
+  gen(); build();
+})();
+
+/* ---- 2. Дерево рекурсии merge sort ---- */
+(function () {
+  const A = [38, 27, 43, 3, 9, 82, 10];
+  const n = A.length;
+  const nodes = [], events = [];
+  const merge = (l, r) => { const out = []; let i = 0, j = 0; while (i < l.length && j < r.length) out.push(l[i] <= r[j] ? l[i++] : r[j++]); return out.concat(l.slice(i), r.slice(j)); };
+  function build(lo, hi, depth) {
+    const node = { id: nodes.length, lo, hi, depth, vals: A.slice(lo, hi), sorted: null, kids: [] };
+    nodes.push(node);
+    events.push({ type: 'enter', node });
+    if (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      const l = build(lo, mid, depth + 1), r = build(mid, hi, depth + 1);
+      node.kids = [l, r];
+      node.sorted = merge(l.sorted, r.sorted);
+      events.push({ type: 'merge', node });
+    } else node.sorted = node.vals.slice();
+    return node;
+  }
+  build(0, n, 0);
+  const maxDepth = Math.max(...nodes.map(x => x.depth));
+  const steps = events.map((ev, e) => {
+    const nd = ev.node;
+    let note;
+    if (ev.type === 'enter' && nd.kids.length) note = `merge_sort([${nd.vals.join(', ')}]): делим пополам на [${nd.kids[0].vals.join(', ')}] и [${nd.kids[1].vals.join(', ')}].`;
+    else if (ev.type === 'enter') note = `merge_sort([${nd.vals[0]}]): один элемент — база рекурсии, он уже отсортирован.`;
+    else note = `Обе половины готовы. Сливаем [${nd.kids[0].sorted.join(', ')}] и [${nd.kids[1].sorted.join(', ')}] → <b>[${nd.sorted.join(', ')}]</b>.`;
+    return { e, note };
+  });
+  steps.push({ e: events.length - 1, note: `Готово. Уровней деления ⌈log₂ ${n}⌉ = ${maxDepth}, на каждом уровне слияния вместе обрабатывают все ${n} элементов. Отсюда O(n log n).`, end: true });
+  Lab.stepper('#viz-mtree', steps.map(st => ({
+    note: st.note,
+    render(stage) {
+      const entered = new Set(), merged = new Set();
+      for (let k = 0; k <= st.e; k++) {
+        const ev = events[k];
+        entered.add(ev.node.id);
+        if (ev.type === 'merge' || !ev.node.kids.length) merged.add(ev.node.id);
+      }
+      const cur = st.end ? -1 : events[st.e].node.id;
+      let html = '<div class="mtree">';
+      for (let d = 0; d <= maxDepth; d++) {
+        html += `<div class="mrow" style="grid-template-columns:repeat(${n},minmax(30px,1fr))">`;
+        nodes.filter(x => x.depth === d && entered.has(x.id)).forEach(x => {
+          const isM = merged.has(x.id);
+          const parentMerged = nodes.some(p => p.kids.includes(x) && merged.has(p.id));
+          const cls = x.id === cur ? 'cur' : isM ? 'merged' : '';
+          const vals = isM ? x.sorted : x.vals;
+          html += `<div class="mnode ${cls} ${parentMerged && x.id !== cur ? 'old' : ''}" style="grid-column:${x.lo + 1} / ${x.hi + 1}">${vals.map(v => `<span>${v}</span>`).join('')}</div>`;
+        });
+        html += '</div>';
+      }
+      stage.innerHTML = html + '</div>';
+    },
+  })), { title: 'merge_sort([38, 27, 43, 3, 9, 82, 10])', sub: 'Каждая строка — уровень рекурсии. Бледные отрезки уже слиты в родителя.', interval: 1300 });
+})();
+
+/* ---- 3. Слияние интервалов ---- */
+(function () {
+  const IV = [['C', 600, 640], ['A', 540, 580], ['G', 780, 840], ['E', 670, 690], ['B', 570, 600], ['F', 675, 680], ['D', 660, 680]];
+  const DAY = [540, 1020];
+  const fmt = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  const sorted = IV.slice().sort((x, y) => x[1] - y[1]);
+  const steps = [];
+  steps.push({ order: IV, cur: -1, blocks: [], note: 'Записи врача на день в том порядке, в котором пришли из базы. Пересечения по такому списку искать неудобно.' });
+  steps.push({ order: sorted, cur: -1, blocks: [], note: '<b>Шаг 1: сортируем по началу</b>, O(n log n). Теперь всё, что может слиться с блоком, идёт сразу после него.' });
+  const blocks = [];
+  sorted.forEach((iv, k) => {
+    const [name, s, e] = iv;
+    let note;
+    if (!blocks.length) { blocks.push([s, e]); note = `${name} ${fmt(s)}–${fmt(e)}: первый интервал открывает блок.`; }
+    else {
+      const last = blocks[blocks.length - 1];
+      if (s <= last[1]) {
+        const old = last[1];
+        last[1] = Math.max(last[1], e);
+        const why = s === old ? 'касается конца блока' : 'начинается раньше конца блока';
+        note = `${name} ${fmt(s)}–${fmt(e)} ${why} (${fmt(s)} ≤ ${fmt(old)}) → расширяем: конец = max(${fmt(old)}, ${fmt(e)}) = ${fmt(last[1])}.` + (e < old ? ' <b>Вот зачем max</b>: ' + name + ' целиком внутри блока, и без max блок бы «укоротился».' : '');
+      } else { blocks.push([s, e]); note = `${name} ${fmt(s)}–${fmt(e)} начинается после конца блока (${fmt(s)} > ${fmt(last[1])}) → закрываем блок и открываем новый.`; }
+    }
+    steps.push({ order: sorted, cur: k, blocks: blocks.map(b => b.slice()), note });
+  });
+  const free = [];
+  let t = DAY[0];
+  blocks.forEach(([s, e]) => { if (s > t) free.push([t, s]); t = Math.max(t, e); });
+  if (t < DAY[1]) free.push([t, DAY[1]]);
+  steps.push({ order: sorted, cur: sorted.length, blocks: blocks.map(b => b.slice()), free, note: `Итог: ${blocks.length} занятых блока за один проход, O(n). Свободные окна в рабочем дне 09:00–17:00: ${free.map(f => fmt(f[0]) + '–' + fmt(f[1])).join(', ')}. Из них нарезаются слоты для записи.` });
+
+  const W = 700, X0 = 70, X1 = 690, RH = 24;
+  const X = m => X0 + (X1 - X0) * (m - DAY[0]) / (DAY[1] - DAY[0]);
+  Lab.stepper('#viz-intervals', steps.map(st => ({
+    note: st.note,
+    render(stage) {
+      const rows = st.order.length;
+      const H = 30 + rows * RH + 2 * RH + 16;
+      let s = `<svg class="timeline" viewBox="0 0 ${W} ${H}" role="img" aria-label="Интервалы на шкале времени">`;
+      for (let h = 9; h <= 17; h++) {
+        const x = X(h * 60);
+        s += `<line x1="${x}" x2="${x}" y1="18" y2="${H - 4}" style="stroke:var(--border)"/><text x="${x}" y="12" text-anchor="middle">${h}:00</text>`;
+      }
+      st.order.forEach((iv, k) => {
+        const [name, a, b] = iv, y = 24 + k * RH;
+        const state = st.cur === -1 ? 'pend' : k < st.cur ? 'done' : k === st.cur ? 'cur' : 'pend';
+        const fill = state === 'cur' ? 'var(--accent-soft)' : state === 'done' ? 'var(--surface-2)' : 'var(--surface)';
+        const stroke = state === 'cur' ? 'var(--accent)' : state === 'done' ? 'var(--faint)' : 'var(--muted)';
+        s += `<text x="6" y="${y + 15}">${name} ${fmt(a)}</text>`;
+        s += `<rect x="${X(a)}" y="${y + 2}" width="${X(b) - X(a)}" height="${RH - 6}" rx="4" style="fill:${fill};stroke:${stroke};stroke-width:2;opacity:${state === 'done' ? .55 : 1}"/>`;
+      });
+      const yb = 24 + rows * RH + 6;
+      s += `<text x="6" y="${yb + 15}" style="font-weight:700">занято</text>`;
+      st.blocks.forEach(([a, b]) => { s += `<rect x="${X(a)}" y="${yb + 2}" width="${X(b) - X(a)}" height="${RH - 6}" rx="4" style="fill:var(--ok-soft);stroke:var(--ok);stroke-width:2"/>`; });
+      if (st.free) {
+        const yf = yb + RH;
+        s += `<text x="6" y="${yf + 15}" style="font-weight:700">свободно</text>`;
+        st.free.forEach(([a, b]) => { s += `<rect x="${X(a)}" y="${yf + 2}" width="${X(b) - X(a)}" height="${RH - 6}" rx="4" style="fill:var(--warn-soft);stroke:var(--warn);stroke-width:2;stroke-dasharray:4 3"/>`; });
+      }
+      stage.innerHTML = s + '</svg>';
+    },
+  })), { title: 'merge_intervals для записей врача', sub: 'Синий — текущий интервал, зелёные — слитые блоки, жёлтые — свободные окна.', interval: 1600 });
+})();
+
+/* ---- 4. Устойчивость ---- */
+(function () {
+  const $ = Lab.$;
+  const START = [
+    ['Жан', 'Ким', '10:40'], ['Бек', 'Ли', '09:20'], ['Ерлан', 'Ахметов', '10:20'],
+    ['Аня', 'Ким', '09:00'], ['Дана', 'Ли', '10:00'], ['Вика', 'Ким', '09:40'],
+  ];
+  let rows = START.slice(), stage = 0;
+  function show(note) {
+    let html = '<tr><th>№</th><th>врач</th><th>время</th><th>пациент</th></tr>';
+    rows.forEach((r, i) => {
+      const prev = rows[i - 1];
+      const bad = stage === 2 && prev && prev[1] === r[1] && prev[2] > r[2];
+      html += `<tr><td>${i + 1}</td><td>${r[1]}</td><td class="${bad ? 'badorder' : ''}">${r[2]}</td><td>${r[0]}</td></tr>`;
+    });
+    $('#st-table').innerHTML = html;
+    $('#st-note').innerHTML = note;
+  }
+  const byTime = () => rows.slice().sort((a, b) => a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : 0);
+  $('#st-reset').onclick = () => { rows = START.slice(); stage = 0; show('Исходный порядок, как пришли из базы.'); };
+  $('#st-time').onclick = () => { rows = byTime(); stage = 1; show('Отсортировали по времени. Теперь сортируем по врачу и смотрим, сохранится ли порядок времени внутри каждого врача.'); };
+  $('#st-stable').onclick = () => {
+    if (stage < 1) rows = byTime();
+    rows = rows.slice().sort((a, b) => a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0); // Array.prototype.sort устойчив, как sorted в Python
+    stage = 2;
+    show('Устойчивая сортировка по врачу: внутри каждого врача время идёт по возрастанию. Сортировка по времени «пережила» вторую сортировку.');
+  };
+  $('#st-unstable').onclick = () => {
+    if (stage < 1) rows = byTime();
+    const a = rows.slice();
+    for (let i = 0; i < a.length; i++) {
+      let m = i;
+      for (let j = i + 1; j < a.length; j++) if (a[j][1] < a[m][1]) m = j;
+      const t = a[i]; a[i] = a[m]; a[m] = t;
+    }
+    rows = a; stage = 2;
+    const broken = rows.some((r, i) => i && rows[i - 1][1] === r[1] && rows[i - 1][2] > r[2]);
+    show(broken ? 'Сортировка выбором дальними обменами перемешала записи одного врача: порядок по времени сломан (красное время). Поэтому для многоключевой сортировки в несколько проходов нужна устойчивая сортировка.' : 'На этих данных повезло, порядок не сломался. Но гарантии нет.');
+  };
+  show('Исходный порядок, как пришли из базы.');
+})();
+
+/* ---- Теория 13: разбиение на зоны ---- */
+(function () {
+  const q = [['Аня', false], ['Бек', true], ['Вика', false], ['Дана', true], ['Ерлан', true]];
+  const steps = [];
+  let lo = 0, hi = q.length - 1;
+  const snap = (note, cur) => steps.push({ q: q.map(x => x.slice()), lo, hi, cur, note });
+  snap('Вся очередь не проверена: <code>lo = 0</code>, <code>hi = 4</code>. Слева от lo будут срочные (С), справа от hi — обычные (О).', null);
+  while (lo <= hi) {
+    const p = q[lo];
+    if (p[1]) {
+      snap(`<code>q[lo] = ${p[0]}</code> — срочный, уже на своей стороне: <b>lo += 1</b>.`, lo);
+      lo++;
+    } else {
+      const other = q[hi][0];
+      snap(`<code>q[lo] = ${p[0]}</code> — обычный: меняем с <code>q[hi] = ${other}</code> и делаем <b>hi −= 1</b>. lo не двигаем: ${other} ещё не проверен.`, lo);
+      [q[lo], q[hi]] = [q[hi], q[lo]]; hi--;
+    }
+  }
+  snap(`<code>lo &gt; hi</code> — непроверенная зона пуста. Срочных ${lo}, они стоят в начале. Порядок внутри зон изменился: разбиение неустойчиво.`, null);
+  Lab.stepper('#viz-zones', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      const marks = {}, labels = {};
+      s.q.forEach((x, i) => {
+        if (i < s.lo) marks[i] = 'ok'; else if (i > s.hi) marks[i] = 'warn';
+        labels[i] = (x[1] ? 'С' : 'О') + (i === s.lo ? ' lo' : '') + (i === s.hi ? ' hi' : '');
+      });
+      if (s.cur != null) marks[s.cur] = 'hl up';
+      stage.innerHTML = '<div class="sort-stage">' + Lab.cells(s.q.map(x => x[0]), marks, { labels }) +
+        '<div class="stat">зелёные — срочные на месте · жёлтые — обычные на месте · без цвета — не проверены</div></div>';
+    },
+  })), { title: 'Срочные вперёд за один проход', sub: 'Под клеткой: С — срочный, О — обычный, и где стоят lo и hi.' });
+})();
+
+/* ---- Теория 15: жадный выбор по концу ---- */
+(function () {
+  const talks = [[0, 10], [1, 3], [2, 5], [4, 7], [6, 9], [8, 10]];
+  const order = talks.slice().sort((a, b) => a[1] - b[1]);
+  const steps = [];
+  let last = -Infinity;
+  const taken = new Set(), skipped = new Set();
+  steps.push({ cur: -1, last, note: 'Сортируем доклады по <b>концу</b>. <code>last_end = −∞</code>: пока ничего не взято.' });
+  order.forEach((t, i) => {
+    if (t[0] >= last) {
+      taken.add(i); last = t[1];
+      steps.push({ cur: i, last, note: `[${t[0]}, ${t[1]}) начинается в ${t[0]} — не раньше конца последнего взятого. <b>Берём</b>, <code>last_end = ${t[1]}</code>.` });
+    } else {
+      skipped.add(i);
+      steps.push({ cur: i, last, note: `[${t[0]}, ${t[1]}) начинается в ${t[0]} &lt; ${last}: пересекается со взятым. <b>Пропускаем</b>.` });
+    }
+    steps[steps.length - 1].taken = new Set(taken); steps[steps.length - 1].skipped = new Set(skipped);
+  });
+  steps[0].taken = new Set(); steps[0].skipped = new Set();
+  steps.push({ cur: -1, last, taken, skipped, note: `Готово: взято ${taken.size} доклада. Каждый раз мы брали интервал, который <b>раньше всех освобождает зал</b>.` });
+  const W = 640, row = 26, H = order.length * row + 40, X = v => 40 + v * 56;
+  Lab.stepper('#viz-greedy', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      let g = `<svg class="timeline" viewBox="0 0 ${W} ${H}" role="img" aria-label="Доклады на шкале времени">`;
+      for (let v = 0; v <= 10; v++) g += `<line x1="${X(v)}" x2="${X(v)}" y1="10" y2="${H - 20}" stroke="var(--border)"/><text x="${X(v)}" y="${H - 6}" text-anchor="middle">${v}</text>`;
+      if (isFinite(s.last)) g += `<line x1="${X(s.last)}" x2="${X(s.last)}" y1="6" y2="${H - 20}" stroke="var(--warn)" stroke-width="2" stroke-dasharray="5 4"/>`;
+      order.forEach((t, i) => {
+        const y = 14 + i * row;
+        let fill = 'var(--surface-2)', stroke = 'var(--border)';
+        if (s.taken.has(i)) { fill = 'var(--ok-soft)'; stroke = 'var(--ok)'; }
+        if (s.skipped.has(i)) { fill = 'var(--bad-soft)'; stroke = 'var(--bad)'; }
+        if (i === s.cur) stroke = 'var(--accent)';
+        g += `<rect x="${X(t[0])}" y="${y}" width="${X(t[1]) - X(t[0])}" height="${row - 8}" rx="5" fill="${fill}" stroke="${stroke}" stroke-width="${i === s.cur ? 3 : 1.5}"/>`;
+        g += `<text x="${X(t[0]) + 6}" y="${y + 13}" style="fill:var(--text)">[${t[0]}, ${t[1]})</text>`;
+      });
+      stage.innerHTML = g + '</svg>';
+    },
+  })), { title: 'Максимум докладов в одном зале', sub: 'Строки — доклады, уже отсортированные по концу. Зелёный — взят, красный — пропущен, жёлтая линия — last_end.' });
+})();
+</script>
+</body>
+</html>

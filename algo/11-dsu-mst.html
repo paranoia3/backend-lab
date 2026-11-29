@@ -1,0 +1,1179 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DSU и MST</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  .gsvg { width: 100%; max-width: 580px; height: auto; display: block; margin: 0 auto; user-select: none; }
+  .gsvg .ge { stroke: var(--border); stroke-width: 2.5; }
+  .gsvg .ge.hl { stroke: var(--accent); stroke-width: 4; }
+  .gsvg .ge.ok { stroke: var(--ok); stroke-width: 5; }
+  .gsvg .ge.bad { stroke: var(--bad); stroke-width: 3; stroke-dasharray: 6 4; }
+  .gsvg .ge.dim { opacity: .3; }
+  .gsvg .gn circle { fill: var(--surface); stroke: var(--faint); stroke-width: 2.5; transition: fill .25s, stroke .25s; }
+  .gsvg .gn text { fill: var(--text); font: 600 14px var(--mono); text-anchor: middle; dominant-baseline: central; }
+  .gsvg .gn.hl circle { stroke: var(--accent); fill: var(--accent-soft); }
+  .gsvg .gn.ok circle { stroke: var(--ok); fill: var(--ok-soft); }
+  .gsvg .gn.cur circle { stroke: var(--warn); fill: var(--warn-soft); stroke-width: 4; }
+  .gsvg .gn.root circle { stroke-width: 4; stroke: var(--text); }
+  .gsvg .gn.c0 circle { stroke: var(--accent); fill: var(--accent-soft); }
+  .gsvg .gn.c1 circle { stroke: var(--ok); fill: var(--ok-soft); }
+  .gsvg .gn.c2 circle { stroke: var(--dip); fill: var(--dip-soft); }
+  .gsvg .gn.c3 circle { stroke: var(--algo); fill: var(--algo-soft); }
+  .gsvg .gn.c4 circle { stroke: var(--bad); fill: var(--bad-soft); }
+  .gsvg .gn.c5 circle { stroke: var(--warn); fill: var(--warn-soft); }
+  .gsvg .gn.c6 circle { stroke: var(--faint); fill: var(--surface-2); }
+  .gsvg .gl { fill: var(--muted); font: 600 12px var(--mono); text-anchor: middle; }
+  .gsvg .gwb { fill: var(--surface); }
+  .gsvg .gw { fill: var(--text); font: 600 12px var(--mono); text-anchor: middle; dominant-baseline: central; }
+  .gsvg .ar { fill: var(--faint); }
+  .gsvg .ar.hl { fill: var(--accent); }
+  .gsvg .ar.ok { fill: var(--ok); }
+  .gsvg .ar.bad { fill: var(--bad); }
+
+  .side { display: grid; grid-template-columns: minmax(260px, 1.4fr) minmax(200px, 1fr); gap: 16px; width: 100%; align-items: start; }
+  @media (max-width: 720px) { .side { grid-template-columns: 1fr; } }
+  .panel h4 { margin: 0 0 6px; font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .ctrl-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  .ctrl-row label { color: var(--muted); font-size: .9rem; }
+  .ctrl-row input[type="number"] { width: 64px; }
+  .dsu-log { font: 13px/1.6 var(--mono); background: var(--surface-2); border-radius: 8px; padding: 8px 12px; min-height: 3.2em; margin-top: 10px; }
+  #dsu-parent .cells { margin-bottom: 18px; }
+
+  .elist { display: grid; gap: 4px; font: 13px var(--mono); }
+  .elist div { display: flex; justify-content: space-between; gap: 8px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); }
+  .elist div.cur { border-color: var(--accent); background: var(--accent-soft); }
+  .elist div.ok { border-color: var(--ok); background: var(--ok-soft); }
+  .elist div.bad { opacity: .55; text-decoration: line-through; }
+  .elist div.skip { opacity: .35; }
+  .total { font: 700 15px var(--mono); margin-top: 10px; }
+
+  .pcards { display: grid; gap: 8px; width: 100%; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+  .pcard { border: 2px solid var(--border); border-radius: 10px; padding: 8px 10px; font-size: .85rem; background: var(--surface); }
+  .pcard b { display: block; }
+  .pcard code { font-size: .78rem; }
+  .pcard.cur { box-shadow: 0 0 0 3px var(--warn); }
+  .pcard.g0 { border-color: var(--accent); background: var(--accent-soft); }
+  .pcard.g1 { border-color: var(--ok); background: var(--ok-soft); }
+  .pcard.g2 { border-color: var(--dip); background: var(--dip-soft); }
+  .pcard.g3 { border-color: var(--algo); background: var(--algo-soft); }
+  .pcard.g4 { border-color: var(--warn); background: var(--warn-soft); }
+  .keys { font: 12px/1.7 var(--mono); margin-top: 10px; width: 100%; }
+  .keys span { display: inline-block; padding: 1px 6px; border: 1px solid var(--border); border-radius: 5px; margin: 2px; background: var(--surface); }
+  .keys span.new { border-color: var(--ok); }
+  .keys span.hit { border-color: var(--warn); background: var(--warn-soft); }
+  .before-table td:first-child { white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ============================ ЗАЧЕМ ============================ -->
+<section data-tab="why" data-title="Зачем">
+  <h2>Что ты получишь после этого урока</h2>
+  <p>В ALG 9 компоненты связности считались одним обходом по готовому графу. А если рёбра приходят <b>по одному</b> и после каждого надо отвечать «эти двое уже в одной группе?» — перезапускать BFS каждый раз слишком дорого. Для этого есть <b>система непересекающихся множеств</b> (DSU, union-find): две операции почти за O(1). На ней же стоит <b>алгоритм Краскала</b> для минимального остовного дерева.</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="mt0">Сможешь</h3>
+      <ul>
+        <li>написать DSU с нуля: наивно, со сжатием путей и объединением по размеру;</li>
+        <li>объяснить, почему с двумя эвристиками операция стоит O(α(n)) и что такое α;</li>
+        <li>находить лишнее ребро (цикл) в неориентированном графе и считать компоненты онлайн;</li>
+        <li>строить MST Краскалом (сортировка + DSU) и Примом (heapq).</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="mt0">Сдашь</h3>
+      <ul>
+        <li>10 задач LeetCode (минимум 8);</li>
+        <li>проект <code>merge_duplicate_patients</code>: поиск дублей пациентов по ИИН и телефону через DSU.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout diploma">
+    <span class="ct">Где это в дипломе</span>
+    <p>По ТЗ вход в систему — по ИИН или телефону (F1), у одного <code>User</code> бывает несколько <code>PatientProfile</code> (семья, F2), а клиники при запуске загружают свои старые базы пациентов. В таких данных неизбежны <b>дубли</b>: «Ахмедова Айгуль» с ИИН в одной записи и «Ахмедова А.» только с телефоном <code>8 (701) 111-22-33</code> в другой. Если две записи совпадают по ИИН или по телефону, это один человек, а совпадение <b>транзитивно</b>: A~B по ИИН, B~C по телефону, значит A~C. Это ровно задача DSU (на LeetCode она называется Accounts Merge). Результат пригодится в админке суперадмина и в скрипте импорта.</p>
+    <p>MST в дипломе напрямую не нужен. Но он часто встречается на защитах и экзаменах DAA, а Краскал — лучшая тренировка DSU.</p>
+  </div>
+
+  <h3>Как проходить урок</h3>
+  <ol>
+    <li><b>Визуально</b>: построй цепочку без эвристик, сделай <code>find(0)</code> со сжатием путей и посмотри, как дерево становится плоским.</li>
+    <li><b>Теория</b>: класс DSU из раздела 7 перепиши руками и держи под рукой — он пригодится в половине задач практики.</li>
+    <li><b>Практика</b>: сначала 1971 и 547, потом 684 и 721 (она почти совпадает с проектом).</li>
+    <li><b>Проект</b>: нормализация ИИН и телефона + DSU, тесты даны.</li>
+  </ol>
+</section>
+
+<!-- ============================ ВИЗУАЛЬНО ============================ -->
+<section data-tab="viz" data-title="Визуально">
+  <h2>DSU как лес деревьев</h2>
+  <div class="viz">
+    <div class="viz-title">union и find на 10 элементах</div>
+    <div class="viz-sub">Каждое множество — дерево, стрелка ведёт к родителю, корень (жирная обводка) — «представитель» множества. <code>find(x)</code> идёт по стрелкам до корня. Попробуй: выключи обе эвристики, нажми «Цепочка», затем <code>find(0)</code> со сжатием путей.</div>
+    <div class="ctrl-row">
+      <label>a <input type="number" id="dsu-a" min="0" max="9" value="3"></label>
+      <label>b <input type="number" id="dsu-b" min="0" max="9" value="4"></label>
+      <button class="btn primary" id="dsu-union">union(a, b)</button>
+      <label>x <input type="number" id="dsu-x" min="0" max="9" value="0"></label>
+      <button class="btn" id="dsu-find">find(x)</button>
+    </div>
+    <div class="ctrl-row">
+      <label><input type="checkbox" id="dsu-pc" checked> сжатие путей</label>
+      <label><input type="checkbox" id="dsu-us" checked> объединение по размеру</label>
+      <button class="btn" id="dsu-chain">Цепочка 0→1→…→9</button>
+      <button class="btn" id="dsu-reset">Сброс</button>
+    </div>
+    <div id="dsu-svg"></div>
+    <div id="dsu-parent"></div>
+    <div class="dsu-log" id="dsu-log"></div>
+  </div>
+
+  <h2>Краскал по шагам</h2>
+  <p>Рёбра отсортированы по весу. Берём их по очереди: если концы в <b>разных</b> компонентах (DSU говорит <code>find(u) != find(v)</code>), ребро входит в остов и компоненты сливаются. Если в одной — ребро замкнуло бы цикл, отбрасываем. Цвет вершины — её компонента в DSU.</p>
+  <div id="viz-kruskal"></div>
+
+  <h2>Дубли пациентов через DSU</h2>
+  <p>Идём по записям. Для каждой нормализуем ИИН и телефон и смотрим в словарь «ключ → первая запись с этим ключом». Если ключ уже встречался — <code>union</code> с той записью. Цвет карточки — группа (корень в DSU).</p>
+  <div id="viz-dup"></div>
+</section>
+
+<!-- ============================ ТЕОРИЯ ============================ -->
+<section data-tab="theory" data-title="Теория">
+  <h2 id="t1">1. Задача</h2>
+  <p>Есть n элементов, изначально каждый в своём множестве. Нужны две операции:</p>
+  <ul>
+    <li><code>union(a, b)</code> — объединить множества, где лежат a и b;</li>
+    <li><code>find(a)</code> — вернуть «представителя» множества a. Тогда <code>find(a) == find(b)</code> отвечает на вопрос «в одной ли группе a и b».</li>
+  </ul>
+  <p>Удалять элементы и разъединять множества DSU не умеет — только сливать. Зато делает это очень быстро.</p>
+  <div class="callout lecture"><span class="ct">Лекции</span>
+    <p>Это лекция DAA 6 «Disjoint sets, MST»: представление лесом, union by rank, path compression, алгоритмы Краскала и Прима. Глава 1.5 «Union-Find» в Sedgewick &amp; Wayne (лежит в папке лекций) разбирает те же шаги: quick-find → quick-union → weighted → path compression.</p>
+  </div>
+
+  <h2 id="t2">2. Наивно: массив меток (quick-find)</h2>
+  <p>Храним <code>label[i]</code> — номер группы. <code>find</code> — O(1), но <code>union</code> должен переписать метки всей группы: O(n). n объединений — O(n²).</p>
+<pre data-run>
+n = 6
+label = list(range(n))
+
+def find(a):
+    return label[a]
+
+def union(a, b):
+    la, lb = label[a], label[b]
+    if la == lb:
+        return
+    for i in range(n):           # O(n) на каждое объединение
+        if label[i] == la:
+            label[i] = lb
+
+union(0, 1); union(2, 3); union(1, 3)
+print(label, find(0) == find(2), find(0) == find(5))
+</pre>
+
+  <h2 id="t3">3. Лес деревьев (quick-union)</h2>
+  <p>Каждый элемент хранит ссылку на родителя: <code>parent[i]</code>. У корня <code>parent[r] == r</code>. <code>find</code> идёт по ссылкам до корня, <code>union</code> подвешивает один корень под другой — O(1) плюс два <code>find</code>. Беда: без правил дерево вырождается в цепочку, и <code>find</code> становится O(n). Именно это показывает кнопка «Цепочка» на визуализации.</p>
+<pre data-run>
+n = 10
+parent = list(range(n))
+steps = 0
+
+def find(a):
+    global steps
+    while parent[a] != a:
+        a = parent[a]
+        steps += 1
+    return a
+
+def union(a, b):
+    parent[find(a)] = find(b)     # подвесить корень a под корень b
+
+for i in range(n - 1):
+    union(i, i + 1)               # строим цепочку 0 -&gt; 1 -&gt; ... -&gt; 9
+steps = 0
+find(0)
+print("parent:", parent)
+print("find(0) прошёл ссылок:", steps)
+</pre>
+
+  <h2 id="t4">4. Эвристика 1: сжатие путей</h2>
+  <p>Раз уж <code>find</code> прошёл весь путь до корня, перевесим все вершины этого пути <b>прямо на корень</b>. Следующий <code>find</code> для любой из них займёт один шаг.</p>
+<pre data-run>
+parent = [1, 2, 3, 4, 5, 5]       # цепочка 0 -&gt; 1 -&gt; 2 -&gt; 3 -&gt; 4 -&gt; 5
+
+def find(a):
+    root = a
+    while parent[root] != root:   # 1-й проход: найти корень
+        root = parent[root]
+    while parent[a] != root:      # 2-й проход: перевесить путь на корень
+        parent[a], a = root, parent[a]
+    return root
+
+print(find(0), parent)
+</pre>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p>На лекциях и в Sedgewick сжатие пишут рекурсией в одну строку: <code>return parent[x] == x ? x : (parent[x] = find(parent[x]));</code>. На Python так тоже можно (<code>parent[x] = find(parent[x])</code>), но на длинной цепочке без второй эвристики рекурсия упрётся в предел 1000 вызовов. Итеративная версия в два прохода безопасна всегда.</p>
+  </div>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p>Во втором проходе <code>parent[a], a = root, parent[a]</code> порядок важен: Python сначала вычисляет правую часть целиком (<code>root</code> и <b>старое</b> <code>parent[a]</code>), потом присваивает слева направо. Если написать <code>a, parent[a] = parent[a], root</code>, то <code>parent[a]</code> запишется уже для <b>нового</b> <code>a</code>: исходная вершина останется висеть на старом родителе, а цикл закончится раньше времени. Проверь на бумаге на цепочке 0 → 1 → 2 → 3.</p>
+  </div>
+
+  <h2 id="t5">5. Эвристика 2: объединение по размеру (или рангу)</h2>
+  <p>При <code>union</code> подвешиваем <b>меньшее</b> дерево под большее. Тогда глубина любой вершины растёт, только когда её дерево хотя бы удваивается, а удвоиться n элементов могут не больше log₂ n раз. Значит, высота дерева ≤ log₂ n даже без сжатия путей.</p>
+  <p><b>Ранг</b> — та же идея, но храним не размер, а верхнюю оценку высоты. Размер удобнее: он заодно отвечает на вопрос «сколько элементов в группе».</p>
+<pre>
+def union(a, b):
+    ra, rb = find(a), find(b)
+    if ra == rb:
+        return False
+    if size[ra] &lt; size[rb]:
+        ra, rb = rb, ra           # ra — корень большего дерева
+    parent[rb] = ra
+    size[ra] += size[rb]
+    return True
+</pre>
+
+  <h2 id="t6">6. Сложность и обратная функция Аккермана</h2>
+  <table>
+    <tr><th>Вариант</th><th>find (амортизированно)</th><th>Что получится на 10⁶ операциях</th></tr>
+    <tr><td>Массив меток</td><td>O(1), но union O(n)</td><td>до 10¹² шагов — не дождёшься</td></tr>
+    <tr><td>Лес без эвристик</td><td>O(n) в худшем</td><td>цепочка, тоже очень медленно</td></tr>
+    <tr><td>Только размер / ранг</td><td>O(log n)</td><td>≈ 20 шагов на операцию</td></tr>
+    <tr><td>Только сжатие путей</td><td>O(log n) амортизированно</td><td>≈ 20</td></tr>
+    <tr><td><b>Обе эвристики</b></td><td><b>O(α(n))</b></td><td><b>≤ 4–5 шагов</b></td></tr>
+  </table>
+  <p><b>α(n)</b> — обратная функция Аккермана. Функция Аккермана растёт невероятно быстро (быстрее любой башни степеней), поэтому обратная к ней растёт невероятно медленно: <b>α(n) ≤ 4 для всех n, которые можно записать во Вселенной</b>. Практически это константа. Результат доказал Тарьян (1975), доказательство длинное и в курс не входит; на защите достаточно сказать: «амортизированно O(α(n)), для практических n это не больше 4».</p>
+
+  <h2 id="t7">7. Класс DSU, который стоит выучить</h2>
+<pre data-run>
+class DSU:
+    def __init__(self, n):
+        self.parent = list(range(n))
+        self.size = [1] * n
+        self.count = n                     # число множеств
+
+    def find(self, a):
+        root = a
+        while self.parent[root] != root:
+            root = self.parent[root]
+        while self.parent[a] != root:      # сжатие путей
+            self.parent[a], a = root, self.parent[a]
+        return root
+
+    def union(self, a, b):
+        ra, rb = self.find(a), self.find(b)
+        if ra == rb:
+            return False                   # уже вместе
+        if self.size[ra] &lt; self.size[rb]:  # по размеру
+            ra, rb = rb, ra
+        self.parent[rb] = ra
+        self.size[ra] += self.size[rb]
+        self.count -= 1
+        return True
+
+d = DSU(7)
+for a, b in [(0, 1), (2, 3), (1, 3), (5, 6)]:
+    d.union(a, b)
+print("множеств:", d.count)
+print("0 и 2 вместе?", d.find(0) == d.find(2))
+print("размер группы 0:", d.size[d.find(0)])
+print("ещё раз union(0, 3):", d.union(0, 3))
+</pre>
+  <div class="callout tip"><span class="ct">union возвращает bool</span>
+    <p>Возврат «объединили или уже были вместе» делает код задач короче: в Краскале это «брать ребро или нет», в Redundant Connection — «это ребро лишнее», в Number of Provinces — «уменьшить счётчик».</p>
+  </div>
+
+  <h2 id="t8">8. Применения: компоненты онлайн и цикл в неориентированном графе</h2>
+  <p>Если ребро соединяет вершины, которые <b>уже</b> в одном множестве, то путь между ними уже был, а новое ребро замыкает цикл. Так за один проход по рёбрам находится первое «лишнее» ребро. И попутно после каждого ребра известно число компонент — без перезапуска BFS.</p>
+<pre data-run>
+class DSU:
+    def __init__(self, n):
+        self.p = list(range(n))
+    def find(self, a):
+        while self.p[a] != a:
+            self.p[a] = self.p[self.p[a]]   # «сжатие вдвое»: тоже работает
+            a = self.p[a]
+        return a
+    def union(self, a, b):
+        ra, rb = self.find(a), self.find(b)
+        if ra == rb:
+            return False
+        self.p[ra] = rb
+        return True
+
+edges = [(0, 1), (1, 2), (3, 4), (2, 0), (4, 5)]
+d, comps = DSU(6), 6
+for u, v in edges:
+    if d.union(u, v):
+        comps -= 1
+        print(f"{u}-{v}: слили, компонент {comps}")
+    else:
+        print(f"{u}-{v}: ЦИКЛ, ребро лишнее")
+</pre>
+  <div class="callout bug"><span class="ct">Нумерация с 1</span>
+    <p>В LeetCode рёбра часто даны с вершинами <code>1..n</code> (так в задачах про «лишнее ребро» и про Алису с Бобом). <code>DSU(n)</code> тогда упадёт на вершине n с <code>IndexError</code>. Либо <code>DSU(n + 1)</code> и нулевой элемент не используется (но и не забудь его, когда считаешь число множеств: он будет «лишней» группой из одного элемента), либо вычитай 1 при чтении ребра.</p>
+  </div>
+  <p>В этом примере <code>find</code> использует «сжатие вдвое» (path halving): каждая вершина на пути перевешивается на деда. Один проход, без второго цикла, та же асимптотика.</p>
+  <div class="callout warn"><span class="ct">Только неориентированные</span>
+    <p>Для ориентированных графов DSU цикл не ищет: рёбра 1 → 2 и 1 → 3, 2 → 3 дают «одно множество», но цикла нет. Для орграфов — три цвета DFS или Кан из ALG 10.</p>
+  </div>
+
+  <h2 id="t9">9. DSU на произвольных ключах</h2>
+  <p>Элементы не обязаны быть числами 0..n−1. Если ключи — строки (email, ИИН, телефон), храним <code>parent</code> в словаре и создаём элемент при первом обращении.</p>
+<pre data-run>
+parent, size = {}, {}
+
+def find(x):
+    if x not in parent:
+        parent[x], size[x] = x, 1
+    root = x
+    while parent[root] != root:
+        root = parent[root]
+    while parent[x] != root:
+        parent[x], x = root, parent[x]
+    return root
+
+def union(a, b):
+    ra, rb = find(a), find(b)
+    if ra != rb:
+        if size[ra] &lt; size[rb]:
+            ra, rb = rb, ra
+        parent[rb] = ra
+        size[ra] += size[rb]
+
+union("iin:900101400123", "tel:7011112233")
+union("tel:7011112233", "email:aigul@mail.kz")
+union("iin:850505300456", "tel:7779998877")
+groups = {}
+for key in parent:
+    groups.setdefault(find(key), []).append(key)
+for g in groups.values():
+    print(sorted(g))
+</pre>
+  <p>Префиксы <code>iin:</code> и <code>tel:</code> защищают от случайного совпадения разных типов ключей. Это уже почти проект урока.</p>
+  <h3>Перед DSU: привести ключи к одному виду</h3>
+  <p>DSU сливает только <b>одинаковые</b> ключи. « Aigul@Mail.KZ» и «aigul@mail.kz» для него разные строки. Поэтому сначала нормализация: убрать пробелы, привести регистр, выбросить разделители, а мусор превратить в <code>None</code>, чтобы он ничего не объединял.</p>
+<pre data-run>
+import re
+
+def norm_email(raw):
+    if not raw:
+        return None
+    s = raw.strip().lower()
+    return s if "@" in s else None
+
+def norm_card(raw):
+    """Номер карты лояльности: ровно 8 цифр, разделители выбрасываем."""
+    digits = re.sub(r"\D", "", raw or "")    # \D — «любой НЕ цифровой символ»
+    return digits if len(digits) == 8 else None
+
+for raw in ["  Aigul@Mail.KZ ", "aigul@mail.kz", "", None, "без собаки"]:
+    print(repr(raw), "-&gt;", norm_email(raw))
+for raw in ["1234 5678", "1234-5678", "карта №12345678", "12345", None]:
+    print(repr(raw), "-&gt;", norm_card(raw))
+</pre>
+  <p><code>re.sub(r"\D", "", s)</code> удаляет всё, что не цифра (PY 2, методы строк; <code>re</code> — модуль регулярных выражений). То же без <code>re</code>: <code>"".join(ch for ch in s if ch.isdigit())</code>.</p>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p>Пустая строка как ключ. Если не превратить <code>""</code> в <code>None</code> и не пропустить его, все записи без телефона окажутся «с одинаковым телефоном» и сольются в одну огромную группу.</p>
+  </div>
+
+  <h2 id="t10">10. Группы по корню и работа внутри группы</h2>
+  <p>Частая форма ответа: «для каждой группы сделай что-то со всеми её элементами». Каркас: (1) все <code>union</code>; (2) словарь «корень → список элементов» одним проходом по <code>find(i)</code>; (3) обработка каждой группы целиком.</p>
+  <p>Пример: пары «играли в одной команде» транзитивны. Каждому игроку записать лучший результат его команды.</p>
+<pre data-run>
+from collections import defaultdict
+
+class DSU:
+    def __init__(self, n):
+        self.p = list(range(n))
+    def find(self, a):
+        while self.p[a] != a:
+            self.p[a] = self.p[self.p[a]]
+            a = self.p[a]
+        return a
+    def union(self, a, b):
+        ra, rb = self.find(a), self.find(b)
+        if ra == rb:
+            return False
+        self.p[ra] = rb
+        return True
+
+# игроки и их очки; пары «играли в одной команде» — команда транзитивна
+score = [5, 9, 2, 7, 4, 6]
+same_team = [(0, 2), (2, 4), (1, 3)]
+
+d = DSU(len(score))
+for a, b in same_team:
+    d.union(a, b)
+
+groups = defaultdict(list)            # корень -&gt; индексы его группы
+for i in range(len(score)):
+    groups[d.find(i)].append(i)
+print(list(groups.values()))
+
+result = score[:]
+for idx in groups.values():           # обработка каждой группы целиком
+    best = max(score[i] for i in idx)
+    for i in idx:
+        result[i] = best
+print(result)                         # каждому — лучший результат его команды
+</pre>
+<pre class="out" data-label="трассировка шага 2">
+i   find(i)   groups после шага
+0   4         {4: [0]}
+1   3         {4: [0], 3: [1]}
+2   4         {4: [0, 2], 3: [1]}
+3   3         {4: [0, 2], 3: [1, 3]}
+4   4         {4: [0, 2, 4], 3: [1, 3]}
+5   5         {4: [0, 2, 4], 3: [1, 3], 5: [5]}
+</pre>
+  <p>Шаг 3 может быть любым: максимум, сумма, выбор «главной» записи, сортировка элементов группы. Важно, что индексы в каждой группе собраны в возрастающем порядке (мы шли по <code>i</code> по возрастанию) — это часто экономит одну сортировку.</p>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p>Группировать по <code>d.p[i]</code> вместо <code>d.find(i)</code>. <code>p[i]</code> — родитель, а не корень: у глубоких вершин он другой, и одна группа развалится на несколько.</p>
+  </div>
+  <div class="callout tip"><span class="ct">Где ещё встречается</span>
+    <p>Группы дублей пациентов в проекте, «провинции» из связанных городов, объединение аккаунтов. В SQL то же самое делает <code>GROUP BY</code> по вычисленному ключу группы.</p>
+  </div>
+
+  <h2 id="t11">11. Буквы как элементы и «сначала объединяй, потом проверяй»</h2>
+  <p>Если элементы — буквы <code>a..z</code>, удобнее DSU на 26 элементах. Номер буквы — <code>ord(ch) - ord("a")</code>, обратно — <code>chr(ord("a") + k)</code> (PY 2, раздел про <code>ord</code>). Позицию символа в коротких записях вида <code>"a-b"</code> берём индексом.</p>
+<pre data-run>
+parent = list(range(26))              # по элементу на каждую букву a..z
+
+def find(a):
+    while parent[a] != a:
+        parent[a] = parent[parent[a]]
+        a = parent[a]
+    return a
+
+links = ["a-b", "c-d", "b-e", "x-y", "d-x"]
+for s in links:
+    u = ord(s[0]) - ord("a")          # 'a' -&gt; 0, 'b' -&gt; 1, ...
+    v = ord(s[2]) - ord("a")          # s[1] — это дефис
+    parent[find(u)] = find(v)
+
+used = sorted({ch for s in links for ch in (s[0], s[2])})
+groups = {}
+for ch in used:
+    groups.setdefault(find(ord(ch) - ord("a")), []).append(ch)
+print(list(groups.values()))
+print(chr(ord("a") + 4))              # обратно: 4 -&gt; 'e'
+</pre>
+  <h3>Почему проверки — вторым проходом</h3>
+  <p>DSU умеет только сливать. Если вперемешку идут «объедини» и «проверь, что разные», то проверка, сделанная слишком рано, может пройти, а потом позднее объединение её нарушит. Поэтому: <b>первым проходом все объединения, вторым — все проверки</b>. Пример на словах: утверждения «a и c разные», «a и b вместе», «b и c вместе».</p>
+<pre class="out" data-label="трассировка">
+один проход:   «a, c разные»  -&gt; find(a) != find(c), ок
+               «a, b вместе»  -&gt; union
+               «b, c вместе»  -&gt; union   -&gt; теперь a, c в одной группе, но проверка уже была
+два прохода:   1) union(a, b), union(b, c)
+               2) «a, c разные» -&gt; find(a) == find(c) -&gt; противоречие найдено
+</pre>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p>Буквы как ключи прямо в <code>list</code>: <code>parent["a"]</code> — <code>TypeError</code>, индекс списка должен быть числом. Либо переводи через <code>ord</code>, либо храни <code>parent</code> в словаре (раздел 9).</p>
+  </div>
+
+  <h2 id="t12">12. События по порядку: в какой момент всё связалось</h2>
+  <p>Если связи появляются со временем (или по возрастанию высоты, цены, расстояния), их сортируют и добавляют по одной. После каждого <code>union</code> DSU знает число групп, поэтому момент «стало одно множество» или «эти двое соединились» виден сразу. Перезапускать обход не нужно.</p>
+  <div id="viz-days"></div>
+<pre data-run>
+class DSU:
+    def __init__(self, n):
+        self.p, self.count = list(range(n)), n
+    def find(self, a):
+        while self.p[a] != a:
+            self.p[a] = self.p[self.p[a]]
+            a = self.p[a]
+        return a
+    def union(self, a, b):
+        ra, rb = self.find(a), self.find(b)
+        if ra == rb:
+            return False
+        self.p[ra] = rb
+        self.count -= 1
+        return True
+
+# в какой день открывали дорогу между посёлками (дорога работает и дальше)
+opened = [(7, 2, 3), (1, 0, 1), (4, 3, 4), (9, 1, 4), (3, 0, 2), (12, 4, 5), (5, 1, 2)]
+n = 6
+
+d = DSU(n)
+for day, a, b in sorted(opened):      # события по времени: сортировка по первому элементу
+    merged = d.union(a, b)
+    print(f"день {day:2}: {a}-{b} {'слили' if merged else 'уже связаны'}, групп {d.count}")
+    if d.count == 1:
+        print("все посёлки связаны с дня", day)
+        break
+</pre>
+  <p>Сортируем кортежи <code>(день, a, b)</code>: первым элементом стоит то, по чему нужен порядок (ALG 6, сортировка по нескольким ключам). Ответ — первый момент, когда сработало условие; дальше можно не смотреть.</p>
+  <div class="callout tip"><span class="ct">Где ещё встречается</span>
+    <p>Краскал (раздел 14) — это ровно этот приём: рёбра «появляются» в порядке веса. Тот же ход работает, когда элементами служат клетки поля: «включаем» клетки по возрастанию их значения и объединяем каждую с уже включёнными соседями, пока нужные две клетки не окажутся в одной группе.</p>
+  </div>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p>Забыть отсортировать: события во входных данных часто перемешаны (как в примере). И проверять условие нужно <b>после</b> каждого объединения, а не только в конце: в конце ты узнаешь «связались ли», но не «когда».</p>
+  </div>
+
+  <h2 id="t13">13. Минимальное остовное дерево</h2>
+  <p><b>Остовное дерево</b> связного неориентированного графа — подмножество из n − 1 рёбер, соединяющее все вершины без циклов. <b>Минимальное</b> (MST) — с минимальной суммой весов. Классический пример: проложить кабель между зданиями с минимальной общей длиной.</p>
+  <p>Оба алгоритма ниже опираются на <b>свойство разреза</b>: если разбить вершины на две части, самое лёгкое ребро между частями входит в какое-то MST. Краскал и Прим просто по-разному выбирают разрезы. Если все веса различны, MST единственно.</p>
+
+  <h2 id="t14">14. Алгоритм Краскала</h2>
+  <p>Сортируем рёбра по весу и идём от лёгких к тяжёлым, добавляя ребро, если оно не замыкает цикл (DSU). Остановиться можно, как только набрали n − 1 рёбер. Сложность <b>O(m log m)</b> — её даёт сортировка, DSU почти бесплатен.</p>
+<pre data-run>
+class DSU:
+    def __init__(self, n):
+        self.p, self.sz = list(range(n)), [1] * n
+    def find(self, a):
+        while self.p[a] != a:
+            self.p[a] = self.p[self.p[a]]
+            a = self.p[a]
+        return a
+    def union(self, a, b):
+        a, b = self.find(a), self.find(b)
+        if a == b:
+            return False
+        if self.sz[a] &lt; self.sz[b]:
+            a, b = b, a
+        self.p[b] = a
+        self.sz[a] += self.sz[b]
+        return True
+
+names = "ABCDEFG"
+idx = {c: i for i, c in enumerate(names)}
+edges = [("A", "B", 7), ("A", "D", 5), ("B", "C", 8), ("B", "D", 9), ("B", "E", 7),
+         ("C", "E", 5), ("D", "E", 15), ("D", "F", 6), ("E", "F", 8), ("E", "G", 9),
+         ("F", "G", 11)]
+
+def kruskal(n, edges):
+    d, mst, total = DSU(n), [], 0
+    for u, v, w in sorted(edges, key=lambda e: e[2]):
+        if d.union(idx[u], idx[v]):
+            mst.append((u, v, w))
+            total += w
+            if len(mst) == n - 1:
+                break
+    return total, mst
+
+print(kruskal(len(names), edges))
+</pre>
+  <p>Если граф несвязный, Краскал вернёт <b>остовный лес</b> (меньше n − 1 рёбер). Проверяй <code>len(mst) == n - 1</code>, если нужен именно один остов.</p>
+  <h3>Рёбра в кортежах: сортировка и исходные номера</h3>
+  <p>Ребро с весом — кортеж из трёх элементов, и сортировать его можно двумя способами: по ключу (<code>key=lambda e: e[2]</code>, как выше) или переставив вес на первое место. Если в ответе нужны <b>номера</b> рёбер из входа, после сортировки они теряются. Номер надо сохранить заранее.</p>
+<pre data-run>
+edges = [("A", "B", 7), ("A", "D", 5), ("B", "C", 8), ("B", "D", 9), ("B", "E", 7),
+         ("C", "E", 5), ("D", "E", 15), ("D", "F", 6), ("E", "F", 8), ("E", "G", 9),
+         ("F", "G", 11)]
+
+# 1) отсортировать номера рёбер по весу: сами рёбра не двигаются
+order = sorted(range(len(edges)), key=lambda i: edges[i][2])
+print(order)
+
+# 2) или приклеить номер к ребру и сортировать кортежи (вес, номер, u, v)
+tagged = sorted((w, i, u, v) for i, (u, v, w) in enumerate(edges))
+print(tagged[:4])
+
+# при равных весах порядок задаёт второй элемент — исходный номер
+print([i for w, i, u, v in tagged if w == 7])
+</pre>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p><code>edges.sort(...)</code> меняет список на месте: после этого <code>edges[3]</code> — уже не третье ребро из входа. Если номера нужны, сортируй копию (<code>sorted</code>) или индексы. И не ищи номер через <code>edges.index(e)</code>: это O(m) на каждый вызов и неверно при одинаковых рёбрах.</p>
+  </div>
+  <div class="callout tip"><span class="ct">Краскал как функция с параметрами</span>
+    <p>Если Краскала нужно запускать много раз с небольшими изменениями (без какого-то ребра, с каким-то ребром заранее), оформи его функцией, которая принимает уже отсортированный список и параметры. Сортировка — один раз снаружи, каждый запуск — O(m · α(n)).</p>
+  </div>
+
+  <h2 id="t15">15. Алгоритм Прима (кратко)</h2>
+  <p>Растим одно дерево из стартовой вершины: каждый раз берём самое лёгкое ребро, ведущее из дерева наружу. «Самое лёгкое» — снова куча и ленивое удаление, код очень похож на Дейкстру из ALG 10. Разница одна: в куче лежит <b>вес ребра</b>, а не расстояние от старта.</p>
+<pre data-run>
+import heapq
+from collections import defaultdict
+
+edges = [("A", "B", 7), ("A", "D", 5), ("B", "C", 8), ("B", "D", 9), ("B", "E", 7),
+         ("C", "E", 5), ("D", "E", 15), ("D", "F", 6), ("E", "F", 8), ("E", "G", 9),
+         ("F", "G", 11)]
+g = defaultdict(list)
+for u, v, w in edges:
+    g[u].append((w, v))
+    g[v].append((w, u))
+
+def prim(g, start):
+    seen, total, order = {start}, 0, []
+    heap = list(g[start])
+    heapq.heapify(heap)
+    while heap and len(seen) &lt; len(g):
+        w, v = heapq.heappop(heap)
+        if v in seen:
+            continue                     # ребро внутрь дерева — устарело
+        seen.add(v)
+        total += w
+        order.append((v, w))
+        for e in g[v]:
+            if e[1] not in seen:
+                heapq.heappush(heap, e)
+    return total, order
+
+print(prim(g, "A"))
+</pre>
+  <table>
+    <tr><th></th><th>Краскал</th><th>Прим (heapq)</th></tr>
+    <tr><td>Идея</td><td>лёгкие рёбра глобально + DSU</td><td>растим одно дерево + куча</td></tr>
+    <tr><td>Сложность</td><td>O(m log m)</td><td>O(m log n)</td></tr>
+    <tr><td>Удобен, когда</td><td>рёбра даны списком, граф разреженный</td><td>граф плотный или задан неявно (все пары точек)</td></tr>
+  </table>
+  <h3>Прим без кучи: O(n²) на массиве</h3>
+  <p>На плотном графе (рёбер порядка n²) куча не нужна. Держим массив <code>best[v]</code> — самое лёгкое ребро от дерева до v. Каркас словами: n раз (1) выбрать вершину вне дерева с минимальным <code>best</code> — линейным проходом; (2) добавить её в дерево и прибавить <code>best</code> к ответу; (3) обновить <code>best</code> всех вершин вне дерева через рёбра из новой вершины. Каждый шаг — O(n), всего O(n²), и рёбра не нужно хранить: вес можно вычислять в момент шага (3).</p>
+<pre class="out" data-label="трассировка Прима на массиве">
+граф A..G из примера, старт A; «·» — вершина уже в дереве
+взяли   best:  A  B  C  D  E  F  G     сумма
+A (0)          ·  7  ∞  5  ∞  ∞  ∞     0
+D (5)          ·  7  ∞  ·  15 6  ∞     5
+F (6)          ·  7  ∞  ·  8  ·  11    11
+B (7)          ·  ·  8  ·  7  ·  11    18
+E (7)          ·  ·  5  ·  ·  ·  9     25
+C (5)          ·  ·  ·  ·  ·  ·  9     30
+G (9)          ·  ·  ·  ·  ·  ·  ·     39
+</pre>
+  <p>Сумма 39 совпадает с Краскалом. Манхэттенское расстояние между точками <code>(x1, y1)</code> и <code>(x2, y2)</code> — <code>abs(x1 - x2) + abs(y1 - y2)</code>: «сколько кварталов пройти по сетке улиц».</p>
+  <div class="callout tip"><span class="ct">Полный граф точек</span>
+    <p>В задаче Min Cost to Connect All Points рёбер n² / 2. Краскал сначала создаст и отсортирует все пары, Прим на массиве (без кучи, O(n²)) справится без хранения рёбер. Для n = 1000 оба проходят, но подумай, почему Прим здесь естественнее.</p>
+  </div>
+
+  <h2 id="t16">Песочница</h2>
+  <p>Ввод: n, m и рёбра. Программа печатает число компонент после каждого ребра. Допиши: найди вес MST (Краскал) и выведи «граф несвязный», если остова нет.</p>
+  <div class="sandbox" data-stdin="5 6&#10;0 1 4&#10;1 2 2&#10;0 2 5&#10;3 4 1&#10;2 3 7&#10;1 3 3">
+    <textarea class="code-edit">
+n, m = map(int, input().split())
+parent = list(range(n))
+
+def find(a):
+    while parent[a] != a:
+        parent[a] = parent[parent[a]]
+        a = parent[a]
+    return a
+
+edges = []
+comps = n
+for _ in range(m):
+    u, v, w = map(int, input().split())
+    edges.append((w, u, v))
+    ru, rv = find(u), find(v)
+    if ru != rv:
+        parent[ru] = rv
+        comps -= 1
+    print(f"после {u}-{v}: компонент {comps}")
+# TODO: Краскал по edges (не забудь новый parent)
+    </textarea>
+  </div>
+</section>
+
+<!-- ============================ ПРАКТИКА ============================ -->
+<section data-tab="practice" data-title="Практика">
+  <h2>Задачи LeetCode</h2>
+  <p>Код храни в <code>practice/algo-11/</code>. Многие задачи этого урока решаются и BFS из ALG 9: сначала реши через DSU, потом подумай, что удобнее и почему.</p>
+  <div class="callout warn"><span class="ct">Правило</span>
+    <p>15 минут сам, потом подсказка. Класс DSU не копируй из теории — каждый раз пиши заново, пока не начнёт получаться за 2 минуты.</p>
+  </div>
+
+  <h3>Перед задачами</h3>
+  <table class="before-table">
+    <tr><th>Задачи</th><th>Разделы теории</th><th>Главный приём</th></tr>
+    <tr><td>LC 1971, 547, 1319</td><td><a href="#theory:t7">7</a>, <a href="#theory:t8">8</a>; <a href="09-grafy-bfs-dfs.html#theory:t4">ALG 9, разд. 4</a></td><td>DSU со счётчиком множеств; матрица — только пары i &lt; j</td></tr>
+    <tr><td>LC 684</td><td><a href="#theory:t8">8</a></td><td>ребро, на котором <code>union</code> вернул False; нумерация с 1</td></tr>
+    <tr><td>LC 990</td><td><a href="#theory:t11">11</a></td><td>буквы через <code>ord</code>, сначала объединения, потом проверки</td></tr>
+    <tr><td>LC 721, 1202</td><td><a href="#theory:t9">9</a>, <a href="#theory:t10">10</a></td><td>DSU на ключах, группы по корню, обработка группы</td></tr>
+    <tr><td>LC 1584</td><td><a href="#theory:t14">14</a>, <a href="#theory:t15">15</a></td><td>MST полного графа: Краскал по всем парам или Прим O(n²)</td></tr>
+    <tr><td>LC 1579, 1489</td><td><a href="#theory:t7">7</a>, <a href="#theory:t14">14</a></td><td>несколько DSU, Краскал с параметрами, номера рёбер</td></tr>
+    <tr><td>Проект</td><td><a href="#theory:t7">7</a>, <a href="#theory:t9">9</a>, <a href="#theory:t10">10</a></td><td>нормализация ключей, first_seen, группы по корню</td></tr>
+  </table>
+
+  <h3>DSU: связность</h3>
+  <div class="tasks">
+    <div class="task" data-id="lc-1971">
+      <a class="task-title" href="https://leetcode.com/problems/find-if-path-exists-in-graph/" target="_blank" rel="noopener">LeetCode 1971 · Find if Path Exists in Graph</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Есть ли путь между двумя вершинами неориентированного графа? <a class="theory-link" href="#theory:t7">Теория: раздел 7</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Нужен ли здесь сам путь или только ответ «да/нет»? Что про две вершины знает DSU после всех объединений?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Объедини концы всех рёбер и сравни <code>find(source)</code> и <code>find(destination)</code>. Обход не нужен совсем.</div></details>
+    </div>
+    <div class="task" data-id="lc-547">
+      <a class="task-title" href="https://leetcode.com/problems/number-of-provinces/" target="_blank" rel="noopener">LeetCode 547 · Number of Provinces</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Матрица смежности городов. Сколько групп («провинций») связанных городов? <a class="theory-link" href="#theory:t7">Теория: раздел 7</a> · <a class="theory-link" href="#theory:t8">Теория: раздел 8</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Граф дан матрицей <code>isConnected</code>, вершины с 0. Какие клетки матрицы описывают одно и то же ребро?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Число множеств в DSU. Начни со счётчика n и уменьшай при каждом успешном <code>union</code>. Матрица симметрична — достаточно <code>j &gt; i</code>.</div></details>
+    </div>
+    <div class="task" data-id="lc-684">
+      <a class="task-title" href="https://leetcode.com/problems/redundant-connection/" target="_blank" rel="noopener">LeetCode 684 · Redundant Connection</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Дерево, к которому добавили одно ребро. Найти ребро, удаление которого вернёт дерево. <a class="theory-link" href="#theory:t8">Теория: раздел 8</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Дерево из n вершин — это n − 1 рёбер. Рёбер дано n. Что происходит в DSU на «лишнем» ребре? Вершины здесь с 1.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Раздел 8: первое ребро, на котором <code>union</code> вернул <code>False</code>. Почему именно первое подходит под условие «последнее во вводе»? Подумай, сколько всего рёбер замыкают цикл.</div></details>
+    </div>
+    <div class="task" data-id="lc-1319">
+      <a class="task-title" href="https://leetcode.com/problems/number-of-operations-to-make-network-connected/" target="_blank" rel="noopener">LeetCode 1319 · Number of Operations to Make Network Connected</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Можно переставлять кабели. Сколько перестановок нужно, чтобы связать все компьютеры? <a class="theory-link" href="#theory:t8">Теория: раздел 8</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Сколько кабелей нужно, чтобы связать n компьютеров? Если их меньше — ответ сразу -1.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Лишние кабели всегда найдутся внутри компонент. Ответ — число компонент минус 1.</div></details>
+    </div>
+    <div class="task" data-id="lc-990">
+      <a class="task-title" href="https://leetcode.com/problems/satisfiability-of-equality-equations/" target="_blank" rel="noopener">LeetCode 990 · Satisfiability of Equality Equations</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Уравнения вида <code>a==b</code> и <code>a!=b</code>. Можно ли присвоить переменным значения, чтобы все выполнялись? <a class="theory-link" href="#theory:t11">Теория: раздел 11</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Как из строки <code>"a==b"</code> достать две переменные и знак? Какие индексы у символов этой строки?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Два прохода: сначала объедини все равенства, потом проверь неравенства. Почему в один проход нельзя? Раздел 11, трассировка.</div></details>
+    </div>
+  </div>
+
+  <h3>DSU по ключам</h3>
+  <div class="tasks">
+    <div class="task" data-id="lc-721">
+      <a class="task-title" href="https://leetcode.com/problems/accounts-merge/" target="_blank" rel="noopener">LeetCode 721 · Accounts Merge</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Аккаунты с общим email принадлежат одному человеку. Слить их. Это проект урока, только с email вместо ИИН и телефона. <a class="theory-link" href="#theory:t9">Теория: раздел 9</a> · <a class="theory-link" href="#theory:t10">Теория: раздел 10</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Что объединять: аккаунты (индексы) или email (строки)? Работают оба варианта.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Словарь «email → первый аккаунт, где он встретился». Встретил email второй раз — <code>union</code> с тем аккаунтом. В конце сгруппируй email по корню и отсортируй.</div></details>
+    </div>
+    <div class="task" data-id="lc-1202">
+      <a class="task-title" href="https://leetcode.com/problems/smallest-string-with-swaps/" target="_blank" rel="noopener">LeetCode 1202 · Smallest String With Swaps</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Можно сколько угодно раз менять местами символы в заданных парах позиций. Получить лексикографически минимальную строку. <a class="theory-link" href="#theory:t10">Теория: раздел 10</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Позиции 0 и 2 связаны парой, 2 и 5 — тоже. Можно ли поменять местами символы в позициях 0 и 5, если напрямую такой пары нет?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Если позиции связаны цепочкой пар, символы между ними можно расставить в любом порядке. Значит, внутри каждой компоненты: отсортируй символы и разложи их по отсортированным позициям.</div></details>
+    </div>
+  </div>
+
+  <h3>MST</h3>
+  <div class="tasks">
+    <div class="task" data-id="lc-1584">
+      <a class="task-title" href="https://leetcode.com/problems/min-cost-to-connect-all-points/" target="_blank" rel="noopener">LeetCode 1584 · Min Cost to Connect All Points</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Точки на плоскости, цена ребра — манхэттенское расстояние. Соединить все с минимальной ценой. <a class="theory-link" href="#theory:t14">Теория: раздел 14</a> · <a class="theory-link" href="#theory:t15">Теория: раздел 15</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Здесь нет списка рёбер. Сколько рёбер в графе, где связана каждая пара точек, и как посчитать вес любого из них?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Это MST полного графа. Реши Краскалом (все пары + сортировка) и Примом, сравни время. Совет в разделе 15.</div></details>
+    </div>
+    <div class="task" data-id="lc-1579">
+      <a class="task-title" href="https://leetcode.com/problems/remove-max-number-of-edges-to-keep-graph-fully-traversable/" target="_blank" rel="noopener">LeetCode 1579 · Remove Max Number of Edges to Keep Graph Fully Traversable</a>
+      <span class="task-meta"><span class="lvl hard">Hard</span> <span class="lvl hard">★</span></span>
+      <p>Рёбра для Алисы, для Боба и общие. Удалить максимум рёбер так, чтобы граф остался связным для обоих. <a class="theory-link" href="#theory:t7">Теория: раздел 7</a> · <a class="theory-link" href="#theory:t14">Теория: раздел 14</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Какие рёбра выгоднее оставлять в первую очередь — общие или личные?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Два DSU. Сначала общие рёбра добавляй в оба, потом личные — каждое в свой. Ребро, не давшее ни одного успешного <code>union</code>, лишнее. В конце проверь, что в обоих DSU одно множество.</div></details>
+    </div>
+    <div class="task" data-id="lc-1489">
+      <a class="task-title" href="https://leetcode.com/problems/find-critical-and-pseudo-critical-edges-in-minimum-spanning-tree/" target="_blank" rel="noopener">LeetCode 1489 · Find Critical and Pseudo-Critical Edges in Minimum Spanning Tree</a>
+      <span class="task-meta"><span class="lvl hard">Hard</span> <span class="lvl hard">★</span></span>
+      <p>Какие рёбра входят во все MST (критические), а какие — хотя бы в одно (псевдокритические)? <a class="theory-link" href="#theory:t14">Теория: раздел 14</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Ответ — номера рёбер из входа. Как не потерять их при сортировке (раздел 14)?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>n ≤ 100, m ≤ 200 — можно запускать Краскала много раз. Ребро критическое, если без него вес MST растёт (или остова нет). Псевдокритическое, если, начав Краскала с него, получаешь тот же минимальный вес.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Для каждого ребра два запуска Краскала по уже отсортированным рёбрам: O(m · m · α(n)), то есть около 80 тысяч операций — с запасом.</div></details>
+    </div>
+  </div>
+
+  <div class="callout tip"><span class="ct">Вернись к ALG 10</span>
+    <p>LeetCode 778 Swim in Rising Water решается и DSU (<a href="#theory:t12">раздел 12</a>): добавляй клетки по возрастанию высоты и объединяй с уже добавленными соседями, пока угол (n−1, n−1) не окажется в одном множестве со стартом.</p>
+  </div>
+</section>
+
+<!-- ============================ ПРОЕКТ ============================ -->
+<section data-tab="project" data-title="Проект">
+  <h2>Алгоритм в дипломе: объединение дублей пациентов</h2>
+  <div class="mission">
+    <div class="mission-head">Задание ALG-11 <span class="pill">≈ 2,5 ч</span> <span class="pill">practice/algo-11/duplicates.py</span></div>
+    <div class="mission-body">
+      <p>Клиника загружает список записей пациентов. Две записи — один человек, если совпадает <b>нормализованный</b> ИИН или <b>нормализованный</b> телефон; совпадение транзитивно. Нужно вернуть группы <code>id</code> записей. Пустые и некорректные значения ничего не объединяют: две записи без ИИН — это не «одинаковый ИИН».</p>
+      <p>Нормализация: ИИН — только цифры, ровно 12, иначе <code>None</code>. Телефон — только цифры; 11 цифр, начинающихся с 7 или 8, превращаются в последние 10; 10 цифр остаются как есть; всё остальное — <code>None</code>. Так <code>+7 (701) 111-22-33</code>, <code>87011112233</code> и <code>701 111 2233</code> дают один ключ <code>7011112233</code>.</p>
+<pre data-label="practice/algo-11/duplicates.py">
+"""Поиск дублей пациентов по ИИН и телефону через DSU."""
+
+
+class DSU:
+    """Система непересекающихся множеств на элементах 0..n-1."""
+
+    def __init__(self, n: int) -&gt; None:
+        raise NotImplementedError
+
+    def find(self, a: int) -&gt; int:
+        """Корень множества a. Сжатие путей, без рекурсии."""
+        raise NotImplementedError
+
+    def union(self, a: int, b: int) -&gt; bool:
+        """Объединить множества. False, если a и b уже вместе. По размеру."""
+        raise NotImplementedError
+
+
+def normalize_iin(raw: str | None) -&gt; str | None:
+    raise NotImplementedError
+
+
+def normalize_phone(raw: str | None) -&gt; str | None:
+    raise NotImplementedError
+
+
+def merge_duplicate_patients(records: list[dict]) -&gt; list[list[int]]:
+    """records: [{"id": 101, "iin": "...", "phone": "...", "name": "..."}, ...]
+
+    Ключей "iin" и "phone" может не быть. Вернуть группы id:
+    каждая группа отсортирована, группы отсортированы по первому id,
+    одиночки — тоже группы из одного элемента.
+    """
+    raise NotImplementedError
+</pre>
+<pre data-label="practice/algo-11/test_duplicates.py">
+from duplicates import DSU, merge_duplicate_patients, normalize_iin, normalize_phone
+
+
+def test_normalize_phone():
+    for raw in ["+7 (701) 111-22-33", "87011112233", "701 111 2233", "7-701-111-22-33"]:
+        assert normalize_phone(raw) == "7011112233"
+    for raw in [None, "", "12345", "+1 202 555 0100 99", "абв"]:
+        assert normalize_phone(raw) is None
+
+
+def test_normalize_iin():
+    assert normalize_iin("900101 400123") == "900101400123"
+    assert normalize_iin(" 900101-400123 ") == "900101400123"
+    assert normalize_iin("90010140012") is None
+    assert normalize_iin(None) is None
+
+
+def test_dsu_basic():
+    d = DSU(5)
+    assert d.union(0, 1) is True
+    assert d.union(1, 0) is False
+    d.union(3, 4)
+    assert d.find(0) == d.find(1)
+    assert d.find(1) != d.find(3)
+
+
+RECORDS = [
+    {"id": 101, "name": "Ахмедова Айгуль", "iin": "900101400123", "phone": "+7 701 111 22 33"},
+    {"id": 102, "name": "Ахмедова А.", "phone": "8 (701) 111-22-33"},
+    {"id": 103, "name": "Ахмедова Айгуль С.", "iin": "900101 400123", "phone": ""},
+    {"id": 104, "name": "Серикбаев Нурлан", "iin": "850505300456", "phone": "+7 777 000 11 22"},
+    {"id": 105, "name": "Серикбаев Н.", "iin": "850505300456", "phone": "+7 705 999 88 77"},
+    {"id": 106, "name": "Ким Елена", "iin": "920315450789", "phone": None},
+    {"id": 107, "name": "Без данных"},
+    {"id": 108, "name": "Тоже без данных", "iin": "", "phone": "-"},
+]
+
+
+def test_merge_example():
+    assert merge_duplicate_patients(RECORDS) == [[101, 102, 103], [104, 105], [106], [107], [108]]
+
+
+def test_transitive_via_phone_then_iin():
+    recs = [
+        {"id": 3, "phone": "87010000001"},
+        {"id": 1, "iin": "111111111111", "phone": "7010000001"},
+        {"id": 2, "iin": "111111111111"},
+    ]
+    assert merge_duplicate_patients(recs) == [[1, 2, 3]]
+
+
+def test_empty_input():
+    assert merge_duplicate_patients([]) == []
+
+
+def test_big_chain_is_fast():
+    n = 50_000
+    recs = [{"id": i, "iin": f"{i // 2:012d}", "phone": f"70{(i + 1) // 2:08d}"} for i in range(n)]
+    groups = merge_duplicate_patients(recs)
+    assert len(groups) == 1 and len(groups[0]) == n
+</pre>
+<pre data-lang="sh">
+cd practice/algo-11
+python -m pytest -q
+</pre>
+      <h3>Критерии приёмки</h3>
+      <ul class="accept">
+        <li>Все 7 тестов проходят, большой тест — меньше секунды.</li>
+        <li>DSU со сжатием путей и объединением по размеру, <code>find</code> без рекурсии.</li>
+        <li>Нормализация вынесена в отдельные функции и использует <code>str.isdigit</code> или <code>re.sub(r"\D", "", raw)</code>.</li>
+        <li>Общая сложность O(n · α(n)) плюс сортировка групп; в docstring объяснено, почему не O(n²) (не сравниваем каждую пару записей).</li>
+        <li>Свой тест на «семейный телефон»: двое разных людей с одним телефоном (сейчас они сольются — опиши в комментарии, почему это проблема для F2).</li>
+      </ul>
+      <h3>Усложнение (по желанию)</h3>
+      <ul>
+        <li>Телефон в Казахстане часто общий на семью (F2: «записывать ребёнка или родителя со своего аккаунта»). Сделай слияние по телефону только если ещё и фамилии похожи. «Похожи» — это расстояние Левенштейна из ALG 12; пока можно сравнивать первые 4 буквы.</li>
+        <li>Верни не только id, но и «главную» запись группы: ту, где заполнено больше полей.</li>
+      </ul>
+      <details class="hint"><summary>С чего начать</summary><div>Теория: <a href="#theory:t9">раздел 9</a> (нормализация, ключи) и <a href="#theory:t10">раздел 10</a> (группы по корню). Сначала обе функции нормализации и их тесты — это чистая работа со строками. Потом DSU на индексах записей (не на id!): <code>DSU(len(records))</code>. Словарь <code>first_seen</code>: ключ <code>("iin", value)</code> или <code>("tel", value)</code> → индекс первой записи с ним. В конце пройди по индексам, сгруппируй по <code>find(i)</code> и переведи индексы в id.</div></details>
+      <div class="task" data-id="project" style="margin-top:14px">
+        <span class="task-title">Проект сделан, ревью пройдено, замечания исправлены</span>
+        <p>Отмечай, только когда тесты зелёные и ревью разобрано.</p>
+      </div>
+      <p data-review="Объединение дублей пациентов через DSU (practice/algo-11/duplicates.py)"></p>
+    </div>
+  </div>
+
+  <div class="callout diploma"><span class="ct">Что дальше</span>
+    <p>Нормализация телефона и ИИН из этого проекта пригодится в BE 7 (вход по ИИН или телефону, F1): в базе телефон хранится в одном формате, и поиск пользователя при входе идёт по нормализованному значению. В ALG 12 добавим к ним нечёткое сравнение фамилий — расстояние Левенштейна.</p>
+  </div>
+</section>
+
+</main>
+
+<script src="../assets/registry.js"></script>
+<script src="../assets/lab.js"></script>
+<script>
+Lab.init({ id: 'algo-11' });
+
+/* ---------- рисовальщик графов на SVG ---------- */
+let GID = 0;
+function gsvg(G, st, o) {
+  st = st || {}; o = o || {};
+  const W = o.w || 560, H = o.h || 320, R = o.r || 18, id = 'g' + (++GID);
+  const nst = st.n || {}, est = st.e || {}, lab = st.lab || {};
+  const ek = (u, v) => est[u + '-' + v] || (!G.dir && est[v + '-' + u]) || '';
+  let s = `<svg class="gsvg" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img">`;
+  if (G.dir) s += '<defs>' + ['', 'hl', 'ok', 'bad'].map(c =>
+    `<marker id="${id}m${c}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ar ${c}"/></marker>`).join('') + '</defs>';
+  let wl = '';
+  for (const [u, v, w] of G.e) {
+    const [x1, y1] = G.n[u], [x2, y2] = G.n[v];
+    const d = Math.hypot(x2 - x1, y2 - y1) || 1, ux = (x2 - x1) / d, uy = (y2 - y1) / d;
+    const c = ek(u, v), a = G.dir ? R + 4 : 0;
+    s += `<line class="ge ${c}" x1="${x1 + ux * (G.dir ? R : 0)}" y1="${y1 + uy * (G.dir ? R : 0)}" x2="${x2 - ux * a}" y2="${y2 - uy * a}"${G.dir ? ` marker-end="url(#${id}m${['hl', 'ok', 'bad'].includes(c) ? c : ''})"` : ''}/>`;
+    if (w != null) {
+      const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, tw = String(w).length * 8 + 8;
+      wl += `<rect class="gwb" x="${mx - tw / 2}" y="${my - 10}" width="${tw}" height="20" rx="5"/><text class="gw" x="${mx}" y="${my}">${w}</text>`;
+    }
+  }
+  s += wl;
+  for (const [k, [x, y]] of Object.entries(G.n)) {
+    s += `<g class="gn ${nst[k] || ''}"><circle cx="${x}" cy="${y}" r="${R}"/><text x="${x}" y="${y}">${Lab.esc(k)}</text></g>`;
+    if (lab[k] != null) s += `<text class="gl" x="${x}" y="${y - R - 7}">${Lab.esc(String(lab[k]))}</text>`;
+  }
+  return s + '</svg>';
+}
+
+/* ---- 1. DSU как лес ---- */
+(function () {
+  const $ = Lab.$, N = 10;
+  let parent, size, busy = false, timer = null;
+  function reset() { parent = [...Array(N).keys()]; size = Array(N).fill(1); }
+  function layout() {
+    const kids = Array.from({ length: N }, () => []);
+    const roots = [];
+    for (let i = 0; i < N; i++) parent[i] === i ? roots.push(i) : kids[parent[i]].push(i);
+    const pos = {}; let slot = 0, maxD = 0;
+    const leaves = v => kids[v].length ? kids[v].reduce((s, c) => s + leaves(c), 0) : 1;
+    const total = roots.reduce((s, r) => s + leaves(r), 0);
+    const W = 560, sw = W / total;
+    (function place(list, depth) {
+      for (const v of list) {
+        maxD = Math.max(maxD, depth);
+        if (!kids[v].length) { pos[v] = [sw * (slot + .5), 40 + depth * 58]; slot++; }
+        else { place(kids[v], depth + 1); const xs = kids[v].map(c => pos[c][0]); pos[v] = [(Math.min(...xs) + Math.max(...xs)) / 2, 40 + depth * 58]; }
+      }
+    })(roots, 0);
+    return { pos, H: 80 + maxD * 58 };
+  }
+  function draw(ns, es) {
+    const { pos, H } = layout();
+    const E = []; for (let i = 0; i < N; i++) if (parent[i] !== i) E.push([i, parent[i]]);
+    const n = {}; for (let i = 0; i < N; i++) if (parent[i] === i) n[i] = 'root';
+    Object.assign(n, ns || {});
+    $('#dsu-svg').innerHTML = gsvg({ dir: true, n: pos, e: E }, { n, e: es || {} }, { w: 560, h: H, r: 17 });
+    const marks = {}; Object.entries(ns || {}).forEach(([k, c]) => marks[k] = c === 'cur' ? 'warn' : c === 'ok' ? 'ok' : 'hl');
+    $('#dsu-parent').innerHTML = '<div class="panel"><h4>parent[i] (снизу — i)</h4></div>' + Lab.cells(parent, marks) +
+      `<div class="panel" style="margin-top:22px"><h4>Множеств: ${parent.filter((p, i) => p === i).length}</h4></div>`;
+  }
+  const log = h => $('#dsu-log').innerHTML = h;
+  function rootOf(x) { while (parent[x] !== x) x = parent[x]; return x; }
+  function pathOf(x) { const p = [x]; while (parent[x] !== x) { x = parent[x]; p.push(x); } return p; }
+  function animFind(x, after) {
+    const path = pathOf(x), pc = $('#dsu-pc').checked;
+    busy = true; let i = 0;
+    timer = setInterval(() => {
+      const ns = {}, es = {};
+      path.slice(0, i + 1).forEach(v => ns[v] = 'hl'); ns[path[i]] = 'cur';
+      for (let j = 0; j < i; j++) es[path[j] + '-' + path[j + 1]] = 'hl';
+      draw(ns, es);
+      log(`find(${x}): шаг ${i} — стоим в <b>${path[i]}</b>${i === path.length - 1 ? ' — это корень.' : `, идём к parent[${path[i]}] = ${path[i + 1]}`}`);
+      if (++i >= path.length) {
+        clearInterval(timer);
+        setTimeout(() => {
+          const root = path[path.length - 1];
+          const moved = pc ? path.slice(0, -1).filter(v => parent[v] !== root) : [];
+          if (pc) path.slice(0, -1).forEach(v => parent[v] = root);
+          const ns2 = {}; moved.forEach(v => ns2[v] = 'ok'); ns2[root] = 'cur';
+          draw(ns2);
+          let msg = `find(${x}) = <b>${root}</b>, пройдено ссылок: ${path.length - 1}. `;
+          msg += pc ? (moved.length ? `Сжатие путей: вершины <b>${moved.join(', ')}</b> перевешены прямо на корень ${root}. Повтори find(${x}) — будет 1 шаг.` : 'Сжимать нечего: путь уже короткий.') : 'Сжатие путей выключено: дерево не изменилось.';
+          log(msg); busy = false; if (after) after(root);
+        }, 450);
+      }
+    }, 420);
+  }
+  function doUnion(a, b, quiet) {
+    const ra = rootOf(a), rb = rootOf(b), pc = $('#dsu-pc').checked, us = $('#dsu-us').checked;
+    if (pc) { pathOf(a).slice(0, -1).forEach(v => parent[v] = ra); pathOf(b).slice(0, -1).forEach(v => parent[v] = rb); }
+    if (ra === rb) { if (!quiet) { draw({ [ra]: 'cur' }); log(`union(${a}, ${b}): find(${a}) = find(${b}) = ${ra} — уже в одном множестве, <code>return False</code>.`); } return; }
+    let child = ra, root = rb;
+    if (us && size[ra] > size[rb]) { child = rb; root = ra; }
+    parent[child] = root; size[root] += size[child];
+    if (!quiet) {
+      draw({ [child]: 'ok', [root]: 'cur' }, { [child + '-' + root]: 'ok' });
+      log(`union(${a}, ${b}): корни ${ra} и ${rb}. ${us ? `По размеру: дерево ${child} (размер ${size[child]}) подвешено под ${root} (теперь ${size[root]}).` : `Без эвристики: корень find(a) = ${ra} подвешен под корень find(b) = ${rb}.`}`);
+    }
+  }
+  const val = s => Math.max(0, Math.min(N - 1, +$(s).value | 0));
+  $('#dsu-union').onclick = () => { if (!busy) doUnion(val('#dsu-a'), val('#dsu-b')); };
+  $('#dsu-find').onclick = () => { if (!busy) animFind(val('#dsu-x')); };
+  $('#dsu-reset').onclick = () => { if (busy) return; reset(); draw(); log('Каждый элемент — отдельное множество: <code>parent[i] = i</code>.'); };
+  $('#dsu-chain').onclick = () => {
+    if (busy) return;
+    reset();
+    for (let i = 0; i < N - 1; i++) {
+      if (!$('#dsu-us').checked) parent[i] = i + 1;      // наивно: цепочка
+      else doUnion(i, i + 1, true);
+    }
+    if (!$('#dsu-us').checked) size[N - 1] = N;
+    draw();
+    log($('#dsu-us').checked
+      ? 'union(i, i+1) для i = 0..8 <b>с объединением по размеру</b>: меньшее дерево всегда под большим, получилась «звезда» высоты 1. Цепочки не вышло — эвристика работает. Выключи её и нажми ещё раз.'
+      : 'union(i, i+1) для i = 0..8 без эвристик: <b>цепочка глубины 9</b>. find(0) пройдёт 9 ссылок — это O(n). Теперь включи «сжатие путей» и сделай find(0).');
+  };
+  reset(); draw(); log('Каждый элемент — отдельное множество: <code>parent[i] = i</code>. Начни с union(3, 4).');
+})();
+
+/* ---- 2. Краскал ---- */
+(function () {
+  const G = {
+    n: { A: [70, 70], B: [250, 50], C: [460, 70], D: [110, 225], E: [330, 200], F: [220, 300], G: [490, 290] },
+    e: [['A', 'B', 7], ['A', 'D', 5], ['B', 'C', 8], ['B', 'D', 9], ['B', 'E', 7], ['C', 'E', 5], ['D', 'E', 15], ['D', 'F', 6], ['E', 'F', 8], ['E', 'G', 9], ['F', 'G', 11]],
+  };
+  const names = Object.keys(G.n);
+  const sorted = G.e.slice().sort((a, b) => a[2] - b[2] || (a[0] + a[1] < b[0] + b[1] ? -1 : 1));
+  const p = {}; names.forEach(v => p[v] = v);
+  const find = x => { while (p[x] !== x) x = p[x]; return x; };
+  const status = sorted.map(() => ''), steps = [];
+  let total = 0, taken = 0;
+  const snap = (cur, note) => {
+    const roots = [...new Set(names.map(find))];
+    const n = {}; names.forEach(v => n[v] = 'c' + (roots.indexOf(find(v)) % 7));
+    const e = {};
+    sorted.forEach(([u, v], i) => { if (status[i] === 'ok') e[u + '-' + v] = 'ok'; else if (status[i] === 'bad') e[u + '-' + v] = 'bad'; else if (status[i] === 'skip') e[u + '-' + v] = 'dim'; });
+    if (cur != null) e[sorted[cur][0] + '-' + sorted[cur][1]] = status[cur] === 'bad' ? 'bad' : 'hl';
+    steps.push({ svg: gsvg(G, { n, e }, { w: 560, h: 340 }), st: status.slice(), cur, total, note });
+  };
+  snap(null, 'Рёбра отсортированы по весу (справа). У каждой вершины свой цвет — каждая в своём множестве DSU.');
+  for (let i = 0; i < sorted.length; i++) {
+    const [u, v, w] = sorted[i];
+    if (taken === names.length - 1) {
+      for (let j = i; j < sorted.length; j++) status[j] = 'skip';
+      snap(null, `Набрано n − 1 = ${names.length - 1} рёбер — остов готов, оставшиеся рёбра можно не смотреть. Вес MST = <b>${total}</b>.`);
+      break;
+    }
+    const ru = find(u), rv = find(v);
+    status[i] = 'cur'; snap(i, `Берём ${u}–${v} (${w}). find(${u}) = ${ru}, find(${v}) = ${rv}.`);
+    if (ru !== rv) {
+      p[ru] = rv; status[i] = 'ok'; total += w; taken++;
+      snap(i, `Корни разные → ребро <b>в остов</b>, union(${u}, ${v}). Компоненты слились (одинаковый цвет). Сумма: ${total}.`);
+    } else {
+      status[i] = 'bad';
+      snap(i, `Корни совпали (${ru}): ${u} и ${v} уже связаны, ребро замкнуло бы <b>цикл</b>. Отбрасываем.`);
+    }
+  }
+  Lab.stepper('#viz-kruskal', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      stage.innerHTML = `<div class="side"><div>${s.svg}</div><div class="panel"><h4>Рёбра по весу</h4><div class="elist">${
+        sorted.map(([u, v, w], i) => `<div class="${s.st[i] === 'cur' ? 'cur' : s.st[i]}"><span>${u}–${v}</span><span>${w}${s.st[i] === 'ok' ? ' ✓' : s.st[i] === 'bad' ? ' ✗' : ''}</span></div>`).join('')
+      }</div><div class="total">Σ = ${s.total}</div></div></div>`;
+    },
+  })), { title: 'Краскал: сортировка рёбер + DSU', sub: 'Зелёные рёбра — в остове, красный пунктир — отброшены (цикл).', interval: 1100 });
+})();
+
+/* ---- 3. Дубли пациентов ---- */
+(function () {
+  const recs = [
+    { id: 101, name: 'Ахмедова Айгуль', iin: '900101400123', tel: '+7 701 111 22 33' },
+    { id: 102, name: 'Ахмедова А.', iin: '', tel: '8 (701) 111-22-33' },
+    { id: 103, name: 'Ахмедова Айгуль С.', iin: '900101 400123', tel: '' },
+    { id: 104, name: 'Серикбаев Нурлан', iin: '850505300456', tel: '+7 777 000 11 22' },
+    { id: 105, name: 'Серикбаев Н.', iin: '850505300456', tel: '+7 705 999 88 77' },
+    { id: 106, name: 'Иванова Ольга', iin: '', tel: '87059998877' },
+    { id: 107, name: 'Ким Елена', iin: '920315450789', tel: '' },
+  ];
+  const nIin = s => { const d = s.replace(/\D/g, ''); return d.length === 12 ? d : null; };
+  const nTel = s => { const d = s.replace(/\D/g, ''); return d.length === 11 && '78'.includes(d[0]) ? d.slice(1) : d.length === 10 ? d : null; };
+  const p = recs.map((_, i) => i);
+  const find = x => { while (p[x] !== x) x = p[x]; return x; };
+  const seen = {}, steps = [];
+  const snap = (cur, hits, news, note) => {
+    const roots = []; recs.forEach((_, i) => { if (i <= (cur == null ? recs.length - 1 : cur)) { const r = find(i); if (!roots.includes(r)) roots.push(r); } });
+    const cards = recs.map((r, i) => {
+      const done = cur == null || i <= cur;
+      const g = done ? 'g' + (roots.indexOf(find(i)) % 5) : '';
+      return `<div class="pcard ${g} ${i === cur ? 'cur' : ''}" style="${done ? '' : 'opacity:.45'}"><b>${r.id} · ${Lab.esc(r.name)}</b>ИИН: <code>${Lab.esc(r.iin || '—')}</code><br>тел: <code>${Lab.esc(r.tel || '—')}</code></div>`;
+    }).join('');
+    const keys = Object.entries(seen).map(([k, i]) => `<span class="${hits.includes(k) ? 'hit' : news.includes(k) ? 'new' : ''}">${Lab.esc(k)} → ${recs[i].id}</span>`).join('');
+    steps.push({ html: `<div style="width:100%"><div class="pcards">${cards}</div><div class="keys"><b>first_seen:</b> ${keys || '—'}</div></div>`, note });
+  };
+  snap(-1, [], [], 'Каждая запись — отдельное множество. Словарь <code>first_seen</code> пуст.');
+  recs.forEach((r, i) => {
+    const keys = [];
+    const a = nIin(r.iin); if (a) keys.push('iin:' + a);
+    const t = nTel(r.tel); if (t) keys.push('tel:' + t);
+    const hits = [], news = [], msgs = [];
+    for (const k of keys) {
+      if (seen[k] != null) {
+        hits.push(k);
+        const before = find(i) === find(seen[k]);
+        p[find(i)] = find(seen[k]);
+        msgs.push(`<code>${k}</code> уже был у ${recs[seen[k]].id} → ${before ? 'уже вместе' : '<b>union</b>'}`);
+      } else { seen[k] = i; news.push(k); msgs.push(`<code>${k}</code> новый → запомнили`); }
+    }
+    snap(i, hits, news, `Запись <b>${r.id}</b>: ${keys.length ? msgs.join('; ') : 'нет ни корректного ИИН, ни телефона — ничего не объединяем'}.` +
+      (r.id === 106 ? ' <b>Внимание:</b> Иванова слилась с Серикбаевым через общий телефон. Возможно, это семейный номер (F2) — см. усложнение в проекте.' : ''));
+  });
+  const groups = {}; recs.forEach((r, i) => (groups[find(i)] = groups[find(i)] || []).push(r.id));
+  snap(null, [], [], 'Итог — группы: ' + Object.values(groups).map(g => '[' + g.join(', ') + ']').join(' ') + '. Мы ни разу не сравнивали записи попарно: O(n · α(n)) вместо O(n²).');
+  Lab.stepper('#viz-dup', steps, { title: 'merge_duplicate_patients', sub: 'Ключи нормализуются: ИИН — 12 цифр, телефон — последние 10 цифр.', interval: 1600 });
+})();
+
+/* ---- Теория 12: дороги открываются по дням ---- */
+(function () {
+  const pos = { 0: [70, 80], 1: [230, 50], 2: [150, 230], 3: [330, 270], 4: [400, 120], 5: [530, 230] };
+  const opened = [[7, 2, 3], [1, 0, 1], [4, 3, 4], [9, 1, 4], [3, 0, 2], [12, 4, 5], [5, 1, 2]];
+  const sorted = opened.slice().sort((a, b) => a[0] - b[0]);
+  const p = [0, 1, 2, 3, 4, 5];
+  const find = x => { while (p[x] !== x) x = p[x]; return x; };
+  const steps = [], st = {};
+  let groups = 6;
+  const snap = (cur, note) => {
+    const roots = [...new Set(p.map((_, i) => find(i)))];
+    const n = {}; p.forEach((_, i) => n[i] = 'c' + (roots.indexOf(find(i)) % 7));
+    const e = {}; const E = [];
+    sorted.forEach(([dd, a, b], i) => { if (st[i]) { E.push([a, b, dd]); e[a + '-' + b] = st[i] === 'ok' ? 'ok' : 'bad'; } });
+    if (cur != null) e[sorted[cur][1] + '-' + sorted[cur][2]] = st[cur] === 'bad' ? 'bad' : 'hl';
+    steps.push({ svg: gsvg({ n: pos, e: E }, { n, e }, { w: 580, h: 320 }), cur, groups, note, st: { ...st } });
+  };
+  snap(null, 'Шесть посёлков, дорог ещё нет: 6 групп. События отсортированы по дню (справа). Число на дороге — день открытия.');
+  for (let i = 0; i < sorted.length; i++) {
+    const [dd, a, b] = sorted[i];
+    const ra = find(a), rb = find(b);
+    if (ra !== rb) { p[ra] = rb; groups--; st[i] = 'ok'; snap(i, `День ${dd}: дорога ${a}–${b}. Корни разные — <b>union</b>, групп стало ${groups}.${groups === 1 ? ' <b>Одна группа — все посёлки связаны с дня ' + dd + '.</b> Остальные события можно не смотреть.' : ''}`); }
+    else { st[i] = 'bad'; snap(i, `День ${dd}: дорога ${a}–${b}. ${a} и ${b} уже в одной группе (корень ${ra}) — новая дорога связность не меняет, групп по-прежнему ${groups}.`); }
+    if (groups === 1) break;
+  }
+  Lab.stepper('#viz-days', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      stage.innerHTML = `<div class="side"><div>${s.svg}</div><div class="panel"><h4>События по дням</h4><div class="elist">${
+        sorted.map(([dd, a, b], i) => `<div class="${i === s.cur ? 'cur' : s.st[i] === 'ok' ? 'ok' : s.st[i] === 'bad' ? 'bad' : ''}"><span>день ${dd}</span><span>${a}–${b}</span></div>`).join('')
+      }</div><div class="total">групп: ${s.groups}</div></div></div>`;
+    },
+  })), { title: 'Когда все посёлки связались', sub: 'Цвет вершины — её группа в DSU. Зелёные дороги слили группы, красный пунктир — уже были связаны.', interval: 1300 });
+})();
+</script>
+</body>
+</html>

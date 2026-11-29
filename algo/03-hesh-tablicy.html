@@ -1,0 +1,1330 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Хеш-таблицы</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  /* только для этого урока */
+  .ht-ctrl { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 4px 0 10px; }
+  .ht-ctrl input[type="text"] { font-family: var(--mono); width: 150px; }
+  .ht-info { font: 13px var(--mono); color: var(--muted); display: flex; gap: 16px; flex-wrap: wrap; margin: 6px 0; }
+  .ht-info b { color: var(--text); }
+  .ht-info .hot { color: var(--bad); }
+  .ht-table { display: grid; gap: 4px; width: 100%; max-width: 640px; }
+  .ht-row { display: grid; grid-template-columns: 46px 1fr; gap: 8px; align-items: center; min-height: 36px; }
+  .ht-idx { font: 600 12px var(--mono); color: var(--faint); text-align: right; padding-right: 4px; border-right: 2px solid var(--border); height: 100%; display: grid; align-items: center; }
+  .ht-row.probe .ht-idx { color: var(--warn); border-right-color: var(--warn); }
+  .ht-row.hit .ht-idx { color: var(--ok); border-right-color: var(--ok); }
+  .ht-row.miss .ht-idx { color: var(--bad); border-right-color: var(--bad); }
+  .ht-chain { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+  .ht-item { font: 600 13px var(--mono); padding: 4px 9px; border-radius: 7px; border: 2px solid var(--border); background: var(--surface); }
+  .ht-item.new { border-color: var(--accent); background: var(--accent-soft); }
+  .ht-item.hit { border-color: var(--ok); background: var(--ok-soft); }
+  .ht-item.tomb { color: var(--faint); border-style: dashed; }
+  .ht-item small { color: var(--faint); font-weight: 400; margin-left: 4px; }
+  .ht-arrow { color: var(--faint); font-size: .8rem; }
+  .ht-empty { font: 12px var(--mono); color: var(--faint); }
+  .ht-log { font: 13px/1.5 var(--mono); background: var(--surface-2); border-radius: 8px; padding: 8px 12px; margin-top: 10px; min-height: 3.2em; }
+  .ht-log div + div { color: var(--faint); }
+  .kv { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; width: 100%; max-width: 680px; }
+  .kv h4 { margin: 0 0 6px; font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .kv .rec { font: 13px var(--mono); padding: 4px 8px; border-radius: 6px; border: 1px solid var(--border); margin-bottom: 4px; background: var(--surface); }
+  .kv .rec.cur { border-color: var(--accent); background: var(--accent-soft); }
+  .kv .rec.done { opacity: .45; }
+  .kv .grp { font: 13px var(--mono); padding: 6px 8px; border-radius: 6px; border: 2px solid var(--border); margin-bottom: 6px; background: var(--surface); }
+  .kv .grp.cur { border-color: var(--ok); background: var(--ok-soft); }
+  .kv .grp.new { border-color: var(--accent); background: var(--accent-soft); }
+  .mini-buckets { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; width: 100%; max-width: 640px; }
+  .mini-buckets div { border: 2px solid var(--border); border-radius: 7px; min-height: 58px; font: 12px var(--mono); padding: 4px; text-align: center; background: var(--surface); }
+  .mini-buckets div small { display: block; color: var(--faint); }
+  .mini-buckets div.on { border-color: var(--accent); background: var(--accent-soft); }
+  .mini-buckets div.bad { border-color: var(--bad); background: var(--bad-soft); }
+  .mini-buckets div.ok { border-color: var(--ok); background: var(--ok-soft); }
+  .code-line { font: 600 14px var(--mono); margin-bottom: 10px; text-align: center; }
+  .chart-ctrl { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; font-size: .9rem; color: var(--muted); margin-bottom: 6px; }
+  .chart-read { font: 13px var(--mono); display: flex; gap: 18px; flex-wrap: wrap; margin-top: 6px; }
+  .chart-read span i { display: inline-block; width: 12px; height: 3px; vertical-align: 3px; margin-right: 6px; }
+  #chart svg { width: 100%; height: auto; display: block; }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ============================ ЗАЧЕМ ============================ -->
+<section data-tab="why" data-title="Зачем">
+  <h2>Что ты получишь после этого урока</h2>
+  <p><code>dict</code> и <code>set</code> — самые используемые структуры в Python, и почти каждая задача «на подсчёт» или «встречалось ли раньше» решается ими за O(n) вместо O(n²). Но O(1) у хеш-таблицы — это обещание «в среднем», и чтобы им пользоваться уверенно, нужно понимать, что внутри: хеш-функция, бакеты, коллизии и перестройка таблицы.</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="mt0">Сможешь</h3>
+      <ul>
+        <li>объяснить по шагам, что происходит при <code>d[key] = value</code> и <code>key in s</code>;</li>
+        <li>сказать, почему поиск O(1) в среднем и когда он становится O(n);</li>
+        <li>объяснить, почему <code>list</code> не может быть ключом, и сделать свой класс ключом правильно;</li>
+        <li>решать задачи на подсчёт и группировку через <code>Counter</code> и <code>defaultdict</code>.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="mt0">Сдашь</h3>
+      <ul>
+        <li>12 задач LeetCode (минимум 9; одна со звёздочкой);</li>
+        <li>проект «Индекс записей»: группировка записей по врачу и дню, популярные специальности, поиск двойных записей и модель удержания слота как в Redis — с тестами pytest.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout diploma">
+    <span class="ct">Где это в дипломе</span>
+    <p><b>Алгоритм 4.2, уровень 1</b>: «при выборе слота он блокируется в Redis на 5 минут». Redis — это огромная хеш-таблица в отдельном процессе: ключ <code>hold:doctor:7:2026-12-01T09:00</code> → id пациента, с временем жизни. Команда «положить, если ключа нет» за O(1) — ровно то, что ты сегодня смоделируешь на <code>dict</code>.</p>
+    <p><b>Уровень 3</b> там же — ограничение БД против двух записей одного врача на одно время. Уникальность — это семантика множества: «такой ключ уже есть». <b>F19</b> (дашборд: «популярные специальности», «процент неявок») — это <code>Counter</code>. А сгруппировать записи по <code>(doctor_id, дата)</code>, чтобы построить расписание дня для <code>GET /api/v1/appointments</code>, — это <code>defaultdict(list)</code>.</p>
+  </div>
+
+  <h3>Как проходить урок</h3>
+  <ol>
+    <li><b>Визуально</b>: добавь в интерактивную таблицу 8–10 ключей, вызови коллизию, дождись расширения. Переключи стратегию и сравни.</li>
+    <li><b>Теория</b>: свою мини-хеш-таблицу из раздела 3 перепиши руками целиком, без копирования.</li>
+    <li><b>Практика</b>: в каждой задаче сначала ответь себе: «что я храню в словаре: что → во что?».</li>
+    <li><b>Проект</b>: тесты → код → ревью.</li>
+  </ol>
+</section>
+
+<!-- ============================ ВИЗУАЛЬНО ============================ -->
+<section data-tab="viz" data-title="Визуально">
+  <h2>1. Хеш-таблица своими руками</h2>
+  <div class="viz">
+    <div class="viz-title">hash(key) % size → номер бакета</div>
+    <div class="viz-sub">Числа хешируются сами в себя (как <code>hash(42) == 42</code> в Python). Для строк здесь формула из Java <code>String.hashCode</code>: <code>h = h·31 + код символа</code> (по модулю 2³²). Python использует другую функцию, но идея та же. Добавляй ключи, нажми «Коллизия!», смотри, как растёт коэффициент заполнения и что происходит при расширении.</div>
+    <div class="ht-ctrl">
+      <input type="text" id="ht-key" value="лор" maxlength="14" placeholder="ключ">
+      <button class="btn primary" id="ht-add">Добавить</button>
+      <button class="btn" id="ht-find">Найти</button>
+      <button class="btn" id="ht-del">Удалить</button>
+      <button class="btn" id="ht-coll">Коллизия!</button>
+      <button class="btn" id="ht-reset">↺ Сначала</button>
+    </div>
+    <div class="ht-ctrl small muted">
+      <label><input type="radio" name="ht-mode" value="chain" checked> цепочки (как Java HashMap), расширение при α &gt; 0,75</label>
+      <label><input type="radio" name="ht-mode" value="open"> открытая адресация (как Python dict), расширение при α &gt; 2/3</label>
+    </div>
+    <div class="ht-info" id="ht-info"></div>
+    <div class="viz-stage"><div class="ht-table" id="ht-table"></div></div>
+    <div class="ht-log" id="ht-log"></div>
+  </div>
+
+  <h2>2. Поиск в list, в отсортированном списке и в set</h2>
+  <div class="viz" id="chart-box">
+    <div class="viz-title">Сколько сравнений нужно, чтобы ответить на <code>x in data</code></div>
+    <div class="viz-sub">Модель: list проверяет в среднем половину элементов (n/2), бинарный поиск по отсортированному списку — log₂ n (ALG 5), set — хеш плюс 1–2 сравнения в бакете. Двигай n и переключи логарифмическую шкалу, чтобы увидеть set и bisect, которые на обычной шкале сливаются с осью.</div>
+    <div class="chart-ctrl">
+      <label>n = <b id="ch-n-v"></b> <input type="range" id="ch-n" min="1" max="100" value="40"></label>
+      <label><input type="checkbox" id="ch-log"> логарифмическая шкала Y</label>
+    </div>
+    <div id="chart"></div>
+    <div class="chart-read" id="ch-read"></div>
+  </div>
+
+  <h2>3. Почему ключ должен быть неизменяемым</h2>
+  <p>Хеш ключа считается <b>один раз</b>, при вставке, и по нему выбирается бакет. Если потом изменить объект-ключ, он останется лежать в старом бакете, а искать его будут уже в новом.</p>
+  <div id="viz-mut"></div>
+
+  <h2>4. Группировка: defaultdict(list) по шагам</h2>
+  <p>Записи приходят из базы в произвольном порядке. Нужно разложить их по ключу <code>(врач, день)</code> — так строится расписание дня врача. Один проход, каждая вставка O(1).</p>
+  <div id="viz-group"></div>
+</section>
+
+<!-- ============================ ТЕОРИЯ ============================ -->
+<section data-tab="theory" data-title="Теория">
+  <h2 id="t1">1. Задача: найти по ключу быстро</h2>
+  <p>У тебя 100 000 пациентов, и по ИИН нужно найти профиль. Варианты:</p>
+  <table>
+    <tr><th>Структура</th><th>Поиск</th><th>Вставка</th><th>Порядок ключей</th></tr>
+    <tr><td>Список пар, перебор</td><td>O(n)</td><td>O(1) в конец</td><td>порядок вставки</td></tr>
+    <tr><td>Отсортированный список + бинарный поиск (ALG 5)</td><td>O(log n)</td><td>O(n) — сдвиг элементов</td><td>отсортирован</td></tr>
+    <tr><td>Сбалансированное дерево (ALG 7, B-tree в PostgreSQL)</td><td>O(log n)</td><td>O(log n)</td><td>отсортирован, есть диапазоны</td></tr>
+    <tr><td><b>Хеш-таблица</b> (<code>dict</code>, <code>set</code>)</td><td><b>O(1)</b> в среднем</td><td><b>O(1)</b> в среднем</td><td>dict — порядок вставки, set — никакого</td></tr>
+  </table>
+  <p>Идея хеш-таблицы: превратить ключ в <b>номер ячейки массива</b>, а доступ к массиву по номеру — O(1) (ADS 3). Превращает ключ в число хеш-функция, а число в номер ячейки — остаток от деления на размер массива.</p>
+  <div class="callout lecture"><span class="ct">Лекции</span>
+    <p>DAA 5 «Hashing and Trees»: хеш-функции, разрешение коллизий цепочками и открытой адресацией, коэффициент заполнения. Там это было в терминах Java (<code>hashCode</code>, <code>HashMap</code>), здесь — как то же самое устроено в Python.</p>
+  </div>
+
+  <h2 id="t2">2. Хеш-функция и hash()</h2>
+  <p>Встроенная <code>hash(obj)</code> возвращает целое число. Требования к хеш-функции:</p>
+  <ul>
+    <li><b>равные ключи → равные хеши</b> (обязательно, иначе равный ключ будут искать не в том бакете);</li>
+    <li>одинаковый результат для одного объекта всё время, пока он лежит в таблице;</li>
+    <li>разные ключи по возможности дают разные хеши и равномерно распределяются по бакетам (желательно).</li>
+  </ul>
+<pre data-run>
+print(hash(42), hash(10**20) == hash(10**20))
+print(hash(1) == hash(1.0) == hash(True))   # равные значения — равные хеши
+
+d = {1: "int", 1.0: "float", True: "bool"}
+print(d)                     # один ключ! 1 == 1.0 == True
+
+print(hash(-1), hash(-2))    # особенность CPython: -1 зарезервирован под «ошибку»
+print(hash("Ерке"))          # при каждом запуске программы — другое число
+</pre>
+  <p>Хеш строк в Python <b>случайный для каждого запуска процесса</b> (переменная <code>PYTHONHASHSEED</code>). Это защита от атаки hash flooding: если злоумышленник знает хеш-функцию, он отправит на сервер тысячи ключей с одинаковым хешем, и каждая вставка в словарь станет O(n). Внутри одного запуска хеш стабилен, поэтому словари работают.</p>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p>В Java <code>"abc".hashCode()</code> одинаков всегда и везде: <code>s[0]·31^(n−1) + … + s[n−1]</code>. Контракт <code>equals</code>/<code>hashCode</code>: переопределил <code>equals</code> — обязан переопределить <code>hashCode</code>. В Python то же правило для <code>__eq__</code>/<code>__hash__</code>, но с защитой: если в классе определён <code>__eq__</code> без <code>__hash__</code>, Python делает объекты <b>нехешируемыми</b> (<code>__hash__ = None</code>), и ошибка видна сразу, а не через неделю отладки.</p>
+  </div>
+
+  <h2 id="t3">3. Бакеты: своя хеш-таблица на цепочках</h2>
+  <p>Массив из <code>m</code> «бакетов», в каждом — список пар <code>(ключ, значение)</code>. Номер бакета: <code>hash(key) % m</code>. Чтобы найти ключ, идём в его бакет и сравниваем через <code>==</code> только тех, кто там лежит.</p>
+<pre data-run>
+class ChainedMap:
+    def __init__(self, size=8):
+        self.buckets = [[] for _ in range(size)]
+        self.n = 0
+
+    def _bucket(self, key):
+        return self.buckets[hash(key) % len(self.buckets)]
+
+    def put(self, key, value):
+        b = self._bucket(key)
+        for i, (k, _) in enumerate(b):
+            if k == key:                 # ключ уже есть — заменяем значение
+                b[i] = (key, value)
+                return
+        b.append((key, value))
+        self.n += 1
+        if self.n / len(self.buckets) &gt; 0.75:   # коэффициент заполнения
+            self._resize()
+
+    def get(self, key, default=None):
+        for k, v in self._bucket(key):
+            if k == key:
+                return v
+        return default
+
+    def _resize(self):
+        pairs = [p for b in self.buckets for p in b]
+        self.buckets = [[] for _ in range(2 * len(self.buckets))]
+        for k, v in pairs:               # индексы пересчитываются заново!
+            self._bucket(k).append((k, v))
+
+m = ChainedMap()
+for doctor_id in [3, 11, 19, 5, 8, 27]:
+    m.put(doctor_id, f"врач {doctor_id}")
+print(len(m.buckets), [len(b) for b in m.buckets])
+print(m.get(19), m.get(4))
+
+m.put(35, "врач 35")             # 7 / 8 &gt; 0.75 — расширение
+print(len(m.buckets), [len(b) for b in m.buckets])
+</pre>
+  <p>Посмотри на первую строку вывода: ключи 3, 11, 19 и 27 дают одинаковый остаток от деления на 8 и лежат в одном бакете — это <b>коллизия</b>. После расширения до 16 бакетов 3, 19 и 35 остались вместе (у них одинаковый остаток от деления на 16), а 11 и 27 переехали в бакет 11.</p>
+
+  <h2 id="t4">4. Коллизии: цепочки и открытая адресация</h2>
+  <p>Коллизии неизбежны: ключей бесконечно много, бакетов — m. Два способа с ними жить:</p>
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="mt0">Цепочки (separate chaining)</h3>
+      <p>В каждом бакете список. Коллизия — элемент добавляется в список. Удаление простое. Так устроен <code>HashMap</code> в Java: с Java 8 цепочка длиннее 8 элементов превращается в красно-чёрное дерево, чтобы худший случай был O(log n), а не O(n).</p>
+    </div>
+    <div class="card">
+      <h3 class="mt0">Открытая адресация (open addressing)</h3>
+      <p>Все элементы прямо в массиве. Если ячейка занята, пробуем следующую по правилу (линейно: i+1, i+2…; в CPython — псевдослучайная последовательность, зависящая от всех бит хеша). Меньше памяти и лучше для кэша процессора. Удалённый элемент нельзя просто стереть: на его месте ставят «надгробие» (tombstone), иначе оборвётся цепочка проб для других ключей.</p>
+    </div>
+  </div>
+  <p><code>dict</code> и <code>set</code> в CPython используют открытую адресацию. В визуализации 1 переключи режим, удали ключ и найди ключ, который был «за ним», чтобы увидеть, зачем нужны надгробия.</p>
+
+  <h2 id="t5">5. Коэффициент заполнения и перестройка (rehash)</h2>
+  <p><b>Коэффициент заполнения</b> α = n / m (ключей / бакетов). Средняя длина цепочки равна α, поэтому пока α ограничено константой, поиск O(1). Когда α превышает порог (Java — 0,75, CPython dict — 2/3), таблица увеличивается примерно вдвое, и <b>все ключи перекладываются</b> с новыми индексами: O(n) за одну перестройку.</p>
+<pre data-run>
+import sys
+
+d = {}
+prev = sys.getsizeof(d)
+for i in range(100):
+    d[i] = i
+    size = sys.getsizeof(d)
+    if size != prev:
+        print(f"на {len(d):3}-м ключе dict вырос: {prev} -&gt; {size} байт")
+        prev = size
+</pre>
+  <p>Рост происходит на 1, 6, 11, 22, 43, 86-м ключе: таблица на 8 ячеек вмещает 5 ключей (2/3 от 8), на 16 — 10, на 32 — 21. Байты в браузере (Pyodide, 32 бита) будут другими, чем на твоём компьютере, но моменты роста те же.</p>
+  <p>Почему вставка всё равно O(1)? Перестройки происходят всё реже: при удвоении размера суммарная работа на все перестройки до n элементов — n + n/2 + n/4 + … &lt; 2n. Это <b>амортизированное O(1)</b>, тот же аргумент, что у <code>list.append</code> в ALG 1.</p>
+  <div class="callout tip"><span class="ct">Практический вывод</span>
+    <p>Отдельная вставка в <code>dict</code> иногда бывает медленной (в момент перестройки). Для бэкенда это обычно неважно. В системах реального времени это учитывают, но не в нашем дипломе.</p>
+  </div>
+
+  <h2 id="t6">6. O(1) в среднем, O(n) в худшем</h2>
+  <p>Если все ключи попадают в один бакет, хеш-таблица вырождается в список: каждая вставка и поиск проверяет все предыдущие ключи. Смоделируем плохую хеш-функцию:</p>
+<pre data-run>
+import time
+
+class BadKey:
+    def __init__(self, x):
+        self.x = x
+    def __eq__(self, other):
+        return self.x == other.x
+    def __hash__(self):
+        return 42                       # все ключи — в один бакет
+
+class GoodKey(BadKey):
+    def __hash__(self):
+        return hash(self.x)
+
+for n in (400, 800, 1600):
+    for cls in (GoodKey, BadKey):
+        t = time.perf_counter()
+        s = {cls(i) for i in range(n)}
+        ms = (time.perf_counter() - t) * 1000
+        print(f"{cls.__name__:7} n={n:5}: {ms:8.2f} мс")
+</pre>
+  <p>У <code>GoodKey</code> время растёт вдвое при удвоении n (линейно, O(1) на вставку). У <code>BadKey</code> — в 3–4 раза (в пределе вчетверо): O(n) на вставку, O(n²) всего. Твои цифры будут другими, смотри на отношения.</p>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p>Свой <code>__hash__</code>, который возвращает константу или хеширует только часть полей с малым разнообразием (например, только <code>specialty</code>). Код работает правильно, тесты проходят, а на реальных данных всё медленнее и медленнее. Правило: хешируй кортеж <b>тех же полей</b>, что сравниваешь в <code>__eq__</code>: <code>return hash((self.doctor_id, self.start))</code>.</p>
+  </div>
+
+  <h2 id="t7">7. Hashable: что может быть ключом</h2>
+  <p>Ключом <code>dict</code> и элементом <code>set</code> может быть только <b>hashable</b> объект: у него есть <code>__hash__</code>, и хеш не меняется за время жизни. Неизменяемые встроенные типы hashable: <code>int</code>, <code>float</code>, <code>str</code>, <code>bool</code>, <code>None</code>, <code>tuple</code> (если внутри тоже hashable), <code>frozenset</code>. Изменяемые — <code>list</code>, <code>dict</code>, <code>set</code> — нет.</p>
+<pre data-run>
+from dataclasses import dataclass
+
+visits = {}
+visits[(7, "2026-12-01", "09:00")] = "Анна"        # кортеж — можно
+try:
+    visits[[7, "2026-12-01", "09:20"]] = "Борис"   # список — нельзя
+except TypeError as e:
+    print("TypeError:", e)
+
+@dataclass(frozen=True)          # frozen=True генерирует __eq__ и __hash__ по полям
+class SlotKey:
+    doctor_id: int
+    day: str
+    time: str
+
+k = SlotKey(7, "2026-12-01", "09:40")
+visits[k] = "Вика"
+print(visits[SlotKey(7, "2026-12-01", "09:40")])  # равный объект находит запись
+try:
+    k.time = "10:00"
+except Exception as e:
+    print(type(e).__name__)
+</pre>
+  <p>А вот что бывает, если сделать ключом изменяемый объект и изменить его (визуализация 3 в коде):</p>
+<pre data-run>
+class Slot:                       # изменяемый класс с «честным» __hash__
+    def __init__(self, doctor_id, time):
+        self.doctor_id, self.time = doctor_id, time
+    def __eq__(self, other):
+        return (self.doctor_id, self.time) == (other.doctor_id, other.time)
+    def __hash__(self):
+        return hash((self.doctor_id, self.time))
+
+s = Slot(7, "09:00")
+booked = {s: "Анна"}
+s.time = "10:00"                  # поменяли ключ, который уже лежит в словаре
+
+print(s in booked)                # False: ищем в новом бакете
+print(Slot(7, "09:00") in booked) # False: бакет тот, но __eq__ уже не совпадает
+print(len(booked))                # 1: запись есть, но найти её нельзя
+</pre>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p>В Java ключом <code>HashMap</code> можно сделать что угодно, включая <code>ArrayList</code>, — компилятор не остановит, и ровно этот баг с «потерянным» ключом получается молча. Python запрещает изменяемые встроенные типы в роли ключей заранее. Для своих классов правило то же: ключ — либо <code>@dataclass(frozen=True)</code>, либо кортеж.</p>
+  </div>
+
+  <h2 id="t8">8. dict и set: шпаргалка по стоимости</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Операция</th><th>Сложность (средняя)</th><th>Заметка</th></tr>
+    <tr><td><code>d[k]</code>, <code>d[k] = v</code>, <code>k in d</code>, <code>del d[k]</code></td><td>O(1)</td><td><code>d[k]</code> на отсутствующий ключ — <code>KeyError</code></td></tr>
+    <tr><td><code>d.get(k, default)</code></td><td>O(1)</td><td>без исключения</td></tr>
+    <tr><td><code>d.setdefault(k, [])</code></td><td>O(1)</td><td>вернёт значение, при необходимости создав его</td></tr>
+    <tr><td><code>for k, v in d.items()</code></td><td>O(n)</td><td>порядок вставки (с Python 3.7 гарантирован)</td></tr>
+    <tr><td><code>x in s</code>, <code>s.add(x)</code>, <code>s.discard(x)</code></td><td>O(1)</td><td><code>remove</code> на отсутствующем — <code>KeyError</code></td></tr>
+    <tr><td><code>a &amp; b</code> (пересечение)</td><td>O(min(len a, len b))</td><td>перебирает меньшее, ищет в большем</td></tr>
+    <tr><td><code>a | b</code>, <code>a - b</code></td><td>O(len a + len b) / O(len a)</td><td></td></tr>
+    <tr><td><code>set(list)</code>, <code>dict(pairs)</code></td><td>O(n)</td><td></td></tr>
+    <tr><td><code>x in list</code></td><td><b>O(n)</b></td><td>вот почему проверку «уже видели?» делают через set</td></tr>
+  </table></div>
+<pre data-run>
+import timeit
+
+n = 100_000
+data_list = list(range(n))
+data_set = set(data_list)
+t_list = timeit.timeit(lambda: (n - 1) in data_list, number=200)
+t_set = timeit.timeit(lambda: (n - 1) in data_set, number=200)
+print(f"list: {t_list * 1000:.2f} мс, set: {t_set * 1000:.3f} мс, set быстрее примерно в {t_list / t_set:.0f} раз")
+
+monday = {"Анна", "Борис", "Вика"}
+tuesday = {"Вика", "Глеб"}
+print(sorted(monday &amp; tuesday), sorted(monday | tuesday), sorted(monday - tuesday))
+</pre>
+  <div class="callout bug"><span class="ct">Порядок set</span>
+    <p><code>print(monday | tuesday)</code> печатает элементы в непредсказуемом порядке, и для строк он меняется от запуска к запуску (случайный хеш). В тестах сравнивай множества как множества (<code>==</code>) или сортируй перед выводом.</p>
+  </div>
+
+  <h2 id="t9">9. Counter: подсчёт за одну строку</h2>
+  <p><code>collections.Counter</code> — подкласс <code>dict</code>, где значение — количество. Отсутствующий ключ даёт 0, а не <code>KeyError</code>.</p>
+<pre data-run>
+from collections import Counter
+
+specialties = ["терапевт", "лор", "терапевт", "окулист", "терапевт", "лор", "кардиолог"]
+c = Counter(specialties)
+print(c)
+print(c.most_common(2))           # топ-2 для дашборда F19
+print(c["хирург"])                # 0, а не KeyError
+
+c.update(["лор", "лор"])          # ещё две записи к лору
+print(c.most_common(1))
+print(Counter("abracadabra") == Counter("aaaaabbrrcd"))   # одинаковый состав?
+</pre>
+  <p>Последняя строка — проверка «одинаковый ли состав у двух последовательностей» за O(n). Так проверяют анаграммы, но в задаче 242 попробуй сначала без <code>Counter</code>, на обычном словаре: это упражнение на понимание.</p>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+<pre data-lang="text">Map&lt;String, Integer&gt; cnt = new HashMap&lt;&gt;();
+for (String s : specialties) cnt.merge(s, 1, Integer::sum);
+// или cnt.put(s, cnt.getOrDefault(s, 0) + 1);</pre>
+    <p>В Python: <code>Counter(specialties)</code> или вручную <code>cnt[s] = cnt.get(s, 0) + 1</code>.</p>
+  </div>
+
+  <h2 id="t10">10. defaultdict и группировка по ключу</h2>
+  <p><code>defaultdict(list)</code> при обращении к отсутствующему ключу сам создаёт пустой список. Ключ группы — любой hashable, чаще всего кортеж.</p>
+<pre data-run>
+from collections import defaultdict
+
+appts = [   # (врач, день, время, пациент) — в том порядке, как пришли из БД
+    (7, "2026-12-01", "10:00", "Анна"),
+    (3, "2026-12-01", "09:00", "Борис"),
+    (7, "2026-12-01", "09:00", "Вика"),
+    (7, "2026-12-02", "09:20", "Глеб"),
+    (3, "2026-12-01", "09:20", "Дана"),
+]
+by_doc_day = defaultdict(list)
+for doctor, day, time, patient in appts:
+    by_doc_day[(doctor, day)].append((time, patient))
+
+for key in sorted(by_doc_day):
+    print(key, sorted(by_doc_day[key]))
+</pre>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p><code>map.computeIfAbsent(key, k -&gt; new ArrayList&lt;&gt;()).add(v);</code> — Java-аналог <code>defaultdict(list)</code>. А <code>Collectors.groupingBy</code> из Stream API — аналог всего цикла.</p>
+  </div>
+  <div class="callout bug"><span class="ct">itertools.groupby — не то же самое</span>
+    <p><code>itertools.groupby</code> группирует только <b>соседние</b> одинаковые элементы, как <code>uniq</code> в Linux. На неотсортированных данных одна группа разобьётся на несколько. Либо сначала сортируй по тому же ключу (O(n log n)), либо используй <code>defaultdict</code> (O(n)).</p>
+  </div>
+
+  <h2 id="t11">11. Хеш-таблица как «память» алгоритма</h2>
+  <p>Многие задачи O(n²) становятся O(n), если запоминать увиденное в словаре:</p>
+  <ul>
+    <li><b>«было ли раньше?»</b> → <code>set</code> увиденного (дубликаты, повторный визит);</li>
+    <li><b>«где было раньше?»</b> → <code>dict</code> значение → индекс (нашлась ли пара, на каком расстоянии повтор);</li>
+    <li><b>«сколько раз было?»</b> → <code>Counter</code> (частоты, анаграммы, префиксные суммы с ALG 2: «сколько раз встречалась сумма P − k»);</li>
+    <li><b>«что с этим связано?»</b> → <code>defaultdict(list)</code> (группы, список смежности графа в ALG 9).</li>
+  </ul>
+  <p>Цена — O(n) дополнительной памяти. Для 10⁵ элементов это мегабайты, обычно не проблема.</p>
+
+  <h2 id="t12">12. Хеш-таблицы в бэкенде диплома</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Где</th><th>Что это с точки зрения урока</th></tr>
+    <tr><td>Redis: удержание слота (4.2), кэш слотов</td><td>Хеш-таблица в отдельном процессе, общая для всех воркеров Django. <code>SET key value NX EX 300</code> — «положи, только если ключа нет, и удали через 300 с».</td></tr>
+    <tr><td>Django cache (<code>cache.get</code> / <code>cache.set</code>)</td><td>Тот же интерфейс <code>get/set</code>, хранилище — Redis или память процесса.</td></tr>
+    <tr><td><code>unique=True</code>, <code>UniqueConstraint</code></td><td>Семантика множества: «такой ключ уже есть — вставка запрещена». PostgreSQL реализует её через индекс (по умолчанию B-tree, ALG 7).</td></tr>
+    <tr><td>Индексы PostgreSQL</td><td>Есть и hash-индексы (только поиск по равенству), но по умолчанию B-tree: он умеет диапазоны <code>start BETWEEN …</code>, которые нужны для расписаний.</td></tr>
+    <tr><td><code>Counter</code> по записям</td><td>Дашборд F19: популярные специальности, неявки по врачам.</td></tr>
+  </table></div>
+  <div class="callout warn"><span class="ct">Когда хеш-таблица не подходит</span>
+    <p>Хеш перемешивает ключи, поэтому хеш-таблица не умеет «найти ближайший слот после 10:15», «все записи с 9 до 12» или «минимальный элемент». Для этого нужен порядок: отсортированный список + <code>bisect</code> (ALG 5), дерево (ALG 7), куча (ALG 8).</p>
+  </div>
+
+  <h2 id="t13">13. Три каркаса «словарь как память» в коде</h2>
+  <p>Раздел 11 перечислил вопросы, на которые отвечает словарь. Здесь те же вопросы в коде, на задачах, которых нет в практике. Во всех трёх каркасах один проход, и на каждом шаге два действия: <b>спросить память</b> и <b>обновить память</b>.</p>
+  <h3>(а) «Было ли раньше?» — set увиденного</h3>
+<pre data-run>
+log = ["Анна", "Борис", "Анна", "Вика", "Борис", "Глеб"]   # кто записывался, по порядку
+seen = set()
+unique = []
+for name in log:
+    if name not in seen:        # спросили память: O(1)
+        seen.add(name)          # обновили память: O(1)
+        unique.append(name)
+print(unique)                   # ['Анна', 'Борис', 'Вика', 'Глеб'] — порядок сохранён
+</pre>
+  <p><code>list(set(log))</code> тоже уберёт повторы, но порядок потеряется. Здесь set — только «память», а порядок держит список.</p>
+
+  <h3>(б) «Есть ли у меня партнёр среди увиденных?» — словарь «ключ → где видел»</h3>
+  <p>Задача: записи к одному врачу пришли в порядке оформления. Для каждой найти <b>более раннюю</b> запись, которая заканчивается ровно в ту минуту, когда начинается текущая (врач принимает без перерыва). Стоя на записи, мы знаем, какой партнёр нам нужен: тот, у кого <code>end == start</code>. Значит, в словаре держим «минута конца → номер записи».</p>
+<pre data-run>
+appts = [(540, 560), (600, 620), (560, 600), (620, 640), (700, 720)]   # (начало, конец)
+ends_at = {}                         # минута конца → номер записи
+for i, (start, end) in enumerate(appts):
+    if start in ends_at:             # 1. сначала спросить: есть ли партнёр?
+        print(f"запись {i} стыкуется с записью {ends_at[start]}")
+    ends_at[end] = i                 # 2. потом запомнить себя
+</pre>
+  <div id="viz-partner"></div>
+<pre class="out" data-label="трассировка">
+i   (start, end)   start в ends_at?   печать                     ends_at после шага
+0   (540, 560)     нет                —                          {560: 0}
+1   (600, 620)     нет                —                          {560: 0, 620: 1}
+2   (560, 600)     да, запись 0       запись 2 стыкуется с 0     {560: 0, 620: 1, 600: 2}
+3   (620, 640)     да, запись 1       запись 3 стыкуется с 1     {..., 640: 3}
+4   (700, 720)     нет                —                          {..., 720: 4}
+</pre>
+  <p>Обрати внимание: запись 1 начинается в 600, а запись 2 заканчивается в 600, но пара (1, 2) не найдена. Запись 2 пришла <b>позже</b>, и на шаге 1 её ещё не было в памяти. Один проход находит пару в тот момент, когда до неё доходит второй участник.</p>
+  <div class="callout bug"><span class="ct">Порядок «спросить → запомнить»</span>
+    <p>Если сначала запомнить себя, а потом спрашивать, элемент может найти в памяти <b>сам себя</b>. Здесь это случится с записью нулевой длины <code>(600, 600)</code>. В задачах на пары из массива это обычная причина Wrong Answer: число находит себя в роли собственного партнёра.</p>
+  </div>
+
+  <h3>(в) «Когда было в последний раз?» — словарь «ключ → последний индекс»</h3>
+<pre data-run>
+visits = ["Анна", "Борис", "Анна", "Вика", "Борис", "Анна"]   # кто пришёл в день 0, 1, 2...
+last = {}
+for day, name in enumerate(visits):
+    if name in last:
+        print(day, name, "— дней с прошлого визита:", day - last[name])
+    last[name] = day                 # без проверки: важен только самый свежий визит
+</pre>
+  <div class="callout tip"><span class="ct">Как выбрать каркас</span>
+    <p>Сформулируй одной фразой, что ты хочешь знать о прошлом, стоя на текущем элементе. «Встречалось ли» → set. «Где встречался нужный мне партнёр» → dict «ключ партнёра → индекс». «Когда встречалось последний раз» → dict, который перезаписывается. «Сколько раз» → Counter (разделы 9 и 18).</p>
+  </div>
+
+  <h2 id="t14">14. Баланс: +1 и −1 в одном словаре</h2>
+  <p>Иногда нужно сравнить два набора по составу. Удобно вести <b>один</b> счётчик: первый набор прибавляет, второй вычитает. В конце нули означают «сошлось», плюс — «осталось лишнее», минус — «не хватило».</p>
+<pre data-run>
+events = [("Анна", "in"), ("Борис", "in"), ("Анна", "out"), ("Вика", "in"), ("Борис", "out")]
+inside = {}
+for name, kind in events:
+    inside[name] = inside.get(name, 0) + (1 if kind == "in" else -1)
+print(inside)                                    # {'Анна': 0, 'Борис': 0, 'Вика': 1}
+print([n for n, v in inside.items() if v != 0])  # ['Вика'] — ещё в клинике
+print(all(v == 0 for v in inside.values()))      # False: ушли не все
+</pre>
+  <p>У <code>Counter</code> для этого есть арифметика. Важная тонкость: оператор <code>-</code> выбрасывает нули и отрицательные, а метод <code>subtract</code> их оставляет.</p>
+<pre data-run>
+from collections import Counter
+
+stock = Counter({"бинт": 3, "шприц": 5})     # что есть на складе
+order = Counter({"бинт": 4, "шприц": 2})     # что заказали
+print(order - stock)        # Counter({'бинт': 1}) — не хватает одного бинта
+print(stock - order)        # Counter({'шприц': 3}) — что останется
+left = stock.copy()
+left.subtract(order)        # «честное» вычитание, с минусами
+print(left)                 # Counter({'шприц': 3, 'бинт': -1})
+</pre>
+  <div class="callout tip"><span class="ct">Где ещё встречается</span>
+    <p>Сверка склада и заказа, «все ли пациенты, вошедшие в кабинет, вышли», сравнение двух выгрузок из базы. В дипломе: сравнить записи в БД и удержания в Redis.</p>
+  </div>
+
+  <h2 id="t15">15. Взаимно однозначное соответствие</h2>
+  <p>Словарь «ключ → значение» сам гарантирует только одно: у каждого ключа одно значение. Но два ключа могут смотреть на одно значение: у пациента один лечащий врач, а у врача много пациентов. Если нужно «каждому врачу ровно один кабинет <b>и</b> каждому кабинету ровно один врач», проверять надо в обе стороны.</p>
+<pre data-run>
+room_of = {"Иванов": 101, "Петрова": 102, "Сидоров": 101}
+
+print(len(set(room_of.values())) == len(room_of))   # False: значения повторяются
+
+doctor_of = {}                                       # обратный словарь: кабинет → врач
+for doc, room in room_of.items():
+    if room in doctor_of and doctor_of[room] != doc:
+        print("конфликт: кабинет", room, "—", doctor_of[room], "и", doc)
+    doctor_of[room] = doc
+</pre>
+  <p>Здесь прямой словарь уже готов, и проверять нужно только обратное направление. Если же пары «ключ — значение» приходят по одной, конфликт возможен в <b>обе</b> стороны: один ключ с двумя разными значениями и одно значение у двух разных ключей. Тогда держат два словаря и проверяют оба на каждом шаге.</p>
+
+  <h2 id="t16">16. Ключ группы: как сделать «одинаковое» равным</h2>
+  <p>В группировке (раздел 10) всё решает ключ. Две записи попадут в одну группу, только если их ключи <b>равны</b> (и хеши тоже). Поэтому ключ строят как «нормальную форму»: убирают из записи всё, что не должно влиять на группу.</p>
+<pre data-run>
+from collections import defaultdict
+
+names = ["Анна", "анна", "Борис", "АННА", "борис", "Вика"]
+by_name = defaultdict(list)
+for n in names:
+    by_name[n.lower()].append(n)            # регистр не важен
+print(dict(by_name))
+
+starts = [545, 610, 590, 662, 600]           # минуты от полуночи
+by_hour = defaultdict(list)
+for m in starts:
+    by_hour[m // 60].append(m)              # важен только час
+print(dict(by_hour))                         # {9: [545, 590], 10: [610, 600], 11: [662]}
+
+complaints = [["кашель", "жар"], ["жар", "кашель"], ["жар"]]
+by_set = defaultdict(list)
+for i, c in enumerate(complaints):
+    by_set[frozenset(c)].append(i)          # порядок не важен
+print(list(by_set.values()))                 # [[0, 1], [2]]
+</pre>
+  <div class="callout bug"><span class="ct">frozenset теряет повторы</span>
+    <p><code>frozenset(["кашель", "кашель", "жар"]) == frozenset(["кашель", "жар"])</code> — <code>True</code>. Если количество важно («aab» и «abb» — разные), множество как ключ не годится. Нужен ключ, который учитывает и состав, и количество. Придумай два таких, это задача 49. Список ключом быть не может, а кортеж или строка — могут.</p>
+  </div>
+  <p>Один из способов записать «состав с количеством» — массив счётчиков по буквам (как корзины в <a href="01-big-o.html#theory:t18">ALG 1, раздел 18</a>). Номер буквы даёт <code>ord</code> (PY 2):</p>
+<pre data-run>
+word = "banana"
+counts = [0] * 26
+for ch in word:
+    counts[ord(ch) - ord("a")] += 1      # 'a' → 0, 'b' → 1, ..., 'z' → 25
+print(counts[0], counts[1], counts[13])  # 3 1 2: три a, одна b, две n
+
+d = {tuple(counts): word}                # кортеж — hashable, можно ключом
+try:
+    d[counts] = word                     # список — нельзя
+except TypeError as e:
+    print("TypeError:", e)
+</pre>
+
+  <h2 id="t17">17. Корзины: список списков</h2>
+  <p>Если ключ группы — небольшое целое число (длина, частота, оценка), вместо словаря подойдёт <b>список корзин</b>: корзина с номером i — список элементов с ключом i. Обойти корзины по порядку номеров — значит получить элементы, отсортированные по ключу, за O(n + K) без сортировки.</p>
+<pre data-run>
+words = ["лор", "терапевт", "окулист", "хирург", "уролог", "невролог"]
+buckets = [[] for _ in range(max(map(len, words)) + 1)]   # корзина i — слова длины i
+for w in words:
+    buckets[len(w)].append(w)
+for length in range(len(buckets) - 1, -1, -1):           # от длинных к коротким
+    for w in buckets[length]:
+        print(length, w)
+</pre>
+  <div class="callout bug"><span class="ct">[[]] * n — одна корзина n раз</span>
+<pre data-run>
+bad = [[]] * 3
+bad[0].append("x")
+print(bad)            # [['x'], ['x'], ['x']] — это три ярлыка на ОДИН список
+good = [[] for _ in range(3)]
+good[0].append("x")
+print(good)           # [['x'], [], []]
+</pre>
+    <p>Та же ловушка, что с матрицей в PY 2. Корзины создают только генератором списка.</p>
+  </div>
+  <div class="callout tip"><span class="ct">Где ещё встречается</span>
+    <p>Сортировка подсчётом, «топ по частоте», распределение пациентов по числу визитов для дашборда F19.</p>
+  </div>
+
+  <h2 id="t18">18. Префиксные суммы + Counter</h2>
+  <p>Анонс из <a href="02-dva-ukazatelya-okno.html#theory:t10">ALG 2, раздел 10</a>. Сумма отрезка <code>a[l..r]</code> равна <code>P[r+1] − P[l]</code>. Значит, вопрос про отрезки превращается в вопрос про <b>пары префиксов</b>, а «сколько раз раньше встречался нужный префикс» — это Counter. Идём слева направо и на каждом шаге делаем то же, что в каркасе (б) раздела 13: сначала спросить счётчик, потом добавить себя.</p>
+  <p>Пример на другой задаче: сколько отрезков подряд идущих дней, у которых сумма записей <b>делится на m</b>. Отрезок делится на m, когда у двух префиксов <b>одинаковый остаток</b>: <code>P[r+1] % m == P[l] % m</code>.</p>
+<pre data-run>
+from collections import Counter
+
+def count_divisible(a, m):
+    seen = Counter({0: 1})      # пустой префикс P[0] = 0 уже «встречался» один раз
+    p = 0
+    total = 0
+    for x in a:
+        p += x
+        total += seen[p % m]    # столько раньше было префиксов с тем же остатком
+        seen[p % m] += 1        # теперь и этот префикс в памяти
+    return total
+
+loads = [3, 1, 2, 4, 2]
+print(count_divisible(loads, 3))   # 7
+
+# проверка перебором, O(n²)
+print(sum(1 for l in range(len(loads)) for r in range(l, len(loads))
+          if sum(loads[l:r + 1]) % 3 == 0))   # 7
+</pre>
+<pre class="out" data-label="трассировка, m = 3">
+x    p    p % 3    seen[p % 3] до шага    total    seen после шага
+—    0    0        —                      0        {0: 1}
+3    3    0        1                      1        {0: 2}
+1    4    1        0                      1        {0: 2, 1: 1}
+2    6    0        2                      3        {0: 3, 1: 1}
+4    10   1        1                      4        {0: 3, 1: 2}
+2    12   0        3                      7        {0: 4, 1: 2}
+</pre>
+  <div id="viz-prefcnt"></div>
+  <p>Зачем <code>{0: 1}</code>: отрезок может начинаться с самого первого дня. Ему соответствует пустой префикс <code>P[0] = 0</code>, которого нет среди сумм внутри цикла. Без этой единицы потеряются все отрезки, начинающиеся с начала массива: здесь это <code>[3]</code>, <code>[3, 1, 2]</code> и весь массив.</p>
+  <div class="callout tip"><span class="ct">Перенос</span>
+    <p>Приём не зависит от отрицательных чисел, в отличие от окна (ALG 2, раздел 6). Остаток <code>%</code> в Python для отрицательных тоже неотрицательный (PY 1, раздел 4), а в Java пришлось бы поправлять. В задаче 560 вопрос другой: не «одинаковый остаток», а «разность ровно k». Подумай, какой префикс тогда искать в счётчике.</p>
+  </div>
+
+  <h2 id="t19">19. set для соседей: x − 1 и x + 1</h2>
+  <p>Множество отвечает «есть ли x» за O(1), поэтому можно спрашивать и про соседей: есть ли <code>x − 1</code>, есть ли <code>x + 1</code>. Так без сортировки понятно, где у числа «край».</p>
+<pre data-run>
+work_days = {3, 4, 5, 9, 12, 13}             # номера дней, когда врач работал
+for d in sorted(work_days):                  # sorted — только для красивого вывода
+    left = d - 1 in work_days                # (d - 1) in work_days
+    right = d + 1 in work_days
+    if not left and not right:
+        kind = "одиночный"
+    elif not left:
+        kind = "первый в серии"
+    else:
+        kind = "продолжение серии"
+    print(d, kind)
+</pre>
+  <p>Если от каждого «первого в серии» идти вперёд <code>d + 1, d + 2, …</code>, пока число есть в множестве, каждое число будет посещено таким шагом только один раз: оно принадлежит ровно одной серии. Это тот же амортизированный аргумент, что у окна в ALG 2 (раздел 7).</p>
+
+  <h2 id="t20">20. Удаление из списка за O(1) и случайный элемент</h2>
+  <p><code>del a[i]</code> и <code>a.remove(x)</code> — O(n): все элементы правее сдвигаются. Если порядок элементов не важен, есть трюк: поменять удаляемый элемент с последним и снять последний.</p>
+<pre data-run>
+import random
+
+pool = ["Анна", "Борис", "Вика", "Глеб", "Дана"]   # порядок не важен
+i = 1                                              # убираем "Борис"
+pool[i], pool[-1] = pool[-1], pool[i]              # поменять с последним
+pool.pop()                                         # снять последний: O(1)
+print(pool)                                        # ['Анна', 'Дана', 'Вика', 'Глеб']
+
+rng = random.Random(7)
+print(rng.choice(pool) in pool)                    # True: случайный элемент за O(1)
+</pre>
+  <p>Цена трюка: последний элемент (<code>"Дана"</code>) переехал на другой индекс. Если где-то хранится «элемент → его индекс», эту запись нужно обновить. Задача 380 — свой класс с несколькими методами; как такие задачи устроены и как их проверять у себя, разобрано в <a href="01-big-o.html#theory:t14">ALG 1, раздел 14</a>.</p>
+
+  <h2 id="t21">21. Массив как хеш-таблица и ловушка обмена</h2>
+  <p>Если значения — числа от 1 до n, сам массив длины n может служить хеш-таблицей с самой простой хеш-функцией: значение v «живёт» в ячейке <code>v − 1</code>. Расставить числа по местам можно обменами. И здесь Python ставит ловушку, которой не было в Java.</p>
+<pre data-run>
+seats = [3, 1, 2]
+i = 0
+# Хотим отправить число seats[0] = 3 в ячейку 3 - 1 = 2. Неправильно:
+seats[i], seats[seats[i] - 1] = seats[seats[i] - 1], seats[i]
+print(seats)                 # [2, 3, 2] — число 1 потерялось!
+
+seats = [3, 1, 2]
+j = seats[i] - 1             # индекс назначения считаем ЗАРАНЕЕ
+seats[i], seats[j] = seats[j], seats[i]
+print(seats)                 # [2, 1, 3]
+</pre>
+  <p>Почему так. Правая часть вычисляется целиком: <code>(2, 3)</code>. А потом присваивания идут <b>слева направо</b>: сначала <code>seats[0] = 2</code>, и только потом считается индекс <code>seats[0] - 1</code>, уже по новому значению 2. Число 3 уходит не в ячейку 2, а в ячейку 1.</p>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p>В Java обмен пишут через временную переменную <code>int t = a[i]; a[i] = a[j]; a[j] = t;</code>, и индекс <code>j</code> считают до этого. Привычка «сначала посчитай индекс» спасает и в Python.</p>
+  </div>
+
+  <h2 id="t-sandbox">Песочница</h2>
+  <p>Есть список <code>(пациент, статус)</code> по всем записям. Посчитай для каждого пациента долю неявок <code>no_show</code> и выведи тех, у кого она ≥ 0,5. Это будущий признак «история неявок пациента» для ML-модели из 4.5.</p>
+  <div class="sandbox">
+    <textarea class="code-edit">
+from collections import Counter, defaultdict
+
+visits = [
+    ("Анна", "completed"), ("Борис", "no_show"), ("Анна", "no_show"),
+    ("Борис", "no_show"), ("Вика", "completed"), ("Борис", "completed"),
+    ("Анна", "completed"), ("Глеб", "no_show"),
+]
+
+# твой код: один проход по visits
+    </textarea>
+  </div>
+</section>
+
+<!-- ============================ ПРАКТИКА ============================ -->
+<section data-tab="practice" data-title="Практика">
+  <h2>Перед задачами</h2>
+  <p>Шаблон <code>class Solution</code>, локальная проверка и формат задач-классов (380) — в <a href="01-big-o.html#theory:t14">ALG 1, раздел 14</a>. Главный вопрос урока для каждой задачи: «что я храню в словаре и что спрашиваю у него на каждом шаге».</p>
+  <table>
+    <tr><th>Задачи</th><th>Что перечитать</th><th>Главный приём</th></tr>
+    <tr><td>217</td><td><a href="#theory:t13">13 (а)</a>, <a href="#theory:t8">8</a></td><td>set увиденного</td></tr>
+    <tr><td>242, 383</td><td><a href="#theory:t14">14</a>, <a href="#theory:t9">9</a></td><td>баланс +1 / −1, арифметика Counter</td></tr>
+    <tr><td>1</td><td><a href="#theory:t13">13 (б)</a></td><td>партнёр в словаре: сначала спросить, потом запомнить</td></tr>
+    <tr><td>219</td><td><a href="#theory:t13">13 (в)</a>, <a href="02-dva-ukazatelya-okno.html#theory:t5">ALG 2, раздел 5</a></td><td>последний индекс или окно с set</td></tr>
+    <tr><td>205</td><td><a href="#theory:t15">15</a></td><td>соответствие в обе стороны: два словаря</td></tr>
+    <tr><td>49</td><td><a href="#theory:t16">16</a>, <a href="#theory:t10">10</a></td><td>ключ группы, который учитывает состав и количество</td></tr>
+    <tr><td>347</td><td><a href="#theory:t17">17</a>, <a href="#theory:t9">9</a></td><td>Counter + корзины по частоте</td></tr>
+    <tr><td>560</td><td><a href="#theory:t18">18</a>, <a href="02-dva-ukazatelya-okno.html#theory:t8">ALG 2, раздел 8</a></td><td>префиксная сумма + Counter, старт с <code>{0: 1}</code></td></tr>
+    <tr><td>128</td><td><a href="#theory:t19">19</a></td><td>set и проверка соседа <code>x − 1</code></td></tr>
+    <tr><td>380</td><td><a href="#theory:t20">20</a>, <a href="01-big-o.html#theory:t14">ALG 1, раздел 14</a></td><td>список + словарь индексов, обмен с последним</td></tr>
+    <tr><td>41 ★</td><td><a href="#theory:t21">21</a>, <a href="01-big-o.html#theory:t18">ALG 1, раздел 18</a></td><td>массив как хеш-таблица, безопасный обмен</td></tr>
+    <tr><td>Проект</td><td><a href="#theory:t7">7</a>, <a href="#theory:t9">9</a>, <a href="#theory:t10">10</a>, <a href="#theory:t13">13 (б)</a></td><td>frozen-ключи, Counter, defaultdict, «видел ли такой ключ»</td></tr>
+  </table>
+
+  <h2>Задачи LeetCode</h2>
+  <p>Сдавай на <b>leetcode.com</b> на Python3, код храни в <code>practice/algo-03/</code>. Для каждой задачи сначала запиши одной строкой: «в словаре храню X → Y». Если не можешь сформулировать — рано писать код.</p>
+  <div class="callout warn"><span class="ct">Правило</span>
+    <p>15 минут сам → подсказка 1 → 10 минут → подсказка 2. «Разбор сложности» — после Accepted. Решение с чужим кодом не засчитывается.</p>
+  </div>
+
+  <h3>set и Counter</h3>
+  <div class="tasks">
+    <div class="task" data-id="lc-217">
+      <a class="task-title" href="https://leetcode.com/problems/contains-duplicate/" target="_blank" rel="noopener">LeetCode 217 · Contains Duplicate</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Есть ли в массиве повторяющееся значение. <a class="theory-link" href="#theory:t13">Теория: раздел 13</a> · <a class="theory-link" href="#theory:t8">Теория: раздел 8</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Три способа: два цикла, сортировка, множество. Оцени сложность каждого до того, как писать.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Один проход с <code>set</code> увиденного: встретил то, что уже в set, — ответ True. Однострочник через <code>len(set(nums))</code> тоже честный, но всегда проходит весь массив.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>set: время O(n), память O(n). Сортировка: O(n log n) времени, O(1) доп. памяти (если сортировать на месте).</div></details>
+    </div>
+    <div class="task" data-id="lc-242">
+      <a class="task-title" href="https://leetcode.com/problems/valid-anagram/" target="_blank" rel="noopener">LeetCode 242 · Valid Anagram</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Является ли строка t перестановкой букв строки s. <a class="theory-link" href="#theory:t14">Теория: раздел 14</a> · <a class="theory-link" href="#theory:t9">Теория: раздел 9</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Что одинаково у двух анаграмм, а порядок нет?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Частоты символов. Реши на обычном <code>dict</code>: +1 за каждую букву s, −1 за каждую букву t, в конце все значения нули. Потом сравни с <code>Counter(s) == Counter(t)</code>.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Время O(n), память O(k), k — размер алфавита. <code>sorted(s) == sorted(t)</code> — O(n log n).</div></details>
+    </div>
+    <div class="task" data-id="lc-383">
+      <a class="task-title" href="https://leetcode.com/problems/ransom-note/" target="_blank" rel="noopener">LeetCode 383 · Ransom Note</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Можно ли составить записку из букв журнала, используя каждую букву журнала не больше одного раза. <a class="theory-link" href="#theory:t14">Теория: раздел 14</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Для каждой буквы записки должно хватить экземпляров в журнале. Что нужно посчитать?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Счётчик журнала, затем для каждой буквы записки уменьшай и проверяй, не ушло ли в минус. Есть и вычитание <code>Counter</code>: результат <code>a - b</code> оставляет только положительные счётчики.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Время O(n + m), память O(k).</div></details>
+    </div>
+  </div>
+
+  <h3>dict как память</h3>
+  <div class="tasks">
+    <div class="task" data-id="lc-1">
+      <a class="task-title" href="https://leetcode.com/problems/two-sum/" target="_blank" rel="noopener">LeetCode 1 · Two Sum</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Найти индексы двух чисел с заданной суммой. Массив <b>не</b> отсортирован. <a class="theory-link" href="#theory:t13">Теория: раздел 13</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Два указателя из ALG 2 требуют сортировки, а она перемешает индексы. Стоя на числе <code>x</code>, какое число ты хотел бы уже видеть раньше?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Словарь «значение → индекс» увиденных чисел. Для каждого <code>x</code> сначала проверь <code>target - x</code> в словаре, потом добавь <code>x</code> (порядок важен, если <code>target = 2x</code>).</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Время O(n), память O(n). Перебор пар — O(n²).</div></details>
+    </div>
+    <div class="task" data-id="lc-219">
+      <a class="task-title" href="https://leetcode.com/problems/contains-duplicate-ii/" target="_blank" rel="noopener">LeetCode 219 · Contains Duplicate II</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Есть ли два равных элемента на расстоянии не больше k индексов. <a class="theory-link" href="#theory:t13">Теория: раздел 13</a> · <a class="theory-link" href="02-dva-ukazatelya-okno.html#theory:t5">ALG 2: раздел 5</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Для каждого элемента важно только <b>последнее</b> его предыдущее появление. Почему?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Словарь «значение → последний индекс». Другой путь: скользящее окно из ALG 2 с <code>set</code> последних k элементов.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Время O(n), память O(min(n, k)) в варианте с окном.</div></details>
+    </div>
+    <div class="task" data-id="lc-205">
+      <a class="task-title" href="https://leetcode.com/problems/isomorphic-strings/" target="_blank" rel="noopener">LeetCode 205 · Isomorphic Strings</a>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Можно ли заменой символов (взаимно однозначной) получить из s строку t. <a class="theory-link" href="#theory:t15">Теория: раздел 15</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Пример <code>"ab"</code> → <code>"aa"</code>: одного словаря s→t недостаточно. Что он пропустит?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Два словаря: s→t и t→s, и оба должны оставаться согласованными. Или трюк: сравнить «шаблоны» строк — список индексов первого появления каждого символа.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Время O(n), память O(k).</div></details>
+    </div>
+  </div>
+
+  <h3>Группировка и частоты</h3>
+  <div class="tasks">
+    <div class="task" data-id="lc-49">
+      <a class="task-title" href="https://leetcode.com/problems/group-anagrams/" target="_blank" rel="noopener">LeetCode 49 · Group Anagrams</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Разбить список слов на группы анаграмм. <a class="theory-link" href="#theory:t16">Теория: раздел 16</a> · <a class="theory-link" href="#theory:t10">Теория: раздел 10</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Это группировка из визуализации 4. Самое важное — какой ключ дать группе, чтобы все анаграммы получили одинаковый ключ, а остальные слова — разные.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Ключ должен быть hashable: строка или кортеж, не список. Подумай о двух вариантах ключа: один стоит O(k log k) на слово, другой O(k).</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Время O(n·k log k) или O(n·k), где k — длина слова. Память O(n·k).</div></details>
+    </div>
+    <div class="task" data-id="lc-347">
+      <a class="task-title" href="https://leetcode.com/problems/top-k-frequent-elements/" target="_blank" rel="noopener">LeetCode 347 · Top K Frequent Elements</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Вернуть k самых частых элементов. <a class="theory-link" href="#theory:t17">Теория: раздел 17</a> · <a class="theory-link" href="#theory:t9">Теория: раздел 9</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Посчитать частоты — понятно. Как потом выбрать k лучших быстрее, чем сортировкой всех?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Частота не больше n. Заведи список «корзин» длины n + 1: в корзину <code>f</code> клади элементы с частотой <code>f</code>, потом иди с конца. Решение с <code>most_common</code> засчитай себе тоже, но реализуй и корзины.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Корзины: O(n). Сортировка частот: O(n log n). Куча (ALG 8): O(n log k).</div></details>
+    </div>
+    <div class="task" data-id="lc-560">
+      <a class="task-title" href="https://leetcode.com/problems/subarray-sum-equals-k/" target="_blank" rel="noopener">LeetCode 560 · Subarray Sum Equals K</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Сколько непрерывных подмассивов имеют сумму ровно k. Числа бывают отрицательными. <a class="theory-link" href="#theory:t18">Теория: раздел 18</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Почему не работает окно из ALG 2? Перечитай там раздел 10 про префиксные суммы.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Идём слева направо с текущей префиксной суммой <code>P</code>. Подмассивов, заканчивающихся здесь, столько, сколько раз раньше встречалась сумма <code>P - k</code>. Счётчик префиксов начинается с <code>{0: 1}</code> — объясни себе, зачем.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Время O(n), память O(n). Перебор всех отрезков с префиксными суммами — O(n²).</div></details>
+    </div>
+    <div class="task" data-id="lc-128">
+      <a class="task-title" href="https://leetcode.com/problems/longest-consecutive-sequence/" target="_blank" rel="noopener">LeetCode 128 · Longest Consecutive Sequence</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Длина самой длинной последовательности подряд идущих чисел (в любом порядке в массиве) за O(n). <a class="theory-link" href="#theory:t19">Теория: раздел 19</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>С сортировкой просто, но это O(n log n). Как, имея <code>set</code>, понять, что число <code>x</code> — <b>начало</b> последовательности?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div><code>x</code> — начало, если <code>x - 1</code> нет в set. Только от начал считай длину вперёд. Почему это O(n), хотя внутри есть while? Тот же аргумент, что у окна в ALG 2.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Время O(n): каждое число посещается внутренним циклом не больше одного раза. Память O(n).</div></details>
+    </div>
+    <div class="task" data-id="lc-380">
+      <a class="task-title" href="https://leetcode.com/problems/insert-delete-getrandom-o1/" target="_blank" rel="noopener">LeetCode 380 · Insert Delete GetRandom O(1)</a>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Структура со вставкой, удалением и случайным элементом — всё за O(1) в среднем. <a class="theory-link" href="#theory:t20">Теория: раздел 20</a> · <a class="theory-link" href="01-big-o.html#theory:t14">ALG 1: раздел 14</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div><code>set</code> даёт вставку и удаление, но не случайный элемент за O(1). <code>list</code> даёт случайный элемент, но не удаление. Что если хранить оба?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Список значений + словарь «значение → индекс в списке». Удаление из середины списка за O(1): поменяй удаляемый с последним, обнови индекс последнего в словаре, сделай <code>pop()</code>.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Все операции O(1) в среднем, память O(n).</div></details>
+    </div>
+  </div>
+
+  <h3>Со звёздочкой</h3>
+  <div class="tasks">
+    <div class="task" data-id="lc-41">
+      <a class="task-title" href="https://leetcode.com/problems/first-missing-positive/" target="_blank" rel="noopener">LeetCode 41 · First Missing Positive</a>
+      <span class="task-meta"><span class="lvl hard">Hard</span><span class="lvl hard">*</span></span>
+      <p>Найти наименьшее отсутствующее положительное число за O(n) времени и O(1) памяти. <a class="theory-link" href="#theory:t21">Теория: раздел 21</a></p>
+      <details class="hint"><summary>Подсказка 1</summary><div>Со <code>set</code> задача лёгкая — сначала реши так. Ответ всегда в диапазоне <code>1..n+1</code>. Как использовать <b>сам массив</b> как хеш-таблицу на n ячеек?</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Хеш-функция «значение v → ячейка v−1». Расставь обменами каждое число 1..n на «своё» место, потом найди первую ячейку, где стоит не своё.</div></details>
+      <details class="hint solution"><summary>Разбор сложности</summary><div>Время O(n): каждый обмен ставит хотя бы одно число на место навсегда. Память O(1).</div></details>
+    </div>
+  </div>
+
+  <div class="callout tip"><span class="ct">Если хочется ещё</span>
+    <p>LeetCode 290 · Word Pattern (как 205, но со словами), LeetCode 706 · Design HashMap (сдай свой <code>ChainedMap</code> из теории, дописав удаление), LeetCode 146 · LRU Cache (словарь + двусвязный список — после ALG 4).</p>
+  </div>
+</section>
+
+<!-- ============================ ПРОЕКТ ============================ -->
+<section data-tab="project" data-title="Проект">
+  <h2>Алгоритм в дипломе: индекс записей и удержание слота</h2>
+  <div class="mission">
+    <div class="mission-head">Задание ALG-03 <span class="pill">≈ 2 ч</span> <span class="pill">practice/algo-03/appointment_index.py</span></div>
+    <div class="mission-body">
+      <p>Модуль на чистом Python, который моделирует то, что потом сделают Django ORM и Redis. Статусы записи — как в ТЗ (модель <code>Appointment</code>): <code>booked</code> (записан), <code>cancelled</code> (отменён), <code>completed</code> (состоялся), <code>no_show</code> (неявка). «Активная» запись — любая, кроме <code>cancelled</code>.</p>
+      <ol>
+        <li><code>group_by_doctor_day(appts)</code> → <code>dict</code> с ключом <code>(doctor_id, date)</code> и списком активных записей, отсортированных по <code>start</code>.</li>
+        <li><code>top_specialties(appts, k)</code> → k самых популярных специальностей среди активных записей: список <code>(специальность, количество)</code>, по убыванию количества, при равенстве — по алфавиту.</li>
+        <li><code>find_double_bookings(appts)</code> → пары <code>(id_первой, id_второй)</code> активных записей одного врача на одно и то же время начала, в порядке появления второй записи. Это то, что в дипломе не пропустит ограничение БД.</li>
+        <li>Класс <code>SlotHolds(ttl)</code> — модель Redis <code>SET key value NX EX ttl</code>: <code>hold(slot_key, patient_id, now)</code> удерживает слот, если он свободен или удержание истекло; <code>holder(slot_key, now)</code> — кто держит; <code>release(slot_key, patient_id)</code> снимает удержание, только если его держит этот же пациент. Время <code>now</code> передаётся явно (секунды), чтобы тесты не зависели от часов.</li>
+      </ol>
+<pre data-label="practice/algo-03/appointment_index.py">
+from dataclasses import dataclass
+from datetime import date, datetime
+
+
+@dataclass(frozen=True)
+class Appt:
+    id: int
+    doctor_id: int
+    patient_id: int
+    start: datetime
+    specialty: str
+    status: str = "booked"   # booked / cancelled / completed / no_show
+
+
+def group_by_doctor_day(appts: list[Appt]) -&gt; dict[tuple[int, date], list[Appt]]:
+    raise NotImplementedError
+
+
+def top_specialties(appts: list[Appt], k: int) -&gt; list[tuple[str, int]]:
+    raise NotImplementedError
+
+
+def find_double_bookings(appts: list[Appt]) -&gt; list[tuple[int, int]]:
+    raise NotImplementedError
+
+
+class SlotHolds:
+    def __init__(self, ttl: int = 300) -&gt; None:
+        raise NotImplementedError
+
+    def hold(self, slot_key: str, patient_id: int, now: float) -&gt; bool:
+        raise NotImplementedError
+
+    def holder(self, slot_key: str, now: float) -&gt; int | None:
+        raise NotImplementedError
+
+    def release(self, slot_key: str, patient_id: int) -&gt; bool:
+        raise NotImplementedError
+</pre>
+<pre data-label="practice/algo-03/test_appointment_index.py">
+from datetime import date, datetime
+from appointment_index import (Appt, SlotHolds, find_double_bookings,
+                               group_by_doctor_day, top_specialties)
+
+
+def dt(day, hm):
+    h, m = map(int, hm.split(":"))
+    return datetime(2026, 12, day, h, m)
+
+
+APPTS = [
+    Appt(1, 7, 100, dt(1, "10:00"), "терапевт"),
+    Appt(2, 3, 101, dt(1, "09:00"), "лор"),
+    Appt(3, 7, 102, dt(1, "09:00"), "терапевт"),
+    Appt(4, 7, 103, dt(2, "09:20"), "терапевт", "completed"),
+    Appt(5, 3, 104, dt(1, "09:20"), "лор", "cancelled"),
+    Appt(6, 5, 105, dt(1, "11:00"), "окулист", "no_show"),
+    Appt(7, 7, 106, dt(1, "10:00"), "терапевт"),
+    Appt(8, 3, 107, dt(1, "09:00"), "лор"),
+]
+
+
+def test_group_keys_and_order():
+    g = group_by_doctor_day(APPTS)
+    assert set(g) == {(7, date(2026, 12, 1)), (7, date(2026, 12, 2)),
+                      (3, date(2026, 12, 1)), (5, date(2026, 12, 1))}
+    assert [a.id for a in g[(7, date(2026, 12, 1))]][0] == 3      # 09:00 раньше 10:00
+    assert sorted(a.id for a in g[(7, date(2026, 12, 1))]) == [1, 3, 7]
+
+
+def test_group_skips_cancelled():
+    g = group_by_doctor_day(APPTS)
+    assert [a.id for a in g[(3, date(2026, 12, 1))]] == [2, 8]
+
+
+def test_group_empty():
+    assert group_by_doctor_day([]) == {}
+
+
+def test_top_specialties():
+    assert top_specialties(APPTS, 2) == [("терапевт", 4), ("лор", 2)]
+
+
+def test_top_specialties_tie_is_alphabetical():
+    appts = [Appt(i, 1, i, dt(1, "09:00"), s) for i, s in enumerate(["окулист", "лор", "хирург"])]
+    assert top_specialties(appts, 3) == [("лор", 1), ("окулист", 1), ("хирург", 1)]
+
+
+def test_double_bookings():
+    assert find_double_bookings(APPTS) == [(1, 7), (2, 8)]
+
+
+def test_cancelled_is_not_double_booking():
+    a = [Appt(1, 1, 1, dt(1, "09:00"), "лор", "cancelled"), Appt(2, 1, 2, dt(1, "09:00"), "лор")]
+    assert find_double_bookings(a) == []
+
+
+def test_hold_and_conflict():
+    h = SlotHolds(ttl=300)
+    assert h.hold("7:2026-12-01T09:00", 100, now=0)
+    assert not h.hold("7:2026-12-01T09:00", 200, now=10)    # занят другим
+    assert h.holder("7:2026-12-01T09:00", now=10) == 100
+
+
+def test_hold_expires():
+    h = SlotHolds(ttl=300)
+    h.hold("s", 100, now=0)
+    assert h.holder("s", now=299) == 100
+    assert h.holder("s", now=300) is None                   # ровно ttl — уже истекло
+    assert h.hold("s", 200, now=301)
+    assert h.holder("s", now=301) == 200
+
+
+def test_release_only_by_owner():
+    h = SlotHolds(ttl=300)
+    h.hold("s", 100, now=0)
+    assert not h.release("s", 200)
+    assert h.release("s", 100)
+    assert h.holder("s", now=1) is None
+    assert not h.release("s", 100)
+</pre>
+      <h3>Критерии приёмки</h3>
+      <ul class="accept">
+        <li>Все тесты зелёные: <code>python -m pytest practice/algo-03 -q</code>.</li>
+        <li><code>group_by_doctor_day</code> и <code>find_double_bookings</code> работают за один проход по записям (плюс сортировка внутри групп), без вложенного цикла по всем записям.</li>
+        <li>Ключи словарей — кортежи или frozen-объекты, не списки и не строки, склеенные через <code>f"{a}-{b}"</code>.</li>
+        <li><code>top_specialties</code> использует <code>Counter</code>; правило «при равенстве — по алфавиту» реализовано через <code>key=</code> в сортировке.</li>
+        <li><code>SlotHolds</code> хранит данные в одном <code>dict</code>, все методы O(1).</li>
+      </ul>
+      <h3>Усложнение (по желанию)</h3>
+      <ul>
+        <li><code>no_show_rate(appts)</code> → <code>dict[patient_id, float]</code> — доля неявок среди записей со статусами <code>completed</code> и <code>no_show</code> (то, что ты делал в песочнице). Это признак «история неявок» для модели прогноза из 4.5.</li>
+        <li>В <code>SlotHolds</code> добавь «ленивую уборку»: истёкшие ключи удаляются при обращении, чтобы словарь не рос бесконечно. Redis делает так же плюс периодически чистит случайную выборку ключей.</li>
+      </ul>
+      <p>Что понадобится: <a class="theory-link" href="#theory:t10">Теория: раздел 10</a> (группировка) · <a class="theory-link" href="#theory:t9">раздел 9</a> (Counter) · <a class="theory-link" href="#theory:t13">раздел 13</a> (словарь «ключ → кого уже видел») · <a class="theory-link" href="#theory:t7">раздел 7</a> (frozen-ключи). Сортировка «по убыванию количества, при равенстве по алфавиту» — <code>key=lambda p: (-p[1], p[0])</code>, это PY 2, раздел 5. <code>datetime.date()</code> отрезает время и оставляет дату — PY 6, раздел 12.</p>
+      <details class="hint"><summary>С чего начать</summary><div>Для группировки: <code>defaultdict(list)</code>, ключ <code>(a.doctor_id, a.start.date())</code>, в конце отсортируй каждую группу по <code>start</code>. Для двойных записей: словарь «<code>(doctor_id, start)</code> → id первой записи». Для удержаний: словарь «ключ слота → (patient_id, expires_at)».</div></details>
+      <div class="task" data-id="project" style="margin-top:14px">
+        <span class="task-title">Проект сделан, ревью пройдено, замечания исправлены</span>
+        <p>Отмечай, только когда ИИ или одногруппник посмотрел код и ты исправил всё, что он нашёл.</p>
+      </div>
+      <p data-review="Индекс записей и удержание слота (practice/algo-03/appointment_index.py)"></p>
+    </div>
+  </div>
+
+  <div class="callout diploma"><span class="ct">Что дальше</span>
+    <p>В ALG 4 на <code>deque</code> сделаешь живую очередь пациентов и лист ожидания. В BE 10 <code>SlotHolds</code> превратится в настоящий вызов Redis <code>SET … NX EX 300</code> в эндпоинте <code>POST /api/v1/slots/hold</code>, а проверка двойной записи — в exclusion constraint PostgreSQL. <code>top_specialties</code> станет запросом с <code>annotate(Count(...))</code> для <code>GET /api/v1/analytics/summary</code>.</p>
+  </div>
+</section>
+
+</main>
+
+<script src="../assets/registry.js"></script>
+<script src="../assets/lab.js"></script>
+<script>
+Lab.init({ id: 'algo-03' });
+
+/* ---- 1. Интерактивная хеш-таблица ---- */
+(function () {
+  const $ = Lab.$;
+  const TOMB = { tomb: true };
+  const START = ['анна', 'лор', 'терапевт', 42, 'вика'];
+  let mode = 'chain', m = 8, chains, slots, n, last, log;
+
+  const isInt = s => /^-?\d{1,12}$/.test(String(s));
+  function norm(raw) { raw = String(raw).trim(); return isInt(raw) ? Number(raw) : raw; }
+  function hashOf(key) {
+    if (typeof key === 'number') return key;
+    let h = 0;
+    for (const ch of key) h = (Math.imul(h, 31) + ch.codePointAt(0)) >>> 0;
+    return h;
+  }
+  const idx = (h, size) => ((h % size) + size) % size;
+  const show = k => typeof k === 'number' ? String(k) : `'${k}'`;
+  const limit = () => mode === 'chain' ? 0.75 : 2 / 3;
+
+  function reset() {
+    m = 8; n = 0; chains = Array.from({ length: m }, () => []); slots = Array(m).fill(null);
+    last = { rows: {}, key: null }; log = [];
+    START.forEach(k => insert(k, true));
+    last = { rows: {}, key: null };
+    log = ['Таблица на 8 бакетов, 5 ключей. Добавь свои или нажми «Коллизия!».'];
+    render();
+  }
+
+  function rehash() {
+    const keys = mode === 'chain' ? chains.flat() : slots.filter(x => x && !x.tomb).map(x => x.k);
+    const old = m;
+    m *= 2; n = 0;
+    chains = Array.from({ length: m }, () => []); slots = Array(m).fill(null);
+    keys.forEach(k => insert(k, true));
+    return `α превысил ${mode === 'chain' ? '0,75' : '2/3'} → таблица ${old} → ${m} бакетов, все ${keys.length} ключей переложены по hash % ${m}. Индексы изменились!`;
+  }
+
+  function insert(key, silent) {
+    const h = hashOf(key), i = idx(h, m);
+    const rows = {};
+    let msg;
+    if (mode === 'chain') {
+      if (chains[i].includes(key)) { rows[i] = 'hit'; msg = `${show(key)} уже есть в бакете ${i} — в dict просто заменилось бы значение.`; }
+      else {
+        const coll = chains[i].length > 0;
+        chains[i].push(key); n++;
+        rows[i] = coll ? 'probe' : 'hit';
+        msg = `hash(${show(key)}) = ${h} → ${h} % ${m} = ${i}. ` + (coll ? `Бакет занят (${chains[i].length - 1} шт.) — <b>коллизия</b>, добавляем в цепочку.` : 'Бакет пуст — кладём.');
+      }
+    } else {
+      let j = i, firstTomb = -1, path = [];
+      for (let guard = 0; guard < m && slots[j] !== null; guard++) {
+        if (slots[j].tomb) { if (firstTomb < 0) firstTomb = j; rows[j] = 'probe'; }
+        else if (slots[j].k === key) { rows[j] = 'hit'; msg = `${show(key)} уже есть в ячейке ${j}.`; break; }
+        else path.push(j);
+        j = (j + 1) % m;
+      }
+      if (!msg) {
+        const at = firstTomb >= 0 ? firstTomb : j;
+        path.forEach(p => rows[p] = 'probe'); rows[at] = 'hit';
+        slots[at] = { k: key }; n++;
+        msg = `hash(${show(key)}) = ${h} → ${h} % ${m} = ${i}. ` + (path.length ? `Заняты ячейки ${path.join(', ')} — <b>коллизия</b>, линейное пробирование, кладём в ${at}${firstTomb >= 0 ? ' (на место надгробия)' : ''}.` : firstTomb >= 0 ? `Ключа дальше нет, кладём в ${at} на место надгробия.` : 'Ячейка свободна — кладём.');
+      }
+    }
+    if (!silent) { last = { rows, key }; }
+    if (n / m > limit()) {
+      const r = rehash();
+      if (!silent) { last = { rows: {}, key }; msg += '<br>' + r; }
+    }
+    return msg;
+  }
+
+  function find(key) {
+    const h = hashOf(key), i = idx(h, m), rows = {};
+    let msg;
+    if (mode === 'chain') {
+      const pos = chains[i].indexOf(key);
+      rows[i] = pos >= 0 ? 'hit' : 'miss';
+      msg = `hash(${show(key)}) % ${m} = ${i}. ` + (pos >= 0 ? `В цепочке бакета ${i} найден за ${pos + 1} сравнени${pos === 0 ? 'е' : 'я'}.` : `В бакете ${i} ${chains[i].length ? 'сравнили с ' + chains[i].length + ' ключ(ами) — нет' : 'пусто'}. Ключа нет.`);
+    } else {
+      let j = i, steps = 0, found = -1;
+      while (slots[j] !== null && steps < m) {
+        steps++;
+        if (!slots[j].tomb && slots[j].k === key) { found = j; break; }
+        rows[j] = 'probe'; j = (j + 1) % m;
+      }
+      if (found >= 0) { rows[found] = 'hit'; msg = `hash(${show(key)}) % ${m} = ${i}. Найден в ячейке ${found} за ${steps} проб${steps === 1 ? 'у' : steps < 5 ? 'ы' : ''}.`; }
+      else { rows[j] = 'miss'; msg = `hash(${show(key)}) % ${m} = ${i}. Дошли до пустой ячейки ${j} — ключа нет. Надгробия пропускаем, но не останавливаемся на них.`; }
+    }
+    last = { rows, key };
+    return msg;
+  }
+
+  function del(key) {
+    const h = hashOf(key), i = idx(h, m), rows = {};
+    let msg;
+    if (mode === 'chain') {
+      const pos = chains[i].indexOf(key);
+      if (pos >= 0) { chains[i].splice(pos, 1); n--; rows[i] = 'hit'; msg = `Удалили ${show(key)} из цепочки бакета ${i}. В цепочках удаление простое.`; }
+      else { rows[i] = 'miss'; msg = `${show(key)} нет в таблице.`; }
+    } else {
+      let j = i, steps = 0;
+      while (slots[j] !== null && steps < m) {
+        steps++;
+        if (!slots[j].tomb && slots[j].k === key) break;
+        rows[j] = 'probe'; j = (j + 1) % m;
+      }
+      if (slots[j] && !slots[j].tomb && slots[j].k === key) { slots[j] = TOMB; n--; rows[j] = 'hit'; msg = `Ячейку ${j} нельзя просто очистить: ключи, которые пробировались через неё, станут «невидимыми». Ставим <b>надгробие †</b>.`; }
+      else { rows[j] = 'miss'; msg = `${show(key)} нет в таблице.`; }
+    }
+    last = { rows, key };
+    return msg;
+  }
+
+  function collide() {
+    const all = mode === 'chain' ? chains.flat() : slots.filter(x => x && !x.tomb).map(x => x.k);
+    if (!all.length) return insert(3);
+    const base = idx(hashOf(all[0]), m);
+    let t = 1, k = base + m;
+    while (all.includes(k)) { t++; k = base + m * t; }
+    $('#ht-key').value = k;
+    return `Число ${k}: ${k} % ${m} = ${base} — тот же бакет, что у ${show(all[0])}.<br>` + insert(k);
+  }
+
+  function render() {
+    const longest = mode === 'chain' ? Math.max(0, ...chains.map(c => c.length)) : null;
+    const alpha = n / m;
+    $('#ht-info').innerHTML = `<span>ключей n = <b>${n}</b></span><span>бакетов m = <b>${m}</b></span>
+      <span>α = n/m = <b class="${alpha > limit() * 0.9 ? 'hot' : ''}">${alpha.toFixed(2)}</b> (порог ${mode === 'chain' ? '0,75' : '0,67'})</span>
+      ${mode === 'chain' ? `<span>самая длинная цепочка: <b>${longest}</b></span>` : `<span>надгробий: <b>${slots.filter(x => x && x.tomb).length}</b></span>`}`;
+    const rows = [];
+    for (let i = 0; i < m; i++) {
+      let body;
+      if (mode === 'chain') {
+        body = chains[i].length ? chains[i].map((k, j) => `${j ? '<span class="ht-arrow">→</span>' : ''}<span class="ht-item ${k === last.key ? 'new' : ''}">${Lab.esc(show(k))}<small>${hashOf(k)}</small></span>`).join('') : '<span class="ht-empty">пусто</span>';
+      } else {
+        const s = slots[i];
+        body = s === null ? '<span class="ht-empty">пусто</span>' : s.tomb ? '<span class="ht-item tomb">† надгробие</span>' :
+          `<span class="ht-item ${s.k === last.key ? 'new' : ''}">${Lab.esc(show(s.k))}<small>${hashOf(s.k)} % ${m} = ${idx(hashOf(s.k), m)}</small></span>`;
+      }
+      rows.push(`<div class="ht-row ${last.rows[i] || ''}"><div class="ht-idx">[${i}]</div><div class="ht-chain">${body}</div></div>`);
+    }
+    $('#ht-table').innerHTML = rows.join('');
+    $('#ht-log').innerHTML = log.slice(0, 3).map(x => `<div>${x}</div>`).join('');
+  }
+
+  function act(fn) {
+    const k = norm($('#ht-key').value);
+    if (k === '') return;
+    log.unshift(fn(k));
+    render();
+  }
+  $('#ht-add').onclick = () => act(insert);
+  $('#ht-find').onclick = () => act(find);
+  $('#ht-del').onclick = () => act(del);
+  $('#ht-key').addEventListener('keydown', e => { if (e.key === 'Enter') act(insert); });
+  $('#ht-coll').onclick = () => { log.unshift(collide()); render(); };
+  $('#ht-reset').onclick = reset;
+  Lab.$$('input[name="ht-mode"]').forEach(r => r.addEventListener('change', () => { mode = r.value; reset(); }));
+  reset();
+})();
+
+/* ---- 2. График list / bisect / set ---- */
+(function () {
+  const $ = Lab.$;
+  const W = 640, H = 260, L = 64, R = 16, T = 14, B = 36;
+  const NMAX = 100000;
+  const fList = n => n / 2, fBis = n => Math.max(1, Math.log2(n)), fSet = () => 1.5;
+  const series = [
+    ['list: n/2', fList, 'var(--bad)'],
+    ['sorted + bisect: log₂ n', fBis, 'var(--warn)'],
+    ['set: ≈ 1–2', fSet, 'var(--ok)'],
+  ];
+  const nOf = v => Math.round(NMAX * (v / 100) ** 2) || 10;
+  function draw() {
+    const logY = $('#ch-log').checked;
+    const n = Math.max(10, nOf(+$('#ch-n').value));
+    $('#ch-n-v').textContent = n.toLocaleString('ru-RU');
+    const yMax = NMAX / 2;
+    const x = v => L + (W - L - R) * v / NMAX;
+    const y = v => logY ? T + (H - T - B) * (1 - Math.log10(Math.max(1, v)) / Math.log10(yMax)) : T + (H - T - B) * (1 - v / yMax);
+    let g = '';
+    const ticksY = logY ? [1, 10, 100, 1000, 10000] : [0, 10000, 20000, 30000, 40000, 50000];
+    ticksY.forEach(t => { g += `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--border)"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end" font-size="11" fill="var(--muted)" font-family="var(--mono)">${t.toLocaleString('ru-RU')}</text>`; });
+    [0, 25000, 50000, 75000, 100000].forEach(t => { g += `<text x="${x(t)}" y="${H - B + 16}" text-anchor="${t === NMAX ? 'end' : 'middle'}" font-size="11" fill="var(--muted)" font-family="var(--mono)">${t.toLocaleString('ru-RU')}</text>`; });
+    g += `<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle" font-size="12" fill="var(--muted)">n — размер коллекции</text>`;
+    g += `<text x="14" y="${(T + H - B) / 2}" text-anchor="middle" font-size="12" fill="var(--muted)" transform="rotate(-90 14 ${(T + H - B) / 2})">сравнений</text>`;
+    series.forEach(([name, f, col]) => {
+      const pts = [];
+      for (let i = 0; i <= 80; i++) { const v = Math.max(1, NMAX * i / 80); pts.push(`${x(v).toFixed(1)},${y(f(v)).toFixed(1)}`); }
+      g += `<polyline points="${pts.join(' ')}" fill="none" stroke="${col}" stroke-width="3" stroke-linejoin="round"/>`;
+      g += `<circle cx="${x(n)}" cy="${y(f(n))}" r="5" fill="${col}" stroke="var(--surface)" stroke-width="2"/>`;
+    });
+    g += `<line x1="${x(n)}" x2="${x(n)}" y1="${T}" y2="${H - B}" stroke="var(--faint)" stroke-dasharray="4 4"/>`;
+    $('#chart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Сравнения при поиске в list, bisect и set">${g}</svg>`;
+    $('#ch-read').innerHTML = series.map(([name, f, col]) => `<span><i style="background:${col}"></i>${name} → <b>${Math.round(f(n)).toLocaleString('ru-RU')}</b></span>`).join('');
+  }
+  ['#ch-n', '#ch-log'].forEach(s => $(s).addEventListener('input', draw));
+  draw();
+})();
+
+/* ---- 3. Изменяемый ключ ---- */
+(function () {
+  const steps = [
+    { code: 's = Slot(7, "09:00")\nbooked[s] = "Анна"', hl: { 5: 'ok' }, content: { 5: 'Slot(7, 09:00)<br>→ Анна' },
+      note: 'Вставка: <code>hash((7, "09:00")) % 8 = 5</code> (допустим). Запись лежит в бакете 5, рядом с ней сохранён и её хеш.' },
+    { code: 's.time = "10:00"', hl: { 5: 'bad' }, content: { 5: 'Slot(7, <b>10:00</b>)<br>→ Анна' },
+      note: 'Меняем объект-ключ на месте. Словарь об этом не знает: объект по-прежнему лежит в бакете 5, но его «правильный» бакет теперь другой.' },
+    { code: 's in booked', hl: { 2: 'on', 5: 'bad' }, content: { 5: 'Slot(7, 10:00)<br>→ Анна' },
+      note: 'Поиск по изменённому ключу: <code>hash((7, "10:00")) % 8 = 2</code>. Бакет 2 пуст → <b>False</b>. Запись есть, но лежит не там, где её ищут.' },
+    { code: 'Slot(7, "09:00") in booked', hl: { 5: 'bad' }, content: { 5: 'Slot(7, 10:00)<br>→ Анна' },
+      note: 'Ищем «старым» значением: бакет 5 верный, но <code>__eq__</code> сравнивает <code>(7, "09:00")</code> с <code>(7, "10:00")</code> → не равны → <b>False</b>. Запись потеряна навсегда, хотя <code>len(booked) == 1</code>.' },
+    { code: 'key = (7, "09:00")   # кортеж\nkey[1] = "10:00"     # TypeError', hl: { 5: 'ok' }, content: { 5: '(7, 09:00)<br>→ Анна' },
+      note: 'Вывод: ключ должен быть неизменяемым. Кортеж, строка, число, <code>frozenset</code>, <code>@dataclass(frozen=True)</code>. Python не даёт сделать ключом <code>list</code> ровно по этой причине.' },
+  ];
+  Lab.stepper('#viz-mut', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      const cells = Array.from({ length: 8 }, (_, i) => `<div class="${s.hl[i] || ''}"><small>[${i}]</small>${s.content[i] || ''}</div>`).join('');
+      stage.innerHTML = `<div style="width:100%;max-width:640px"><pre data-lang="text" style="margin:0 0 10px">${Lab.esc(s.code)}</pre><div class="mini-buckets">${cells}</div></div>`;
+    },
+  })), { title: 'Изменяемый объект как ключ dict', sub: 'Восемь бакетов словаря <code>booked</code>. Номера бакетов условные.' });
+})();
+
+/* ---- 4. Группировка ---- */
+(function () {
+  const recs = [
+    [7, '12-01', '10:00', 'Анна'],
+    [3, '12-01', '09:00', 'Борис'],
+    [7, '12-01', '09:00', 'Вика'],
+    [7, '12-02', '09:20', 'Глеб'],
+    [3, '12-01', '09:20', 'Дана'],
+    [7, '12-01', '11:00', 'Ерке'],
+  ];
+  const steps = [{ i: -1, groups: [], note: '<code>by_doc_day = defaultdict(list)</code> — пустой словарь. Ключ группы — кортеж <code>(врач, день)</code>.' }];
+  const groups = new Map();
+  recs.forEach((r, i) => {
+    const key = `(${r[0]}, '${r[1]}')`;
+    const isNew = !groups.has(key);
+    if (isNew) groups.set(key, []);
+    groups.get(key).push(`${r[2]} ${r[3]}`);
+    steps.push({
+      i, cur: key, isNew,
+      groups: [...groups.entries()].map(([k, v]) => [k, v.slice()]),
+      note: isNew ? `Ключа <code>${key}</code> нет → <code>defaultdict</code> сам создаёт <code>[]</code>, и в него добавляется запись. Без defaultdict здесь был бы <code>KeyError</code>.` : `Ключ <code>${key}</code> уже есть (поиск O(1)) → <code>append</code> в его список.`,
+    });
+  });
+  steps.push({ i: recs.length, groups: [...groups.entries()].map(([k, v]) => [k, v.slice().sort()]), end: true, note: 'Один проход — O(n). В конце каждую группу сортируем по времени: получилось расписание каждого врача на каждый день.' });
+  Lab.stepper('#viz-group', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      const left = recs.map((r, i) => `<div class="rec ${i === s.i ? 'cur' : i < s.i ? 'done' : ''}">врач ${r[0]}, ${r[1]}, ${r[2]}, ${r[3]}</div>`).join('');
+      const right = s.groups.length ? s.groups.map(([k, v]) => `<div class="grp ${k === s.cur ? (s.isNew ? 'new' : 'cur') : ''}">${Lab.esc(k)}: [${v.map(Lab.esc).join(', ')}]</div>`).join('') : '<span class="muted small">{}</span>';
+      stage.innerHTML = `<div class="kv"><div><h4>Записи из БД</h4>${left}</div><div><h4>by_doc_day</h4>${right}</div></div>`;
+    },
+  })), { title: 'defaultdict(list): записи → расписание по (врач, день)', sub: 'Синяя рамка — новая группа, зелёная — дописали в существующую.' });
+})();
+
+/* ---- Теория 13: партнёр в словаре ---- */
+(function () {
+  const appts = [[540, 560], [600, 620], [560, 600], [620, 640], [700, 720]];
+  const hm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  const mem = [];   // [end, i]
+  const steps = [{ i: -1, mem: [], hit: null, note: 'Словарь <code>ends_at</code> пуст. На каждом шаге два действия: <b>спросить</b>, есть ли в памяти запись с <code>end == start</code>, и <b>запомнить</b> конец текущей записи.' }];
+  appts.forEach(([s, e], i) => {
+    const found = mem.find(([end]) => end === s);
+    const note = found
+      ? `Запись ${i} начинается в ${hm(s)}. Спрашиваем <code>${s} in ends_at</code> — да, там запись ${found[1]}. Пара найдена за O(1). Потом запоминаем <code>ends_at[${e}] = ${i}</code>.`
+      : `Запись ${i} начинается в ${hm(s)}. <code>${s} in ends_at</code> — нет${i === 1 ? ' (запись 2, которая кончается в 10:00, ещё не пришла)' : ''}. Запоминаем <code>ends_at[${e}] = ${i}</code>.`;
+    mem.push([e, i]);
+    steps.push({ i, mem: mem.slice(), hit: found ? found[1] : null, note });
+  });
+  steps.push({ i: appts.length, mem: mem.slice(), hit: null, note: 'Один проход, каждый шаг O(1): всего O(n) вместо перебора всех пар O(n²). Пары найдены в тот момент, когда до них дошёл второй участник.' });
+  Lab.stepper('#viz-partner', steps.map(st => ({
+    note: st.note,
+    render(stage) {
+      const left = appts.map(([s, e], k) => `<div class="rec ${k === st.i ? 'cur' : k < st.i ? 'done' : ''}">${k}: ${hm(s)}–${hm(e)}</div>`).join('');
+      const right = st.mem.length ? st.mem.map(([end, k]) => `<div class="grp ${k === st.hit ? 'cur' : k === st.i ? 'new' : ''}">${end} (${hm(end)}) → ${k}</div>`).join('') : '<span class="muted small">{}</span>';
+      stage.innerHTML = `<div class="kv"><div><h4>Записи по порядку</h4>${left}</div><div><h4>ends_at: конец → запись</h4>${right}</div></div>`;
+    },
+  })), { title: 'Стоя на записи, спроси память о партнёре', sub: 'Зелёная рамка — найденный партнёр, синяя — только что запомненная запись.', interval: 1500 });
+})();
+
+/* ---- Теория 18: префиксы + Counter остатков ---- */
+(function () {
+  const a = [3, 1, 2, 4, 2], m = 3;
+  const seen = { 0: 1 };
+  let p = 0, total = 0;
+  const snap = () => Object.entries(seen).map(([k, v]) => `${k}: ${v}`).join(', ');
+  const steps = [{ i: -1, p: 0, total: 0, seen: snap(), note: 'Старт: <code>p = 0</code>, <code>seen = {0: 1}</code> — пустой префикс уже «был». Благодаря ему посчитаются отрезки, которые начинаются с первого дня.' }];
+  a.forEach((x, i) => {
+    p += x;
+    const r = p % m, before = seen[r] || 0;
+    total += before;
+    seen[r] = before + 1;
+    steps.push({ i, p, total, seen: snap(), r, before,
+      note: `<code>p = ${p}</code>, <code>p % 3 = ${r}</code>. Раньше префиксов с остатком ${r} было <b>${before}</b> — столько отрезков с суммой, кратной 3, заканчиваются в дне ${i}. <code>total = ${total}</code>. Потом добавляем себя: <code>seen[${r}] = ${before + 1}</code>.` });
+  });
+  steps.push({ i: a.length, p, total, seen: snap(), note: `Итог <b>${total}</b>, как и у перебора, но за один проход O(n) вместо O(n²). Порядок действий тот же, что в каркасе «партнёр»: сначала спросить, потом запомнить.` });
+  Lab.stepper('#viz-prefcnt', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      const marks = {};
+      a.forEach((_, k) => { if (k === s.i) marks[k] = 'hl up'; else if (k < s.i) marks[k] = 'ok'; else if (k > s.i) marks[k] = 'dim'; });
+      stage.innerHTML = '<div style="display:grid;gap:16px;justify-items:center;width:100%">' + Lab.cells(a, marks) +
+        `<div class="code-line">p = ${s.p} · p % 3 = ${s.r == null ? 0 : s.r} · total = ${s.total}</div>` +
+        `<div class="code-line">seen = {${s.seen}}</div></div>`;
+    },
+  })), { title: 'Сколько отрезков с суммой, кратной 3', sub: 'Синий — текущий день, зелёные — уже учтены в префиксе <code>p</code>.', interval: 1600 });
+})();
+</script>
+</body>
+</html>

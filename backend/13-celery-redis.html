@@ -1,0 +1,1464 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Celery и Redis</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  /* только для этого урока */
+  p code, li code, td code, .task code { overflow-wrap: anywhere; }
+  .beat-wrap > div { min-width: 0; }
+  .msg-box { font: 12.5px/1.5 var(--mono); background: var(--surface-2); border: 1px dashed var(--border); border-radius: 8px; padding: 8px 12px; margin-top: 12px; width: 100%; max-width: 640px; white-space: pre-wrap; }
+  .msg-box b { color: var(--accent); }
+  .stat-row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 10px; width: 100%; }
+  .stat { border: 1px solid var(--border); border-radius: 8px; padding: 4px 10px; font: 600 13px var(--mono); background: var(--surface); }
+  .stat.ok { border-color: var(--ok); color: var(--ok); }
+  .stat.bad { border-color: var(--bad); color: var(--bad); }
+  .beat-wrap { display: grid; grid-template-columns: 200px 1fr; gap: 18px; align-items: start; }
+  @media (max-width: 640px) { .beat-wrap { grid-template-columns: 1fr; } }
+  .beat-time { text-align: center; font: 700 18px var(--mono); margin-top: 6px; }
+  .beat-ctrl { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 10px 0; }
+  .beat-ctrl label { font-size: .85rem; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+  .jobs td, .jobs th, .appts td, .appts th { font-size: .85rem; padding: 5px 8px; }
+  .jobs tr.fired td { background: var(--accent-soft); }
+  .tag { font: 600 11px var(--mono); padding: 1px 6px; border-radius: 6px; border: 1px solid var(--border); white-space: nowrap; }
+  .tag.ok { color: var(--ok); border-color: var(--ok); background: var(--ok-soft); }
+  .tag.bad { color: var(--bad); border-color: var(--bad); background: var(--bad-soft); }
+  .tag.wait { color: var(--muted); }
+  .log { font: 12px/1.55 var(--mono); background: var(--surface-2); border-radius: 8px; padding: 8px 10px; height: 170px; overflow-y: auto; border: 1px solid var(--border); }
+  .log div { white-space: pre-wrap; }
+  .log div.new { color: var(--accent); }
+  .wl { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; width: 100%; max-width: 680px; }
+  @media (max-width: 640px) { .wl { grid-template-columns: 1fr; } }
+  .wl h4 { margin: 0 0 8px; font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .wl-item { border: 2px solid var(--border); border-radius: 8px; padding: 6px 10px; margin-bottom: 6px; display: flex; justify-content: space-between; gap: 8px; background: var(--surface); font-size: .92rem; }
+  .wl-item.on { border-color: var(--accent); background: var(--accent-soft); }
+  .wl-item.ok { border-color: var(--ok); background: var(--ok-soft); }
+  .wl-item.dim { opacity: .45; }
+  .slot-card { border: 2px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--surface); }
+  .slot-card.free { border-color: var(--warn); background: var(--warn-soft); }
+  .slot-card.held { border-color: var(--accent); background: var(--accent-soft); }
+  .slot-card.taken { border-color: var(--ok); background: var(--ok-soft); }
+  .timer { height: 8px; background: var(--surface-2); border-radius: 99px; overflow: hidden; margin-top: 8px; border: 1px solid var(--border); }
+  .timer i { display: block; height: 100%; background: var(--warn); }
+  /* ссылки «Теория: раздел N» в заданиях */
+  .theory-link { display: inline-block; margin: 6px 6px 0 0; padding: 1px 8px; font-size: .82rem; font-weight: 600; border: 1px solid var(--border); border-radius: 6px; text-decoration: none; background: var(--surface); }
+  .theory-link:hover { border-color: var(--accent); }
+  .before-tasks td, .before-tasks th, .err-table td, .err-table th { font-size: .88rem; vertical-align: top; }
+  .err-table td:first-child code { white-space: normal; }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ============================ ЗАЧЕМ ============================ -->
+<section data-tab="why" data-title="Зачем">
+  <h2>Что ты получишь после этого урока</h2>
+  <p>До сих пор весь твой код работал внутри HTTP-запроса: запрос пришёл, view что-то сделал, ответ ушёл. Но в дипломе есть работа, которая так не укладывается. Письмо с напоминанием надо отправить <b>за 24 часа до приёма</b>, когда никакого запроса нет. Направления должны истекать <b>каждую ночь</b> сами. При отмене записи слот нужно <b>предложить первому в листе ожидания</b>, подождать 30 минут и, если он молчит, предложить следующему. Для всего этого нужны фоновые задачи. В ТЗ для них выбраны Celery и Redis.</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="mt0">Сможешь</h3>
+      <ul>
+        <li>объяснить, что такое брокер, очередь, worker и beat, и нарисовать путь задачи от view до письма;</li>
+        <li>подключить Celery к Django-проекту и поднять worker и beat в Docker Compose;</li>
+        <li>писать задачи, которые безопасно повторяются после сбоя и не шлют письмо дважды;</li>
+        <li>ставить задачи после коммита транзакции, а не до него;</li>
+        <li>тестировать задачи без Redis и без настоящего SMTP.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="mt0">Сдашь</h3>
+      <ul>
+        <li>10 упражнений в репозитории диплома: от «pong» воркера до опыта с убитым процессом;</li>
+        <li>задачу <b>DIP-N</b>: напоминания за 24 ч и 2 ч (F15), автоматическое истечение направлений (F10) и лист ожидания с таймаутом предложения (F7), с тестами на критерии приёмки.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout diploma">
+    <span class="ct">Где это в дипломе</span>
+    <p>ТЗ, раздел 6: «Celery выполняет фоновые задачи из того же кода Django и получает их через Redis». В <code>docs/07-architecture.md</code> у Celery две службы: <code>worker</code> и <code>beat</code>, и четыре обязанности: напоминания, истечение направлений, предложения листа ожидания, расчёт риска неявки.</p>
+    <ul>
+      <li><b>F15 (MVP)</b>: AC15.1 письмо за 24 ч и за 2 ч до начала (допуск ±5 минут), AC15.2 для отменённых записей ничего не шлём, AC15.3 каждое напоминание уходит <b>не больше одного раза</b>, даже если задачу перезапустили. Для этого есть сущность <code>Notification</code> со статусом.</li>
+      <li><b>F10 (MVP)</b>: AC10.4 «задача по расписанию переводит в <i>Истекло</i> все направления с прошедшим сроком, не реже раза в день».</li>
+      <li><b>F7 (v1)</b>: «первый подходящий пациент в листе ожидания получает предложение на 30 минут; если отказался или время вышло, предложение получает следующий».</li>
+    </ul>
+  </div>
+
+  <h3>Как проходить урок</h3>
+  <ol>
+    <li><b>Визуально</b>: 15 минут. Пройди путь задачи, запусти часы beat, посмотри на повторы и на лист ожидания.</li>
+    <li><b>Теория</b>: примеры в теории про библиотеку (выдача книг, бронь, абонементы). Это та же механика, что в дипломе, но код диплома ты напишешь сам.</li>
+    <li><b>Практика</b>: упражнения делай по порядку, каждое кончается проверкой «что должно получиться».</li>
+    <li><b>Проект</b>: ветка <code>DIP-N-celery-notifications</code>, тесты на AC15.1–AC15.3, AC10.4 и F7, PR на ревью Айгерим.</li>
+  </ol>
+</section>
+
+<!-- ============================ ВИЗУАЛЬНО ============================ -->
+<section data-tab="viz" data-title="Визуально">
+  <h2>Путь задачи: от view до письма</h2>
+  <p>Пациент нажал «Записаться». Посмотри, кто что делает и когда пациент получает ответ. Главное: <b>ответ уходит раньше, чем письмо</b>, а письмо отправляет другой процесс.</p>
+  <div id="viz-path"></div>
+
+  <h2>Часы beat: какие задачи сработали</h2>
+  <div class="viz">
+    <div class="viz-title">Celery beat с тремя задачами по расписанию</div>
+    <div class="viz-sub">Beat ничего не выполняет сам. Раз в минуту он смотрит на расписание и кладёт в очередь задачи, у которых наступило время. Запусти часы и смотри, когда уходят напоминания: у записи <b>#14</b> окно «за 24 ч» открывается в 22:07, а задача проверяет записи раз в 5 минут, поэтому письмо уйдёт в 22:10. Это укладывается в допуск ±5 минут из AC15.1. Запись <b>#15</b> отменена, ей ничего не придёт.</div>
+    <div class="beat-wrap">
+      <div>
+        <svg id="beat-clock" viewBox="0 0 200 200" width="190" height="190" role="img" aria-label="Часы">
+          <circle cx="100" cy="100" r="92" fill="var(--surface)" stroke="var(--border)" stroke-width="3"/>
+          <g id="beat-ticks"></g>
+          <line id="beat-h" x1="100" y1="100" x2="100" y2="55" stroke="var(--text)" stroke-width="6" stroke-linecap="round"/>
+          <line id="beat-m" x1="100" y1="100" x2="100" y2="25" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="100" cy="100" r="5" fill="var(--text)"/>
+        </svg>
+        <div class="beat-time" id="beat-time"></div>
+      </div>
+      <div>
+        <div class="table-wrap"><table class="jobs" id="beat-jobs"></table></div>
+      </div>
+    </div>
+    <div class="beat-ctrl">
+      <button class="btn primary" id="beat-play">▶ Пустить часы</button>
+      <button class="btn" id="beat-step">+1 минута</button>
+      <button class="btn" id="beat-reset">↺ Сначала</button>
+      <label>скорость <input type="range" id="beat-speed" min="1" max="15" value="5"> <b id="beat-speed-v"></b></label>
+    </div>
+    <div class="table-wrap"><table class="appts" id="beat-appts"></table></div>
+    <div class="log" id="beat-log"></div>
+  </div>
+
+  <h2>SMTP упал: повтор с растущей паузой</h2>
+  <p>Почтовый сервер иногда не отвечает. Задача не должна ни падать навсегда, ни долбить сервер каждую секунду. Celery повторяет её с <b>экспоненциальной паузой</b>: 30 с, 60 с, 120 с… Нажимай «Вперёд».</p>
+  <div id="viz-retry"></div>
+
+  <h2>Лист ожидания: отмена → предложение → таймаут → следующий</h2>
+  <p>Данияр отменил запись к кардиологу на четверг 10:00. В листе ожидания на этот период три человека. Слот получает не тот, кто быстрее обновит страницу, а <b>первый в очереди</b>. У него есть 30 минут.</p>
+  <div id="viz-waitlist"></div>
+</section>
+
+<!-- ============================ ТЕОРИЯ ============================ -->
+<section data-tab="theory" data-title="Теория">
+  <h2 id="t1">1. Зачем выносить работу из запроса</h2>
+  <p>Есть три вида работы, которой не место внутри view:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Вид</th><th>Пример</th><th>Почему не в запросе</th></tr>
+    <tr><td>Медленная или ненадёжная</td><td>письмо, запрос к Telegram API, генерация PDF</td><td>SMTP отвечает 1–3 с и иногда падает. Пациент не должен ждать почтовый сервер, а ошибка почты не должна ломать запись.</td></tr>
+    <tr><td>Отложенная</td><td>«через 30 минут проверь, принял ли пациент предложение»</td><td>Через 30 минут запроса уже нет: view давно вернул ответ.</td></tr>
+    <tr><td>По расписанию</td><td>«каждую ночь закрой просроченные направления»</td><td>Нет события, которое её запускает, кроме времени.</td></tr>
+  </table></div>
+  <p>Пример про библиотеку: читатель взял книгу, и мы хотим отправить ему письмо с датой возврата.</p>
+  <div class="compare">
+    <div><div class="lbl">Плохо: письмо внутри запроса</div>
+<pre>
+def create_loan(request):
+    loan = Loan.objects.create(...)
+    send_mail("Вы взяли книгу", ...)   # 2 секунды ждём SMTP
+    return Response(..., status=201)  # а если SMTP упал — 500
+</pre></div>
+    <div><div class="lbl">Хорошо: письмо в фоне</div>
+<pre>
+def create_loan(request):
+    loan = Loan.objects.create(...)
+    transaction.on_commit(
+        lambda: send_loan_email.delay(loan.id))
+    return Response(..., status=201)  # ответ за 50 мс
+</pre></div>
+  </div>
+  <p>Цифра из ТЗ, которую мы будем проверять в BE 15: <b>95 % запросов не дольше 500 мс</b> при 200 пользователях. С письмом внутри запроса эту цифру не получить.</p>
+
+  <h2 id="t2">2. Брокер, очередь, worker</h2>
+  <p>Схема «производитель → очередь → потребитель». Django (производитель) кладёт в очередь <b>сообщение</b>: имя задачи и аргументы. Отдельный процесс <b>worker</b> (потребитель) забирает сообщения и выполняет код. Между ними стоит <b>брокер</b>, программа, которая хранит очередь. У нас это Redis: очередь по умолчанию называется <code>celery</code> и лежит в Redis как обычный список.</p>
+<pre data-lang="text" data-label="сообщение в очереди (упрощённо)">
+{
+  "task": "library.tasks.send_loan_email",
+  "id": "4b1f6c1e-9a0d-4e9b-8f3a-2c5d8e7f1a20",
+  "args": [42],
+  "kwargs": {},
+  "eta": null,
+  "retries": 0
+}
+</pre>
+  <ul>
+    <li><b>Worker</b> — тот же код Django, запущенный другой командой (<code>celery -A config worker</code>). У него те же модели, настройки и доступ к БД.</li>
+    <li><b>Beat</b> — планировщик. Он ничего не выполняет, а по расписанию кладёт сообщения в ту же очередь.</li>
+    <li><b>Result backend</b> — место, куда worker пишет результат задачи. Нужен не всегда (раздел 9).</li>
+  </ul>
+  <div class="callout java"><span class="ct">Как это было на Java</span>
+    <p>Похоже на <code>ExecutorService</code>, только очередь живёт не в памяти программы, а в отдельном сервере, и исполнители — отдельные процессы, хоть на другой машине. Ближе всего JMS или RabbitMQ: отправитель кладёт сообщение, слушатель обрабатывает.</p>
+  </div>
+  <div class="callout js"><span class="ct">Как это было в JS</span>
+    <p><code>setTimeout(fn, 30*60*1000)</code> в Node работает, пока процесс жив. Перезапустил сервер — таймер пропал. Очередь в Redis переживает перезапуск Django и воркера. В мире Node то же самое делает BullMQ поверх Redis.</p>
+  </div>
+
+  <h2 id="t3">3. Подключаем Celery к Django</h2>
+<pre data-lang="sh">
+source .venv/Scripts/activate
+pip install "celery[redis]==5.5.*" django-celery-beat
+pip freeze &gt; requirements.txt
+</pre>
+  <p>Приложение Celery живёт рядом с настройками, в пакете <code>config</code>:</p>
+<pre data-label="config/celery.py">
+import os
+
+from celery import Celery
+
+# 1. Worker стартует не через manage.py, поэтому сам говорит, где настройки Django
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
+
+# 2. Объект приложения. Имя "config" попадает в имена задач и логи
+app = Celery("config")
+
+# 3. Читать настройки из settings.py, но только с префиксом CELERY_
+#    (CELERY_BROKER_URL в settings → broker_url в Celery)
+app.config_from_object("django.conf:settings", namespace="CELERY")
+
+# 4. Найти tasks.py во всех приложениях из INSTALLED_APPS
+app.autodiscover_tasks()
+</pre>
+<pre data-label="config/__init__.py">
+# Импортируем приложение при старте Django, чтобы @shared_task знал, к какому app привязаться
+from .celery import app as celery_app
+
+__all__ = ("celery_app",)
+</pre>
+<pre data-label="config/settings.py (фрагмент)">
+REDIS_URL = env("REDIS_URL", default="redis://localhost:6379")
+
+CELERY_BROKER_URL = f"{REDIS_URL}/0"      # база 0 Redis — очередь задач
+CELERY_TIMEZONE = TIME_ZONE                # "Asia/Almaty": расписание beat в местном времени
+CELERY_TASK_IGNORE_RESULT = True           # результаты не храним (почему — в разделе 9)
+CELERY_TASK_ACKS_LATE = True               # подтверждать сообщение ПОСЛЕ выполнения (раздел 7)
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1      # не забирать про запас много задач на один процесс
+CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
+</pre>
+  <p>Запуск локально (Redis уже поднят в compose из BE 12):</p>
+<pre data-lang="sh">
+# Windows не умеет prefork-пул, поэтому локально --pool=solo. В Docker (Linux) флаг не нужен
+celery -A config worker -l info --pool=solo
+# во втором терминале
+celery -A config beat -l info
+</pre>
+<pre class="out" data-label="вывод worker (фрагмент)">
+[tasks]
+  . library.tasks.send_loan_email
+
+[2026-12-01 10:00:00,000: INFO/MainProcess] Connected to redis://localhost:6379/0
+[2026-12-01 10:00:00,100: INFO/MainProcess] celery@LAPTOP ready.
+</pre>
+  <div class="callout tip"><span class="ct">Список [tasks]</span>
+    <p>Первое, на что смотреть после старта: есть ли твои задачи в блоке <code>[tasks]</code>. Если задачи нет — файл не называется <code>tasks.py</code>, приложение не в <code>INSTALLED_APPS</code> или в <code>config/__init__.py</code> нет импорта.</p>
+  </div>
+
+  <h3>Кто что делает в этих трёх файлах</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Файл</th><th>Когда выполняется</th><th>Что будет, если его забыть</th></tr>
+    <tr><td><code>config/celery.py</code></td><td>при старте worker'а и beat (команда <code>-A config</code> ищет его сама)</td><td>worker не стартует: <i>Unable to load celery application</i></td></tr>
+    <tr><td><code>config/__init__.py</code></td><td>при любом импорте пакета <code>config</code>, то есть при старте Django: <code>runserver</code>, <code>shell</code>, <code>pytest</code></td><td>worker работает, но <code>.delay()</code> из Django не знает, куда класть задачу, и стучится в брокер по умолчанию <code>amqp://localhost</code></td></tr>
+    <tr><td><code>CELERY_*</code> в <code>settings.py</code></td><td>читаются строкой <code>config_from_object(..., namespace="CELERY")</code></td><td>Celery не знает адрес Redis</td></tr>
+  </table></div>
+  <div class="callout bug"><span class="ct">Модели в config/celery.py не импортируй</span>
+    <p>Файл выполняется раньше, чем Django загрузит приложения. Строка <code>from library.models import Loan</code> в нём даёт <code>AppRegistryNotReady: Apps aren't loaded yet</code>. Модели импортируют только в <code>tasks.py</code> и сервисах.</p>
+  </div>
+
+  <h3>Запуск по шагам: Windows и Docker</h3>
+  <p>Worker и beat — это отдельные процессы, каждому нужен свой терминал (или свой контейнер). Команды запускай из папки, где лежит <code>manage.py</code>, с активированным <code>.venv</code>: иначе <code>-A config</code> не найдёт пакет.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Что</th><th>Локально (Git Bash на Windows)</th><th>В Docker Compose (BE 12)</th></tr>
+    <tr><td>Redis</td><td><code>docker compose up -d redis</code>; у сервиса должен быть <code>ports: ["6379:6379"]</code>, иначе с хоста до него не достучаться</td><td>сервис <code>redis</code>, порт наружу не обязателен</td></tr>
+    <tr><td>Адрес Redis</td><td><code>REDIS_URL=redis://localhost:6379</code></td><td><code>REDIS_URL=redis://redis:6379</code> (имя сервиса)</td></tr>
+    <tr><td>Django</td><td>терминал 1: <code>python manage.py runserver</code></td><td>сервис <code>backend</code></td></tr>
+    <tr><td>Worker</td><td>терминал 2: <code>celery -A config worker -l info --pool=solo</code></td><td>сервис <code>worker</code> (раздел 12), лог: <code>docker compose logs -f worker</code></td></tr>
+    <tr><td>Beat</td><td>терминал 3: <code>celery -A config beat -l info</code></td><td>сервис <code>beat</code></td></tr>
+    <tr><td>Остановить</td><td><kbd>Ctrl</kbd>+<kbd>C</kbd> в терминале</td><td><code>docker compose stop worker</code></td></tr>
+  </table></div>
+  <p><b>Почему <code>--pool=solo</code>.</b> По умолчанию worker запускает несколько дочерних процессов через системный вызов <code>fork</code>. В Windows его нет, и Celery под Windows официально не поддерживается. Без флага worker стартует, но задачи падают со странной ошибкой <code>ValueError: not enough values to unpack (expected 3, got 0)</code> или просто зависают. <code>solo</code> выполняет задачи по одной прямо в главном процессе. Для разработки этого хватает. В контейнере работает Linux, там флаг не нужен.</p>
+  <div class="callout tip"><span class="ct">Как понять, что всё поднялось</span>
+    <p>В шапке worker'а есть строка <code>transport: redis://localhost:6379/0</code>. Сверь её с тем, куда пишет Django. Затем блок <code>[tasks]</code> со списком твоих задач и строка <code>celery@ИМЯ ready.</code> Если вместо неё каждые пару секунд <code>Cannot connect to redis://...</code>, значит Redis не запущен или адрес не тот. Что делать дальше — раздел 15.</p>
+  </div>
+
+  <h2 id="t4">4. Задача: @shared_task, delay и apply_async</h2>
+<pre data-label="library/tasks.py">
+from celery import shared_task
+from django.core.mail import send_mail
+
+from .models import Loan
+
+
+@shared_task
+def send_loan_email(loan_id: int) -&gt; None:
+    loan = Loan.objects.select_related("reader", "book").get(pk=loan_id)
+    send_mail(
+        subject="Вы взяли книгу",
+        message=f"«{loan.book.title}», вернуть до {loan.due:%d.%m}",
+        from_email=None,                      # возьмётся DEFAULT_FROM_EMAIL
+        recipient_list=[loan.reader.email],
+    )
+</pre>
+  <p><code>@shared_task</code> не привязывает задачу к конкретному объекту <code>app</code>: приложение библиотеки не знает про <code>config</code>. Три способа поставить задачу в очередь:</p>
+<pre>
+send_loan_email.delay(42)                           # «как можно скорее»
+send_loan_email.apply_async(args=[42], countdown=60)  # не раньше чем через 60 секунд
+send_loan_email.apply_async(args=[42], eta=loan.due - timedelta(days=1))  # не раньше этого момента
+send_loan_email(42)                                 # просто вызов функции, без очереди (для тестов)
+</pre>
+  <p><code>delay(*args)</code> — короткая запись <code>apply_async(args=args)</code>. Параметры <code>countdown</code> и <code>eta</code> говорят «не раньше чем». Worker получает такое сообщение сразу и держит его у себя в памяти до нужного момента.</p>
+
+  <h3>Передавай id, а не объект</h3>
+  <div class="compare">
+    <div><div class="lbl">Плохо</div>
+<pre>
+send_loan_email.delay(loan)
+# kombu.exceptions.EncodeError:
+# Object of type Loan is not JSON serializable
+</pre></div>
+    <div><div class="lbl">Хорошо</div>
+<pre>
+send_loan_email.delay(loan.id)
+# worker сам прочитает свежую запись из БД
+</pre></div>
+  </div>
+  <p>Сообщение сериализуется в JSON, модель туда не влезет. Но даже если бы влезла (через pickle), это плохо: между постановкой и выполнением могут пройти часы. Книгу уже вернули, запись отменили, а задача работает со старой копией. Передавай id и в начале задачи читай актуальное состояние: <b>«а нужно ли это ещё делать?»</b>.</p>
+  <div class="callout bug"><span class="ct">Частая ошибка</span>
+    <p>Передать <code>datetime</code> в аргументах. JSON его не знает. Передавай строку <code>dt.isoformat()</code>, а в задаче делай <code>datetime.fromisoformat(s)</code>. А лучше id объекта, у которого это время уже есть.</p>
+  </div>
+
+  <h2 id="t5">5. transaction.on_commit: ставить задачу после коммита</h2>
+  <p>Классическая гонка: view внутри <code>atomic()</code> создал запись и сразу вызвал <code>delay(loan.id)</code>. Worker быстрый, он получил сообщение <b>до того</b>, как транзакция закоммитилась, сделал <code>Loan.objects.get(pk=42)</code> и получил <code>DoesNotExist</code>: другие соединения ещё не видят незакоммиченную строку. Или хуже: транзакция откатилась, а письмо «Вы взяли книгу» уже ушло.</p>
+<pre data-label="library/services.py">
+from django.db import transaction
+
+
+def issue_book(reader, book) -&gt; Loan:
+    with transaction.atomic():
+        loan = Loan.objects.create(reader=reader, book=book, due=...)
+        book.copies_available -= 1
+        book.save(update_fields=["copies_available"])
+        # колбэк выполнится, только если транзакция закоммитится
+        transaction.on_commit(lambda: send_loan_email.delay(loan.id))
+    return loan
+</pre>
+  <p>Если транзакция откатится, колбэк просто не вызовется. Вне <code>atomic()</code> (в режиме autocommit) <code>on_commit</code> вызывает функцию сразу.</p>
+  <div class="callout tip"><span class="ct">Короткая запись</span>
+    <p>Начиная с Celery 5.4 у задач в Django-проекте есть метод <code>send_loan_email.delay_on_commit(loan.id)</code>. Он делает то же самое. В уроке пишем явный <code>on_commit</code>, чтобы было видно, что происходит.</p>
+  </div>
+  <div class="callout bug"><span class="ct">Ловушка с lambda в цикле</span>
+    <p><code>for loan in loans: transaction.on_commit(lambda: task.delay(loan.id))</code> — все колбэки возьмут <b>последний</b> <code>loan</code>: lambda запоминает имя, а не значение (это замыкание из PY 3). Пиши <code>lambda loan_id=loan.id: task.delay(loan_id)</code> или <code>functools.partial(task.delay, loan.id)</code>.</p>
+  </div>
+
+  <h2 id="t6">6. Повторы: autoretry_for, retry_backoff, max_retries</h2>
+  <p>Сеть и SMTP иногда падают на секунду. Такие ошибки называют <b>временными</b>: если повторить через минуту, скорее всего получится. Celery умеет повторять задачу сам:</p>
+<pre data-label="library/tasks.py">
+import smtplib
+
+
+@shared_task(
+    bind=True,                                    # первый аргумент — сама задача (self)
+    autoretry_for=(smtplib.SMTPException, ConnectionError),  # какие ошибки повторять
+    retry_backoff=30,                             # пауза 30 с, 60 с, 120 с, ... (удваивается)
+    retry_backoff_max=600,                        # но не больше 10 минут
+    retry_jitter=True,                            # случайная пауза от 0 до рассчитанной
+    max_retries=5,                                # после 5 повторов — ошибка насовсем
+)
+def send_loan_email(self, loan_id: int) -&gt; None:
+    ...
+</pre>
+  <ul>
+    <li><b>Повторяй только временные ошибки.</b> <code>Loan.DoesNotExist</code> повторять бессмысленно: через минуту запись не появится.</li>
+    <li><b>Экспоненциальная пауза</b> не добивает упавший сервер. <b>Jitter</b> (случайный разброс) нужен, когда упало сразу 500 задач: без него они все придут повторно в одну и ту же секунду.</li>
+    <li>Когда повторы кончились, задача падает с исходной ошибкой. Это надо заметить: статус <code>failed</code> в своей таблице, а в BE 15 ещё и Sentry.</li>
+  </ul>
+  <p>Так Celery считает паузы. Запусти и сравни с jitter и без:</p>
+<pre data-run>
+import random
+
+def backoff_delays(factor, retries, maximum=600, jitter=False, seed=7):
+    """Так Celery считает паузу перед повтором номер n (n = 0, 1, 2 ...)."""
+    rnd = random.Random(seed)
+    delays = []
+    for n in range(retries):
+        delay = min(maximum, factor * 2 ** n)
+        if jitter:
+            delay = rnd.randrange(delay + 1)   # случайно от 0 до delay
+        delays.append(delay)
+    return delays
+
+print("retry_backoff=30, без jitter:", backoff_delays(30, 6))
+print("retry_backoff=30, с jitter:  ", backoff_delays(30, 6, jitter=True))
+
+t = 0
+for n, d in enumerate(backoff_delays(30, 5), start=1):
+    t += d
+    print(f"повтор {n}: пауза {d:&gt;3} с, с момента первой попытки {t:&gt;4} с")
+</pre>
+  <p>Без jitter паузы <code>[30, 60, 120, 240, 480, 600]</code>: шестая упёрлась в <code>retry_backoff_max</code>. Пять повторов растягиваются на 930 секунд, примерно 15 минут. Для напоминания за 2 часа это нормально, для напоминания за 5 минут уже нет: прикидывай такие цифры под задачу.</p>
+  <p>Иногда нужно решить про повтор вручную, например повторять только ответ 429 от Telegram:</p>
+<pre>
+@shared_task(bind=True, max_retries=5)
+def push_to_telegram(self, chat_id: int, text: str) -&gt; None:
+    resp = requests.post(url, json={...}, timeout=10)
+    if resp.status_code == 429:
+        raise self.retry(countdown=int(resp.json()["parameters"]["retry_after"]))
+    resp.raise_for_status()
+</pre>
+
+  <h2 id="t7">7. Задача может выполниться дважды. Идемпотентность</h2>
+  <p>Celery гарантирует доставку <b>«хотя бы один раз»</b>, а не «ровно один раз». Откуда берутся дубли:</p>
+  <ol>
+    <li><b>Worker умер посреди задачи</b> (перезапуск контейнера, нехватка памяти). С <code>acks_late=True</code> сообщение не подтверждено, Redis отдаст его снова. Письмо могло уже уйти, а запись в БД «отправлено» не успела сохраниться.</li>
+    <li><b>Отложенная задача и visibility_timeout.</b> У Redis-брокера есть <code>visibility_timeout</code> (по умолчанию 1 час). Если задача с <code>eta</code> через 24 часа висит у worker'а неподтверждённой дольше часа, Redis считает её потерянной и выдаёт <b>ещё одному</b> worker'у. Поэтому напоминания «за сутки» через <code>eta</code> — плохая идея.</li>
+    <li><b>Два beat'а.</b> Запустил beat в двух контейнерах — каждая задача по расписанию ставится дважды.</li>
+    <li><b>Повтор после частичного успеха.</b> SMTP принял письмо, а потом соединение оборвалось с исключением, и <code>autoretry_for</code> отправит его второй раз.</li>
+  </ol>
+  <p>Вывод: задача должна быть <b>идемпотентной</b>. Это значит, что два выполнения дают тот же результат, что одно. Для писем приём такой: в БД есть строка «уведомление» с уникальным ключом и статусом, и задача сначала <b>атомарно захватывает</b> строку, а потом шлёт.</p>
+<pre data-run>
+# «Таблица» уведомлений: ключ (id записи, вид) уникален, как UniqueConstraint
+notifications = {}
+outbox = []
+
+def deliver(loan_id, kind):
+    key = (loan_id, kind)
+    status = notifications.setdefault(key, "pending")   # get_or_create
+    if status != "pending":
+        print(f"  {key}: статус {status}, второй раз не шлю")
+        return
+    notifications[key] = "sending"   # захватили запись (в БД: UPDATE ... WHERE status='pending')
+    outbox.append(key)               # тут было бы send_mail(...)
+    notifications[key] = "sent"
+    print(f"  {key}: письмо отправлено")
+
+print("Задача пришла, потом брокер выдал её ещё раз:")
+deliver(42, "due_tomorrow")
+deliver(42, "due_tomorrow")
+print("Другой вид напоминания — это другое письмо:")
+deliver(42, "due_today")
+print("Всего писем:", len(outbox))
+</pre>
+  <p>В Django «захват» делается одним UPDATE с условием. База гарантирует, что из двух одновременных UPDATE строку поменяет только один, и <code>update()</code> вернёт ему 1, а второму 0:</p>
+<pre>
+# пример на библиотеке: модель LoanReminder(loan, kind, status), UniqueConstraint(loan, kind)
+claimed = LoanReminder.objects.filter(pk=reminder_id, status="pending").update(status="sending")
+if claimed == 0:
+    return            # кто-то уже отправляет или отправил
+send_mail(...)
+LoanReminder.objects.filter(pk=reminder_id).update(status="sent", sent_at=timezone.now())
+</pre>
+  <div class="callout warn"><span class="ct">Честно про «ровно один раз»</span>
+    <p>Если процесс умрёт <b>между</b> <code>send_mail</code> и записью <code>sent</code>, строка останется в <code>sending</code>. Письмо ушло, но мы этого не знаем. Безопасный выбор для напоминаний — <b>не</b> слать повторно из <code>sending</code>: лучше одно потерянное напоминание, чем два одинаковых. Повисшие <code>sending</code> старше 10 минут можно помечать <code>failed</code> отдельной задачей. Этот компромисс стоит описать в дипломе: так ты показываешь, что понимаешь границы гарантий.</p>
+  </div>
+  <p><code>UniqueConstraint</code> защищает от дублей на шаге <i>создания</i>: два beat'а не создадут два уведомления одного вида для одной записи, второй получит <code>IntegrityError</code> или найдёт существующую через <code>get_or_create</code>.</p>
+<pre data-label="library/models.py (пример)">
+class LoanReminder(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending"
+        SENDING = "sending"
+        SENT = "sent"
+        FAILED = "failed"
+
+    loan = models.ForeignKey(Loan, on_delete=models.CASCADE, related_name="reminders")
+    kind = models.CharField(max_length=32)          # "due_24h", "due_2h"
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
+    sent_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["loan", "kind"], name="uniq_reminder_per_loan_kind"),
+        ]
+</pre>
+
+  <h2 id="t8">8. Расписание: beat и django-celery-beat</h2>
+  <p>Есть два способа «напомнить за 24 часа»:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Способ</th><th>Как</th><th>Проблемы</th></tr>
+    <tr><td>ETA на каждую запись</td><td>при создании записи <code>apply_async(eta=start - 24h)</code></td><td>Отменили запись — задача всё равно придёт (надо проверять статус). Перенесли — старая задача тоже придёт. visibility_timeout даёт дубли. Сотни отложенных задач висят в памяти worker'а.</td></tr>
+    <tr><td><b>Сканирование по расписанию</b></td><td>beat раз в 5 минут запускает задачу «найди записи, которым пора напоминание, и которым его ещё не слали»</td><td>Точность ±5 минут. Ровно столько и разрешает AC15.1.</td></tr>
+  </table></div>
+  <p>Для F15 бери второй способ: он переживает перезапуски, сам учитывает отмены и переносы, а состояние хранится в БД, где его видно в админке. Логику «кому пора» сделай обычной функцией с параметром <code>now</code>, тогда её легко тестировать:</p>
+<pre data-run>
+from datetime import datetime, timedelta
+
+BEFORE = {"due_24h": timedelta(hours=24), "due_2h": timedelta(hours=2)}
+
+def due_reminders(loans, sent, now):
+    """Какие напоминания пора отправить прямо сейчас.
+    loans — список словарей, sent — множество уже отправленных (id, вид)."""
+    result = []
+    for loan in loans:
+        if loan["status"] != "active" or loan["due"] &lt;= now:
+            continue
+        for kind, before in BEFORE.items():
+            if loan["due"] - before &lt;= now and (loan["id"], kind) not in sent:
+                result.append((loan["id"], kind))
+    return result
+
+now = datetime(2026, 12, 1, 10, 0)
+loans = [
+    {"id": 1, "status": "active",   "due": now + timedelta(hours=23, minutes=58)},
+    {"id": 2, "status": "active",   "due": now + timedelta(hours=30)},
+    {"id": 3, "status": "returned", "due": now + timedelta(hours=1)},
+    {"id": 4, "status": "active",   "due": now + timedelta(hours=1, minutes=30)},
+]
+sent = {(4, "due_24h")}
+print(due_reminders(loans, sent, now))
+sent.update(due_reminders(loans, sent, now))
+print(due_reminders(loans, sent, now + timedelta(minutes=5)))
+</pre>
+  <p>Первый вызов вернёт <code>[(1, 'due_24h'), (4, 'due_2h')]</code>, второй, через 5 минут, — пустой список: всё уже отправлено. Подумай, что эта функция сделает с выдачей, оформленной за 3 часа до срока: она пришлёт «за 24 часа» сразу, а через час ещё и «за 2 часа». Нужно ли это — решать тебе. Ответ запиши в тест.</p>
+  <div class="callout tip"><span class="ct">В БД, а не в Python</span>
+    <p>В проекте фильтр делает база, а не цикл. Для поля-диапазона (<code>DateTimeRangeField</code>, как <code>time_range</code> у записи) нижнюю границу фильтруют так: <code>.filter(time_range__startswith__lte=now + timedelta(hours=24), time_range__startswith__gt=now)</code>. «Ещё не слали» — это <code>.exclude(notifications__kind="reminder_24h")</code> или <code>~Exists(...)</code>.</p>
+  </div>
+
+  <h3>«Ещё не слали»: три способа сказать это базе</h3>
+  <p>Пример на библиотеке: выдачи, которым ещё не создано напоминание <code>due_24h</code>.</p>
+<pre data-label="library: три варианта (пример)">
+from django.db.models import Exists, OuterRef
+
+# 1. exclude через обратную связь: «нет ни одного reminder с таким kind»
+loans = Loan.objects.filter(status="active").exclude(reminders__kind="due_24h")
+
+# 2. Exists: подзапрос «есть ли строка», OuterRef("pk") — id выдачи из внешнего запроса
+already = LoanReminder.objects.filter(loan=OuterRef("pk"), kind="due_24h")
+loans = Loan.objects.filter(status="active").filter(~Exists(already))
+
+# 3. Не фильтровать, а положиться на UniqueConstraint
+for loan in candidates:
+    reminder, created = LoanReminder.objects.get_or_create(loan=loan, kind="due_24h")
+    if created:
+        ...   # новая строка — значит, раньше не слали
+</pre>
+  <ul>
+    <li>Первые два варианта дают один SQL-запрос, разница в читаемости. <code>Exists</code> удобнее, когда условий у подзапроса несколько.</li>
+    <li>Третий нужен в любом случае: два одновременных запуска могут оба пройти фильтр, и только constraint в базе гарантирует одну строку. Фильтр отсекает лишнее, constraint защищает от гонки.</li>
+    <li>Как посмотреть SQL, который получился: <code>print(loans.query)</code> в <code>manage.py shell</code>.</li>
+  </ul>
+
+  <h3>Расписание в коде</h3>
+<pre data-label="config/settings.py">
+from celery.schedules import crontab
+
+CELERY_BEAT_SCHEDULE = {
+    "send-due-reminders": {
+        "task": "library.tasks.send_due_reminders",
+        "schedule": crontab(minute="*/5"),          # каждые 5 минут: 10:00, 10:05, ...
+    },
+    "expire-memberships": {
+        "task": "library.tasks.expire_memberships",
+        "schedule": crontab(hour=0, minute=5),      # каждый день в 00:05 по CELERY_TIMEZONE
+    },
+}
+</pre>
+  <p><code>"task"</code> — полное имя задачи, как оно напечатано в блоке <code>[tasks]</code> worker'а: <code>приложение.tasks.функция</code>. Опечатка в имени не даёт ошибки при старте beat: он честно кладёт сообщение, а worker пишет <code>Received unregistered task</code>.</p>
+
+  <h3>crontab: шпаргалка</h3>
+  <p><code>crontab</code> описывает моменты по часам, как <code>cron</code> в Linux. Поля, которые ты не указал, равны <code>"*"</code>, то есть «любое значение».</p>
+  <div class="table-wrap"><table>
+    <tr><th>Запись</th><th>Когда срабатывает</th></tr>
+    <tr><td><code>crontab()</code></td><td>каждую минуту</td></tr>
+    <tr><td><code>crontab(minute="*/5")</code></td><td>каждые 5 минут по часам: :00, :05, :10…</td></tr>
+    <tr><td><code>crontab(minute=0)</code></td><td>каждый час ровно в :00</td></tr>
+    <tr><td><code>crontab(minute=0, hour="*/3")</code></td><td>00:00, 03:00, 06:00…</td></tr>
+    <tr><td><code>crontab(minute=5, hour=0)</code></td><td>каждый день в 00:05</td></tr>
+    <tr><td><code>crontab(minute=30, hour=9, day_of_week="mon-fri")</code></td><td>по будням в 9:30</td></tr>
+    <tr><td><code>crontab(minute="0,30", hour="8-18")</code></td><td>каждые полчаса с 8:00 до 18:30</td></tr>
+    <tr><td><code>crontab(minute=0, hour=3, day_of_month=1)</code></td><td>первого числа каждого месяца в 03:00</td></tr>
+    <tr><td><code>300.0</code> или <code>timedelta(minutes=5)</code> вместо crontab</td><td>каждые 5 минут, но отсчёт идёт от запуска beat, а не по часам</td></tr>
+  </table></div>
+  <p>Проверь, как работает разбор полей. Ниже упрощённый «beat» для библиотеки, который проходит по минутам вокруг полуночи:</p>
+<pre data-run>
+from datetime import datetime, timedelta
+
+def match(spec, value):
+    """Упрощённый разбор одного поля crontab: *, */n, a-b, a,b,c и число."""
+    for part in str(spec).split(","):
+        if part == "*":
+            return True
+        if part.startswith("*/"):
+            if value % int(part[2:]) == 0:
+                return True
+        elif "-" in part:
+            lo, hi = map(int, part.split("-"))
+            if lo &lt;= value &lt;= hi:
+                return True
+        elif int(part) == value:
+            return True
+    return False
+
+def fires(rule, t):
+    # чего нет в правиле, то «*» — как у crontab() в Celery
+    return match(rule.get("minute", "*"), t.minute) and match(rule.get("hour", "*"), t.hour)
+
+SCHEDULE = {
+    "напоминания */10":   {"minute": "*/10"},
+    "абонементы 00:05":   {"hour": 0, "minute": 5},
+    "ловушка hour=0":     {"hour": 0},
+}
+
+t = datetime(2026, 12, 1, 23, 50)
+end = datetime(2026, 12, 2, 0, 6)
+count = {name: 0 for name in SCHEDULE}
+while t &lt;= end:
+    names = [name for name, rule in SCHEDULE.items() if fires(rule, t)]
+    for name in names:
+        count[name] += 1
+    if names:
+        print(t.strftime("%H:%M"), "-&gt;", ", ".join(names))
+    t += timedelta(minutes=1)
+print(count)
+</pre>
+  <p>Напоминания сработали в 23:50 и 00:00, абонементы один раз в 00:05. А правило с одним <code>hour=0</code> сработало <b>каждую минуту</b> с 00:00: за 7 минут 7 раз, за час было бы 60.</p>
+  <div class="callout bug"><span class="ct">crontab(hour=0) — это 60 запусков</span>
+    <p>Хотел «раз в сутки в полночь», написал <code>crontab(hour=0)</code>, а <code>minute</code> остался <code>"*"</code>. Задача выполнится 60 раз подряд с 00:00 до 00:59. Для ежедневной задачи всегда указывай и <code>hour</code>, и <code>minute</code>. Если задача идемпотентна (раздел 7), лишние запуски ничего не сломают, но в логе их будет видно.</p>
+  </div>
+  <h3>Расписание в БД: django-celery-beat</h3>
+  <p>С <code>DatabaseScheduler</code> beat читает расписание из таблиц <code>PeriodicTask</code>, <code>CrontabSchedule</code>, <code>IntervalSchedule</code>. Эти записи можно менять в админке без перезапуска. Записи из <code>CELERY_BEAT_SCHEDULE</code> при старте тоже попадают в эти таблицы.</p>
+<pre data-lang="sh">
+# INSTALLED_APPS += ["django_celery_beat"]
+python manage.py migrate django_celery_beat
+celery -A config beat -l info --scheduler django_celery_beat.schedulers:DatabaseScheduler
+</pre>
+<pre class="out" data-label="вывод beat (фрагмент)">
+[2026-12-01 10:05:00,012: INFO/MainProcess] Scheduler: Sending due task send-due-reminders (library.tasks.send_due_reminders)
+</pre>
+  <h3>Periodic task в админке: какие поля заполнять</h3>
+  <p>После миграций в админке появится раздел <i>Periodic Tasks</i>. Новая задача по расписанию — это одна строка таблицы <code>PeriodicTask</code>:</p>
+  <ul>
+    <li><b>Name</b> — любое понятное имя, оно будет в логе beat: <code>Sending due task &lt;Name&gt;</code>.</li>
+    <li><b>Task (registered)</b> — выпадающий список задач, которые Django нашёл через <code>autodiscover_tasks</code>. Если твоей задачи там нет, админка импортирует не тот модуль: проверь, что файл называется <code>tasks.py</code>.</li>
+    <li><b>Interval Schedule</b> или <b>Crontab Schedule</b> — выбери одно. Расписание создаётся плюсиком рядом с полем: например, интервал <i>every 1 minutes</i>.</li>
+    <li><b>Positional Arguments</b> — аргументы задачи <b>в формате JSON</b>: <code>[7]</code>, <code>["2026-12-01"]</code>. Не <code>7</code> и не <code>(7,)</code>.</li>
+    <li><b>Enabled</b> — галочка. Снял — beat перестаёт ставить задачу, перезапуск не нужен: <code>DatabaseScheduler</code> сам перечитывает таблицу.</li>
+  </ul>
+  <p>Записи из <code>CELERY_BEAT_SCHEDULE</code> тоже появятся в этом списке после первого старта beat. В дипломе расписание держи в коде (его видно в PR и в git), а админку используй, чтобы временно выключить задачу.</p>
+  <div class="callout bug"><span class="ct">Beat — ровно один</span>
+    <p>Worker'ов может быть сколько угодно, а beat — только один на весь проект. В compose у сервиса <code>beat</code> никогда не ставь <code>replicas</code> больше 1. Два beat'а — это каждая задача по расписанию дважды.</p>
+  </div>
+  <div class="callout warn"><span class="ct">Часовые пояса</span>
+    <p>В БД время хранится в UTC (<code>USE_TZ = True</code>), а <code>crontab(hour=0, minute=5)</code> считается в <code>CELERY_TIMEZONE</code>. «Полночь» для направлений — это полночь в Астане, а не в UTC. В тестах передавай в функции aware-datetime (<code>timezone.now()</code>), а не <code>datetime.now()</code>.</p>
+  </div>
+
+  <h2 id="t9">9. Результаты задач: нужны ли они</h2>
+  <p>Result backend (Redis или БД) хранит, что вернула задача, и позволяет сделать <code>result.get()</code>. Для наших задач это не нужно: результат напоминания — строка <code>Notification</code> со статусом <code>sent</code>, результат истечения — новые статусы направлений. Состояние живёт в своих таблицах, а не в Celery. Поэтому <code>CELERY_TASK_IGNORE_RESULT = True</code>: меньше записей в Redis и меньше соблазна ждать задачу из view.</p>
+  <div class="callout bug"><span class="ct">Никогда</span>
+    <p><code>send_loan_email.delay(42).get()</code> внутри view. Так ты снова ждёшь письмо внутри запроса, только теперь ещё через Redis. Result backend нужен, когда фронтенд показывает прогресс долгой операции (например, «отчёт готовится, 40 %»). В дипломе такого пока нет.</p>
+  </div>
+
+  <h2 id="t10">10. Тестирование задач</h2>
+  <p>Три уровня, от простого к сложному:</p>
+  <ol>
+    <li><b>Логика в сервисе, задача — тонкая обёртка.</b> Задача только вызывает <code>services.send_due_reminders(now=timezone.now())</code>. Тестируешь сервис как обычную функцию: без Redis, без worker'а, с любым <code>now</code>.</li>
+    <li><b>Вызов задачи напрямую.</b> <code>send_loan_email(42)</code> или <code>send_loan_email.apply(args=[42])</code> выполняют код в том же процессе.</li>
+    <li><b>Eager-режим.</b> <code>task_always_eager = True</code>: <code>.delay()</code> выполняет задачу сразу, на месте. Удобно, когда тестируешь view, который ставит задачу.</li>
+  </ol>
+<pre data-label="tests/conftest.py">
+import pytest
+
+from config.celery import app as celery_app
+
+
+@pytest.fixture(autouse=True)
+def celery_eager():
+    # .delay() в тестах выполняется сразу, а исключения из задачи пробрасываются в тест
+    celery_app.conf.task_always_eager = True
+    celery_app.conf.task_eager_propagates = True
+    yield
+    celery_app.conf.task_always_eager = False
+</pre>
+<pre data-label="tests/test_library_tasks.py (пример)">
+def test_issue_book_sends_email_after_commit(reader, book, mailoutbox, django_capture_on_commit_callbacks):
+    with django_capture_on_commit_callbacks(execute=True) as callbacks:
+        issue_book(reader, book)
+    assert len(callbacks) == 1               # задача поставлена ровно один раз
+    assert len(mailoutbox) == 1              # и в eager-режиме письмо «ушло»
+    assert "вернуть до" in mailoutbox[0].body
+
+
+def test_deliver_twice_sends_once(reminder, mailoutbox):
+    deliver(reminder.id)
+    deliver(reminder.id)                     # имитация повторной доставки
+    assert len(mailoutbox) == 1
+    reminder.refresh_from_db()
+    assert reminder.status == "sent"
+</pre>
+  <ul>
+    <li><code>mailoutbox</code> — фикстура pytest-django. В тестах Django подменяет почтовый backend на <code>locmem</code>, и письма складываются в список, а не уходят по SMTP.</li>
+    <li><code>django_capture_on_commit_callbacks</code> — фикстура pytest-django. Обычный тест с <code>django_db</code> оборачивает всё в транзакцию, которая никогда не коммитится, поэтому <code>on_commit</code>-колбэки сами не выполнятся. Фикстура их ловит, а с <code>execute=True</code> ещё и вызывает.</li>
+  </ul>
+  <div class="callout bug"><span class="ct">Eager скрывает проблемы</span>
+    <p>В eager-режиме нет сериализации в JSON, нет отдельного процесса, нет повторной доставки. Тест с <code>delay(loan)</code> (объект вместо id) в eager пройдёт, а в проде упадёт. Поэтому идемпотентность проверяй явным двойным вызовом, а один раз руками прогони сценарий на настоящем worker'е в compose.</p>
+  </div>
+
+  <h3>Фейк вместо .delay: проверить, что задачу поставили</h3>
+  <p>Иногда не нужно выполнять задачу, а нужно проверить только факт «поставили, ровно один раз, с таким id». Для этого настоящий <code>.delay</code> подменяют записывающим фейком. Приём из BE 8 (<a href="08-testirovanie.html#theory:t10">моки</a>) на чистом Python:</p>
+<pre data-run>
+from unittest import mock
+
+class Task:
+    """Похоже на задачу Celery: настоящий delay пошёл бы в Redis."""
+    def delay(self, *args):
+        raise RuntimeError("в тесте Redis нет!")
+
+send_overdue_notice = Task()
+
+def return_book(loan_id, overdue):
+    # ... сервис сохранил возврат ...
+    if overdue:
+        send_overdue_notice.delay(loan_id)
+
+with mock.patch.object(send_overdue_notice, "delay") as fake:
+    return_book(7, overdue=False)
+    print("без просрочки вызван?", fake.called)
+    return_book(7, overdue=True)
+    print("с просрочкой:", fake.call_count, "раз, аргументы", fake.call_args)
+    fake.assert_called_once_with(7)        # упадёт AssertionError, если не так
+
+print("после with снова настоящий:", not isinstance(send_overdue_notice.delay, mock.Mock))
+</pre>
+  <p>В pytest то же самое удобнее делать фикстурой <code>monkeypatch</code>: <code>monkeypatch.setattr("library.services.send_loan_email.delay", fake)</code>. Путь пишешь там, где имя <b>используется</b> (модуль сервиса, который сделал <code>from .tasks import send_loan_email</code>), а не где задача определена. После теста monkeypatch сам вернёт настоящий метод.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Как вызвать</th><th>Что происходит с колбэками <code>on_commit</code></th></tr>
+    <tr><td>обычный тест с <code>django_db</code>, без фикстуры</td><td>транзакция теста не коммитится, колбэки не выполняются никогда</td></tr>
+    <tr><td><code>with django_capture_on_commit_callbacks() as cbs:</code></td><td>колбэки собраны в список <code>cbs</code>, но <b>не</b> выполнены: можно проверить <code>len(cbs)</code></td></tr>
+    <tr><td><code>with django_capture_on_commit_callbacks(execute=True) as cbs:</code></td><td>собраны и выполнены при выходе из <code>with</code>, как будто был коммит</td></tr>
+    <tr><td><code>@pytest.mark.django_db(transaction=True)</code></td><td>настоящие коммиты, колбэки выполняются сами (медленнее, нужно для async-тестов в BE 14)</td></tr>
+  </table></div>
+
+  <h2 id="t11">11. Мониторинг: логи, inspect, Flower</h2>
+<pre data-lang="sh">
+docker compose logs -f worker                         # что выполняется и что падает
+docker compose exec worker celery -A config inspect ping     # живы ли worker'ы
+docker compose exec worker celery -A config inspect active   # что выполняется прямо сейчас
+docker compose exec redis redis-cli LLEN celery       # сколько сообщений ждёт в очереди
+</pre>
+  <p><b>Flower</b> — веб-панель для Celery: список worker'ов, задачи, их аргументы, время, ошибки, повторы. Ставится отдельным пакетом <code>flower</code> и запускается командой <code>celery -A config flower --port=5555</code>. В дипломе пригодится для скриншота в главу про реализацию. Наружу без пароля его не открывай: там видны аргументы задач.</p>
+  <h3>Как увидеть, что задача выполнилась: читаем лог worker'а</h3>
+  <p>Главный инструмент — лог worker'а (<code>-l info</code>). На каждую задачу в нём две строки: «получил» и «чем закончилось». Между ними — то, что задача напечатала сама.</p>
+<pre class="out" data-label="лог worker'а: четыре исхода (id сокращены)">
+[10:00:05,120: INFO/MainProcess] Task library.tasks.send_loan_email[4b1f6c1e…] received
+[10:00:05,480: INFO/MainProcess] Task library.tasks.send_loan_email[4b1f6c1e…] succeeded in 0.35s: None
+
+[10:01:00,010: INFO/MainProcess] Task library.tasks.send_loan_email[9a0d2c5d…] received
+[10:01:00,300: INFO/MainProcess] Task library.tasks.send_loan_email[9a0d2c5d…] retry: Retry in 30s: SMTPServerDisconnected('Connection unexpectedly closed')
+
+[10:02:00,015: ERROR/MainProcess] Task library.tasks.send_loan_email[8f3a7e11…] raised unexpected: DoesNotExist('Loan matching query does not exist.')
+Traceback (most recent call last):
+  ...
+
+[10:03:00,001: ERROR/MainProcess] Received unregistered task of type 'library.tasks.send_loan_emial'.
+</pre>
+  <div class="table-wrap"><table>
+    <tr><th>Строка</th><th>Что значит</th></tr>
+    <tr><td><code>received</code></td><td>worker забрал сообщение из очереди. С <code>countdown</code>/<code>eta</code> строка появляется сразу, а выполнение — позже</td></tr>
+    <tr><td><code>succeeded in 0.35s: None</code></td><td>задача закончилась без исключения; после двоеточия то, что она вернула (<code>None</code> — ничего)</td></tr>
+    <tr><td><code>retry: Retry in 30s: ...</code></td><td>сработал <code>autoretry_for</code> или <code>self.retry</code>: через 30 с будет следующая попытка, в конце — исходная ошибка</td></tr>
+    <tr><td><code>raised unexpected: ...</code> + Traceback</td><td>задача упала окончательно. Читай Traceback снизу вверх, как обычную ошибку Python</td></tr>
+    <tr><td><code>Received unregistered task</code></td><td>worker не знает такого имени: опечатка, не перезапущен после правки или задачи нет в <code>[tasks]</code></td></tr>
+  </table></div>
+  <p>В квадратных скобках — id задачи. По нему можно найти обе строки одной задачи, когда в логе перемешаны сотни. С <code>--pool=solo</code> в строке стоит <code>MainProcess</code>, в Docker с обычным пулом — <code>ForkPoolWorker-1</code>: это номер дочернего процесса, который выполнял задачу.</p>
+  <p>Свои сообщения из задачи пиши через логгер Celery, тогда у них будет имя и id задачи:</p>
+<pre data-label="library/tasks.py (фрагмент)">
+from celery.utils.log import get_task_logger
+
+logger = get_task_logger(__name__)
+
+
+@shared_task
+def expire_memberships() -&gt; int:
+    count = services.expire_memberships(today=timezone.localdate())
+    logger.info("абонементов истекло: %s", count)
+    return count          # число попадёт в строку succeeded: «succeeded in 0.02s: 3»
+</pre>
+  <p>Обычный <code>print()</code> в задаче тоже виден в логе (worker перехватывает вывод и пишет его как <code>WARNING</code>), но для кода в PR используй логгер.</p>
+
+  <div class="callout tip"><span class="ct">Что логировать в задаче</span>
+    <p>Одна строка <code>INFO</code> на результат: «напоминание reminder_24h для записи 8f2c… отправлено». Без email и ФИО пациента: логи читают разные люди, а закон РК о персональных данных из ТЗ никто не отменял. Id записи достаточно, чтобы найти всё остальное.</p>
+  </div>
+
+  <h2 id="t12">12. Worker, beat и почта в Docker Compose</h2>
+  <p>Worker и beat — тот же образ, что и <code>backend</code>, только с другой командой. Для разработки добавь <b>Mailpit</b>: поддельный SMTP-сервер, который принимает все письма и показывает их в веб-интерфейсе.</p>
+<pre data-lang="text" data-label="docker-compose.yml (добавить к сервисам из BE 12)">
+  worker:
+    build: ./src/backend                 # тот же Dockerfile, что у backend
+    command: celery -A config worker -l info --concurrency=2
+    env_file: .env
+    depends_on: [db, redis]
+    restart: unless-stopped
+
+  beat:
+    build: ./src/backend
+    command: celery -A config beat -l info --scheduler django_celery_beat.schedulers:DatabaseScheduler
+    env_file: .env
+    depends_on: [db, redis]
+    restart: unless-stopped              # и никаких replicas: beat ровно один
+
+  mailpit:                               # только для разработки
+    image: axllent/mailpit
+    ports:
+      - "8025:8025"                      # веб-интерфейс: http://localhost:8025
+</pre>
+<pre data-lang="text" data-label=".env.example (добавить)">
+REDIS_URL=redis://redis:6379
+EMAIL_HOST=mailpit
+EMAIL_PORT=1025
+DEFAULT_FROM_EMAIL=noreply@doctor-appointment.local
+</pre>
+  <p>Построчно:</p>
+  <ul>
+    <li><code>build</code> такой же, как у <code>backend</code>: код один, задачи импортируют те же модели.</li>
+    <li><code>--concurrency=2</code> — два процесса-исполнителя. Для диплома хватит, по умолчанию берётся число ядер.</li>
+    <li><code>depends_on</code> только задаёт порядок старта и не ждёт готовности. Если worker стартует раньше Redis, он сам переподключится.</li>
+    <li>Миграции делает только <code>backend</code>: worker и beat не должны запускать <code>migrate</code>, иначе три контейнера будут мигрировать одновременно.</li>
+    <li>В <code>settings.py</code>: <code>EMAIL_HOST = env("EMAIL_HOST")</code>, <code>EMAIL_PORT = env.int("EMAIL_PORT")</code>. Для настоящей почты в проде те же переменные указывают на реальный SMTP.</li>
+  </ul>
+  <div class="callout warn"><span class="ct">Код поменял — перезапусти worker</span>
+    <p><code>runserver</code> перезагружается сам, а worker — нет. Поправил <code>tasks.py</code>: <code>docker compose restart worker beat</code>. Иначе будешь долго удивляться, почему исправление «не работает».</p>
+  </div>
+
+  <h2 id="t13">13. Лист ожидания как цепочка задач</h2>
+  <p>F7 — хороший пример, где нужны и отложенные задачи, и идемпотентность. Механику разберём на брони книги в библиотеке: книгу вернули, и её предлагают первому в очереди на 30 минут.</p>
+<pre data-label="library/tasks.py (скелет примера)">
+OFFER_MINUTES = 30
+
+
+@shared_task
+def offer_returned_book(book_id: int) -&gt; None:
+    """Книгу вернули: предложить первому, кто ждёт."""
+    reservation = services.offer_to_next(book_id, now=timezone.now())
+    if reservation is not None:
+        # проверка через 30 минут: принял или нет
+        expire_offer.apply_async(args=[reservation.id], countdown=OFFER_MINUTES * 60)
+
+
+@shared_task
+def expire_offer(reservation_id: int) -&gt; None:
+    """Если предложение всё ещё висит — сгорает, и книга уходит следующему."""
+    expired = services.expire_offer_if_pending(reservation_id, now=timezone.now())
+    if expired:
+        offer_returned_book.delay(expired.book_id)
+</pre>
+  <p>Что важно в этой схеме:</p>
+  <ul>
+    <li><code>expire_offer</code> <b>сначала проверяет состояние</b>. Читатель мог принять бронь на 10-й минуте, тогда задача на 30-й минуте ничего не делает. Это та же идея «а нужно ли ещё?» из раздела 4.</li>
+    <li>Выбор «первого в очереди» — <code>select_for_update(skip_locked=True)</code> внутри транзакции с сортировкой по <code>created_at</code>. Если две задачи <code>offer_returned_book</code> пришли одновременно, они не предложат книгу одному и тому же человеку дважды (это BE 10).</li>
+    <li>Countdown 30 минут меньше <code>visibility_timeout</code> (1 час), поэтому для этой отложенной задачи дубли от Redis не грозят. Но защититься всё равно стоит: статус-проверка делает задачу идемпотентной.</li>
+    <li>Страховка: beat раз в 10–15 минут запускает «подметальщика», который истекает все предложения с <code>offer_expires_at &lt; now</code>. Если отложенная задача потерялась, предложение всё равно сгорит.</li>
+  </ul>
+  <div class="callout lecture"><span class="ct">Связь с алгоритмами</span>
+    <p>Лист ожидания — это очередь FIFO из ALG 4, только хранится в таблице, а «голова» вычисляется запросом <code>ORDER BY created_at LIMIT 1</code>. Если появится приоритет (например, пациенты с направлением вперёд), это станет очередью с приоритетом из ALG 8, а в SQL — сортировкой по двум полям.</p>
+  </div>
+
+  <h2 id="t14">14. Своими руками: подтверждение сообщения и упавший worker</h2>
+  <p>Зачем: понять, откуда берутся потерянные задачи и дубли, до того как ты увидишь их в упражнении 10. Брокер помнит не только очередь, но и «выданные, но не подтверждённые» сообщения. Подтверждение (<b>ack</b>) — это слова worker'а «я с этим сообщением закончил, можно удалить».</p>
+  <div id="viz-ack"></div>
+  <p>Та же механика в коде. Брокер — две структуры: очередь <code>ready</code> и словарь <code>unacked</code>. Worker'а «убивают» в разные моменты:</p>
+<pre data-run>
+from collections import deque
+
+class Broker:
+    """Игрушечный Redis-брокер: очередь и «выдано, но не подтверждено»."""
+    def __init__(self):
+        self.ready = deque()
+        self.unacked = {}
+
+    def publish(self, msg_id):
+        self.ready.append(msg_id)
+
+    def take(self):
+        msg_id = self.ready.popleft()
+        self.unacked[msg_id] = True
+        return msg_id
+
+    def ack(self, msg_id):
+        self.unacked.pop(msg_id, None)
+
+    def visibility_timeout(self):
+        """Время вышло: всё неподтверждённое снова в очередь."""
+        self.ready.extend(self.unacked)
+        self.unacked.clear()
+
+def worker(broker, outbox, acks_late, crash=None):
+    """crash: None, "до отправки" или "после отправки" — когда процесс убили."""
+    while broker.ready:
+        msg_id = broker.take()
+        if not acks_late:
+            broker.ack(msg_id)              # подтвердил сразу, как взял
+        if crash == "до отправки":
+            print(f"  {msg_id}: взял, процесс убит до отправки")
+            return
+        outbox.append(msg_id)               # «письмо ушло»
+        if crash == "после отправки":
+            print(f"  {msg_id}: письмо ушло, процесс убит до ack")
+            return
+        if acks_late:
+            broker.ack(msg_id)              # подтвердил после выполнения
+        print(f"  {msg_id}: выполнено")
+
+for acks_late, crash in [(False, "до отправки"), (True, "до отправки"), (True, "после отправки")]:
+    print(f"acks_late={acks_late}, убили {crash}:")
+    broker, outbox = Broker(), []
+    broker.publish("loan-42")
+    worker(broker, outbox, acks_late, crash)
+    broker.visibility_timeout()             # прошёл час (или worker переподключился)
+    worker(broker, outbox, acks_late)       # новый worker
+    print(f"  итог: писем {len(outbox)}\n")
+</pre>
+  <div class="table-wrap"><table>
+    <tr><th>Настройка</th><th>Убили до отправки</th><th>Убили после отправки, до ack</th></tr>
+    <tr><td><code>acks_late=False</code> (по умолчанию в Celery)</td><td>0 писем: задача <b>потеряна</b></td><td>1 письмо: сообщение уже удалено</td></tr>
+    <tr><td><code>acks_late=True</code> (наша настройка)</td><td>1 письмо: задачу выполнил новый worker</td><td>2 письма: <b>дубль</b></td></tr>
+  </table></div>
+  <p>Без проигрыша не бывает: либо иногда теряем задачу, либо иногда выполняем её дважды. Мы выбираем второе и закрываем дубли идемпотентностью из раздела 7: второе выполнение увидит статус <code>sent</code> и ничего не отправит. Подумай, какую строку в примере надо поменять, чтобы второй worker проверял «уже отправлено?», — это и есть атомарный захват, только без базы.</p>
+  <div class="callout tip"><span class="ct">visibility_timeout можно уменьшить для опыта</span>
+    <p>По умолчанию Redis-брокер ждёт час, прежде чем отдать неподтверждённое сообщение снова. Для эксперимента в упражнении 10 его можно временно уменьшить: <code>CELERY_BROKER_TRANSPORT_OPTIONS = {"visibility_timeout": 60}</code> (секунды). Не коммить это: в проде час нужен, чтобы долгие задачи не выдавались второй раз посреди выполнения.</p>
+  </div>
+
+  <h2 id="t15">15. Частые ошибки: текст → что значит → как исправить</h2>
+  <div class="table-wrap"><table class="err-table">
+    <tr><th>Что видишь</th><th>Что это значит</th><th>Что сделать</th></tr>
+    <tr><td><code>Unable to load celery application. The module config was not found.</code></td><td>worker запущен не из той папки или без <code>.venv</code></td><td><code>cd</code> в папку с <code>manage.py</code>, <code>source .venv/Scripts/activate</code>, проверь, что есть <code>config/celery.py</code></td></tr>
+    <tr><td><code>consumer: Cannot connect to redis://localhost:6379/0: Error 10061 connecting to localhost:6379</code> (в Docker — <code>Error 111</code>), повторяется каждые пару секунд</td><td>Redis не запущен или адрес не тот</td><td><code>docker compose up -d redis</code>; локально <code>localhost</code> и проброшенный порт, в контейнере — хост <code>redis</code></td></tr>
+    <tr><td><code>ValueError: not enough values to unpack (expected 3, got 0)</code> на Windows</td><td>пул prefork не работает в Windows</td><td>запускай worker с <code>--pool=solo</code> (раздел 3)</td></tr>
+    <tr><td><code>Received unregistered task of type 'notifications.tasks.ping_task'</code></td><td>worker не знает задачу: старый процесс, опечатка в имени, нет в <code>INSTALLED_APPS</code></td><td>перезапусти worker, найди задачу в блоке <code>[tasks]</code>, сверь имя в <code>CELERY_BEAT_SCHEDULE</code></td></tr>
+    <tr><td><code>ImproperlyConfigured: Requested setting INSTALLED_APPS, but settings are not configured</code></td><td>в <code>config/celery.py</code> нет <code>os.environ.setdefault("DJANGO_SETTINGS_MODULE", ...)</code> или строка стоит после <code>Celery(...)</code></td><td>поставь её первой, как в разделе 3</td></tr>
+    <tr><td><code>AppRegistryNotReady: Apps aren't loaded yet.</code> при старте worker'а</td><td>в <code>config/celery.py</code> импортированы модели</td><td>убери импорт моделей из этого файла</td></tr>
+    <tr><td><code>kombu.exceptions.EncodeError: Object of type Loan is not JSON serializable</code></td><td>в <code>delay()</code> передан объект модели (или <code>datetime</code>, <code>Decimal</code>)</td><td>передавай <code>id</code> и строки <code>isoformat()</code> (раздел 4)</td></tr>
+    <tr><td><code>DoesNotExist: ... matching query does not exist.</code> в задаче сразу после создания объекта</td><td>задачу поставили до коммита, worker не видит строку</td><td><code>transaction.on_commit</code> (раздел 5)</td></tr>
+    <tr><td><code>NotImplementedError: No result backend is configured.</code></td><td>вызван <code>.get()</code> у результата, а backend мы не настраивали</td><td>так задумано (раздел 9): смотри результат в логе или в своей таблице</td></tr>
+    <tr><td><code>ProgrammingError: relation "django_celery_beat_periodictask" does not exist</code></td><td>beat с <code>DatabaseScheduler</code>, а миграции не применены</td><td><code>python manage.py migrate</code></td></tr>
+    <tr><td>задача по расписанию выполняется дважды в одну минуту</td><td>запущено два beat (локально и в compose или два контейнера)</td><td>оставь один beat; задачи делай идемпотентными</td></tr>
+    <tr><td><code>delay()</code> отработал без ошибки, а в логе worker'а пусто, <code>LLEN celery</code> растёт</td><td>worker слушает другой Redis или другую базу Redis</td><td>сравни <code>transport:</code> в шапке worker'а с <code>CELERY_BROKER_URL</code> в Django</td></tr>
+    <tr><td>поправил <code>tasks.py</code>, а worker ведёт себя по-старому</td><td>worker не перезагружается сам</td><td><code>docker compose restart worker beat</code> или <kbd>Ctrl</kbd>+<kbd>C</kbd> и запуск заново</td></tr>
+  </table></div>
+</section>
+
+<!-- ============================ ПРАКТИКА ============================ -->
+<section data-tab="practice" data-title="Практика">
+  <h2>Упражнения в репозитории диплома</h2>
+  <p>Делай в ветке <code>DIP-N-celery-notifications</code> (номер возьми из YouTrack). Упражнения 1–3, 7 и 9 — это инфраструктура, она попадёт в PR. Упражнения, где написано «не коммить», — эксперименты: сделал, посмотрел, откатил через <code>git restore</code>.</p>
+  <div class="callout warn"><span class="ct">Правило</span>
+    <p>Галочку ставь, только когда увидел результат из строки «Проверка» своими глазами. Если не получилось, сначала читай лог worker'а, потом подсказку.</p>
+  </div>
+
+  <h3>Перед заданиями</h3>
+  <div class="table-wrap"><table class="before-tasks">
+    <tr><th>Задания</th><th>Перечитай</th><th>Главное</th></tr>
+    <tr><td>1–4. Подключение</td><td><a href="#theory:t2">2</a>, <a href="#theory:t3">3</a>, <a href="#theory:t4">4</a>, <a href="#theory:t11">11</a>, <a href="#theory:t15">15</a></td><td>три файла из раздела 3; worker видит задачу в <code>[tasks]</code>; в логе пара <code>received</code> → <code>succeeded</code>; на Windows <code>--pool=solo</code></td></tr>
+    <tr><td>5. on_commit</td><td><a href="#theory:t5">5</a>, <a href="#theory:t10">10</a></td><td>задача ставится только после коммита; в обычном тесте коммита нет; фейк вместо <code>.delay</code></td></tr>
+    <tr><td>6. Повторы</td><td><a href="#theory:t6">6</a>, <a href="#theory:t11">11</a></td><td><code>autoretry_for</code> ловит только перечисленные классы; паузы растут вдвое; в логе <code>Retry in Ns</code></td></tr>
+    <tr><td>7. Beat</td><td><a href="#theory:t8">8</a></td><td>beat только кладёт задачу, выполняет worker; расписание в БД меняется без перезапуска</td></tr>
+    <tr><td>8. Двойная доставка</td><td><a href="#theory:t7">7</a>, <a href="#theory:t10">10</a></td><td>атомарный захват <code>filter(status="pending").update(...)</code> и тест, который умеет краснеть</td></tr>
+    <tr><td>9. Flower</td><td><a href="#theory:t11">11</a>, <a href="#theory:t12">12</a></td><td>ещё один сервис из того же образа</td></tr>
+    <tr><td>10. Убить worker</td><td><a href="#theory:t7">7</a>, <a href="#theory:t14">14</a></td><td>без <code>acks_late</code> задача теряется, с ним может выполниться дважды</td></tr>
+    <tr><td>Проект DIP-N</td><td><a href="#theory:t5">5</a>, <a href="#theory:t7">7</a>, <a href="#theory:t8">8</a>, <a href="#theory:t10">10</a>, <a href="#theory:t13">13</a></td><td>логика в сервисах с параметром <code>now</code>, задачи — тонкие обёртки; каждое письмо — не больше одного раза</td></tr>
+  </table></div>
+
+  <h3>Подключение</h3>
+  <div class="tasks">
+    <div class="task" data-id="be13-install">
+      <span class="task-title">1. Celery в проекте и worker в compose</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Установи <code>celery[redis]</code> и <code>django-celery-beat</code>, создай <code>config/celery.py</code> и импорт в <code>config/__init__.py</code>, добавь настройки <code>CELERY_*</code> и сервис <code>worker</code> в <code>docker-compose.yml</code>. Проверка: <code>docker compose exec worker celery -A config inspect ping</code> печатает <code>OK pong</code> и <code>1 node online</code>.</p>
+      <div><a class="theory-link" href="#theory:t2">Теория: раздел 2</a><a class="theory-link" href="#theory:t3">Теория: раздел 3</a><a class="theory-link" href="#theory:t12">Теория: раздел 12</a><a class="theory-link" href="#theory:t15">Теория: раздел 15</a></div>
+      <details class="hint"><summary>Подсказка</summary><div>Если <code>inspect ping</code> молчит: проверь <code>CELERY_BROKER_URL</code> внутри контейнера (там хост <code>redis</code>, а не <code>localhost</code>) и посмотри <code>docker compose logs worker</code>. Строка <code>Connected to redis://...</code> должна быть.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Иди по слоям, а не всё сразу. (1) Локально: <code>celery -A config worker -l info --pool=solo</code> стартует и печатает <code>[tasks]</code> и <code>ready</code>. (2) Только потом сервис в compose. Если локально не стартует, ошибку ищи в таблице раздела 15 теории: почти всегда это папка запуска, <code>DJANGO_SETTINGS_MODULE</code> или адрес Redis.</div></details>
+    </div>
+    <div class="task" data-id="be13-hello">
+      <span class="task-title">2. Первая задача и её путь</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>В <code>notifications/tasks.py</code> напиши <code>@shared_task def ping_task(x): return x * 2</code>. В <code>docker compose exec backend python manage.py shell</code> вызови <code>ping_task.delay(21)</code>. Проверка: в логе worker'а есть строки <code>received</code> и <code>succeeded ... : 42</code>, а задача видна в блоке <code>[tasks]</code> при старте.</p>
+      <div><a class="theory-link" href="#theory:t4">Теория: раздел 4</a><a class="theory-link" href="#theory:t9">Теория: раздел 9</a><a class="theory-link" href="#theory:t11">Теория: раздел 11</a></div>
+      <details class="hint"><summary>Подсказка</summary><div>Попробуй сделать <code>ping_task.delay(21).get()</code>. Почему он ругается, что result backend не настроен, и почему мы его и не настраиваем? Ответ в разделе 9 теории.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Нет строки <code>received</code>? Значит, сообщение не дошло до этого worker'а: сравни <code>transport:</code> в шапке worker'а и <code>CELERY_BROKER_URL</code> в shell (<code>from django.conf import settings; settings.CELERY_BROKER_URL</code>). Есть <code>received</code>, но нет <code>succeeded</code>? Ниже будет <code>raised unexpected</code> с Traceback.</div></details>
+    </div>
+    <div class="task" data-id="be13-redis-peek">
+      <span class="task-title">3. Заглянуть в очередь</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Останови worker (<code>docker compose stop worker</code>), вызови <code>ping_task.delay(1)</code> три раза, выполни <code>docker compose exec redis redis-cli LLEN celery</code>. Потом запусти worker. Проверка: сначала <code>3</code>, после старта worker'а <code>0</code>, в логе три <code>succeeded</code>. Это и есть «очередь переживает остановку потребителя».</p>
+      <div><a class="theory-link" href="#theory:t2">Теория: раздел 2</a><a class="theory-link" href="#theory:t11">Теория: раздел 11</a></div>
+      <details class="hint"><summary>Подсказка</summary><div><code>LLEN</code> всё равно <code>0</code>? Проверь <code>docker compose ps</code>: worker действительно остановлен? И смотришь ли ты ту же базу: <code>redis-cli</code> по умолчанию открывает базу 0, а очередь Celery лежит там же только если в <code>CELERY_BROKER_URL</code> стоит <code>/0</code>.</div></details>
+    </div>
+    <div class="task" data-id="be13-countdown">
+      <span class="task-title">4. countdown и eta</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Вызови <code>ping_task.apply_async(args=[5], countdown=30)</code>, а затем то же с <code>eta=timezone.now() + timedelta(seconds=45)</code>. Проверка: <code>received</code> появляется в логе сразу, <code>succeeded</code> — через 30 и 45 секунд. Пока ждёшь, <code>LLEN celery</code> равен 0. Ответь себе: где в это время лежит задача?</p>
+      <div><a class="theory-link" href="#theory:t4">Теория: раздел 4</a><a class="theory-link" href="#theory:t7">Теория: раздел 7</a><a class="theory-link" href="#theory:t11">Теория: раздел 11</a></div>
+      <details class="hint"><summary>Подсказка</summary><div>Worker забрал сообщение и держит его в памяти, не подтверждая. Именно поэтому длинные ETA и <code>visibility_timeout</code> дают дубли (раздел 7).</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Чтобы увидеть время, смотри на метки в начале строк лога: между <code>received</code> и <code>succeeded</code> должно пройти около 30 и 45 секунд. Для <code>eta</code> нужно aware-время: <code>from django.utils import timezone</code>, а не <code>datetime.now()</code>.</div></details>
+    </div>
+  </div>
+
+  <h3>Надёжность</h3>
+  <div class="tasks">
+    <div class="task" data-id="be13-on-commit">
+      <span class="task-title">5. Тест: задача ставится после коммита</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Возьми сервис создания записи из BE 10. Добавь в него постановку <code>ping_task</code> через <code>transaction.on_commit</code> и напиши два теста: без коммита (<code>mock</code> на <code>delay</code> не вызван) и с <code>django_capture_on_commit_callbacks(execute=True)</code> (вызван ровно один раз). Проверка: <code>pytest -k on_commit</code> зелёный. Потом замени <code>ping_task</code> на настоящее письмо-подтверждение.</p>
+      <div><a class="theory-link" href="#theory:t5">Теория: раздел 5</a><a class="theory-link" href="#theory:t10">Теория: раздел 10</a></div>
+      <details class="hint"><summary>Подсказка</summary><div>Мокать удобно так: <code>monkeypatch.setattr("appointments.services.ping_task.delay", fake)</code>, где <code>fake</code> записывает аргументы в список. Путь — там, где имя <b>используется</b>, а не где определено.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Что должен проверять первый тест? В обычном тесте с <code>django_db</code> коммита нет, значит колбэк не выполнится и фейк не вызовется. Второй тест — та же подмена, но внутри <code>with django_capture_on_commit_callbacks(execute=True)</code>. Таблица в разделе 10 показывает, что происходит в каждом случае.</div></details>
+    </div>
+    <div class="task" data-id="be13-retry">
+      <span class="task-title">6. Повторы при падении SMTP (не коммить)</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Подними <code>mailpit</code>, напиши задачу отправки письма с <code>autoretry_for=(smtplib.SMTPException, ConnectionError)</code>, <code>retry_backoff=5</code>, <code>max_retries=4</code>. Останови mailpit и поставь задачу, через 20 секунд запусти mailpit снова. Проверка: в логе worker'а несколько строк <code>Retry in Ns</code> с растущими N, затем <code>succeeded</code>, а письмо видно на <code>http://localhost:8025</code>.</p>
+      <div><a class="theory-link" href="#theory:t6">Теория: раздел 6</a><a class="theory-link" href="#theory:t11">Теория: раздел 11</a><a class="theory-link" href="#theory:t12">Теория: раздел 12</a></div>
+      <details class="hint"><summary>Подсказка</summary><div>Если повторов нет и задача сразу падает, посмотри в логе, какое исключение реально летит. Когда контейнер mailpit остановлен, имя <code>mailpit</code> даже не находится в DNS, и летит <code>socket.gaierror</code>. Это наследник <code>OSError</code>, но не <code>ConnectionError</code> и не <code>SMTPException</code>. Добавь нужный класс в кортеж и подумай, не слишком ли широкий он получился.</div></details>
+    </div>
+    <div class="task" data-id="be13-beat">
+      <span class="task-title">7. Beat и расписание в админке</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Добавь <code>django_celery_beat</code> в <code>INSTALLED_APPS</code>, выполни миграции, подними сервис <code>beat</code>. В админке создай <i>Periodic task</i> для <code>ping_task</code> с интервалом 1 минута и аргументом <code>[7]</code>. Проверка: в логе beat каждую минуту <code>Sending due task</code>, в логе worker'а <code>succeeded ... : 14</code>. Выключи задачу галочкой <i>Enabled</i> — сообщения прекращаются без перезапуска.</p>
+      <div><a class="theory-link" href="#theory:t8">Теория: раздел 8</a></div>
+      <details class="hint"><summary>Подсказка</summary><div>Поля формы описаны в разделе 8 теории (Periodic task в админке). Аргументы — JSON-список <code>[7]</code>. Если в логе beat ничего нет, проверь, что beat запущен именно с <code>DatabaseScheduler</code>: в его шапке есть строка <code>scheduler -&gt; django_celery_beat.schedulers.DatabaseScheduler</code>.</div></details>
+    </div>
+    <div class="task" data-id="be13-idempotent">
+      <span class="task-title">8. Тест на двойную доставку</span>
+      <span class="task-meta"><span class="lvl med">Medium</span></span>
+      <p>Добавь в модель <code>Notification</code> связь с записью и <code>UniqueConstraint</code> (поля — в задании проекта). Напиши функцию <code>deliver(notification_id)</code> с атомарным захватом через <code>filter(status="pending").update(...)</code> и тест: два вызова подряд дают одно письмо в <code>mailoutbox</code> и статус <code>sent</code>. Проверка: тест зелёный, а если убрать условие <code>status="pending"</code>, он краснеет.</p>
+      <div><a class="theory-link" href="#theory:t7">Теория: раздел 7</a><a class="theory-link" href="#theory:t10">Теория: раздел 10</a></div>
+      <details class="hint"><summary>Подсказка</summary><div>Проверять, что тест ловит ошибку, обязательно. Тест, который не может упасть, ничего не тестирует. Временно сломай код, убедись, что тест красный, и верни как было.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>Захват — один <code>UPDATE ... WHERE status='pending'</code>, а не «прочитал статус, проверил в if, сохранил». Посмотри пример с <code>LoanReminder</code> в разделе 7: что возвращает <code>update()</code> и как это число отвечает на вопрос «я первый?».</div></details>
+    </div>
+    <div class="task" data-id="be13-flower">
+      <span class="task-title">9. Flower</span>
+      <span class="task-meta"><span class="lvl easy">Easy</span></span>
+      <p>Добавь в compose сервис <code>flower</code> (тот же образ, команда <code>celery -A config flower --port=5555</code>, порт <code>5555:5555</code>, пакет <code>flower</code> в <code>requirements</code>). Проверка: на <code>http://localhost:5555</code> виден worker, а после пары <code>ping_task.delay()</code> — задачи со статусом SUCCESS и временем выполнения. Сделай скриншот для главы диплома.</p>
+      <div><a class="theory-link" href="#theory:t11">Теория: раздел 11</a><a class="theory-link" href="#theory:t12">Теория: раздел 12</a></div>
+      <details class="hint"><summary>Подсказка</summary><div>Сервис <code>flower</code> — копия <code>worker</code> из раздела 12 с другой командой и пробросом порта <code>5555:5555</code>. Страница открылась, но worker'ов нет — Flower подключён к другому брокеру: у него должен быть тот же <code>env_file</code>.</div></details>
+    </div>
+    <div class="task" data-id="be13-kill-worker">
+      <span class="task-title">10. Убить worker посреди задачи (не коммить)</span>
+      <span class="task-meta"><span class="lvl hard">Hard</span></span>
+      <p>Напиши задачу <code>slow_task</code>, которая печатает «старт», спит 20 секунд и печатает «финиш». Поставь её и через 5 секунд выполни <code>docker compose kill worker</code>, затем <code>docker compose start worker</code>. Сделай опыт дважды: с <code>CELERY_TASK_ACKS_LATE = True</code> и без. Проверка: с <code>acks_late</code> задача после перезапуска снова печатает «старт», то есть выполняется второй раз (может понадобиться подсказка 2). Без <code>acks_late</code> задача пропадает. Запиши вывод в описание PR: почему из-за этого нужна идемпотентность.</p>
+      <div><a class="theory-link" href="#theory:t3">Теория: раздел 3</a><a class="theory-link" href="#theory:t7">Теория: раздел 7</a><a class="theory-link" href="#theory:t14">Теория: раздел 14</a></div>
+      <details class="hint"><summary>Подсказка 1</summary><div>Без <code>acks_late</code> worker подтверждает сообщение, как только его взял. Он умер — сообщения уже нет ни в Redis, ни у него.</div></details>
+      <details class="hint"><summary>Подсказка 2</summary><div>С <code>acks_late</code> неподтверждённое сообщение Redis вернёт в очередь, но не сразу, а по <code>visibility_timeout</code> или при корректном переподключении. Если повтор не появился за минуту, посмотри документацию Celery про <code>visibility_timeout</code> и временно уменьши его через <code>CELERY_BROKER_TRANSPORT_OPTIONS</code>.</div></details>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ ПРОЕКТ ============================ -->
+<section data-tab="project" data-title="Проект">
+  <h2>DIP-N: напоминания, истечение направлений, лист ожидания</h2>
+  <div class="mission">
+    <div class="mission-head">Задача DIP-N <span class="pill">≈ 10–12 ч</span> <span class="pill">ветка DIP-N-celery-notifications</span> <span class="pill">F15 · F10 · F7</span></div>
+    <div class="mission-body">
+      <p>Три фоновых механизма диплома в одном PR (или в трёх, если YouTrack у тебя разбит так: тогда F15 и F10 — MVP, F7 — v1). Бизнес-логика — в <code>services.py</code> с параметром <code>now</code>, задачи в <code>tasks.py</code> — тонкие обёртки.</p>
+
+      <h3>Изменения моделей</h3>
+      <div class="tl"><a class="theory-link" href="#theory:t7">Теория: раздел 7</a><a class="theory-link" href="#theory:t8">Теория: раздел 8</a></div>
+      <p>Поля из ER-диаграммы (<code>diagrams/src/er.mmd</code>) не трогаем, только добавляем то, чего не хватает для фоновой работы. Каждое добавление отметь в описании PR: это изменение модели данных, Айгерим должна про него знать.</p>
+      <div class="table-wrap"><table>
+        <tr><th>Модель</th><th>Что добавить</th><th>Зачем</th></tr>
+        <tr><td><code>Notification</code> (notifications)</td><td><code>appointment</code> — FK на <code>Appointment</code>, <code>null=True</code>; статусы <code>pending / sending / sent / failed</code>; <code>sent_at</code>; <code>UniqueConstraint(appointment, kind, channel)</code></td><td>AC15.3: не больше одного напоминания каждого вида</td></tr>
+        <tr><td><code>Notification.kind</code></td><td>значения <code>reminder_24h</code>, <code>reminder_2h</code>, <code>waitlist_offer</code></td><td>вид уведомления</td></tr>
+        <tr><td>Лист ожидания (в ТЗ сущность <code>Waitlist</code>, в er.mmd <code>WAITLIST_ENTRY</code>; используй имя, которое ты выбрал в BE 5)</td><td><code>status</code>: <code>waiting / offered / accepted / expired / cancelled</code>; <code>offered_start</code> (какой слот предложен); <code>offer_expires_at</code></td><td>F7: предложение на 30 минут</td></tr>
+      </table></div>
+
+      <h3>Файлы</h3>
+      <div class="tl"><a class="theory-link" href="#theory:t3">Теория: раздел 3</a><a class="theory-link" href="#theory:t12">Теория: раздел 12</a></div>
+<pre data-lang="text">
+src/backend/config/celery.py            # приложение Celery (раздел 3)
+src/backend/config/__init__.py          # импорт celery_app
+src/backend/config/settings.py          # CELERY_*, CELERY_BEAT_SCHEDULE, EMAIL_*
+src/backend/notifications/services.py   # send_due_reminders(now), deliver(notification_id)
+src/backend/notifications/tasks.py      # send_due_reminders_task, deliver_task
+src/backend/referrals/services.py       # expire_referrals(today) -&gt; int
+src/backend/referrals/tasks.py          # expire_referrals_task
+src/backend/appointments/services/waitlist.py # offer_next(...), expire_offer_if_pending(...), accept_offer(...); cancel_appointment из booking.py (BE 10) зовёт offer_next
+src/backend/appointments/tasks.py       # offer_freed_slot_task, expire_offer_task, sweep_expired_offers_task
+src/backend/tests/test_reminders.py
+src/backend/tests/test_referral_expiry.py
+src/backend/tests/test_waitlist.py
+docker-compose.yml                      # worker, beat, mailpit
+.env.example                            # REDIS_URL, EMAIL_HOST, EMAIL_PORT, DEFAULT_FROM_EMAIL
+</pre>
+
+      <h3>Сигнатуры (реализацию пишешь сам)</h3>
+      <div class="tl"><a class="theory-link" href="#theory:t8">Теория: раздел 8</a><a class="theory-link" href="#theory:t10">Теория: раздел 10</a><a class="theory-link" href="#theory:t13">Теория: раздел 13</a></div>
+<pre data-label="notifications/services.py">
+def send_due_reminders(now: datetime) -&gt; int:
+    """Находит записи со статусом booked, которым пора reminder_24h или reminder_2h и которым
+    его ещё не создавали; создаёт Notification(pending) и после коммита ставит deliver_task.
+    Возвращает число созданных уведомлений."""
+
+
+def deliver(notification_id: int) -&gt; bool:
+    """Отправляет одно уведомление, если оно ещё pending (атомарный захват).
+    Если запись к моменту отправки отменена — помечает уведомление failed и не шлёт.
+    Возвращает True, если письмо ушло."""
+</pre>
+<pre data-label="referrals/services.py">
+def expire_referrals(today: date) -&gt; int:
+    """Переводит в expired все направления со статусом issued и valid_until &lt; today.
+    Возвращает число изменённых. Повторный вызов в тот же день возвращает 0."""
+</pre>
+<pre data-label="appointments/services/waitlist.py">
+OFFER_TTL = timedelta(minutes=30)
+
+def offer_next(doctor_id, start: datetime, now: datetime):
+    """Предлагает освободившийся слот первому подходящему в листе ожидания
+    (та же специальность или тот же врач, дата слота внутри wanted_period, статус waiting).
+    Возвращает запись листа ожидания или None, если предложить некому."""
+
+def expire_offer_if_pending(entry_id, now: datetime):
+    """Если предложение ещё offered и время вышло — expired, вернуть запись. Иначе None."""
+
+def accept_offer(entry_id, user, now: datetime) -&gt; Appointment:
+    """Пациент принимает предложение: создаёт запись через сервис BE 10.
+    После offer_expires_at — ошибка. Слот уже занят — ошибка."""
+</pre>
+      <details class="hint"><summary>Куда вставить предложение листу ожидания</summary><div>В сервис отмены записи из BE 10–11: после смены статуса на <code>cancelled</code> — <code>transaction.on_commit(...)</code> с постановкой <code>offer_freed_slot_task</code>. Передавай <code>doctor_id</code> и <code>start.isoformat()</code>, а не объект записи. Подумай, нужно ли предлагать слот, если до него меньше часа.</div></details>
+
+      <h3>Тесты-критерии</h3>
+      <div class="tl"><a class="theory-link" href="#theory:t10">Теория: раздел 10</a></div>
+      <p>Это не готовые тесты, а то, что должно проверяться. Фикстуры (<code>booked_appointment</code>, <code>waitlist_entry</code> и т.д.) сделай на фабриках из BE 8.</p>
+<pre data-label="tests/test_reminders.py (скелет)">
+def test_ac15_1_reminder_24h_created_within_5_minutes(booked_appointment, mailoutbox): ...
+    # now = start - 24h + 3 мин  → одно письмо, kind=reminder_24h
+
+def test_ac15_1_reminder_2h(booked_appointment, mailoutbox): ...
+
+def test_ac15_2_cancelled_appointment_gets_nothing(cancelled_appointment, mailoutbox): ...
+
+def test_ac15_3_two_beat_runs_one_email(booked_appointment, mailoutbox): ...
+    # send_due_reminders(now) дважды → len(mailoutbox) == 1
+
+def test_ac15_3_deliver_twice_one_email(pending_notification, mailoutbox): ...
+
+def test_appointment_cancelled_after_notification_created(pending_notification, mailoutbox): ...
+    # отменили между созданием и отправкой → письма нет, статус failed
+</pre>
+<pre data-label="tests/test_referral_expiry.py и test_waitlist.py (скелет)">
+def test_ac10_4_only_issued_and_overdue_expire(referral_factory): ...
+    # issued+просрочено → expired; used, closed, cancelled и issued с запасом — без изменений
+
+def test_ac10_4_second_run_same_day_changes_nothing(referral_factory): ...
+
+def test_f7_first_in_queue_gets_offer(waitlist_factory, cancelled_slot): ...
+    # три записи в листе → offered только самая ранняя по created_at
+
+def test_f7_offer_expires_then_next_gets_it(waitlist_factory, cancelled_slot): ...
+
+def test_f7_accept_after_expiry_rejected(offered_entry): ...
+
+def test_f7_expire_after_accept_does_nothing(accepted_entry): ...
+</pre>
+
+      <h3>Критерии приёмки</h3>
+      <div class="tl"><a class="theory-link" href="#theory:t5">Теория: раздел 5</a><a class="theory-link" href="#theory:t7">Теория: раздел 7</a><a class="theory-link" href="#theory:t8">Теория: раздел 8</a></div>
+      <ul class="accept">
+        <li><b>AC15.1</b>: для каждой записи со статусом <i>booked</i> письмо уходит за 24 ч и за 2 ч до начала, отклонение не больше 5 минут (beat каждые 5 минут).</li>
+        <li><b>AC15.2</b>: отменённая запись не получает напоминаний, даже если уведомление уже было создано до отмены.</li>
+        <li><b>AC15.3</b>: двойной запуск <code>send_due_reminders</code> и двойная доставка <code>deliver</code> дают одно письмо. Это обеспечено <code>UniqueConstraint</code> и атомарным захватом, а не проверкой в Python «если не отправлено».</li>
+        <li><b>AC10.4</b>: ежедневная задача в beat (например, 00:05 по Asia/Almaty) переводит просроченные <i>issued</i>-направления в <i>expired</i>, остальные статусы не трогает. Переходы идут через машину состояний из BE 11 или одним <code>update()</code> с теми же условиями.</li>
+        <li><b>F7</b>: при отмене слот предлагается первому подходящему в листе ожидания на 30 минут; по истечении или при отказе — следующему; принять просроченное предложение нельзя.</li>
+        <li>В задачи передаются только id и строки ISO, не объекты; все задачи ставятся через <code>transaction.on_commit</code>.</li>
+        <li><code>docker compose up</code> поднимает <code>worker</code>, <code>beat</code> и <code>mailpit</code>, письма видны на <code>http://localhost:8025</code>.</li>
+        <li>В логах задач нет email и ФИО пациентов, только id.</li>
+        <li><code>pytest</code> зелёный, <code>ruff check .</code> без ошибок, покрытие новых модулей не ниже 70 %.</li>
+      </ul>
+
+      <h3>Команды проверки</h3>
+      <div class="tl"><a class="theory-link" href="#theory:t11">Теория: раздел 11</a><a class="theory-link" href="#theory:t15">Теория: раздел 15</a></div>
+<pre data-lang="sh">
+docker compose up -d --build
+docker compose exec backend python manage.py migrate
+docker compose exec worker celery -A config inspect ping
+docker compose logs -f beat          # раз в 5 минут: Sending due task send-due-reminders
+docker compose exec backend pytest -k "reminder or expiry or waitlist" -v
+docker compose exec backend pytest --cov=notifications --cov=referrals --cov=appointments
+ruff check .
+# ручной сценарий: запись на «сейчас + 24 ч + 2 мин», подождать 5 минут, открыть http://localhost:8025
+</pre>
+
+      <details class="hint"><summary>С чего начать</summary><div>Начни с F10: это самая простая задача (один <code>update()</code> и тест), на ней проверишь, что beat вообще работает. Потом F15 по шагам: сначала <code>deliver</code> с тестом на двойной вызов, потом <code>send_due_reminders</code> с параметром <code>now</code>, и только потом расписание. F7 оставь последним: там больше всего состояний. Нарисуй их на бумаге, как машину состояний направлений в BE 11.</div></details>
+      <details class="hint"><summary>send_due_reminders: шаги без кода</summary><div>
+        <ol>
+          <li>Запроси записи со статусом <i>booked</i>, у которых начало попадает в окно «сейчас … сейчас + 24 ч» (фильтр по нижней границе диапазона — tip в разделе 8).</li>
+          <li>Отсеки те, у которых уведомление этого вида уже есть (три способа — раздел 8, «Ещё не слали»).</li>
+          <li>Для каждой оставшейся — <code>get_or_create</code> уведомления: constraint решит гонку двух запусков.</li>
+          <li>Для созданных (<code>created=True</code>) — <code>on_commit</code> с постановкой <code>deliver_task</code> по id.</li>
+          <li>То же для окна 2 ч. Подумай, не стоит ли сделать вид уведомления и смещение параметрами одной внутренней функции.</li>
+        </ol>
+        Проверяй каждый шаг тестом с фиксированным <code>now</code>, а не ожиданием beat.</div></details>
+      <details class="hint"><summary>Если не хватает времени</summary><div>F15 и F10 — MVP, без них демо руководителю в декабре не сдать. F7 — v1, его можно отдельной задачей DIP после демо. Не смешивай в одном PR сделанное наполовину.</div></details>
+
+      <div class="task" data-id="project" style="margin-top:14px">
+        <span class="task-title">Проект сделан, ревью пройдено, замечания исправлены</span>
+        <p>PR с тестами на AC15.1–AC15.3, AC10.4 и F7 смержен после ревью Айгерим, ссылка на PR — в задаче YouTrack.</p>
+      </div>
+      <p data-review="Напоминания, истечение направлений и лист ожидания на Celery (notifications/services.py, notifications/tasks.py, referrals/services.py, appointments/services/waitlist.py, appointments/tasks.py)"></p>
+    </div>
+  </div>
+
+  <div class="callout diploma"><span class="ct">Что дальше</span>
+    <p>В BE 14 тот же Redis станет channel layer для живой очереди, а при «врач закончил приём» ты будешь рассылать обновления так же, через <code>on_commit</code>. В BE 15 к worker'у подключится Sentry, и падения задач после всех повторов станут видны. В BE 16 Celery понадобится и боту (напоминания в Telegram), и ML-модулю (расчёт риска неявки после создания записи).</p>
+  </div>
+</section>
+
+</main>
+
+<script src="../assets/registry.js"></script>
+<script src="../assets/lab.js"></script>
+<script>
+Lab.init({ id: 'back-13' });
+
+/* ---- 1. Путь задачи ---- */
+(function () {
+  const nodes = [
+    ['patient', 'Пациент', 'браузер'],
+    ['view', 'Django', 'view + сервис'],
+    ['db', 'PostgreSQL', 'транзакция'],
+    ['redis', 'Redis', 'очередь celery'],
+    ['worker', 'Worker', 'celery'],
+    ['smtp', 'SMTP', 'почта'],
+  ];
+  const steps = [
+    { on: ['patient', 'view'], ok: [], msg: 'POST /api/v1/appointments\n{"slot": "...", "patient": "..."}', t: '0 мс',
+      note: 'Пациент подтверждает запись. Запрос попадает во view, view вызывает сервис записи из BE 10.' },
+    { on: ['view', 'db'], ok: [], msg: 'BEGIN;\nSELECT ... FOR UPDATE;\nINSERT INTO appointments_appointment ...;', t: '40 мс',
+      note: 'Внутри <code>transaction.atomic()</code> создаётся запись. Там же регистрируется <code>transaction.on_commit(lambda: send_confirmation.delay(appt.id))</code>. Задача <b>ещё не поставлена</b>.' },
+    { on: ['db'], ok: ['db'], msg: 'COMMIT;', t: '45 мс',
+      note: 'Транзакция закоммитилась. Только теперь Django вызывает колбэк. Если бы был откат, письмо никогда бы не ушло, и это правильно.' },
+    { on: ['view', 'redis'], ok: ['db'], msg: 'LPUSH celery\n{"task": "notifications.tasks.send_confirmation",\n "args": ["8f2c1a..."], "retries": 0}', t: '47 мс',
+      note: '<code>delay()</code> превращает вызов в JSON-сообщение и кладёт в список <code>celery</code> в Redis. В сообщении <b>только id</b> записи, не объект.' },
+    { on: ['patient'], ok: ['db', 'redis', 'patient'], msg: 'HTTP/1.1 201 Created', t: '50 мс',
+      note: 'Пациент получил ответ через 50 мс. Письма ещё нет, и ему не нужно его ждать. Это то, что держит 95 % запросов в пределах 500 мс.' },
+    { on: ['redis', 'worker'], ok: ['db', 'patient'], msg: 'BRPOP celery → сообщение у worker\'а', t: '+5 мс',
+      note: 'Worker постоянно ждёт сообщений в очереди. Он забрал сообщение. С <code>acks_late=True</code> подтверждать его он будет только после выполнения.' },
+    { on: ['worker', 'db'], ok: ['patient'], msg: 'SELECT ... FROM appointments_appointment\nWHERE id = \'8f2c1a...\'', t: '+15 мс',
+      note: 'Worker читает <b>свежую</b> запись из БД. Первая проверка: «а нужно ли ещё?» Если запись уже отменили, письмо не отправляем.' },
+    { on: ['worker', 'smtp'], ok: ['patient'], msg: 'EHLO ...\nMAIL FROM ...\nRCPT TO ...\nDATA ...', t: '+1,8 с',
+      note: 'Отправка через SMTP занимает почти 2 секунды. Если сервер упадёт, Celery повторит задачу с паузой (визуализация ниже).' },
+    { on: [], ok: ['patient', 'view', 'db', 'redis', 'worker', 'smtp'], msg: 'ack → сообщение удалено из Redis\nNotification.status = "sent"', t: 'готово',
+      note: 'Письмо ушло, worker подтвердил сообщение, статус уведомления сохранён. Пациент давно на следующей странице.' },
+  ];
+  Lab.stepper('#viz-path', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      stage.innerHTML = '<div class="flow">' + nodes.map(([id, name, sub], i) =>
+        `${i ? '<span class="arrow">→</span>' : ''}<div class="node ${s.on.includes(id) ? 'on' : s.ok.includes(id) ? 'ok' : ''}">${name}<small>${sub}</small></div>`).join('') + '</div>' +
+        `<div class="msg-box">${Lab.esc(s.msg)}</div>` +
+        `<div class="stat-row"><span class="stat">время: ${s.t}</span></div>`;
+    },
+  })), { title: 'POST /appointments → письмо-подтверждение', sub: 'Синие узлы работают на этом шаге, зелёные уже сделали своё.', interval: 1600 });
+})();
+
+/* ---- 2. Часы beat ---- */
+(function () {
+  const $ = Lab.$;
+  const DAY = 1440, START = 21 * 60, END = DAY + 60;
+  const fmt = t => { const d = t >= DAY ? 2 : 1; const m = ((t % DAY) + DAY) % DAY; return `день ${d}, ${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+  const hm = t => { const m = ((t % DAY) + DAY) % DAY; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+  const jobs = [
+    { name: 'send-due-reminders', cron: 'crontab(minute="*/5")', match: (h, m) => m % 5 === 0 },
+    { name: 'sweep-expired-offers', cron: 'crontab(minute="*/15")', match: (h, m) => m % 15 === 0 },
+    { name: 'expire-referrals', cron: 'crontab(hour=0, minute=5)', match: (h, m) => h === 0 && m === 5 },
+  ];
+  const ticks = $('#beat-ticks');
+  for (let i = 0; i < 12; i++) {
+    const a = i * Math.PI / 6;
+    ticks.innerHTML += `<line x1="${100 + 80 * Math.sin(a)}" y1="${100 - 80 * Math.cos(a)}" x2="${100 + 88 * Math.sin(a)}" y2="${100 - 88 * Math.cos(a)}" stroke="var(--faint)" stroke-width="${i % 3 ? 2 : 4}"/>`;
+  }
+  let t, appts, last, logLines, timer = null;
+  function reset() {
+    t = START;
+    appts = [
+      { id: 11, start: 23 * 60, status: 'booked', s24: 'ранее', s2: null },
+      { id: 12, start: 23 * 60 + 58, status: 'booked', s24: 'ранее', s2: null },
+      { id: 13, start: DAY + 21 * 60 + 30, status: 'booked', s24: null, s2: null },
+      { id: 14, start: DAY + 22 * 60 + 7, status: 'booked', s24: null, s2: null },
+      { id: 15, start: DAY + 22 * 60 + 20, status: 'cancelled', s24: null, s2: null },
+    ];
+    last = {}; logLines = [];
+    log(`${hm(t)} beat запущен, время Asia/Almaty`);
+    fire();
+    draw();
+  }
+  function log(s) { logLines.push(s); if (logLines.length > 60) logLines.shift(); }
+  function fire() {
+    const h = Math.floor((t % DAY) / 60), m = t % 60;
+    jobs.forEach(j => {
+      if (!j.match(h, m)) return;
+      last[j.name] = t;
+      log(`${hm(t)} beat → в очередь: ${j.name}`);
+      if (j.name === 'send-due-reminders') {
+        let n = 0;
+        appts.forEach(a => {
+          if (a.status !== 'booked' || a.start <= t) return;
+          [['s24', 1440, 'reminder_24h'], ['s2', 120, 'reminder_2h']].forEach(([k, before, kind]) => {
+            if (!a[k] && a.start - before <= t) {
+              a[k] = hm(t); n++;
+              const late = t - (a.start - before);
+              log(`      worker: ${kind} для записи #${a.id} (приём ${fmt(a.start)}), опоздание ${late} мин`);
+            }
+          });
+        });
+        if (!n) log('      worker: напоминаний не нужно');
+      }
+      if (j.name === 'sweep-expired-offers') log('      worker: просроченных предложений: 0');
+      if (j.name === 'expire-referrals') log('      worker: направлений переведено в expired: 3');
+    });
+  }
+  function draw() {
+    const m = t % 60, h = (t / 60) % 12;
+    const setHand = (id, ang, len) => { const el = $(id); el.setAttribute('x2', 100 + len * Math.sin(ang)); el.setAttribute('y2', 100 - len * Math.cos(ang)); };
+    setHand('#beat-m', m / 60 * 2 * Math.PI, 75);
+    setHand('#beat-h', h / 12 * 2 * Math.PI, 48);
+    $('#beat-time').textContent = fmt(t);
+    $('#beat-jobs').innerHTML = '<tr><th>Задача</th><th>Расписание</th><th>Последний запуск</th></tr>' +
+      jobs.map(j => `<tr class="${last[j.name] === t ? 'fired' : ''}"><td><code>${j.name}</code></td><td><code>${j.cron}</code></td><td>${last[j.name] != null ? hm(last[j.name]) : '—'}</td></tr>`).join('');
+    const tag = (v, a) => a.status !== 'booked' ? '<span class="tag bad">отменена</span>' : v ? `<span class="tag ok">отправлено ${v}</span>` : '<span class="tag wait">ждёт</span>';
+    $('#beat-appts').innerHTML = '<tr><th>Запись</th><th>Начало приёма</th><th>reminder_24h</th><th>reminder_2h</th></tr>' +
+      appts.map(a => `<tr><td>#${a.id}</td><td>${fmt(a.start)}</td><td>${tag(a.s24, a)}</td><td>${tag(a.s2, a)}</td></tr>`).join('');
+    const lg = $('#beat-log');
+    lg.innerHTML = logLines.map((l, i) => `<div class="${i >= logLines.length - 3 ? 'new' : ''}">${Lab.esc(l)}</div>`).join('');
+    lg.scrollTop = lg.scrollHeight;
+  }
+  function step(n) {
+    for (let i = 0; i < n && t < END; i++) { t++; fire(); }
+    draw();
+    if (t >= END) stop();
+  }
+  function stop() { clearInterval(timer); timer = null; $('#beat-play').textContent = '▶ Пустить часы'; }
+  const speed = () => +$('#beat-speed').value;
+  function showSpeed() { $('#beat-speed-v').textContent = speed() + ' мин/такт'; }
+  $('#beat-play').onclick = () => {
+    if (timer) return stop();
+    if (t >= END) reset();
+    $('#beat-play').textContent = '❚❚ Пауза';
+    timer = setInterval(() => step(speed()), 350);
+  };
+  $('#beat-step').onclick = () => { stop(); step(1); };
+  $('#beat-reset').onclick = () => { stop(); reset(); };
+  $('#beat-speed').addEventListener('input', showSpeed);
+  showSpeed();
+  reset();
+})();
+
+/* ---- 3. Повторы с backoff ---- */
+(function () {
+  const W = 620, X0 = 30, X1 = 600, TMAX = 480;
+  const x = s => X0 + (X1 - X0) * s / TMAX;
+  const attempts = [
+    { t: 0, ok: false, err: 'SMTPServerDisconnected' },
+    { t: 30, ok: false, err: 'ConnectionRefusedError' },
+    { t: 90, ok: false, err: 'SMTPServerDisconnected' },
+    { t: 210, ok: true },
+  ];
+  const notes = [
+    'Попытка 1 (t = 0). SMTP закрыл соединение. Исключение входит в <code>autoretry_for</code>, поэтому задача не падает, а планирует повтор: пауза <code>30 · 2⁰ = 30 с</code>. В лог: <code>Retry in 30s</code>.',
+    'Попытка 2 (t = 30 с). Сервер всё ещё лежит. Пауза удваивается: <code>30 · 2¹ = 60 с</code>. Каждый повтор — новое сообщение в очереди с <code>retries = 1, 2, ...</code>.',
+    'Попытка 3 (t = 90 с). Опять ошибка. Следующая пауза <code>30 · 2² = 120 с</code>. С <code>retry_jitter=True</code> пауза была бы случайной от 0 до 120 с, чтобы сотни таких задач не пришли разом.',
+    'Попытка 4 (t = 210 с). SMTP поднялся, письмо ушло. Задача идемпотентна: перед отправкой она захватила <code>Notification</code> (pending → sending), после — <code>sent</code>.',
+    'А если бы сервер не поднялся: попытки на 450 с и 930 с, потом <code>max_retries=5</code> исчерпан, задача падает с исходной ошибкой. Статус уведомления <code>failed</code>, ошибка уходит в лог и в Sentry (BE 15). Падать молча нельзя.',
+  ];
+  function svg(n) {
+    let s = `<svg viewBox="0 0 ${W} 120" width="100%" style="max-width:${W}px" role="img" aria-label="Шкала попыток">`;
+    s += `<line x1="${X0}" y1="60" x2="${X1}" y2="60" stroke="var(--border)" stroke-width="3"/>`;
+    [0, 60, 120, 180, 240, 300, 360, 420, 480].forEach(v => {
+      s += `<line x1="${x(v)}" y1="55" x2="${x(v)}" y2="65" stroke="var(--faint)"/><text x="${x(v)}" y="88" font-size="11" text-anchor="middle" fill="var(--muted)" font-family="var(--mono)">${v}с</text>`;
+    });
+    const shown = n < 4 ? attempts.slice(0, n + 1) : attempts.slice(0, 3);
+    shown.forEach((a, i) => {
+      if (i > 0) {
+        const p = shown[i - 1];
+        s += `<path d="M ${x(p.t)} 50 Q ${(x(p.t) + x(a.t)) / 2} 15 ${x(a.t)} 50" fill="none" stroke="var(--warn)" stroke-width="2" stroke-dasharray="4 3"/>`;
+        s += `<text x="${(x(p.t) + x(a.t)) / 2}" y="22" font-size="11" text-anchor="middle" fill="var(--warn)" font-family="var(--mono)">+${a.t - p.t}с</text>`;
+      }
+      s += `<circle cx="${x(a.t)}" cy="60" r="9" fill="${a.ok ? 'var(--ok)' : 'var(--bad)'}"/>`;
+      s += `<text x="${x(a.t)}" y="108" font-size="11" text-anchor="middle" fill="var(--text)">#${i + 1}</text>`;
+    });
+    if (n === 4) {
+      s += `<path d="M ${x(90)} 50 Q ${x(270)} 0 ${x(450)} 50" fill="none" stroke="var(--bad)" stroke-width="2" stroke-dasharray="4 3"/>`;
+      s += `<circle cx="${x(450)}" cy="60" r="9" fill="var(--bad)"/><text x="${x(450)}" y="108" font-size="11" text-anchor="middle" fill="var(--text)">#4 … #6</text>`;
+    }
+    return s + '</svg>';
+  }
+  Lab.stepper('#viz-retry', notes.map((note, i) => ({
+    note,
+    render(stage) {
+      const a = attempts[Math.min(i, 3)];
+      const status = i === 4 ? '<span class="stat bad">Notification: failed</span>' : a.ok ? '<span class="stat ok">Notification: sent</span>' : `<span class="stat bad">${a.err}</span>`;
+      stage.innerHTML = svg(i) + `<div class="stat-row"><span class="stat">retries = ${Math.min(i, 3)}</span>${status}</div>`;
+    },
+  })), { title: 'autoretry_for + retry_backoff=30 + max_retries=5', sub: 'Красные точки — неудачные попытки, зелёная — успешная. Пунктир — пауза до следующей попытки.', interval: 2000 });
+})();
+
+/* ---- 4. Лист ожидания ---- */
+(function () {
+  const people = ['Айгуль С.', 'Бекзат Н.', 'Сауле К.'];
+  const S = (slot, st, timer, note, log) => ({ slot, st, timer, note, log });
+  const steps = [
+    S('taken0', ['waiting', 'waiting', 'waiting'], null, 'Слот четверг 10:00 занят Данияром. В листе ожидания на кардиолога три человека, порядок — по <code>created_at</code>.', ''),
+    S('free', ['waiting', 'waiting', 'waiting'], null, 'Данияр отменил запись. Сервис отмены меняет статус на <code>cancelled</code> и в <code>on_commit</code> ставит <code>offer_freed_slot_task.delay(doctor_id, "2026-12-03T10:00:00+05:00")</code>.', 'PATCH /appointments/{id} → cancelled'),
+    S('held', ['offered', 'waiting', 'waiting'], 30, 'Worker выбирает первого в очереди через <code>select_for_update(skip_locked=True)</code>. Айгуль получает <code>offered</code>, <code>offer_expires_at = now + 30 мин</code>, письмо со ссылкой. Слот удержан для неё (hold в Redis из BE 10), в поиске его не видно. И сразу ставится <code>expire_offer_task</code> с <code>countdown=1800</code>.', 'offer → Айгуль, expire через 30 мин'),
+    S('held', ['offered', 'waiting', 'waiting'], 8, 'Прошло 22 минуты. Айгуль не ответила. Отложенная задача ждёт у worker\'а.', ''),
+    S('free', ['expired', 'waiting', 'waiting'], 0, '30 минут прошло. <code>expire_offer_task</code> читает запись: статус всё ещё <code>offered</code> и время вышло → <code>expired</code>. Затем снова <code>offer_freed_slot_task</code>.', 'expire Айгуль → offer следующему'),
+    S('held', ['expired', 'offered', 'waiting'], 30, 'Предложение получает Бекзат, снова на 30 минут, и снова ставится отложенная проверка.', 'offer → Бекзат'),
+    S('taken', ['expired', 'accepted', 'waiting'], null, 'Бекзат нажал «Принять» на 10-й минуте. <code>accept_offer</code> создаёт запись через тот же сервис с защитой от двойной записи. Статус <code>accepted</code>.', 'POST /waitlist/{id}/accept → 201'),
+    S('taken', ['expired', 'accepted', 'waiting'], null, 'Через 30 минут срабатывает отложенная проверка для Бекзата. Она видит <code>accepted</code> и <b>ничего не делает</b>. Задача идемпотентна: повторный или запоздалый запуск безопасен. Сауле остаётся в очереди до следующего освободившегося слота.', 'expire Бекзат → уже accepted, пропуск'),
+  ];
+  const label = { waiting: ['', 'ждёт'], offered: ['on', 'предложено'], expired: ['dim', 'истекло'], accepted: ['ok', 'принял'] };
+  Lab.stepper('#viz-waitlist', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      const slot = {
+        taken0: ['taken', 'Занят: Данияр'],
+        free: ['free', 'Свободен, ищем кому предложить'],
+        held: ['held', 'Удержан для предложения'],
+        taken: ['taken', 'Занят: Бекзат'],
+      }[s.slot];
+      const timer = s.timer == null ? '' : `<div class="small muted" style="margin-top:8px">осталось ${s.timer} мин из 30</div><div class="timer"><i style="width:${100 * s.timer / 30}%"></i></div>`;
+      stage.innerHTML = `<div class="wl">
+        <div><h4>Слот: кардиолог, чт 10:00</h4><div class="slot-card ${slot[0]}"><b>${slot[1]}</b>${timer}</div>
+          ${s.log ? `<div class="msg-box">${Lab.esc(s.log)}</div>` : ''}</div>
+        <div><h4>Лист ожидания</h4>${people.map((p, i) => { const [c, t] = label[s.st[i]]; return `<div class="wl-item ${c}"><span>${i + 1}. ${p}</span><span class="tag">${t}</span></div>`; }).join('')}</div>
+      </div>`;
+    },
+  })), { title: 'F7: предложение на 30 минут по очереди', sub: 'Справа — записи листа ожидания и их статусы, слева — освободившийся слот.', interval: 2200 });
+})();
+
+/* ---- 5 (теория, раздел 14). ack и упавший worker ---- */
+(function () {
+  // q — очередь, un — неподтверждённые, w1/w2 — состояние worker'ов, mail — сколько писем ушло
+  const steps = [
+    { q: ['loan-42'], un: [], w1: 'ждёт', w2: '—', mail: 0, on: ['q'],
+      note: 'Django поставил задачу «письмо о выдаче книги 42». Сообщение лежит в очереди <code>celery</code>.' },
+    { q: [], un: ['loan-42'], w1: 'выполняет', w2: '—', mail: 0, on: ['un', 'w1'],
+      note: 'Worker 1 забрал сообщение. С <code>acks_late=True</code> брокер не удаляет его, а переносит в «выдано, не подтверждено».' },
+    { q: [], un: ['loan-42'], w1: 'выполняет', w2: '—', mail: 1, on: ['mail'],
+      note: 'Письмо ушло через SMTP. Осталось записать статус <code>sent</code> и подтвердить сообщение.' },
+    { q: [], un: ['loan-42'], w1: 'убит', w2: '—', mail: 1, bad: ['w1'],
+      note: '<code>docker compose kill worker</code> ровно в этот момент. Ack не отправлен, статус в БД не сохранён.' },
+    { q: ['loan-42'], un: [], w1: 'убит', w2: 'ждёт', mail: 1, on: ['q'],
+      note: 'Прошёл <code>visibility_timeout</code> (или worker переподключился). Брокер считает сообщение потерянным и возвращает его в очередь.' },
+    { q: [], un: ['loan-42'], w1: 'убит', w2: 'выполняет', mail: 1, on: ['un', 'w2'],
+      note: 'Worker 2 забирает то же сообщение и начинает задачу заново. Он не знает, что письмо уже ушло.' },
+    { q: [], un: [], w1: 'убит', w2: 'готово', mail: 2, bad: ['mail'],
+      note: '<b>Второе письмо.</b> Без идемпотентности это дубль. С атомарным захватом из раздела 7 worker 2 увидел бы статус не <code>pending</code> и вышел, ничего не отправив.' },
+  ];
+  const box = (id, title, body, s) => {
+    const cls = (s.bad || []).includes(id) ? 'bad' : (s.on || []).includes(id) ? 'on' : '';
+    return `<div class="node ${cls}" style="min-width:120px">${title}<small>${body}</small></div>`;
+  };
+  Lab.stepper('#viz-ack', steps.map(s => ({
+    note: s.note,
+    render(stage) {
+      stage.innerHTML = '<div class="flow">' +
+        box('q', 'Очередь', s.q.join(', ') || 'пусто', s) + '<span class="arrow">→</span>' +
+        box('un', 'Не подтверждено', s.un.join(', ') || 'пусто', s) + '<span class="arrow">→</span>' +
+        box('w1', 'Worker 1', s.w1, s) +
+        box('w2', 'Worker 2', s.w2, s) + '<span class="arrow">→</span>' +
+        box('mail', 'Писем ушло', String(s.mail), s) + '</div>';
+    },
+  })), { title: 'acks_late=True: worker убит после отправки, до ack', sub: 'Синее — что меняется на шаге, красное — проблема.', interval: 1800 });
+})();
+</script>
+</body>
+</html>
