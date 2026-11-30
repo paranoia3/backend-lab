@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Сортировки</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/course.css">
 <style>
   /* только для этого урока */
@@ -23,8 +23,8 @@
   .timeline { width: 100%; max-width: 700px; display: block; }
   .timeline text { font: 11px var(--mono); fill: var(--muted); }
   .stab-table td, .stab-table th { font-family: var(--mono); font-size: .88rem; }
-  .stab-table tr.k1 td:nth-child(2) { color: var(--accent); font-weight: 700; }
-  .stab-table td.badorder { color: var(--bad); font-weight: 700; }
+  .stab-table tr.k1 td:nth-child(2) { color: var(--accent); font-weight: 600; }
+  .stab-table td.badorder { color: var(--bad); font-weight: 600; }
 </style>
 </head>
 <body>
@@ -1268,11 +1268,11 @@ Lab.init({ id: 'algo-06' });
         s += `<rect x="${X(a)}" y="${y + 2}" width="${X(b) - X(a)}" height="${RH - 6}" rx="4" style="fill:${fill};stroke:${stroke};stroke-width:2;opacity:${state === 'done' ? .55 : 1}"/>`;
       });
       const yb = 24 + rows * RH + 6;
-      s += `<text x="6" y="${yb + 15}" style="font-weight:700">занято</text>`;
+      s += `<text x="6" y="${yb + 15}" style="font-weight: 600">занято</text>`;
       st.blocks.forEach(([a, b]) => { s += `<rect x="${X(a)}" y="${yb + 2}" width="${X(b) - X(a)}" height="${RH - 6}" rx="4" style="fill:var(--ok-soft);stroke:var(--ok);stroke-width:2"/>`; });
       if (st.free) {
         const yf = yb + RH;
-        s += `<text x="6" y="${yf + 15}" style="font-weight:700">свободно</text>`;
+        s += `<text x="6" y="${yf + 15}" style="font-weight: 600">свободно</text>`;
         st.free.forEach(([a, b]) => { s += `<rect x="${X(a)}" y="${yf + 2}" width="${X(b) - X(a)}" height="${RH - 6}" rx="4" style="fill:var(--warn-soft);stroke:var(--warn);stroke-width:2;stroke-dasharray:4 3"/>`; });
       }
       stage.innerHTML = s + '</svg>';

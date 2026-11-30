@@ -95,15 +95,15 @@
     if (!syncEl) return;
     if (fileSync && ok) {
       syncEl.className = 'sync-pill ok';
-      syncEl.textContent = '● Прогресс в файле';
+      syncEl.textContent = 'Прогресс в файле';
       syncEl.title = 'Отметки сохраняются в progress.json в папке курса и не пропадут после перезагрузки.';
     } else if (fileSync) {
       syncEl.className = 'sync-pill bad';
-      syncEl.textContent = '● Не сохраняется';
+      syncEl.textContent = 'Не сохраняется';
       syncEl.title = 'Сервер курса не отвечает. Окно «Запустить курс» закрыто? Запусти его снова — отметки из браузера догонят файл.';
     } else {
       syncEl.className = 'sync-pill warn';
-      syncEl.textContent = '● Только в браузере';
+      syncEl.textContent = 'Только в браузере';
       syncEl.title = 'Курс открыт без serve.py: отметки живут только в этом браузере. Открой курс через «Запустить курс.bat», чтобы они сохранялись в файл.';
     }
   }
@@ -141,6 +141,8 @@
   const trackById = id => C.tracks.find(t => t.id === id) || { id, name: id, short: id };
   const labById = id => C.labs.find(l => l.id === id);
   function trackLabs(track) { return C.labs.filter(l => l.track === track); }
+  // номер недели на полях, как в тетради: «нед. 09»
+  const weekLabel = w => 'нед. ' + String(w).padStart(2, '0');
 
   // ---------- прогресс ----------
   function taskKey(lab, task) { return 'task:' + lab + ':' + task; }
@@ -170,7 +172,8 @@
           h('a', { href: ROOT + href, class: key === active ? 'active' : '' }, label))),
         h('span', { class: 'spacer' }),
         (syncEl = h('span', { class: 'sync-pill' })),
-        h('button', { class: 'icon-btn', title: 'Светлая / тёмная тема', onclick: toggleTheme }, '◐ Тема'),
+        h('button', { class: 'icon-btn', title: 'Светлая / тёмная тема', onclick: toggleTheme,
+          html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 17a5 5 0 0 0 0-10z"/></svg>Тема' }),
       ));
     document.body.prepend(bar);
     setSyncState(true);
@@ -418,11 +421,11 @@
     const head = h('div', { class: 'lab-head' },
       h('div', { class: 'crumbs' },
         h('a', { href: ROOT + 'index.html#' + tr.id }, tr.name),
-        h('span', null, '›'),
+        h('span', { class: 'sep' }, '/'),
         h('span', { class: 'pill ' + tr.id }, tr.short + ' ' + lab.n),
-        lab.week ? h('span', { class: 'pill' }, 'Неделя ' + lab.week) : null,
-        lab.hours ? h('span', { class: 'pill' }, '≈ ' + lab.hours + ' ч') : null,
-        lab.lecture ? h('span', { class: 'pill' }, 'Лекции: ' + lab.lecture) : null,
+        lab.week ? h('span', null, '· ' + weekLabel(lab.week)) : null,
+        lab.hours ? h('span', null, '· ≈ ' + lab.hours + ' ч') : null,
+        lab.lecture ? h('span', null, '· лекции ' + lab.lecture) : null,
       ),
       h('h1', null, lab.title),
       lab.desc ? h('p', { class: 'lead' }, lab.desc) : null,
@@ -566,7 +569,7 @@
       const labs = trackLabs(tr.id);
       const sec = h('section', { class: 'track', id: tr.id },
         h('div', { class: 'track-head' },
-          h('h2', null, tr.name),
+          h('h2', null, h('span', { class: 'dot ' + tr.id }), tr.name),
           h('span', { class: 'muted' }, labs.length + ' уроков · ' + tr.when)),
         h('p', { class: 'muted' }, tr.desc),
         h('div', { class: 'grid' }, labs.map(l => {
@@ -574,7 +577,7 @@
           const p = labProgress(l.id);
           const pct = p.total ? Math.round(100 * p.done / p.total) : 0;
           return h(ready ? 'a' : 'div', { class: 'lab-card ' + tr.id + (ready ? '' : ' soon'), href: ready ? ROOT + l.file : null },
-            h('span', { class: 'num' }, tr.short + ' ' + l.n + (l.week ? ' · неделя ' + l.week : '')),
+            h('span', { class: 'num' }, h('span', { class: 'dot ' + tr.id }), tr.short + ' ' + l.n + (l.week ? ' · ' + weekLabel(l.week) : '')),
             h('span', { class: 't' }, l.title),
             h('span', { class: 'd' }, l.desc),
             h('span', { class: 'foot' },
@@ -585,5 +588,5 @@
     });
   }
 
-  window.Lab = { init, topbar, catalog, stepper, cells, bars, enhanceCode, runPython, copy, $, $$, h, store, esc, highlightPy };
+  window.Lab = { init, topbar, catalog, weekLabel, stepper, cells, bars, enhanceCode, runPython, copy, $, $$, h, store, esc, highlightPy };
 })();

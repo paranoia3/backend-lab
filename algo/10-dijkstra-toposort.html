@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Дейкстра и топосорт</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/course.css">
 <style>
   .gsvg { width: 100%; max-width: 580px; height: auto; display: block; margin: 0 auto; user-select: none; }
@@ -31,7 +31,7 @@
 
   .side { display: grid; grid-template-columns: minmax(260px, 1.4fr) minmax(200px, 1fr); gap: 16px; width: 100%; align-items: start; }
   @media (max-width: 720px) { .side { grid-template-columns: 1fr; } }
-  .panel h4 { margin: 0 0 6px; font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .panel h4 { margin: 0 0 6px; font-size: .78rem; color: var(--muted); }
   .panel .cells { justify-content: flex-start; margin-bottom: 24px; min-height: 44px; }
   .panel .empty { color: var(--faint); font: 13px var(--mono); margin-bottom: 18px; }
   .heap { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
@@ -56,7 +56,7 @@
   .gantt .wait { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1; stroke-dasharray: 4 3; }
   .gantt .dep { stroke: var(--faint); stroke-width: 1.5; fill: none; }
   .gantt .now { stroke: var(--dip); stroke-width: 2; }
-  .route-table td.crit { color: var(--bad); font-weight: 700; }
+  .route-table td.crit { color: var(--bad); font-weight: 600; }
   .route-table td, .route-table th { font-size: .88rem; }
   .gd { border-collapse: collapse; width: auto; margin: 0 auto; }
   .gd td { width: 58px; height: 50px; text-align: center; border: 1px solid var(--border); font: 600 15px var(--mono); padding: 0; position: relative; background: var(--surface); }

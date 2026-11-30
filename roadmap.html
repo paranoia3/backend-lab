@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Маршрут до мая</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/course.css">
 </head>
 <body>
 <main class="wrap narrow">
   <div class="hero">
-    <span class="pill dip">22 недели · 6 дней в неделю · 3–4 часа в день</span>
+    <p class="meta">22 недели · 6 дней в неделю · 3–4 часа в день</p>
     <h1>Маршрут до мая</h1>
     <p>Каждая неделя идёт по трём трекам сразу. Python и алгоритмы — утром (1–1,5 ч), бэкенд и диплом — основное время (2–3 ч). Воскресенье — отдых и повторение: перерешай одну старую задачу без подсказок.</p>
   </div>
@@ -49,12 +49,12 @@
     const isNow = now >= new Date(w.from) && now < new Date(new Date(w.to).getTime() + 864e5);
     box.insertAdjacentHTML('beforeend', `
       <div class="week ${isNow ? 'now' : ''}" id="w${w.n}">
-        <div class="when"><b>Неделя ${w.n}</b>${w.label}${isNow ? '<br><span class="pill" style="margin-top:6px">сейчас</span>' : ''}</div>
-        <div><div style="font-weight:700;margin-bottom:6px">${w.focus}</div>
+        <div class="when"><b>${Lab.weekLabel(w.n)}</b>${w.label}${isNow ? '<span class="now-tag">сейчас</span>' : ''}</div>
+        <div><div class="focus">${w.focus}</div>
           <div class="rows">${w.items.map(i => `<div class="row"><span class="pill ${i[0]}">${W.tags[i[0]]}</span><span>${linkify(i[1])}</span></div>`).join('')}</div>
         </div>
       </div>
-      ${w.milestone ? `<div class="milestone">◆ ${w.milestone[0]}<span>${w.milestone[1]}</span></div>` : ''}`);
+      ${w.milestone ? `<div class="milestone">${w.milestone[0]}<span>${w.milestone[1]}</span></div>` : ''}`);
   });
   if (location.hash) { const t = document.querySelector(location.hash); if (t) t.scrollIntoView(); }
 </script>
