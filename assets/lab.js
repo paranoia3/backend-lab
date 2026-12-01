@@ -83,17 +83,39 @@
     } catch (e) { fileSync = false; }
   })();
 
+  // ---------- облако (Firebase) ----------
+  // На сайте без serve.py (например, на Vercel) прогресс хранится в Firestore:
+  // assets/cloud.js входит через Google и вызывает Lab.connectCloud. В облако уходят
+  // только отметки задач (task:*) и их количество в уроке (total:*).
+  let cloud = null;
+  const cloudKey = k => k.startsWith('task:') || k.startsWith('total:');
+  function connectCloud(c) { cloud = c; setSyncState(c.ok); }
+
   const store = {
     get(k) { try { return localStorage.getItem(KEY + k); } catch (e) { return null; } },
-    set(k, v) { try { localStorage.setItem(KEY + k, v); } catch (e) { /* приватный режим */ } queue(k, String(v)); },
-    del(k) { try { localStorage.removeItem(KEY + k); } catch (e) { /* */ } queue(k, null); },
+    set(k, v) {
+      try { localStorage.setItem(KEY + k, v); } catch (e) { /* приватный режим */ }
+      queue(k, String(v));
+      if (cloud && cloudKey(k)) cloud.push(k, String(v));
+    },
+    del(k) {
+      try { localStorage.removeItem(KEY + k); } catch (e) { /* */ }
+      queue(k, null);
+      if (cloud && cloudKey(k)) cloud.push(k, null);
+    },
   };
 
   // значок в верхней панели: куда сейчас сохраняется прогресс
   let syncEl = null;
   function setSyncState(ok) {
     if (!syncEl) return;
-    if (fileSync && ok) {
+    if (!fileSync && cloud && cloud.user) {
+      syncEl.className = 'sync-pill ' + (ok ? 'ok' : 'bad');
+      syncEl.textContent = ok ? 'В облаке' : 'Облако не отвечает';
+      syncEl.title = ok
+        ? 'Отметки сохраняются в аккаунте ' + cloud.user.email + ' и видны на любом устройстве.'
+        : 'Не получилось сохранить в облако. Отметки остались в браузере и уйдут, когда связь вернётся.';
+    } else if (fileSync && ok) {
       syncEl.className = 'sync-pill ok';
       syncEl.textContent = 'Прогресс в файле';
       syncEl.title = 'Отметки сохраняются в progress.json в папке курса и не пропадут после перезагрузки.';
@@ -104,7 +126,9 @@
     } else {
       syncEl.className = 'sync-pill warn';
       syncEl.textContent = 'Только в браузере';
-      syncEl.title = 'Курс открыт без serve.py: отметки живут только в этом браузере. Открой курс через «Запустить курс.bat», чтобы они сохранялись в файл.';
+      syncEl.title = cloud
+        ? 'Отметки живут только в этом браузере. Войди через Google, чтобы они сохранялись в облаке.'
+        : 'Курс открыт без serve.py: отметки живут только в этом браузере. Открой курс через «Запустить курс.bat», чтобы они сохранялись в файл.';
     }
   }
 
@@ -171,6 +195,7 @@
         h('nav', { class: 'topnav' }, nav.map(([href, label, key]) =>
           h('a', { href: ROOT + href, class: key === active ? 'active' : '' }, label))),
         h('span', { class: 'spacer' }),
+        h('span', { class: 'cloud-slot' }),
         (syncEl = h('span', { class: 'sync-pill' })),
         h('button', { class: 'icon-btn', title: 'Светлая / тёмная тема', onclick: toggleTheme,
           html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 17a5 5 0 0 0 0-10z"/></svg>Тема' }),
@@ -588,5 +613,13 @@
     });
   }
 
-  window.Lab = { init, topbar, catalog, weekLabel, stepper, cells, bars, enhanceCode, runPython, copy, $, $$, h, store, esc, highlightPy };
+  // на сайте (не через serve.py и не с диска) подключаем облако
+  if (/^https?:/.test(location.protocol) && !fileSync) {
+    const s = document.createElement('script');
+    s.type = 'module';
+    s.src = ROOT + 'assets/cloud.js';
+    document.head.append(s);
+  }
+
+  window.Lab = { init, topbar, catalog, weekLabel, connectCloud, setSyncState, stepper, cells, bars, enhanceCode, runPython, copy, $, $$, h, store, esc, highlightPy };
 })();

@@ -428,6 +428,9 @@ select, input, textarea, img, svg, canvas, video { max-width: 100%; }
 /* своя визуализация шире экрана — прокручивается внутри рамки, а не двигает страницу */
 .viz { overflow-x: auto; }
 
+/* место для кнопки «Войти через Google» (assets/cloud.js) */
+.cloud-slot { display: contents; }
+
 /* значок «куда сохраняется прогресс»: текст и точка статуса */
 .sync-pill {
   font-size: .8125rem; color: var(--muted); white-space: nowrap; cursor: help;
